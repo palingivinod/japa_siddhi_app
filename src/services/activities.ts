@@ -1,0 +1,77 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import apiService from './apiService';
+import {userScopedKey} from './session';
+
+export type ActivityKey = 'annasantharpana' | 'homam';
+
+export type ActivitySummary = {
+  key: ActivityKey;
+  hasData: boolean;
+  /** e.g. "28 Nov 2026" (empty when there is no content yet). */
+  dateLabel: string;
+  /** Changes every time the admin saves new content. */
+  version: string;
+};
+
+const SEEN_KEY = 'activities_seen_versions';
+
+const emptySummary = (key: ActivityKey): ActivitySummary => ({
+  key,
+  hasData: false,
+  dateLabel: '',
+  version: '',
+});
+
+export const EMPTY_ACTIVITIES: Record<ActivityKey, ActivitySummary> = {
+  annasantharpana: emptySummary('annasantharpana'),
+  homam: emptySummary('homam'),
+};
+
+export const fetchActivitySummaries = async (
+  lang: string,
+): Promise<Record<ActivityKey, ActivitySummary>> => {
+  const response = await apiService.get('/activities/summary', {
+    params: {lang: lang || 'en'},
+  });
+  const rows: any[] = Array.isArray(response.data?.data)
+    ? response.data.data
+    : [];
+  const out = {...EMPTY_ACTIVITIES};
+  rows.forEach(row => {
+    const key = String(row?.key || '') as ActivityKey;
+    if (key === 'annasantharpana' || key === 'homam') {
+      out[key] = {
+        key,
+        hasData: Boolean(row.hasData),
+        dateLabel: String(row.dateLabel || ''),
+        version: String(row.version || ''),
+      };
+    }
+  });
+  return out;
+};
+
+/** Versions this member has already opened, per activity. */
+export const getSeenActivityVersions = async (): Promise<
+  Partial<Record<ActivityKey, string>>
+> => {
+  try {
+    const raw = await AsyncStorage.getItem(await userScopedKey(SEEN_KEY));
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+export const markActivitySeen = async (key: ActivityKey, version: string) => {
+  try {
+    const storageKey = await userScopedKey(SEEN_KEY);
+    const current = await getSeenActivityVersions();
+    current[key] = version;
+    await AsyncStorage.setItem(storageKey, JSON.stringify(current));
+  } catch {
+    // Not being able to remember is harmless: the card just stays highlighted.
+  }
+};

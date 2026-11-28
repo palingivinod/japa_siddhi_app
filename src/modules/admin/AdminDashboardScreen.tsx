@@ -158,6 +158,10 @@ const AdminDashboardScreen = () => {
                 ? 'Sent & read counts for broadcast notifications'
                 : item.title === 'Banner Analytics'
                 ? 'How many members tapped each Home banner'
+                : item.title === 'Our Activities'
+                ? 'Anna Santharpana & Homam cards on Home'
+                : item.title === 'Our Activities Analytics'
+                ? 'How many members opened each Home activity card'
                 : item.title === 'Nithya Homam Analytics'
                 ? 'Who got homam messages and who opened them'
                 : 'Central management'}

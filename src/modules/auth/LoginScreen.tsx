@@ -213,7 +213,7 @@ const LoginScreen = () => {
     }
   };
 
-  // Fingerprint / face: no OTP. The phone proves the user, the server issues a session.
+  // Fingerprint: no OTP. The phone proves the user, the server issues a session.
   const handleQuickLogin = async () => {
     if (submitting) {
       return;
@@ -858,7 +858,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     color: Colors.leafGreen,
     fontWeight: '800',
-    fontSize: 14,
+    fontSize: 18,
+    textAlign: 'center',
   },
   or: {
     textAlign: 'center',

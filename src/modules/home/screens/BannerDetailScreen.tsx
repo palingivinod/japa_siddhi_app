@@ -16,6 +16,7 @@ import {playIntroVideo} from '../../../services/introVideos';
 import {resolveMediaUrl} from '../../../services/profilePhoto';
 import apiService, {getApiError} from '../../../services/apiService';
 import Colors from '../../../theme/colors';
+import FullScreenImage from '../../common/FullScreenImage';
 import ScreenLayout from '../../common/ScreenLayout';
 
 type BannerDetail = {
@@ -42,6 +43,9 @@ const BannerDetailScreen = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState<'video' | 'audio' | ''>('');
+  const [viewerOpen, setViewerOpen] = useState(false);
+  // width / height of the photo, so it is shown in full (not cropped).
+  const [imageRatio, setImageRatio] = useState(4 / 3);
 
   const load = useCallback(async () => {
     if (!bannerId) {
@@ -111,6 +115,22 @@ const BannerDetailScreen = () => {
   };
 
   const imageUri = banner ? resolveMediaUrl(banner.imageUrl) : null;
+
+  useEffect(() => {
+    if (!imageUri) {
+      return;
+    }
+    Image.getSize(
+      imageUri,
+      (w, h) => {
+        if (w > 0 && h > 0) {
+          setImageRatio(w / h);
+        }
+      },
+      () => {},
+    );
+  }, [imageUri]);
+
   const hasAnyContent = Boolean(
     banner &&
       (banner.description ||
@@ -146,11 +166,24 @@ const BannerDetailScreen = () => {
           ) : null}
 
           {imageUri ? (
-            <Image
-              source={{uri: imageUri}}
-              style={styles.image}
-              resizeMode="cover"
-            />
+            <>
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => setViewerOpen(true)}
+                accessibilityLabel="Open photo full screen">
+                <Image
+                  source={{uri: imageUri}}
+                  style={[styles.image, {aspectRatio: imageRatio}]}
+                  resizeMode="contain"
+                />
+              </TouchableOpacity>
+              <Text style={styles.imageHint}>Tap photo to view full screen</Text>
+              <FullScreenImage
+                uri={imageUri}
+                visible={viewerOpen}
+                onClose={() => setViewerOpen(false)}
+              />
+            </>
           ) : null}
 
           {banner.videoUrl ? (
@@ -245,10 +278,15 @@ const styles = StyleSheet.create({
   },
   image: {
     width: '100%',
-    height: 220,
     borderRadius: 16,
     marginTop: 16,
     backgroundColor: Colors.cream,
+  },
+  imageHint: {
+    marginTop: 6,
+    fontSize: 12,
+    color: Colors.textSecondary,
+    textAlign: 'center',
   },
   mediaCard: {
     flexDirection: 'row',

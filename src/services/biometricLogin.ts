@@ -4,9 +4,9 @@ import * as Keychain from 'react-native-keychain';
 import apiService from './apiService';
 
 /**
- * Fingerprint / face login. The phone keeps a random credential in the
+ * Fingerprint login. The phone keeps a random credential in the
  * Android Keystore-backed keychain, and it is released only after the
- * fingerprint or strong face check. The server stores a hash of it.
+ * fingerprint check. The server stores a hash of it.
  */
 
 const KEYCHAIN_SERVICE = 'japa_siddhi_quick_login';
@@ -16,7 +16,7 @@ const ENABLED_KEY = 'biometric_login_on_v1';
 const PROMPT = {
   title: 'Japa Siddhi',
   subtitle: 'Confirm it is you',
-  description: 'Use your fingerprint or face to log in',
+  description: 'Use your fingerprint to log in',
   cancel: 'Cancel',
 };
 
@@ -89,7 +89,7 @@ const isCancel = (error: unknown) =>
 
 /**
  * Must be called while the devotee is signed in. Creates the server
- * credential, stores it behind the fingerprint / face check, and proves the
+ * credential, stores it behind the fingerprint check, and proves the
  * check works before switching the option on.
  */
 export const enableQuickLogin = async (): Promise<EnableResult> => {
@@ -116,7 +116,7 @@ export const enableQuickLogin = async (): Promise<EnableResult> => {
       accessControl: Keychain.ACCESS_CONTROL.BIOMETRY_CURRENT_SET,
       authenticationPrompt: PROMPT,
     });
-    // Proof the fingerprint / face check works before we switch it on.
+    // Proof the fingerprint check works before we switch it on.
     const check = await Keychain.getGenericPassword({
       service: KEYCHAIN_SERVICE,
       authenticationPrompt: PROMPT,
@@ -152,7 +152,7 @@ export const disableQuickLogin = async () => {
 };
 
 /**
- * Login screen button. Asks for the fingerprint / face, then trades the saved
+ * Login screen button. Asks for the fingerprint, then trades the saved
  * credential for a session on the server. No OTP is sent.
  */
 export const loginWithQuickLogin = async (): Promise<QuickLoginResult> => {

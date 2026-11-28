@@ -20,6 +20,7 @@ import CompleteProfileScreen from '../modules/auth/CompleteProfileScreen';
 import HomeScreen from '../modules/home/screens/HomeScreen';
 import IntroVideosScreen from '../modules/home/screens/IntroVideosScreen';
 import BannerDetailScreen from '../modules/home/screens/BannerDetailScreen';
+import ActivityDetailScreen from '../modules/home/screens/ActivityDetailScreen';
 import TopChantersScreen from '../modules/home/screens/TopChantersScreen';
 import IntroVideoPlayerScreen from '../modules/home/screens/IntroVideoPlayerScreen';
 import JapaHubScreen from '../modules/japa/JapaHubScreen';
@@ -136,6 +137,8 @@ import AdminProductsScreen from '../modules/admin/AdminProductsScreen';
 import AdminBannersScreen from '../modules/admin/AdminBannersScreen';
 import AdminBannerAnalyticsScreen from '../modules/admin/AdminBannerAnalyticsScreen';
 import AdminHomamAnalyticsScreen from '../modules/admin/AdminHomamAnalyticsScreen';
+import AdminActivitiesScreen from '../modules/admin/AdminActivitiesScreen';
+import AdminActivityAnalyticsScreen from '../modules/admin/AdminActivityAnalyticsScreen';
 import AdminPaymentsScreen from '../modules/admin/AdminPaymentsScreen';
 import AdminPaymentDetailScreen from '../modules/admin/AdminPaymentDetailScreen';
 import AdminAnnadanamScreen from '../modules/admin/AdminAnnadanamScreen';
@@ -346,6 +349,7 @@ export type RootStackParamList = {
   Festivals: undefined;
   IntroVideos: undefined;
   BannerDetail: {bannerId: number | string};
+  ActivityDetail: {activityKey: 'annasantharpana' | 'homam'};
   TopChanters: {source?: 'home' | 'notification'} | undefined;
   IntroVideoPlayer:
     | {videoId?: string; fromAuth?: boolean}
@@ -487,6 +491,8 @@ export type RootStackParamList = {
   AdminBanners: undefined;
   AdminBannerAnalytics: undefined;
   AdminHomamAnalytics: undefined;
+  AdminActivities: undefined;
+  AdminActivityAnalytics: undefined;
   AdminPayments: undefined;
   AdminPaymentDetail:
     | {
@@ -531,6 +537,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const ProtectedHome = withAuth(HomeScreen);
 const ProtectedIntroVideos = withAuth(IntroVideosScreen);
 const ProtectedBannerDetail = withAuth(BannerDetailScreen);
+const ProtectedActivityDetail = withAuth(ActivityDetailScreen);
 const ProtectedTopChanters = withAuth(TopChantersScreen);
 const ProtectedIntroVideoPlayer = withAuth(IntroVideoPlayerScreen);
 const ProtectedJapaHub = withAuth(JapaHubScreen);
@@ -652,6 +659,10 @@ const ProtectedAdminProducts = withAdminAuth(AdminProductsScreen);
 const ProtectedAdminBanners = withAdminAuth(AdminBannersScreen);
 const ProtectedAdminBannerAnalytics = withAdminAuth(AdminBannerAnalyticsScreen);
 const ProtectedAdminHomamAnalytics = withAdminAuth(AdminHomamAnalyticsScreen);
+const ProtectedAdminActivities = withAdminAuth(AdminActivitiesScreen);
+const ProtectedAdminActivityAnalytics = withAdminAuth(
+  AdminActivityAnalyticsScreen,
+);
 const ProtectedAdminPayments = withAdminAuth(AdminPaymentsScreen);
 const ProtectedAdminPaymentDetail = withAdminAuth(AdminPaymentDetailScreen);
 const ProtectedAdminAnnadanam = withAdminAuth(AdminAnnadanamScreen);
@@ -734,6 +745,10 @@ const AppNavigator = () => {
         <Stack.Screen name="Home" component={ProtectedHome} />
         <Stack.Screen name="IntroVideos" component={ProtectedIntroVideos} />
         <Stack.Screen name="BannerDetail" component={ProtectedBannerDetail} />
+        <Stack.Screen
+          name="ActivityDetail"
+          component={ProtectedActivityDetail}
+        />
         <Stack.Screen name="TopChanters" component={ProtectedTopChanters} />
         <Stack.Screen
           name="IntroVideoPlayer"
@@ -1010,6 +1025,14 @@ const AppNavigator = () => {
         />
         <Stack.Screen name="AdminProducts" component={ProtectedAdminProducts} />
         <Stack.Screen name="AdminBanners" component={ProtectedAdminBanners} />
+        <Stack.Screen
+          name="AdminActivities"
+          component={ProtectedAdminActivities}
+        />
+        <Stack.Screen
+          name="AdminActivityAnalytics"
+          component={ProtectedAdminActivityAnalytics}
+        />
         <Stack.Screen
           name="AdminBannerAnalytics"
           component={ProtectedAdminBannerAnalytics}

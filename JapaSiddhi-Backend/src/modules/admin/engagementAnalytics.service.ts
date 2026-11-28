@@ -10,6 +10,8 @@ export const ENGAGEMENT_TYPES = [
   'BANNER_TAP',
   'TOP10_OPEN',
   'HOMAM_UPDATES_OPEN',
+  // Home "Our Activities" cards (ref_id = annasantharpana | homam).
+  'ACTIVITY_OPEN',
 ] as const;
 export type EngagementType = (typeof ENGAGEMENT_TYPES)[number];
 
@@ -279,6 +281,37 @@ export const getHomamAnalytics = async () => {
     viaNotifications: await totalsFor('HOMAM_UPDATES_OPEN', 'notification'),
     messages,
   };
+};
+
+/** Members who tapped each Home "Our Activities" card (Anna Santharpana / Homam). */
+export const getActivityAnalytics = async () => {
+  await ensureTable();
+  const w = windows();
+  const keys = ['annasantharpana', 'homam'] as const;
+  const out: Record<string, Record<WindowKey, Counts>> = {};
+  for (const key of keys) {
+    const perWindow: Record<WindowKey, Counts> = {
+      today: zero(),
+      week: zero(),
+      all: zero(),
+    };
+    for (const windowKey of WINDOW_KEYS) {
+      const rows = await mysql.query<any[]>(
+        `
+        SELECT COUNT(*) AS opens, COUNT(DISTINCT user_id) AS members
+        FROM engagement_events
+        WHERE event_type = 'ACTIVITY_OPEN' AND ref_id = ? AND created_at >= ?
+        `,
+        [key, w[windowKey]],
+      );
+      perWindow[windowKey] = {
+        opens: Number(rows?.[0]?.opens || 0),
+        members: Number(rows?.[0]?.members || 0),
+      };
+    }
+    out[key] = perWindow;
+  }
+  return out;
 };
 
 export const TOP_CHANTERS_PUSH_KEY_PREFIX = 'top_chanters_push_';

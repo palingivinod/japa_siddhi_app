@@ -25,6 +25,7 @@ import challengeRoutes from './modules/challenge/challenge.routes';
 import reportRoutes from './modules/report/report.routes';
 import adminRoutes from './modules/admin/admin.routes';
 import bannerRoutes from './modules/banner/banner.routes';
+import activityRoutes from './modules/activity/activity.routes';
 import engagementRoutes from './modules/engagement/engagement.routes';
 import annadanamRoutes from './modules/annadanam/annadanam.routes';
 import mantraRoutes from './modules/mantra/mantra.routes';
@@ -381,6 +382,10 @@ app.use(
 app.use(
   '/api/v1/engagement',
   engagementRoutes,
+);
+app.use(
+  '/api/v1/activities',
+  activityRoutes,
 );
 app.use(
   '/api/v1/annadanam',

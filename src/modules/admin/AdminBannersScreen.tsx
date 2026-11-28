@@ -151,6 +151,8 @@ const AdminBannersScreen = () => {
   const [scheduleAt, setScheduleAt] = useState(() => new Date());
   const [expireOn, setExpireOn] = useState(false);
   const [expireAt, setExpireAt] = useState(() => new Date());
+  // New banners only: admin chooses whether users get a notification.
+  const [sendNotification, setSendNotification] = useState(true);
   const [fieldPicker, setFieldPicker] = useState<
     'schedule-date' | 'schedule-time' | 'expire-date' | 'expire-time' | null
   >(null);
@@ -478,6 +480,7 @@ const AdminBannersScreen = () => {
     setScheduleAt(new Date());
     setExpireOn(false);
     setExpireAt(new Date());
+    setSendNotification(true);
     setFieldPicker(null);
     setActiveLang('en');
     setEditingId('');
@@ -639,6 +642,7 @@ const AdminBannersScreen = () => {
       startsAt: scheduleOn ? toIstIso(scheduleAt) : '',
       expiresAt: expireOn ? toIstIso(expireAt) : '',
       translations,
+      ...(editingId ? {} : {sendNotification}),
     };
     setSaving(true);
     try {
@@ -1069,6 +1073,29 @@ const AdminBannersScreen = () => {
                 <Text style={styles.scheduleHint}>
                   Hidden from Home after {formatIstLabel(toIstIso(expireAt))}.
                 </Text>
+              ) : null}
+              {!editingId ? (
+                <>
+                  <Text style={styles.label}>Notification</Text>
+                  <TouchableOpacity
+                    style={[styles.chip, sendNotification && styles.chipActive]}
+                    onPress={() => setSendNotification(value => !value)}>
+                    <Text
+                      style={[
+                        styles.chipText,
+                        sendNotification && styles.chipTextActive,
+                      ]}>
+                      {sendNotification
+                        ? 'Send notification to users'
+                        : "Don't send notification"}
+                    </Text>
+                  </TouchableOpacity>
+                  <Text style={styles.scheduleHint}>
+                    {sendNotification
+                      ? 'All users get a push notification when you save.'
+                      : 'The banner is saved without notifying users.'}
+                  </Text>
+                </>
               ) : null}
               <PrimaryButton
                 title={

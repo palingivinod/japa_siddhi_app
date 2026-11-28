@@ -3446,18 +3446,35 @@ router.post('/banners', async (req: Request, res: Response) => {
       expiresAt: req.body?.expiresAt,
       translations: req.body?.translations,
     });
-    try {
-      const {notifyAdminContentCreated} = await import(
-        './adminNotification.service'
-      );
-      await notifyAdminContentCreated({
-        kind: 'banner',
-        id: data?.id,
-        name: String(data?.title || req.body?.title || 'Home update'),
-      });
-    } catch (err) {
-      console.warn('Banner create notify failed:', err);
-    }
+    // Notifying every user (inbox row + push per user) can take a long time on
+    // a large user base. Run it in the background so admin's "Saving..." ends
+    // as soon as the banner is saved.
+    // Admin can turn this off with `sendNotification: false` (older app
+    // versions don't send the field, so they keep notifying).
+    const rawSendNotification = req.body?.sendNotification;
+    const shouldNotifyBanner = !(
+      rawSendNotification === false ||
+      String(rawSendNotification).toLowerCase() === 'false' ||
+      String(rawSendNotification) === '0'
+    );
+    const bannerNotifyId = data?.id;
+    const bannerNotifyName = String(
+      data?.title || req.body?.title || 'Home update',
+    );
+    if (shouldNotifyBanner) void (async () => {
+      try {
+        const {notifyAdminContentCreated} = await import(
+          './adminNotification.service'
+        );
+        await notifyAdminContentCreated({
+          kind: 'banner',
+          id: bannerNotifyId,
+          name: bannerNotifyName,
+        });
+      } catch (err) {
+        console.warn('Banner create notify failed:', err);
+      }
+    })();
     return res.status(201).json({
       success: true,
       message: 'Banner created.',
@@ -9614,6 +9631,80 @@ router.get(
     return getBannerAnalytics();
   }, 'Could not load banner analytics.'),
 );
+
+router.get(
+  '/analytics/activities',
+  engagementHandler(async () => {
+    const {getActivityAnalytics} = await import('./engagementAnalytics.service');
+    return getActivityAnalytics();
+  }, 'Could not load Our Activities analytics.'),
+);
+
+// ---- Our Activities (Home cards: Anna Santharpana + Homam) ----
+router.get('/activities/:key', async (req: Request, res: Response) => {
+  try {
+    const {getActivityForAdmin, isActivityKey} = await import(
+      './activity.service'
+    );
+    const key = String(req.params.key || '').toLowerCase();
+    if (!isActivityKey(key)) {
+      return res.status(400).json({success: false, message: 'Unknown activity.'});
+    }
+    return res.json({success: true, data: await getActivityForAdmin(key)});
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load this activity.',
+    });
+  }
+});
+
+router.put('/activities/:key', async (req: Request, res: Response) => {
+  try {
+    const {saveActivity, isActivityKey} = await import('./activity.service');
+    const key = String(req.params.key || '').toLowerCase();
+    if (!isActivityKey(key)) {
+      return res.status(400).json({success: false, message: 'Unknown activity.'});
+    }
+    const data = await saveActivity(key, {
+      title: req.body?.title,
+      subtitle: req.body?.subtitle,
+      description: req.body?.description,
+      imageUrl: req.body?.imageUrl,
+      videoUrl: req.body?.videoUrl,
+      audioUrl: req.body?.audioUrl,
+      linkUrl: req.body?.linkUrl,
+      eventDate: req.body?.eventDate,
+      translations: req.body?.translations,
+    });
+    return res.json({success: true, message: 'Saved.', data});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to save this activity.',
+    });
+  }
+});
+
+router.delete('/activities/:key', async (req: Request, res: Response) => {
+  try {
+    const {clearActivity, isActivityKey} = await import('./activity.service');
+    const key = String(req.params.key || '').toLowerCase();
+    if (!isActivityKey(key)) {
+      return res.status(400).json({success: false, message: 'Unknown activity.'});
+    }
+    return res.json({
+      success: true,
+      message: 'Cleared.',
+      data: await clearActivity(key),
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to clear this activity.',
+    });
+  }
+});
 
 router.get(
   '/analytics/nithya-homam',

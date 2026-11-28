@@ -78,54 +78,55 @@ const HomeBanner: React.FC<Props> = ({
       <View style={styles.overlay} pointerEvents="box-none">
         {/* Top — near Om */}
         {secondaryButtonText ? (
-          <TouchableOpacity
-            style={[
-              styles.card,
-              styles.cardTop,
-              secondaryButtonSubtext ? styles.cardTopTall : null,
-            ]}
-            activeOpacity={0.85}
-            onPress={onSecondaryPress}>
-            <Text style={styles.cardText} numberOfLines={1}>
-              {secondaryButtonText}
-            </Text>
-            {secondaryButtonSubtext ? (
-              <Text style={styles.cardSubtext} numberOfLines={1}>
-                {secondaryButtonSubtext}
+          <View style={[styles.slot, styles.slotTop]} pointerEvents="box-none">
+            <TouchableOpacity
+              style={[
+                styles.card,
+                secondaryButtonSubtext ? styles.cardTopTall : null,
+              ]}
+              activeOpacity={0.85}
+              onPress={onSecondaryPress}>
+              <Text style={styles.cardText} numberOfLines={1}>
+                {secondaryButtonText}
               </Text>
-            ) : null}
-          </TouchableOpacity>
+              {secondaryButtonSubtext ? (
+                <Text style={styles.cardSubtext} numberOfLines={1}>
+                  {secondaryButtonSubtext}
+                </Text>
+              ) : null}
+            </TouchableOpacity>
+          </View>
         ) : null}
 
         {/* Middle — Start Chanting */}
-        <TouchableOpacity
-          style={[styles.card, styles.cardMid]}
-          activeOpacity={0.85}
-          onPress={onPress}>
-          <Text style={styles.cardText} numberOfLines={2}>
-            {banner?.buttonText || 'Start Japa'}
-          </Text>
-        </TouchableOpacity>
+        <View style={[styles.slot, styles.slotMid]} pointerEvents="box-none">
+          <TouchableOpacity
+            style={styles.card}
+            activeOpacity={0.85}
+            onPress={onPress}>
+            <Text style={styles.cardText} numberOfLines={2}>
+              {banner?.buttonText || 'Start Japa'}
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         {/* Bottom — announcement */}
         {hasAnnouncements ? (
-          onAnnouncementPress ? (
-            <TouchableOpacity
-              style={[styles.card, styles.cardBot]}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              onPress={onAnnouncementPress}>
-              <Text style={styles.cardText}>
-                {announcementTextLine}
-              </Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={[styles.card, styles.cardBot]} pointerEvents="none">
-              <Text style={styles.cardText}>
-                {announcementTextLine}
-              </Text>
-            </View>
-          )
+          <View style={[styles.slot, styles.slotBot]} pointerEvents="box-none">
+            {onAnnouncementPress ? (
+              <TouchableOpacity
+                style={[styles.card, styles.cardBot]}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                onPress={onAnnouncementPress}>
+                <Text style={styles.cardText}>{announcementTextLine}</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={[styles.card, styles.cardBot]} pointerEvents="none">
+                <Text style={styles.cardText}>{announcementTextLine}</Text>
+              </View>
+            )}
+          </View>
         ) : null}
       </View>
     </View>
@@ -159,10 +160,20 @@ const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
   },
-  card: {
+  // Full-width row that centers its button horizontally on the banner.
+  slot: {
     position: 'absolute',
-    left: '18%',
-    right: '18%',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  slotTop: {top: '4%'},
+  // Start Chanting sits a little higher than before (was 45%).
+  slotMid: {top: '40%'},
+  slotBot: {bottom: '5%'},
+  // Button hugs its text: only ~2px side padding, capped so long text wraps.
+  card: {
+    maxWidth: '72%',
     height: 36,
     backgroundColor: Colors.cream,
     borderRadius: 14,
@@ -170,7 +181,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.sacredBrown,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 2,
     paddingVertical: 2,
     elevation: 4,
     shadowColor: '#000000',
@@ -178,19 +189,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 3,
   },
-  cardTop: {
-    top: '4%',
-  },
   cardTopTall: {
     height: 46,
     paddingVertical: 4,
   },
-  cardMid: {
-    top: '45%',
-  },
-  // Admin banner: same width as the buttons above, grows to show the full text.
+  // Admin banner: hugs its text too, grows in height to show the full text.
   cardBot: {
-    bottom: '5%',
     height: undefined,
     minHeight: 36,
     paddingVertical: 5,
@@ -203,7 +207,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     includeFontPadding: false,
     textAlign: 'center',
-    width: '100%',
   },
   cardSubtext: {
     color: Colors.sacredBrown,
@@ -212,7 +215,6 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     includeFontPadding: false,
     textAlign: 'center',
-    width: '100%',
     marginTop: 1,
     opacity: 0.85,
   },

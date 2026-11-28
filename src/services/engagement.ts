@@ -1,6 +1,10 @@
 import apiService from './apiService';
 
-export type EngagementType = 'BANNER_TAP' | 'TOP10_OPEN' | 'HOMAM_UPDATES_OPEN';
+export type EngagementType =
+  | 'BANNER_TAP'
+  | 'TOP10_OPEN'
+  | 'HOMAM_UPDATES_OPEN'
+  | 'ACTIVITY_OPEN';
 
 /**
  * Tells the server a devotee opened something, for admin analytics.

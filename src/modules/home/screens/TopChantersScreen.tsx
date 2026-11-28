@@ -1,6 +1,8 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  LayoutChangeEvent,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -43,6 +45,15 @@ const CARD_COLORS = [
 /** Gold and silver cards use dark text; the rest use white. */
 const DARK_TEXT_RANKS = new Set([1, 2]);
 
+/** The report always has 10 places; cards are sized so all 10 fit one screen. */
+const SLOTS = 10;
+const CARD_GAP = 5;
+/** Smallest card that still fits name + city; below this the list scrolls. */
+const MIN_CARD_HEIGHT = 44;
+const MAX_CARD_HEIGHT = 64;
+/** Card height used until the screen has been measured. */
+const DEFAULT_CARD_HEIGHT = 52;
+
 /**
  * Top 10 chanters report. The backend picks the list every day at 9 PM (India
  * time): until then everyone sees yesterday's report, after that today's.
@@ -55,6 +66,7 @@ const TopChantersScreen = () => {
   const [chanters, setChanters] = useState<Chanter[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [listHeight, setListHeight] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -96,88 +108,116 @@ const TopChantersScreen = () => {
     void load();
   }, [load]);
 
+  const onListLayout = (event: LayoutChangeEvent) => {
+    const next = Math.floor(event.nativeEvent.layout.height);
+    if (next > 0 && next !== listHeight) {
+      setListHeight(next);
+    }
+  };
+
+  // Share the space left under the heading between the 10 cards.
+  const cardHeight =
+    listHeight > 0
+      ? Math.max(
+          MIN_CARD_HEIGHT,
+          Math.min(
+            MAX_CARD_HEIGHT,
+            Math.floor((listHeight - CARD_GAP * SLOTS) / SLOTS),
+          ),
+        )
+      : DEFAULT_CARD_HEIGHT;
+
   return (
-    <ScreenLayout title={t('topChantersTitle')} showBack>
+    <ScreenLayout title={t('topChantersTitle')} showBack scroll={false}>
       <View style={styles.head}>
         <Text style={styles.headTitle}>🏆 {t('topChantersTitle')}</Text>
         <Text style={styles.headDate}>{formatIsoDateLabel(date)}</Text>
         <Text style={styles.headNote}>{t('topChantersNote')}</Text>
       </View>
 
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={Colors.templeGold} />
-        </View>
-      ) : null}
+      <View style={styles.list} onLayout={onListLayout}>
+        {loading ? (
+          <View style={styles.center}>
+            <ActivityIndicator color={Colors.templeGold} />
+          </View>
+        ) : null}
 
-      {!loading && error ? (
-        <View style={styles.center}>
-          <Text style={styles.messageText}>{error}</Text>
-          <TouchableOpacity
-            style={styles.retryBtn}
-            onPress={() => void load()}
-            accessibilityRole="button">
-            <Text style={styles.retryText}>↻</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
+        {!loading && error ? (
+          <View style={styles.center}>
+            <Text style={styles.messageText}>{error}</Text>
+            <TouchableOpacity
+              style={styles.retryBtn}
+              onPress={() => void load()}
+              accessibilityRole="button">
+              <Text style={styles.retryText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
-      {!loading && !error && chanters.length === 0 ? (
-        <View style={styles.center}>
-          <Text style={styles.messageText}>{t('topChantersEmpty')}</Text>
-        </View>
-      ) : null}
+        {!loading && !error && chanters.length === 0 ? (
+          <View style={styles.center}>
+            <Text style={styles.messageText}>{t('topChantersEmpty')}</Text>
+          </View>
+        ) : null}
 
-      {!loading && !error
-        ? chanters.map(item => {
-            const dark = DARK_TEXT_RANKS.has(item.rank);
-            const textColor = dark ? '#3B2506' : '#FFFFFF';
-            const medal = MEDALS[item.rank];
-            return (
-              <View
-                key={`${item.rank}-${item.userId}`}
-                style={[
-                  styles.card,
-                  {
-                    backgroundColor:
-                      CARD_COLORS[(item.rank - 1) % CARD_COLORS.length],
-                  },
-                ]}>
-                <View style={[styles.rankBox, medal ? styles.rankMedal : null]}>
-                  <Text
-                    style={[
-                      styles.rankText,
-                      medal ? styles.rankTextMedal : {color: textColor},
-                    ]}>
-                    {medal || String(item.rank)}
-                  </Text>
-                </View>
-                <View style={styles.who}>
-                  <Text
-                    style={[styles.nameText, {color: textColor}]}
-                    numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                  {item.city ? (
+        {!loading && !error && chanters.length > 0 ? (
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            overScrollMode="never"
+            contentContainerStyle={styles.listContent}>
+            {chanters.map(item => {
+              const dark = DARK_TEXT_RANKS.has(item.rank);
+              const textColor = dark ? '#3B2506' : '#FFFFFF';
+              const medal = MEDALS[item.rank];
+              return (
+                <View
+                  key={`${item.rank}-${item.userId}`}
+                  style={[
+                    styles.card,
+                    {
+                      height: cardHeight,
+                      backgroundColor:
+                        CARD_COLORS[(item.rank - 1) % CARD_COLORS.length],
+                    },
+                  ]}>
+                  <View
+                    style={[styles.rankBox, medal ? styles.rankMedal : null]}>
                     <Text
-                      style={[styles.cityText, {color: textColor}]}
-                      numberOfLines={1}>
-                      📍 {item.city}
+                      style={[
+                        styles.rankText,
+                        medal ? styles.rankTextMedal : {color: textColor},
+                      ]}>
+                      {medal || String(item.rank)}
                     </Text>
-                  ) : null}
+                  </View>
+                  <View style={styles.who}>
+                    <Text
+                      style={[styles.nameText, {color: textColor}]}
+                      numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    {item.city ? (
+                      <Text
+                        style={[styles.cityText, {color: textColor}]}
+                        numberOfLines={1}>
+                        📍 {item.city}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.countBox}>
+                    <Text style={[styles.countText, {color: textColor}]}>
+                      {item.total.toLocaleString('en-IN')}
+                    </Text>
+                    <Text style={[styles.countLabel, {color: textColor}]}>
+                      {t('topChantersChantsLabel')}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.countBox}>
-                  <Text style={[styles.countText, {color: textColor}]}>
-                    {item.total.toLocaleString('en-IN')}
-                  </Text>
-                  <Text style={[styles.countLabel, {color: textColor}]}>
-                    {t('topChantersChantsLabel')}
-                  </Text>
-                </View>
-              </View>
-            );
-          })
-        : null}
+              );
+            })}
+          </ScrollView>
+        ) : null}
+      </View>
     </ScreenLayout>
   );
 };
@@ -185,24 +225,26 @@ const TopChantersScreen = () => {
 export default TopChantersScreen;
 
 const styles = StyleSheet.create({
-  head: {alignItems: 'center', marginBottom: 14},
+  head: {alignItems: 'center', marginBottom: 6},
   headTitle: {
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: '800',
     color: Colors.sacredBrown,
   },
   headDate: {
-    marginTop: 4,
-    fontSize: 15,
+    marginTop: 2,
+    fontSize: 13,
     fontWeight: '800',
     color: Colors.leafGreen,
   },
   headNote: {
-    marginTop: 2,
-    fontSize: 12,
+    marginTop: 1,
+    fontSize: 11,
     color: Colors.textSecondary,
     textAlign: 'center',
   },
+  list: {flex: 1},
+  listContent: {paddingBottom: 4, paddingHorizontal: 2},
   center: {paddingVertical: 36, alignItems: 'center'},
   messageText: {
     color: Colors.textSecondary,
@@ -221,20 +263,19 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    marginBottom: 8,
-    elevation: 3,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    marginBottom: CARD_GAP,
+    elevation: 2,
     shadowColor: '#000000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.18,
-    shadowRadius: 3,
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.16,
+    shadowRadius: 2,
   },
   rankBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     borderWidth: 1.5,
     borderColor: 'rgba(255,255,255,0.7)',
     backgroundColor: 'rgba(255,255,255,0.28)',
@@ -242,12 +283,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rankMedal: {backgroundColor: 'rgba(255,255,255,0.45)'},
-  rankText: {fontSize: 16, fontWeight: '800'},
-  rankTextMedal: {fontSize: 20},
-  who: {flex: 1, marginHorizontal: 12},
-  nameText: {fontSize: 16, fontWeight: '800'},
-  cityText: {fontSize: 12, marginTop: 1, opacity: 0.92},
+  rankText: {fontSize: 14, fontWeight: '800'},
+  rankTextMedal: {fontSize: 16},
+  who: {flex: 1, marginHorizontal: 10},
+  nameText: {fontSize: 14, fontWeight: '800'},
+  cityText: {fontSize: 11, marginTop: 0, opacity: 0.92},
   countBox: {alignItems: 'flex-end'},
-  countText: {fontSize: 17, fontWeight: '800'},
-  countLabel: {fontSize: 11, opacity: 0.92},
+  countText: {fontSize: 15, fontWeight: '800'},
+  countLabel: {fontSize: 10, opacity: 0.92},
 });

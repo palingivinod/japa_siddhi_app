@@ -79,6 +79,8 @@ const ADMIN_CONTROL_ITEMS_RAW: Array<{
   route?: string;
 }> = [
   {title: 'Analytics Dashboard', route: 'AdminAnalyticsDashboard'},
+  {title: 'Our Activities', route: 'AdminActivities'},
+  {title: 'Our Activities Analytics', route: 'AdminActivityAnalytics'},
   {title: 'Autopay Requests', route: 'AdminAutopayRequests'},
   {title: 'Banner Analytics', route: 'AdminBannerAnalytics'},
   {title: 'Banner Management', route: 'AdminBanners'},

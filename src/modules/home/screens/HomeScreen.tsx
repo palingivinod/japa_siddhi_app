@@ -25,6 +25,13 @@ import apiService from '../../../services/apiService';
 import {fetchHomamUnreadCount} from '../../homam/homamUpdates';
 import {logEngagement} from '../../../services/engagement';
 import {
+  ActivityKey,
+  EMPTY_ACTIVITIES,
+  fetchActivitySummaries,
+  getSeenActivityVersions,
+  markActivitySeen,
+} from '../../../services/activities';
+import {
   buildPanchangShareText,
   emptyPanchang,
   festivalDateLabel,
@@ -34,10 +41,9 @@ import {
   PanchangPayload,
 } from '../../../services/panchang';
 import {useTabSwipe} from '../../../navigation/useTabSwipe';
-import {getLastChantedJapa, getStoredUser, hydrateSession, saveSession} from '../../../services/session';
+import {getStoredUser, hydrateSession, saveSession} from '../../../services/session';
 import ProfileApi from '../../auth/services/profileApi';
 import {promptRegion, regionMissing} from '../../../navigation/goHomeAfterAuth';
-import {getJapaDraft} from '../../../services/japaDraft';
 import {getReadCache, READ_TTL_MS, setReadCache} from '../../../services/readCache';
 import Colors from '../../../theme/colors';
 import {PLAYSTORE_URL} from '../../../constants/app';
@@ -46,12 +52,6 @@ import BottomTabs from '../../common/BottomTabs';
 import PanchangDetails from '../../common/PanchangDetails';
 import HomeBanner from '../components/HomeBanner';
 import {formatIsoDateLabel, topChantersReportIso} from '../../../utils/istDate';
-import {istIsoDate} from '../../../utils/dateUtils';
-import {
-  readDailyPlanSnaps,
-  resolveMantraDailyTarget,
-  writeDailyPlanSnap,
-} from '../../../utils/mantraDailyPlan';
 import {gateBaanalingamSevaPress} from '../../../utils/baanalingamSevaGate';
 import {
   isSevaOfferingInStock,
@@ -65,23 +65,6 @@ import {
 } from '../../../utils/profilePhone';
 import {syncAppBadgeWithServer} from '../../../services/appBadge';
 
-type ActiveGoal = {
-  id: number;
-  goalName: string;
-  mantraId?: number | null;
-  personalMantraId?: number | null;
-  mantraType?: string;
-  mantraName?: string;
-  targetCount: number;
-  completedCount: number;
-  todayCompletedCount?: number;
-  dailyTarget?: number;
-  remainingCount: number;
-  startDate?: string;
-  endDate?: string;
-  status: string;
-};
-
 const WHATSAPP_GROUP_URL =
   'https://chat.whatsapp.com/BC0GCM0K5UREZsYSonKFmo?s=cl&p=a&iam=2';
 const MONTHLY_AUTOPAY_FORM_URL =
@@ -93,10 +76,14 @@ const HomeScreen = () => {
   const [name, setName] = useState('Devotee');
   const [today, setToday] = useState(0);
   const [lifetime, setLifetime] = useState(0);
-  const [activeJapaGoal, setActiveJapaGoal] = useState<ActiveGoal | null>(null);
-  const [allActiveGoals, setAllActiveGoals] = useState<any[]>([]);
   const [streak, setStreak] = useState(0);
   const [challenge, setChallenge] = useState<any>(null);
+  // "Our Activities" cards: date + content flag from the server, and the
+  // version of each card this member has already opened.
+  const [activities, setActivities] = useState(EMPTY_ACTIVITIES);
+  const [seenVersions, setSeenVersions] = useState<
+    Partial<Record<ActivityKey, string>>
+  >({});
   const [panchang, setPanchang] = useState<PanchangPayload>(emptyPanchang());
   const [panchangModalVisible, setPanchangModalVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -586,161 +573,15 @@ const HomeScreen = () => {
       // Critical path only — japa counts/goals always fresh (never cached).
       // Secondary cards load after so Home paints sooner.
       void loadSecondaryHome();
-      const [summary, goals, panchangRes, todayTotalsRes] =
-        await Promise.allSettled([
-          apiService.get('/japa/summary'),
-          apiService.get('/japa-goals'),
-          getPanchangForToday(language),
-          apiService.get('/japa/mantras/totals', {params: {period: 'today'}}),
-        ]);
+      const [summary, panchangRes] = await Promise.allSettled([
+        apiService.get('/japa/summary'),
+        getPanchangForToday(language),
+      ]);
       if (summary.status === 'fulfilled') {
         const data = summary.value.data.data ?? {};
         setToday(Number(data.todayJapaCount ?? data.todayCount ?? 0));
         setLifetime(Number(data.totalJapaCount ?? data.lifetimeCount ?? 0));
         setStreak(Number(data.streakDays ?? data.currentStreak ?? 0));
-      }
-      if (goals.status === 'fulfilled') {
-        const goalList: any[] = Array.isArray(goals.value.data?.data)
-          ? goals.value.data.data
-          : [];
-        const todayTotals: any[] =
-          todayTotalsRes.status === 'fulfilled' &&
-          Array.isArray(todayTotalsRes.value.data?.data)
-            ? todayTotalsRes.value.data.data
-            : [];
-        const todayStr = istIsoDate();
-        const activeGoals = goalList.filter((item: any) => {
-          if (String(item.status || '').toUpperCase() !== 'ACTIVE') {
-            return false;
-          }
-          const completed = Number(item.completedCount ?? item.completed_count ?? 0);
-          const target = Number(item.targetCount ?? item.target_count ?? 0);
-          const daily = Number(item.dailyTarget ?? item.daily_target ?? 0);
-          const goalName = String(item.goalName ?? item.goal_name ?? '').trim();
-          // Signup used to auto-seed "Daily Japa" / 10800 / 108 — hide until user sets a real goal
-          if (
-            target === 10800 &&
-            completed === 0 &&
-            daily === 108 &&
-            goalName === 'Daily Japa'
-          ) {
-            return false;
-          }
-          if (target > 0 && completed >= target) {
-            return false;
-          }
-          if (item.endDate && String(item.endDate).slice(0, 10) < todayStr) {
-            return false;
-          }
-          return true;
-        });
-
-        setAllActiveGoals(activeGoals);
-
-        // Prioritize the devotee's most recently chanted & saved mantra if it's still ongoing
-        const lastChanted = await getLastChantedJapa();
-        let active: any = null;
-
-        if (lastChanted && activeGoals.length > 0) {
-          if (lastChanted.goalId) {
-            active = activeGoals.find(
-              (g: any) => Number(g.id) === Number(lastChanted.goalId),
-            );
-          }
-          if (!active && lastChanted.personalMantraId) {
-            active = activeGoals.find(
-              (g: any) =>
-                Number(g.personalMantraId ?? g.personal_mantra_id) ===
-                Number(lastChanted.personalMantraId),
-            );
-          }
-          if (!active && lastChanted.mantraId && !lastChanted.personalMantraId) {
-            active = activeGoals.find(
-              (g: any) =>
-                Number(g.mantraId ?? g.mantra_id) === Number(lastChanted.mantraId) &&
-                !Number(g.personalMantraId ?? g.personal_mantra_id),
-            );
-          }
-        }
-
-        // If recently chanted mantra is completed or not found, prefer a personal
-        // (typed) goal so catalog Om Namah Shivaya does not replace Bala after updates.
-        if (!active && activeGoals.length > 0) {
-          active =
-            activeGoals.find(
-              (g: any) =>
-                String(g.mantraType || g.mantra_type || '').toUpperCase() ===
-                  'PERSONAL' ||
-                Boolean(g.personalMantraId ?? g.personal_mantra_id),
-            ) || activeGoals[0];
-        }
-
-        // No invented 108 daily goal — only show what the devotee configured
-
-        if (active) {
-          const targetCount =
-            Number(active.targetCount ?? active.target_count) || 0;
-          const completedCount =
-            Number(active.completedCount ?? active.completed_count) || 0;
-          let todayCompletedCount =
-            Number(active.todayCompletedCount ?? active.today_completed_count) || 0;
-
-          // Cross check with today's totals for this specific mantra to ensure accuracy
-          if (todayTotals.length > 0) {
-            const matchToday = todayTotals.find((m: any) => {
-              if (active.personalMantraId) {
-                return (
-                  Number(m.personalMantraId || m.personal_mantra_id) ===
-                  Number(active.personalMantraId)
-                );
-              }
-              if (active.mantraId) {
-                return Number(m.mantraId || m.mantra_id) === Number(active.mantraId);
-              }
-              return false;
-            });
-            if (matchToday && Number(matchToday.total || 0) > 0) {
-              todayCompletedCount = Math.max(
-                todayCompletedCount,
-                Number(matchToday.total || 0),
-              );
-            }
-          }
-
-          const planSnaps = await readDailyPlanSnaps();
-          const plan = resolveMantraDailyTarget({
-            today: todayStr,
-            endDate: active.endDate ?? active.end_date,
-            remainingNow: Math.max(0, targetCount - completedCount),
-            doneToday: todayCompletedCount,
-            serverTarget: Number(active.dailyTarget ?? active.daily_target) || 0,
-            serverPlanDate: active.dailyPlanDate ?? active.daily_plan_date,
-            saved: planSnaps[String(active.id)] || null,
-          });
-          const dailyTarget = plan.target;
-          void writeDailyPlanSnap(Number(active.id), plan.snap);
-          setActiveJapaGoal({
-            id: Number(active.id),
-            goalName: String(
-              active.goalName || active.goal_name || t('continueJapa'),
-            ),
-            mantraId: active.mantraId ?? active.mantra_id ?? null,
-            personalMantraId:
-              active.personalMantraId ?? active.personal_mantra_id ?? null,
-            mantraType: active.mantraType ?? active.mantra_type ?? 'DEFAULT',
-            mantraName: active.mantraName ?? active.mantra_name ?? '',
-            targetCount,
-            completedCount,
-            todayCompletedCount,
-            dailyTarget,
-            remainingCount: Math.max(0, targetCount - completedCount),
-            startDate: active.startDate ?? active.start_date,
-            endDate: active.endDate ?? active.end_date,
-            status: String(active.status || 'ACTIVE').toUpperCase(),
-          });
-        } else {
-          setActiveJapaGoal(null);
-        }
       }
       if (panchangRes.status === 'fulfilled' && panchangRes.value) {
         setPanchang(panchangRes.value);
@@ -864,95 +705,66 @@ const HomeScreen = () => {
     }, []),
   );
 
+  const loadActivities = useCallback(async () => {
+    try {
+      const [summaries, seen] = await Promise.all([
+        fetchActivitySummaries(language),
+        getSeenActivityVersions(),
+      ]);
+      setActivities(summaries);
+      setSeenVersions(seen);
+    } catch {
+      // Keep whatever is already on screen when offline.
+    }
+  }, [language]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadActivities();
+    }, [loadActivities]),
+  );
+
   const onRefresh = async () => {
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), loadActivities()]);
     setRefreshing(false);
   };
 
-  const formatCountShort = (num: number) => {
-    if (num >= 1000) {
-      const k = num / 1000;
-      return k % 1 === 0 ? `${k}k` : `${k.toFixed(1)}k`;
-    }
-    return num.toLocaleString('en-IN');
-  };
-
-  const hasActiveGoal = Boolean(activeJapaGoal && activeJapaGoal.targetCount > 0);
-
-  const activeMantraTodayCount = useMemo(() => {
-    if (activeJapaGoal) {
-      return Number(activeJapaGoal.todayCompletedCount || 0);
-    }
-    return 0;
-  }, [activeJapaGoal]);
-
-  const userDailyGoal = Number(activeJapaGoal?.dailyTarget || 0);
-
-  const dailyProgress = Math.min(
-    100,
-    userDailyGoal > 0
-      ? Math.round((activeMantraTodayCount / userDailyGoal) * 100)
-      : 0,
+  const activityCards = useMemo(
+    () => [
+      {
+        key: 'annasantharpana' as ActivityKey,
+        title: t('tileAnnadanam'),
+        sub: t('activityAnnaSub'),
+        icon: 'bowl' as AppIconName,
+        tone: 'gold' as const,
+      },
+      {
+        key: 'homam' as ActivityKey,
+        title: t('tileHomamActivity'),
+        sub: t('activityHomamSub'),
+        icon: 'flame' as AppIconName,
+        tone: 'green' as const,
+      },
+    ],
+    [t],
   );
 
-  const goalTarget = activeJapaGoal ? activeJapaGoal.targetCount : 0;
-  const goalCompleted = activeJapaGoal ? activeJapaGoal.completedCount : 0;
-  const goalProgress =
-    goalTarget > 0
-      ? Math.min(100, Math.round((goalCompleted / goalTarget) * 100))
-      : 0;
-
-  // Antharanga/own mantra: show stored script; catalog/community still follow UI language.
-  const activeGoalMantraLabel = (() => {
-    if (!activeJapaGoal) {
-      return '';
+  const onActivityPress = (key: ActivityKey) => {
+    const info = activities[key];
+    const card = activityCards.find(item => item.key === key);
+    // Counts every tap (admin: Our Activities Analytics).
+    logEngagement('ACTIVITY_OPEN', key, 'home');
+    if (!info.hasData) {
+      Alert.alert(card?.title || t('ourActivities'), t('activityNoData'), [
+        {text: t('ok') || 'OK'},
+      ]);
+      return;
     }
-    const rawName = String(
-      activeJapaGoal.mantraName || activeJapaGoal.goalName || '',
-    ).trim();
-    const isPersonal =
-      String(activeJapaGoal.mantraType || '').toUpperCase() === 'PERSONAL' ||
-      Boolean(activeJapaGoal.personalMantraId);
-    return isPersonal ? rawName : tt(rawName);
-  })();
-
-  const handleDailyGoalPress = () => {
-    navigation.navigate('YourJapas');
-  };
-
-  const handleContinueJapaPress = () => {
-    if (activeJapaGoal) {
-      const isPersonal =
-        activeJapaGoal.mantraType === 'PERSONAL' ||
-        Boolean(activeJapaGoal.personalMantraId);
-      const personalLabel =
-        String(
-          activeJapaGoal.mantraName ||
-            activeJapaGoal.goalName ||
-            '',
-        ).trim() || undefined;
-      navigation.navigate('Chant', {
-        mode: isPersonal ? 'private' : 'community',
-        mantraId: isPersonal ? undefined : (activeJapaGoal.mantraId || undefined),
-        personalMantraId: activeJapaGoal.personalMantraId || undefined,
-        privateMantra: isPersonal ? personalLabel : undefined,
-        goal: activeJapaGoal.targetCount,
-        initialCount: activeJapaGoal.completedCount,
-        todayCompletedCount:
-          Number(
-            activeJapaGoal.todayCompletedCount ??
-              activeMantraTodayCount ??
-              0,
-          ) || 0,
-        dailyTarget: userDailyGoal || activeJapaGoal.dailyTarget,
-        japaGoalId: activeJapaGoal.id,
-        resume: true,
-        fromHome: true,
-      });
-    } else {
-      navigation.navigate('YourJapas');
-    }
+    // Back to the normal border once the member has opened it.
+    setSeenVersions(prev => ({...prev, [key]: info.version}));
+    void markActivitySeen(key, info.version);
+    navigation.navigate('ActivityDetail', {activityKey: key});
   };
 
   const handleBannerStartJapa = () => {
@@ -1275,95 +1087,46 @@ const HomeScreen = () => {
             </View>
           </Modal>
 
-          <View style={styles.progressCard}>
-            {hasActiveGoal ? (
-              /* Single Clean Daily Goal Card for the active / recently chanted mantra */
-          <TouchableOpacity
-                style={styles.cardSection}
-                activeOpacity={0.85}
-                onPress={handleContinueJapaPress}>
-                <View style={styles.sectionHeaderRow}>
-                  <Text style={styles.progressTitle} numberOfLines={2}>
-                    {activeJapaGoal
-                      ? `${activeGoalMantraLabel} · ${t('dailyGoal')}`
-                      : t('dailyGoal')}
+          <Text style={styles.section}>{t('ourActivities')}</Text>
+          <View style={[styles.grid, styles.activityGrid]}>
+            {activityCards.map(card => {
+              const info = activities[card.key];
+              const isNew =
+                info.hasData && seenVersions[card.key] !== info.version;
+              return (
+                <View key={card.key} style={styles.activityCol}>
+                  <Text style={styles.activityDate} numberOfLines={1}>
+                    {info.dateLabel || ' '}
                   </Text>
-                  <View
+                  <TouchableOpacity
                     style={[
-                      styles.sectionBadge,
-                      userDailyGoal > 0 &&
-                        activeMantraTodayCount >= userDailyGoal &&
-                        styles.sectionBadgeDone,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.sectionBadgeText,
-                        userDailyGoal > 0 &&
-                          activeMantraTodayCount >= userDailyGoal &&
-                          styles.sectionBadgeTextDone,
-                      ]}>
-                      {userDailyGoal > 0 &&
-                      activeMantraTodayCount >= userDailyGoal
-                        ? `✓ ${t('goalCompleted')}`
-                        : t('goalNotCompleted')}
-                    </Text>
-                  </View>
-                </View>
-            <Text style={styles.progressMeta}>
-                  {t('chantsToday', {
-                    count: activeMantraTodayCount.toLocaleString('en-IN'),
-                  })}
-            </Text>
-            <Text style={styles.progressMeta}>
-                  {t('goalChants', {
-                    count: userDailyGoal.toLocaleString('en-IN'),
-                  })}
-            </Text>
-            <View style={styles.barRow}>
-              <View style={styles.barTrack}>
+                      styles.tile,
+                      styles.activityTile,
+                      isNew && styles.tileNew,
+                    ]}
+                    activeOpacity={0.85}
+                    onPress={() => onActivityPress(card.key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${card.title}. ${card.sub}`}>
                     <View
                       style={[
-                        styles.barFill,
-                        {width: `${dailyProgress}%`},
-                        userDailyGoal > 0 &&
-                          activeMantraTodayCount >= userDailyGoal &&
-                          styles.barFillCompleted,
-                      ]}
-                    />
-              </View>
-                  <Text style={styles.percent}>
-                    {activeMantraTodayCount.toLocaleString('en-IN')} /{' '}
-                    {formatCountShort(userDailyGoal)} · {dailyProgress}%
-                  </Text>
-            </View>
-          </TouchableOpacity>
-            ) : (
-              /* Clean state for fresh user with NO active goals */
-              <View style={styles.cardSection}>
-                <View style={styles.sectionHeaderRow}>
-                  <Text style={styles.progressTitle}>
-                    {t('dailyGoal')}
-              </Text>
-                  <View style={styles.sectionBadge}>
-                    <Text style={styles.sectionBadgeText}>
-                      {t('goalNotCompleted') || 'Not Started'}
-              </Text>
-          </View>
+                        styles.tileIcon,
+                        card.tone === 'green'
+                          ? styles.tileIconGreen
+                          : styles.tileIconGold,
+                      ]}>
+                      <AppIcon
+                        name={card.icon}
+                        size={48}
+                        color={Colors.sacredBrown}
+                      />
+                    </View>
+                    <Text style={styles.tileTitle}>{card.title}</Text>
+                    <Text style={styles.tileSub}>{card.sub}</Text>
+                  </TouchableOpacity>
                 </View>
-                <Text style={styles.progressMeta}>
-                  {t('noActiveJapasDesc') ||
-                    'Start an Antharanga Japa with your own mantra or join a Samuhika Japa to begin!'}
-                </Text>
-            <TouchableOpacity
-                  style={styles.startGoalBtn}
-                  activeOpacity={0.85}
-                  onPress={() => navigation.navigate('YourJapas')}>
-                  <Text style={styles.startGoalBtnText}>
-                    ✨ {t('startJapa') || 'Start Japa'}
-              </Text>
-            </TouchableOpacity>
-              </View>
-            )}
+              );
+            })}
           </View>
 
           <Text style={styles.section}>{t('quickActions')}</Text>
@@ -1609,18 +1372,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
   },
-  // Saffron (top of the India flag).
+  // Saffron (top of the India flag): official flag colour #FF9933.
   topChantersBtn: {
     alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#C9852E',
+    backgroundColor: '#FF9933',
     borderRadius: 16,
     paddingVertical: 10,
     paddingHorizontal: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#A66B1E',
+    borderColor: '#E67E22',
   },
   topChantersBtnText: {
     color: '#FFFFFF',
@@ -1936,71 +1699,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     includeFontPadding: true,
   },
-  progressCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    marginBottom: 14,
-  },
-  cardSection: {
-    paddingVertical: 2,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-    gap: 8,
-  },
-  progressTitle: {
-    flex: 1,
-    marginRight: 8,
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: '800',
-    color: Colors.sacredBrown,
-    includeFontPadding: true,
-  },
-  sectionBadge: {
-    backgroundColor: '#FFF8EC',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 0.5,
-    borderColor: '#E8D8C0',
-    alignSelf: 'flex-start',
-    flexShrink: 0,
-  },
-  sectionBadgeDone: {
-    backgroundColor: '#E8F5E9',
-    borderColor: '#A5D6A7',
-  },
-  sectionBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.sacredBrown,
-  },
-  sectionBadgeTextDone: {
-    color: '#2E7D32',
-    fontWeight: '800',
-  },
-  startGoalBtn: {
-    marginTop: 10,
-    backgroundColor: '#FFF8EC',
-    borderWidth: 1,
-    borderColor: Colors.templeGold,
-    borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    alignSelf: 'flex-start',
-  },
-  startGoalBtnText: {
-    color: Colors.sacredBrown,
-    fontWeight: '800',
-    fontSize: 13,
-  },
   resumeChevron: {
     fontSize: 14,
     color: Colors.templeGold,
@@ -2013,45 +1711,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F2EBE0',
     marginVertical: 12,
   },
-  progressMeta: {
-    marginTop: 4,
-    color: Colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 20,
-    includeFontPadding: true,
-  },
   todayLabel: {
     marginTop: 14,
     color: Colors.leafGreen,
     fontWeight: '700',
     lineHeight: 22,
-    includeFontPadding: true,
-  },
-  barRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    gap: 8,
-  },
-  barTrack: {
-    flex: 1,
-    height: 10,
-    borderRadius: 6,
-    backgroundColor: Colors.lightGold,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: 10,
-    backgroundColor: Colors.sacredBrown,
-  },
-  barFillCompleted: {
-    backgroundColor: '#2E7D32',
-  },
-  percent: {
-    fontWeight: '800',
-    color: Colors.sacredBrown,
-    fontSize: 12,
-    lineHeight: 18,
     includeFontPadding: true,
   },
   row: {flexDirection: 'row', gap: 10, marginBottom: 14},
@@ -2163,6 +1827,23 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     includeFontPadding: false,
     paddingBottom: 2,
+  },
+  // Our Activities: date label above each card.
+  activityGrid: {paddingBottom: 6},
+  activityCol: {width: '48%'},
+  activityDate: {
+    marginBottom: 4,
+    marginLeft: 4,
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.leafGreen,
+  },
+  activityTile: {width: '100%'},
+  // New content the member has not opened yet.
+  tileNew: {
+    borderColor: '#E67E22',
+    borderWidth: 2,
+    backgroundColor: '#FFF8EC',
   },
   tileNotice: {
     borderColor: '#D32F2F',
