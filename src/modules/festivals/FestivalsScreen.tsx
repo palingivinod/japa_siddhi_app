@@ -1,7 +1,7 @@
+import {shareWithLogo} from '../../services/shareWithLogo';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  Share,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -124,7 +124,7 @@ const FestivalsScreen = () => {
     });
     (Clipboard as {setString?: (value: string) => void}).setString?.(message);
     try {
-      await Share.share({message});
+      await shareWithLogo(message);
     } catch {
       // The text is already on the clipboard if the share sheet is dismissed.
     }

@@ -1,3 +1,4 @@
+import {shareWithLogo} from '../../../services/shareWithLogo';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Alert,
@@ -67,9 +68,6 @@ import {syncAppBadgeWithServer} from '../../../services/appBadge';
 
 const WHATSAPP_GROUP_URL =
   'https://chat.whatsapp.com/BC0GCM0K5UREZsYSonKFmo?s=cl&p=a&iam=2';
-const MONTHLY_AUTOPAY_FORM_URL =
-  'https://docs.google.com/forms/d/e/1FAIpQLSdxZZls48lg1VT9rcuqxL6rBXiJyndnume3Ldd2ONXmMvDWlA/viewform?usp=sharing&ouid=117470848885285924595';
-
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const {t, tt, language} = useLanguage();
@@ -169,18 +167,9 @@ const HomeScreen = () => {
     );
   };
 
-  const openMonthlyAutopayForm = async () => {
-    try {
-      await Linking.openURL(MONTHLY_AUTOPAY_FORM_URL);
-      return;
-    } catch {
-      // fall through
-    }
-    Alert.alert(
-      t('monthlyAutoPayLinkButton') ||
-        'Monthly Auto-Pay Link for small offerings',
-      t('couldNotOpenLink') || 'Could not open the link. Please try again.',
-    );
+  // Opens the in-app Autopay request form (not an external link).
+  const openMonthlyAutopayForm = () => {
+    navigation.navigate('AutopayRequest');
   };
 
   // "Top 10 Chanters of 27 Nov 2026" — yesterday's report until 9 PM IST,
@@ -403,7 +392,7 @@ const HomeScreen = () => {
         itemName: t('tileNithyaHomam'),
         sub: t('tileNithyaHomamSub'),
         route: 'NithyaHomam',
-        icon: 'flame' as AppIconName,
+        icon: 'homam' as AppIconName,
         tone: 'green' as const,
       },
       {
@@ -734,16 +723,16 @@ const HomeScreen = () => {
     () => [
       {
         key: 'annasantharpana' as ActivityKey,
-        title: t('tileAnnadanam'),
+        title: t('tileAnnaSeva'),
         sub: t('activityAnnaSub'),
-        icon: 'bowl' as AppIconName,
+        icon: 'annaSeva' as AppIconName,
         tone: 'gold' as const,
       },
       {
         key: 'homam' as ActivityKey,
         title: t('tileHomamActivity'),
         sub: t('activityHomamSub'),
-        icon: 'flame' as AppIconName,
+        icon: 'homam' as AppIconName,
         tone: 'green' as const,
       },
     ],
@@ -786,7 +775,7 @@ const HomeScreen = () => {
     });
     (Clipboard as {setString?: (value: string) => void}).setString?.(message);
     try {
-      await Share.share({message});
+      await shareWithLogo(message);
     } catch {
       // The text is already on the clipboard if the share sheet is dismissed.
     }
@@ -902,7 +891,7 @@ const HomeScreen = () => {
 
           <TouchableOpacity
             style={styles.monthlyAutopayBtn}
-            onPress={() => void openMonthlyAutopayForm()}
+            onPress={openMonthlyAutopayForm}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel={
@@ -1095,9 +1084,6 @@ const HomeScreen = () => {
                 info.hasData && seenVersions[card.key] !== info.version;
               return (
                 <View key={card.key} style={styles.activityCol}>
-                  <Text style={styles.activityDate} numberOfLines={1}>
-                    {info.dateLabel || ' '}
-                  </Text>
                   <TouchableOpacity
                     style={[
                       styles.tile,
@@ -1108,18 +1094,28 @@ const HomeScreen = () => {
                     onPress={() => onActivityPress(card.key)}
                     accessibilityRole="button"
                     accessibilityLabel={`${card.title}. ${card.sub}`}>
-                    <View
-                      style={[
-                        styles.tileIcon,
-                        card.tone === 'green'
-                          ? styles.tileIconGreen
-                          : styles.tileIconGold,
-                      ]}>
-                      <AppIcon
-                        name={card.icon}
-                        size={48}
-                        color={Colors.sacredBrown}
-                      />
+                    <View style={styles.activityTop}>
+                      <View
+                        style={[
+                          styles.tileIcon,
+                          styles.activityIcon,
+                          card.tone === 'green'
+                            ? styles.tileIconGreen
+                            : styles.tileIconGold,
+                        ]}>
+                        <AppIcon
+                          name={card.icon}
+                          size={48}
+                          color={Colors.sacredBrown}
+                        />
+                      </View>
+                      {info.dateLabel ? (
+                        <Text
+                          style={styles.activityDateInTile}
+                          numberOfLines={2}>
+                          {info.dateLabel}
+                        </Text>
+                      ) : null}
                     </View>
                     <Text style={styles.tileTitle}>{card.title}</Text>
                     <Text style={styles.tileSub}>{card.sub}</Text>
@@ -1828,14 +1824,20 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
     paddingBottom: 2,
   },
-  // Our Activities: date label above each card.
+  // Our Activities: date sits next to the icon inside each card.
   activityGrid: {paddingBottom: 6},
   // Both cards in the row stretch to the same height.
   activityCol: {width: '48%'},
-  activityDate: {
-    marginBottom: 4,
-    marginLeft: 4,
-    fontSize: 13,
+  activityTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 10,
+  },
+  activityIcon: {marginBottom: 0},
+  activityDateInTile: {
+    flexShrink: 1,
+    fontSize: 14,
     fontWeight: '800',
     color: Colors.leafGreen,
   },

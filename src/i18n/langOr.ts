@@ -614,7 +614,10 @@ export const or: TranslationDict = {
   perMonth: '/ ମାସ',
   monthlySupportNote:
     'ଟିପ୍ପଣୀ: ଅନେକ ଭକ୍ତ ପ୍ରତି ମାସରେ ଅଟୋ-ଡେବିଟ୍ / ଅଟୋପେ ସୁବିଧା ଅନୁରୋଧ କରିଛନ୍ତି ଯାହାଦ୍ୱାରା ସେମାନଙ୍କର ମାସିକ ସେବା ଭୁଲି ନଯାଇ ନିରନ୍ତର ଚାଲିପାରିବ।',
-  setAutopay: 'ଅଟୋପେ / ଅଟୋ-ଡେବିଟ୍ ସେଟ୍ କରନ୍ତୁ',
+  setAutopay: 'ଅଟୋପେ / ଅଟୋ-ଡେବିଟ୍ ଫର୍ମ',
+  tileAnnaSeva: 'ଅନ୍ନ ସେବା',
+  activityAnnaSub: 'ଆଜିର ଅନ୍ନ ସେବା ଭିଡିଓ ଦେଖିବାକୁ କ୍ଲିକ୍ କରନ୍ତୁ',
+  autopayFormNotice: 'ଦୟାକରି ତଳ ଫର୍ମଟି ପୂରଣ କରନ୍ତୁ, ଆମେ ଆପଣଙ୍କୁ ଫେରସ୍ତ ଯୋଗାଯୋଗ କରିବୁ।',
   autopayAlreadySubmittedBtn: 'ଅଟୋପେ ଅନୁରୋଧ ପୂର୍ବରୁ ପଠାଯାଇଛି',
   chooseMonthlyContribution: 'ଆପଣଙ୍କ ମାସିକ ସହାୟତା ବାଛନ୍ତୁ:',
   enterAmountLabel: 'ରାଶି ଲେଖନ୍ତୁ (₹):',

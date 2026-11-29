@@ -612,7 +612,10 @@ export const bn: TranslationDict = {
   perMonth: '/ মাস',
   monthlySupportNote:
     'নোট: অনেক ভক্ত প্রতি মাসে অটো-ডেবিট / অটো-পে সুবিধার অনুরোধ করেছেন যাতে তাদের মাসিক সেবা ভুলে না গিয়ে বা বাদ না পড়ে নির্বিঘ্নে চলতে পারে।',
-  setAutopay: 'অটো-পে / অটো-ডেবিট সেট করুন',
+  setAutopay: 'অটোপে / অটো-ডেবিট ফর্ম',
+  tileAnnaSeva: 'অন্ন সেবা',
+  activityAnnaSub: 'আজকের অন্ন সেবার ভিডিও দেখতে ক্লিক করুন',
+  autopayFormNotice: 'অনুগ্রহ করে নিচের ফর্মটি পূরণ করুন, আমরা আপনার সাথে যোগাযোগ করব।',
   autopayAlreadySubmittedBtn: 'অটো-পে অনুরোধ ইতিমধ্যে পাঠানো হয়েছে',
   chooseMonthlyContribution: 'আপনার মাসিক সহায়তা বেছে নিন:',
   enterAmountLabel: 'পরিমাণ লিখুন (₹):',

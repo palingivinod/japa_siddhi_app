@@ -1,8 +1,8 @@
+import {shareWithLogo} from '../../services/shareWithLogo';
 import React, {useCallback, useEffect, useState} from 'react';
 import {
   Alert,
   Clipboard,
-  Share,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -244,8 +244,7 @@ const GeneralAnnadanamScreen = () => {
     const deepLink = 'japasiddhi://annasantharpana';
     const message = `${t('generalAnnadanam')} - Japa Siddhi\n\nOffer Anna Santharpana for your special occasions & receive divine blessings.\n\nOpen Form in App:\n${appUrl}\n\nDirect App Link: ${deepLink}`;
     try {
-      await Share.share({
-        message,
+      await shareWithLogo(message, {
         url: appUrl,
         title: t('generalAnnadanam') || 'General Anna Santharpana',
       });

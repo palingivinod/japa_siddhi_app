@@ -612,7 +612,10 @@ export const mr: TranslationDict = {
   perMonth: '/ महिना',
   monthlySupportNote:
     'टीप: अनेक भक्तांनी दरमहा ऑटो-डेबिट / ऑटोपे सुविधेची विनंती केली आहे जेणेकरून त्यांचे मासिक सेवा सहकार्य विसरल्याशिवाय किंवा खंड न पडता चालू राहील.',
-  setAutopay: 'ऑटोपे / ऑटो-डेबिट सेट करा',
+  setAutopay: 'ऑटोपे / ऑटो-डेबिट फॉर्म',
+  tileAnnaSeva: 'अन्न सेवा',
+  activityAnnaSub: 'आजचे अन्न सेवा व्हिडिओ पाहण्यासाठी क्लिक करा',
+  autopayFormNotice: 'कृपया खालील फॉर्म भरा, आम्ही तुमच्याशी संपर्क साधू.',
   autopayAlreadySubmittedBtn: 'ऑटोपे विनंती आधीच पाठवली आहे',
   chooseMonthlyContribution: 'तुमची मासिक मदत निवडा:',
   enterAmountLabel: 'रक्कम प्रविष्ट करा (₹):',

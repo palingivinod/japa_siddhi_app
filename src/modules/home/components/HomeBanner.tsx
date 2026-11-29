@@ -1,10 +1,11 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {
   Image,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  ViewStyle,
 } from 'react-native';
 
 import Colors from '../../../theme/colors';
@@ -27,6 +28,9 @@ interface Props {
   /** Tapping the announcement strip (admin banner) opens its detail screen. */
   onAnnouncementPress?: () => void;
 }
+
+/** Share of the banner width used by every hero button (all three equal). */
+const HERO_BUTTON_FRACTION = 0.46;
 
 const HomeBanner: React.FC<Props> = ({
   banner,
@@ -68,8 +72,20 @@ const HomeBanner: React.FC<Props> = ({
   const hasAnnouncements = announcementList.length > 0;
   const announcementTextLine = announcementList[0] || '';
 
+  // Buttons are centered on the measured banner width, so all three share
+  // one width and sit exactly in the middle of the image.
+  const [boxWidth, setBoxWidth] = useState(0);
+  const slotBox: ViewStyle =
+    boxWidth > 0
+      ? {
+          width: boxWidth * HERO_BUTTON_FRACTION,
+          left: (boxWidth - boxWidth * HERO_BUTTON_FRACTION) / 2,
+        }
+      : {width: `${HERO_BUTTON_FRACTION * 100}%`, left: `${(1 - HERO_BUTTON_FRACTION) * 50}%`};
+
   return (
     <View
+      onLayout={e => setBoxWidth(e.nativeEvent.layout.width)}
       style={[
         styles.container,
         hasAnnouncements && styles.containerWithAnnouncement,
@@ -78,7 +94,7 @@ const HomeBanner: React.FC<Props> = ({
       <View style={styles.overlay} pointerEvents="box-none">
         {/* Top — near Om */}
         {secondaryButtonText ? (
-          <View style={[styles.slot, styles.slotTop]} pointerEvents="box-none">
+          <View style={[styles.slot, slotBox, styles.slotTop]} pointerEvents="box-none">
             <TouchableOpacity
               style={[
                 styles.card,
@@ -99,7 +115,7 @@ const HomeBanner: React.FC<Props> = ({
         ) : null}
 
         {/* Middle — Start Chanting */}
-        <View style={[styles.slot, styles.slotMid]} pointerEvents="box-none">
+        <View style={[styles.slot, slotBox, styles.slotMid]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.card}
             activeOpacity={0.85}
@@ -112,7 +128,7 @@ const HomeBanner: React.FC<Props> = ({
 
         {/* Bottom — announcement */}
         {hasAnnouncements ? (
-          <View style={[styles.slot, styles.slotBot]} pointerEvents="box-none">
+          <View style={[styles.slot, slotBox, styles.slotBot]} pointerEvents="box-none">
             {onAnnouncementPress ? (
               <TouchableOpacity
                 style={[styles.card, styles.cardBot]}
@@ -160,21 +176,18 @@ const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
   },
-  // Full-width row that centers its button horizontally on the banner.
+  // Row that holds one hero button; its left/width come from slotBox.
   slot: {
     position: 'absolute',
-    left: 0,
-    right: 0,
     alignItems: 'center',
   },
   slotTop: {top: '4%'},
   // Start Chanting sits a little higher than before (was 45%).
   slotMid: {top: '40%'},
   slotBot: {bottom: '5%'},
-  // All hero buttons share one width and are centered on the banner image.
+  // Fills its slot, which has the shared hero button width.
   card: {
-    alignSelf: 'center',
-    width: '56%',
+    width: '100%',
     height: 36,
     backgroundColor: Colors.cream,
     borderRadius: 14,
@@ -182,7 +195,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.sacredBrown,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 3,
     paddingVertical: 2,
     elevation: 4,
     shadowColor: '#000000',

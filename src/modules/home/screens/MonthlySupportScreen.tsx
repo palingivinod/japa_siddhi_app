@@ -1,10 +1,9 @@
+import {shareWithLogo} from '../../../services/shareWithLogo';
 import React, {useCallback, useRef, useState} from 'react';
 import {
   Alert,
-  Modal,
   NativeModules,
   Platform,
-  ScrollView,
   Share,
   StyleSheet,
   Text,
@@ -22,7 +21,6 @@ import PrimaryButton from '../../common/PrimaryButton';
 import ScreenLayout from '../../common/ScreenLayout';
 import ProfileApi from '../../auth/services/profileApi';
 import {getStoredUser} from '../../../services/session';
-import apiService, {getApiError} from '../../../services/apiService';
 import {startAppPayment} from '../../payments/startAppPayment';
 import {digitsOnly} from '../../../utils/validators';
 
@@ -89,14 +87,8 @@ const MonthlySupportScreen = () => {
   const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
   const [isCustom, setIsCustom] = useState(false);
   const [customAmountText, setCustomAmountText] = useState('');
-  const [submittingAutopay, setSubmittingAutopay] = useState(false);
-  const [autopayLocked, setAutopayLocked] = useState(false);
-  const [showPreferDateModal, setShowPreferDateModal] = useState(false);
-  const [preferredDay, setPreferredDay] = useState<number | null>(null);
   const profileReadyRef = useRef(false);
   const pendingDeepLinkRef = useRef<RouteParams | null>(null);
-  const autopayInFlightRef = useRef(false);
-  const autopayLockedRef = useRef(false);
 
   const clearDeepLinkParams = useCallback(() => {
     try {
@@ -127,145 +119,10 @@ const MonthlySupportScreen = () => {
     [devoteeMobile, devoteeName, t],
   );
 
-  const showAutopayAlreadySent = useCallback(() => {
-    Alert.alert(
-      t('autopayAlreadySubmittedTitle'),
-      t('autopayAlreadySubmittedMessage'),
-      [{text: t('ok') || 'OK', style: 'default'}],
-      {cancelable: false},
-    );
-  }, [t]);
-
-  const lockAutopay = useCallback(() => {
-    autopayLockedRef.current = true;
-    setAutopayLocked(true);
-  }, []);
-
-  const resolveAutopayAmount = useCallback(() => {
-    if (isCustom) {
-      const custom = Number(customAmountText);
-      return Number.isFinite(custom) && custom >= 1 ? custom : null;
-    }
-    if (selectedAmount && Number.isFinite(selectedAmount) && selectedAmount >= 1) {
-      return selectedAmount;
-    }
-    return null;
-  }, [customAmountText, isCustom, selectedAmount]);
-
-  const openAutopayPreferDate = useCallback(() => {
-    if (autopayLockedRef.current || autopayLocked) {
-      showAutopayAlreadySent();
-      return;
-    }
-    if (autopayInFlightRef.current || submittingAutopay) {
-      return;
-    }
-    const amount = resolveAutopayAmount();
-    if (!amount) {
-      Alert.alert(
-        t('validationTitle') || 'Required',
-        t('selectAutopayAmountFirst') ||
-          'Please select an amount from above, or tap Custom to enter your own amount.',
-      );
-      return;
-    }
-    setPreferredDay(null);
-    setShowPreferDateModal(true);
-  }, [
-    autopayLocked,
-    resolveAutopayAmount,
-    showAutopayAlreadySent,
-    submittingAutopay,
-    t,
-  ]);
-
-  const handleSetAutoPay = useCallback(async () => {
-    if (autopayLockedRef.current || autopayLocked) {
-      showAutopayAlreadySent();
-      return;
-    }
-    if (autopayInFlightRef.current || submittingAutopay) {
-      return;
-    }
-    const amountToRegister = resolveAutopayAmount();
-    if (!amountToRegister) {
-      setShowPreferDateModal(false);
-      Alert.alert(
-        t('validationTitle') || 'Required',
-        t('selectAutopayAmountFirst') ||
-          'Please select an amount from above, or tap Custom to enter your own amount.',
-      );
-      return;
-    }
-    const day = Number(preferredDay || 0);
-    if (!Number.isFinite(day) || day < 1 || day > 30) {
-      Alert.alert(
-        t('validationTitle') || 'Required',
-        t('selectAutopayPreferDate') ||
-          'Please select your preferred day (1–30).',
-      );
-      return;
-    }
-    autopayInFlightRef.current = true;
-    setSubmittingAutopay(true);
-    try {
-      const response = await apiService.post('/donations/autopay/request', {
-        fullName: devoteeName || 'Devotee',
-        mobile: devoteeMobile || '',
-        amount: amountToRegister,
-        preferredDate: day,
-        notes: `Selected plan: ₹${amountToRegister} / month`,
-      });
-      const already = Boolean(response.data?.data?.alreadySubmitted);
-      setShowPreferDateModal(false);
-      lockAutopay();
-      if (already) {
-        showAutopayAlreadySent();
-      } else {
-        Alert.alert(
-          t('autopaySuccessTitle'),
-          t('autopaySuccessMessage'),
-          [{text: t('ok') || 'OK', style: 'default'}],
-          {cancelable: false},
-        );
-      }
-    } catch (err: any) {
-      const msg = String(err?.response?.data?.message || '');
-      if (/already/i.test(msg)) {
-        setShowPreferDateModal(false);
-        lockAutopay();
-        showAutopayAlreadySent();
-      } else {
-        Alert.alert(
-          t('validationTitle') || 'Unable to submit',
-          getApiError(err, 'Could not submit Autopay request. Please try again.'),
-          [{text: t('ok') || 'OK', style: 'default'}],
-        );
-      }
-    } finally {
-      autopayInFlightRef.current = false;
-      setSubmittingAutopay(false);
-    }
-  }, [
-    autopayLocked,
-    devoteeMobile,
-    devoteeName,
-    lockAutopay,
-    preferredDay,
-    resolveAutopayAmount,
-    showAutopayAlreadySent,
-    submittingAutopay,
-    t,
-  ]);
-
   const applyDeepLink = useCallback(
     (params: RouteParams) => {
       if (params.openAutopay) {
-        if (autopayLockedRef.current) {
-          showAutopayAlreadySent();
-          return;
-        }
-        openAutopayPreferDate();
+        navigation.navigate('AutopayRequest');
         return;
       }
       if (params.openCustom) {
@@ -286,7 +143,7 @@ const MonthlySupportScreen = () => {
         void handlePayAmount(amt);
       }
     },
-    [handlePayAmount, openAutopayPreferDate, showAutopayAlreadySent],
+    [handlePayAmount, navigation],
   );
 
   const consumeDeepLinkIfReady = useCallback(() => {
@@ -333,17 +190,6 @@ const MonthlySupportScreen = () => {
           // ignore profile load error
         }
 
-        try {
-          const statusRes = await apiService.get('/donations/autopay/status', {
-            params: phoneDigits ? {mobile: phoneDigits} : undefined,
-          });
-          if (active && statusRes.data?.data?.submitted) {
-            lockAutopay();
-          }
-        } catch {
-          // Status check is best-effort; submit path still guards duplicates.
-        }
-
         if (active) {
           profileReadyRef.current = true;
           consumeDeepLinkIfReady();
@@ -356,7 +202,6 @@ const MonthlySupportScreen = () => {
     }, [
       clearDeepLinkParams,
       consumeDeepLinkIfReady,
-      lockAutopay,
       route.params,
     ]),
   );
@@ -412,6 +257,24 @@ const MonthlySupportScreen = () => {
           );
         }
       }
+    }
+  };
+
+  // Shares only the autopay link (not the full amount flyer).
+  const handleShareAutopay = async () => {
+    const message = [
+      '🙏 Japa Siddhi – Bilva Patra Trust 🙏',
+      '',
+      'Set up your monthly temple seva with auto-pay.',
+      'Tap the link, choose your date and confirm:',
+      `${MS_BASE}/autopay`,
+      '',
+      `📲 If the app is not installed: ${PLAYSTORE_URL}`,
+    ].join('\n');
+    try {
+      await shareWithLogo(message, {title: 'Japa Siddhi - Monthly Auto-Pay'});
+    } catch {
+      // Share cancelled or failed; nothing to do.
     }
   };
 
@@ -514,20 +377,36 @@ const MonthlySupportScreen = () => {
 
       <View style={styles.noteCard}>
         <Text style={styles.noteIcon}>ℹ️</Text>
-        <Text style={styles.noteText}>{t('monthlySupportNote')}</Text>
+        <View style={styles.noteTextCol}>
+          <Text style={styles.noteText}>{t('monthlySupportNote')}</Text>
+          <Text style={[styles.noteText, styles.noteFormLine]}>
+            {t('autopayFormNotice') ||
+              'Please fill the below form, we will get back to you.'}
+          </Text>
+        </View>
       </View>
 
       <PrimaryButton
-        title={
-          submittingAutopay
-            ? t('submittingAutopayRequest')
-            : autopayLocked
-              ? t('autopayAlreadySubmittedBtn')
-              : t('setAutopay')
-        }
-        onPress={openAutopayPreferDate}
-        disabled={submittingAutopay}
+        title={t('setAutopay')}
+        onPress={() => navigation.navigate('AutopayRequest')}
       />
+
+      <TouchableOpacity
+        style={styles.shareCard}
+        onPress={handleShareAutopay}
+        activeOpacity={0.85}>
+        <View style={styles.shareIconWrap}>
+          <Text style={styles.shareBigIcon}>🔁</Text>
+        </View>
+        <View style={styles.shareTextCol}>
+          <Text style={styles.shareCardTitle}>
+            {t('shareAutopayTitle') || 'Share Autopay link'}
+          </Text>
+          <Text style={styles.shareCardSubtitle}>
+            {t('shareAutopaySub') || 'Send only the auto-pay link to devotees.'}
+          </Text>
+        </View>
+      </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.shareCard}
@@ -546,75 +425,6 @@ const MonthlySupportScreen = () => {
         </View>
       </TouchableOpacity>
 
-      <Modal
-        visible={showPreferDateModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          if (!submittingAutopay) {
-            setShowPreferDateModal(false);
-          }
-        }}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              {t('autopayPreferDateTitle') ||
-                'Preferred date for monthly support'}
-            </Text>
-            <Text style={styles.modalHint}>
-              {t('autopayPreferDateHint') ||
-                'Please enter your preferred date to support every month (day 1–30).'}
-            </Text>
-            <ScrollView
-              style={styles.dayScroll}
-              contentContainerStyle={styles.dayGrid}
-              keyboardShouldPersistTaps="handled">
-              {Array.from({length: 30}, (_, i) => i + 1).map(day => {
-                const active = preferredDay === day;
-                return (
-                  <TouchableOpacity
-                    key={day}
-                    style={[styles.dayChip, active && styles.dayChipActive]}
-                    activeOpacity={0.85}
-                    disabled={submittingAutopay}
-                    onPress={() => setPreferredDay(day)}>
-                    <Text
-                      style={[
-                        styles.dayChipText,
-                        active && styles.dayChipTextActive,
-                      ]}>
-                      {day}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-            {preferredDay ? (
-              <Text style={styles.selectedDayLine}>
-                {t('autopayDayEveryMonth', {day: preferredDay}) ||
-                  `Day ${preferredDay} every month`}
-              </Text>
-            ) : null}
-            <PrimaryButton
-              title={
-                submittingAutopay
-                  ? t('submittingAutopayRequest')
-                  : t('autopaySendRequest') || 'SEND REQUEST'
-              }
-              onPress={handleSetAutoPay}
-              disabled={submittingAutopay}
-            />
-            <TouchableOpacity
-              style={styles.modalCancel}
-              disabled={submittingAutopay}
-              onPress={() => setShowPreferDateModal(false)}>
-              <Text style={styles.modalCancelText}>
-                {t('autopayCancel') || 'Cancel'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </ScreenLayout>
   );
 };
@@ -622,79 +432,6 @@ const MonthlySupportScreen = () => {
 export default MonthlySupportScreen;
 
 const styles = StyleSheet.create({
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(40, 24, 10, 0.45)',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  modalCard: {
-    backgroundColor: Colors.cream || '#F7F0E4',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    padding: 16,
-    maxHeight: '85%',
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: Colors.sacredBrown,
-    marginBottom: 8,
-  },
-  modalHint: {
-    fontSize: 13,
-    lineHeight: 19,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-    marginBottom: 12,
-  },
-  dayScroll: {
-    maxHeight: 220,
-    marginBottom: 10,
-  },
-  dayGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  dayChip: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    backgroundColor: Colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayChipActive: {
-    borderColor: Colors.leafGreen,
-    backgroundColor: '#F1F8E9',
-  },
-  dayChipText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.sacredBrown,
-  },
-  dayChipTextActive: {
-    color: Colors.leafGreen,
-  },
-  selectedDayLine: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.leafGreen,
-    marginBottom: 12,
-  },
-  modalCancel: {
-    alignItems: 'center',
-    paddingVertical: 12,
-  },
-  modalCancelText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -853,6 +590,13 @@ const styles = StyleSheet.create({
     fontSize: 18,
     marginRight: 10,
     marginTop: 2,
+  },
+  noteTextCol: {
+    flex: 1,
+  },
+  noteFormLine: {
+    marginTop: 8,
+    fontWeight: '800',
   },
   noteText: {
     flex: 1,

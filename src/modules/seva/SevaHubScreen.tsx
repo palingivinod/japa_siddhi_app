@@ -130,7 +130,7 @@ const SevaHubScreen = () => {
         route: 'BiravaPendant',
       },
       {
-        icon: 'flame' as AppIconName,
+        icon: 'homam' as AppIconName,
         title: t('tileNithyaHomam'),
         itemName: t('tileNithyaHomam'),
         sub: t('tileNithyaHomamSub'),

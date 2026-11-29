@@ -51,6 +51,7 @@ export type RootStackParamList = {
         openAutopay?: boolean;
       }
     | undefined;
+  AutopayRequest: undefined;
   Festivals: undefined;
   Progress: undefined;
   Profile: undefined;

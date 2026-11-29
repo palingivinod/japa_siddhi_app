@@ -32,6 +32,25 @@ const adminStatus = (raw: string): AdminOrderStatus => {
   return 'Processing';
 };
 
+/** Joins address parts, dropping blanks and repeats (e.g. region and city both "Guntur"). */
+const joinUniqueParts = (parts: Array<string | null | undefined>): string => {
+  const seen = new Set<string>();
+  return parts
+    .map(part => String(part || '').trim())
+    .filter(part => {
+      if (!part) {
+        return false;
+      }
+      const key = part.toLowerCase();
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    })
+    .join(', ');
+};
+
 type OrderDetail = {
   id: string;
   orderNo: string;
@@ -567,15 +586,30 @@ const AdminOrderDetailsScreen = () => {
   const pinInAddress = /\b\d{6}\b/.test(addressText);
   const addressLines = pinInAddress
     ? addressText
-    : [addressText, delivery.region, delivery.city, delivery.state, delivery.pinCode]
-        .filter(Boolean)
-        .join(', ');
+    : joinUniqueParts([
+        addressText,
+        delivery.region,
+        delivery.city,
+        delivery.state,
+        delivery.pinCode,
+      ]);
   const deliveryName = String(delivery.fullName || order?.customer || '').trim();
   const deliveryPhone = String(
     delivery.mobile || order?.customerMobile || '',
   ).trim();
-  // Full address includes name + phone so admin can long-press / copy once.
-  const fullAddress = [deliveryName, deliveryPhone, addressLines]
+  // Order number and user code for every order type, e.g. "#PB72 • BPJS28".
+  const orderNumberText = String(order?.orderNo || '').replace(/^#/, '').trim();
+  const userIdNum = Number(order?.userId || 0);
+  const userCodeText =
+    userIdNum > 0 ? `BPJS${String(userIdNum).padStart(2, '0')}` : '';
+  const idLine = [
+    orderNumberText ? `#${orderNumberText}` : '',
+    userCodeText,
+  ]
+    .filter(Boolean)
+    .join(' • ');
+  // Full address includes name, IDs and phone so admin can copy once.
+  const fullAddress = [deliveryName, idLine, deliveryPhone, addressLines]
     .filter(Boolean)
     .join('\n');
 

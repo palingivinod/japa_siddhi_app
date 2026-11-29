@@ -458,6 +458,16 @@ export const parseMonthlySupportDeepLink = (
   return {};
 };
 
+/** The autopay link opens the Autopay request screen; other links open Monthly Support. */
+const openMonthlySupportLink = (raw: string) => {
+  const parsed = parseMonthlySupportDeepLink(raw);
+  if (parsed.openAutopay) {
+    navigateTo('AutopayRequest');
+    return;
+  }
+  navigateTo('MonthlySupport', parsed);
+};
+
 /** Subscribe to cold-start + warm deep links from the tray. */
 export const bindNotifyDeepLinks = () => {
   const handle = (url: string | null) => {
@@ -529,7 +539,7 @@ export const bindNotifyDeepLinks = () => {
       lower.includes('japasiddhi://monthly-support') ||
       /https?:\/\/[^/]+\/ms(\/|$|\?)/i.test(lower)
     ) {
-      navigateTo('MonthlySupport', parseMonthlySupportDeepLink(raw));
+      openMonthlySupportLink(raw);
       return;
     }
 
@@ -552,7 +562,7 @@ export const bindNotifyDeepLinks = () => {
       const booking = parseBookingDeepLink(raw);
       if (booking) {
         if (booking.screen === 'MonthlySupport') {
-          navigateTo('MonthlySupport', parseMonthlySupportDeepLink(raw));
+          openMonthlySupportLink(raw);
         } else {
           navigateTo(booking.screen);
         }

@@ -61,6 +61,7 @@ import GeneralAnnadanamScreen from '../modules/donate/GeneralAnnadanamScreen';
 import DonationFormScreen from '../modules/donate/DonationFormScreen';
 import MonthlySupportScreen from '../modules/home/screens/MonthlySupportScreen';
 import MonthlySupportThankYouScreen from '../modules/home/screens/MonthlySupportThankYouScreen';
+import AutopayRequestScreen from '../modules/home/screens/AutopayRequestScreen';
 import FestivalsScreen from '../modules/festivals/FestivalsScreen';
 import ProgressScreen from '../modules/progress/ProgressScreen';
 import AnalyticsHubScreen from '../modules/analytics/AnalyticsHubScreen';
@@ -310,6 +311,7 @@ export type RootStackParamList = {
         openAutopay?: boolean;
       }
     | undefined;
+  AutopayRequest: undefined;
   JapaAnnadanam:
     | {persons?: number; suggestPersons?: boolean}
     | undefined;
@@ -580,6 +582,7 @@ const ProtectedGeneralAnnadanam = withAuth(GeneralAnnadanamScreen);
 const ProtectedDonationForm = withAuth(DonationFormScreen);
 const ProtectedMonthlySupport = withAuth(MonthlySupportScreen);
 const ProtectedMonthlySupportThankYou = withAuth(MonthlySupportThankYouScreen);
+const ProtectedAutopayRequest = withAuth(AutopayRequestScreen);
 const ProtectedCheckout = withAuth(CheckoutScreen);
 const ProtectedPaymentConfirmation = withAuth(PaymentConfirmationScreen);
 const ProtectedPaymentReceiptView = withAuth(PaymentReceiptViewScreen);
@@ -818,6 +821,7 @@ const AppNavigator = () => {
         <Stack.Screen name="FamilyJapa" component={ProtectedFamily} />
         <Stack.Screen name="Donate" component={ProtectedDonate} />
         <Stack.Screen name="MonthlySupport" component={ProtectedMonthlySupport} />
+        <Stack.Screen name="AutopayRequest" component={ProtectedAutopayRequest} />
         <Stack.Screen
           name="MonthlySupportThankYou"
           component={ProtectedMonthlySupportThankYou}

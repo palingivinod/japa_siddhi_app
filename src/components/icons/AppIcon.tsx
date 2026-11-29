@@ -10,6 +10,8 @@ export type AppIconName =
   | 'chart'
   | 'prayer'
   | 'flame'
+  | 'homam'
+  | 'annaSeva'
   | 'bowl'
   | 'banalingam'
   | 'person'
@@ -67,6 +69,10 @@ const PHOTO: Partial<Record<AppIconName, any>> = {
   banalingam: require('../../assets/images/bana_linga_icon.png'),
   bowl: require('../../assets/images/donation.webp'),
   flame: require('../../assets/images/festivals.webp'),
+  // Nithya Homam / Homam cards (Home Services, Home Activities, Seva Hub).
+  homam: require('../../assets/images/homam_icon.jpg'),
+  // Anna Seva activity card: hands + bowl only (cropped from donation.webp).
+  annaSeva: require('../../assets/images/anna_seva_icon.jpg'),
   prayer: require('../../assets/images/chant.webp'),
   box: require('../../assets/images/order.webp'),
   care: require('../../assets/images/customer_care.webp'),
