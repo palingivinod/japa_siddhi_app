@@ -912,13 +912,11 @@ const HomeScreen = () => {
             accessibilityLabel={
               t('joinWhatsAppGroup') || 'Join our WhatsApp group'
             }>
-            <View style={styles.whatsappGroupLogoWrap} pointerEvents="none">
-              <Image
-                source={require('../../../assets/images/whatsapp_logo.png')}
-                style={styles.whatsappGroupLogo}
-                resizeMode="contain"
-              />
-            </View>
+            <Image
+              source={require('../../../assets/images/whatsapp_logo.png')}
+              style={styles.whatsappGroupLogo}
+              resizeMode="contain"
+            />
             <Text style={styles.whatsappGroupText}>
               {t('joinWhatsAppGroup') || 'Join our WhatsApp group'}
             </Text>
@@ -1353,25 +1351,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#25D366',
     borderRadius: 16,
     paddingVertical: 14,
-    // Side padding keeps the centred text clear of the logo at the left edge.
-    paddingHorizontal: 44,
+    paddingHorizontal: 16,
     marginTop: 0,
     marginBottom: 14,
     borderWidth: 1,
     borderColor: '#1EBE57',
   },
-  // Full-height strip at the left edge; centres the logo vertically. The text
-  // stays centred on the whole button.
-  whatsappGroupLogoWrap: {
-    position: 'absolute',
-    left: 16,
-    top: 0,
-    bottom: 0,
-    justifyContent: 'center',
-  },
+  // Logo sits directly before the text, in the same centred row.
   whatsappGroupLogo: {
-    width: 22,
-    height: 22,
+    width: 26,
+    height: 26,
+    marginRight: 8,
   },
   whatsappGroupText: {
     flexShrink: 1,
