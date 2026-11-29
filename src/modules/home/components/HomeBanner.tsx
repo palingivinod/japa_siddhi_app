@@ -171,9 +171,10 @@ const styles = StyleSheet.create({
   // Start Chanting sits a little higher than before (was 45%).
   slotMid: {top: '40%'},
   slotBot: {bottom: '5%'},
-  // Button hugs its text: only ~2px side padding, capped so long text wraps.
+  // All hero buttons share one width and are centered on the banner image.
   card: {
-    maxWidth: '72%',
+    alignSelf: 'center',
+    width: '56%',
     height: 36,
     backgroundColor: Colors.cream,
     borderRadius: 14,
@@ -181,7 +182,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.sacredBrown,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: 6,
     paddingVertical: 2,
     elevation: 4,
     shadowColor: '#000000',

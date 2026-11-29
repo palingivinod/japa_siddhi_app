@@ -1830,6 +1830,7 @@ const styles = StyleSheet.create({
   },
   // Our Activities: date label above each card.
   activityGrid: {paddingBottom: 6},
+  // Both cards in the row stretch to the same height.
   activityCol: {width: '48%'},
   activityDate: {
     marginBottom: 4,
@@ -1838,7 +1839,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.leafGreen,
   },
-  activityTile: {width: '100%'},
+  activityTile: {width: '100%', flex: 1},
   // New content the member has not opened yet.
   tileNew: {
     borderColor: '#E67E22',

@@ -181,7 +181,7 @@ export const kn: TranslationDict = {
   quickLoginRetry: 'ಸರ್ವರ್ ತಲುಪಲಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   ourActivities: 'ನಮ್ಮ ಚಟುವಟಿಕೆಗಳು',
   tileHomamActivity: 'ಹೋಮ',
-  activityAnnaSub: 'ಅನ್ನ ಸಂತರ್ಪಣೆ ವೀಡಿಯೊಗಳನ್ನು ನೋಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ',
+  activityAnnaSub: 'ವೀಡಿಯೊಗಳನ್ನು ನೋಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ',
   activityHomamSub: 'ಹೋಮ ವೀಡಿಯೊಗಳು ಮತ್ತು ಪವಾಡಗಳನ್ನು ನೋಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ',
   activityNoData: 'ಇನ್ನೂ ಡೇಟಾ ಇಲ್ಲ',
   bannerSubtitle: 'ಜಪ, ಅನ್ನದಾನ ಮತ್ತು ಆಧ್ಯಾತ್ಮಿಕ ಭಾಗವಹಿಸುವಿಕೆಗೆ ಡಿಜಿಟಲ್ ಸ್ಥಳ.',

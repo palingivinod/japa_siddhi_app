@@ -182,7 +182,7 @@ export const ta: TranslationDict = {
   quickLoginRetry: 'சர்வரை அடைய முடியவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
   ourActivities: 'எங்கள் செயல்பாடுகள்',
   tileHomamActivity: 'ஹோமம்',
-  activityAnnaSub: 'அன்ன சந்தர்ப்பணை வீடியோக்களைக் காண கிளிக் செய்யவும்',
+  activityAnnaSub: 'வீடியோக்களைக் காண கிளிக் செய்யவும்',
   activityHomamSub: 'ஹோமம் வீடியோக்கள் மற்றும் அற்புதங்களைக் காண கிளிக் செய்யவும்',
   activityNoData: 'இன்னும் தரவு இல்லை',
   bannerSubtitle: 'ஜபம், Annadanam மற்றும் ஆன்மீக பங்கேற்புக்கான டிஜிட்டல் இடம்.',

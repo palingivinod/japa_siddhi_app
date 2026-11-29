@@ -344,7 +344,7 @@ const en = {
   quickActions: 'Our Services',
   ourActivities: 'Our Activities',
   tileHomamActivity: 'Homam',
-  activityAnnaSub: 'Click to see Anna Santharpana videos',
+  activityAnnaSub: 'Click to see videos',
   activityHomamSub: 'Click to see Homam videos and miracles',
   activityNoData: 'No data yet',
   tileJapaChanting: 'Japa',
