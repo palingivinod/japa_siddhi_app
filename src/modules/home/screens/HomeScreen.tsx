@@ -1350,17 +1350,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#25D366',
     borderRadius: 16,
-    paddingVertical: 14,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     marginTop: 0,
-    marginBottom: 14,
+    marginBottom: 8,
     borderWidth: 1,
     borderColor: '#1EBE57',
   },
   // Logo sits directly before the text, in the same centred row.
   whatsappGroupLogo: {
-    width: 26,
-    height: 26,
+    width: 22,
+    height: 22,
     marginRight: 8,
   },
   whatsappGroupText: {
