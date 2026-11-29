@@ -33,6 +33,48 @@ interface LangFields {
 
 type Translations = Record<AdminSupportedLang, LangFields>;
 
+/** What is saved on the server right now (shown in the "Live on Home now" card). */
+interface SavedInfo {
+  title: string;
+  subtitle: string;
+  imageUrl: string;
+  videoUrl: string;
+  audioUrl: string;
+  linkUrl: string;
+  dateLabel: string;
+  savedAt: string;
+}
+
+const toSavedInfo = (data: any): SavedInfo | null =>
+  data?.hasData
+    ? {
+        title: String(data.title || ''),
+        subtitle: String(data.subtitle || ''),
+        imageUrl: String(data.imageUrl || ''),
+        videoUrl: String(data.videoUrl || ''),
+        audioUrl: String(data.audioUrl || ''),
+        linkUrl: String(data.linkUrl || ''),
+        dateLabel: String(data.dateLabel || ''),
+        savedAt: String(data.version || ''),
+      }
+    : null;
+
+const MONTHS_SHORT_UI = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/** "2026-11-29T12:05:00.000Z" -> "29 Nov 2026, 17:35" (India time). */
+const formatSavedAt = (iso: string): string => {
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const ist = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(ist.getUTCDate())} ${MONTHS_SHORT_UI[ist.getUTCMonth()]} ${ist.getUTCFullYear()}, ${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}`;
+};
+
 const emptyFields = (): LangFields => ({title: '', subtitle: '', description: ''});
 
 const emptyTranslations = (): Translations => ({
@@ -89,7 +131,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasContent, setHasContent] = useState(false);
-  const [savedDateLabel, setSavedDateLabel] = useState('');
+  const [saved, setSaved] = useState<SavedInfo | null>(null);
   const [activeLang, setActiveLang] = useState<AdminSupportedLang>('en');
   const [translations, setTranslations] = useState(emptyTranslations);
   const [translating, setTranslating] = useState(false);
@@ -110,6 +152,12 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
 
   const latestEnRef = useRef({title: '', subtitle: '', description: ''});
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Set when the admin saves while translation is still running; the form is
+  // saved again quietly once translation finishes, so nothing is lost.
+  const translationSavePendingRef = useRef(false);
+  const saveRef = useRef<((opts?: {silent?: boolean}) => Promise<void>) | null>(
+    null,
+  );
 
   const applyServerData = useCallback((data: any) => {
     const pack =
@@ -146,7 +194,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
     setLinkUrl(String(data?.linkUrl || ''));
     setEventDate(data?.eventDate ? parseIsoDate(data.eventDate) : new Date());
     setHasContent(Boolean(data?.hasData));
-    setSavedDateLabel(String(data?.dateLabel || ''));
+    setSaved(toSavedInfo(data));
     setActiveLang('en');
     setLastAutoTranslatedAt(null);
   }, []);
@@ -185,11 +233,13 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
     }
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
+      debounceRef.current = null;
     }
     if (!title && !subtitle && !description) {
       return;
     }
     debounceRef.current = setTimeout(async () => {
+      debounceRef.current = null;
       latestEnRef.current = {title, subtitle, description};
       setTranslating(true);
       try {
@@ -223,9 +273,19 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
     return () => {
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
+        debounceRef.current = null;
       }
     };
   }, [enTitle, enSubtitle, enDescription]);
+
+  // Translation finished: if the admin saved during it, save the new
+  // translations quietly in the background (the Save button never waits).
+  useEffect(() => {
+    if (!translating && translationSavePendingRef.current) {
+      translationSavePendingRef.current = false;
+      void saveRef.current?.({silent: true});
+    }
+  }, [translating]);
 
   const completedMap = useMemo(() => {
     const map: Partial<Record<AdminSupportedLang, boolean>> = {};
@@ -381,11 +441,17 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
     }
   };
 
-  const save = async () => {
+  const save = async (opts: {silent?: boolean} = {}) => {
+    // Do not wait for translation: save now, and re-save quietly when it ends.
+    if (!opts.silent && (translating || debounceRef.current)) {
+      translationSavePendingRef.current = true;
+    }
     const title =
       translations.en.title.trim() || translations[activeLang].title.trim();
     if (!title) {
-      Alert.alert('Required', 'Enter at least an English title.');
+      if (!opts.silent) {
+        Alert.alert('Required', 'Enter at least an English title.');
+      }
       return;
     }
     let link = linkUrl.trim();
@@ -409,17 +475,25 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
         ...(isAnna ? {eventDate: toIsoDate(eventDate)} : {}),
         translations,
       });
-      applyServerData(response.data?.data || {});
-      Alert.alert(
-        'Saved',
-        'Users now see this on the Home card. It replaces the old content.',
-      );
+      if (opts.silent) {
+        // Keep what the admin is typing; only refresh the "saved" details.
+        const serverData = response.data?.data || {};
+        setSaved(toSavedInfo(serverData));
+        setHasContent(Boolean(serverData.hasData));
+      } else {
+        applyServerData(response.data?.data || {});
+        Alert.alert(
+          'Saved',
+          'Users now see this on the Home card. It replaces the old content.',
+        );
+      }
     } catch (err) {
       Alert.alert('Save failed', getApiError(err, 'Could not save.'));
     } finally {
       setSaving(false);
     }
   };
+  saveRef.current = save;
 
   const clearContent = () => {
     Alert.alert(
@@ -458,16 +532,53 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
 
   return (
     <View>
-      <View style={styles.statusCard}>
-        <Text style={styles.statusTitle}>
-          {hasContent ? 'Live on Home now' : 'No content yet'}
-        </Text>
-        <Text style={styles.statusText}>
-          {hasContent
-            ? `Date shown on the card: ${savedDateLabel || '—'}. Saving new content below replaces it.`
-            : 'Users see "No data yet" when they tap this card.'}
-        </Text>
-      </View>
+      {hasContent && saved ? (
+        <View style={styles.liveCard}>
+          <Text style={styles.statusTitle}>Live on Home now</Text>
+          {saved.savedAt ? (
+            <Text style={styles.liveSaved}>
+              Saved {formatSavedAt(saved.savedAt)}
+            </Text>
+          ) : null}
+          {saved.imageUrl ? (
+            <Image
+              source={{uri: resolveMediaUrl(saved.imageUrl) || undefined}}
+              style={styles.liveThumb}
+              resizeMode="cover"
+            />
+          ) : null}
+          <Text style={styles.liveTitle}>{saved.title || '—'}</Text>
+          {saved.subtitle ? (
+            <Text style={styles.liveSub}>{saved.subtitle}</Text>
+          ) : null}
+          <Text style={styles.statusText}>
+            Date on the card: {saved.dateLabel || '—'}
+          </Text>
+          <View style={styles.chipRow}>
+            {saved.imageUrl ? <Text style={styles.chip}>Photo</Text> : null}
+            {saved.videoUrl ? <Text style={styles.chip}>Video</Text> : null}
+            {saved.audioUrl ? <Text style={styles.chip}>Audio</Text> : null}
+            {saved.linkUrl ? <Text style={styles.chip}>Link</Text> : null}
+          </View>
+          <Text style={styles.statusText}>
+            To edit, change the fields below and press REPLACE CONTENT.
+          </Text>
+          <TouchableOpacity
+            style={styles.deleteBtn}
+            activeOpacity={0.85}
+            onPress={clearContent}
+            disabled={saving || uploading}>
+            <Text style={styles.clearText}>DELETE CONTENT</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View style={styles.statusCard}>
+          <Text style={styles.statusTitle}>No content yet</Text>
+          <Text style={styles.statusText}>
+            Users see "No data yet" when they tap this card.
+          </Text>
+        </View>
+      )}
 
       {isAnna ? (
         <>
@@ -659,18 +770,9 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
         <PrimaryButton
           title={saving ? 'SAVING...' : hasContent ? 'REPLACE CONTENT' : 'SAVE'}
           onPress={() => void save()}
-          disabled={saving || translating || uploading}
+          disabled={saving || uploading}
         />
       </View>
-      {hasContent ? (
-        <TouchableOpacity
-          style={styles.clearBtn}
-          onPress={clearContent}
-          disabled={saving || uploading}>
-          <Text style={styles.clearText}>CLEAR CONTENT</Text>
-        </TouchableOpacity>
-      ) : null}
-
       <DatePickerModal
         visible={datePickerOpen}
         mode="date"
@@ -748,6 +850,47 @@ const styles = StyleSheet.create({
   },
   statusTitle: {fontSize: 15, fontWeight: '800', color: Colors.sacredBrown},
   statusText: {marginTop: 4, color: Colors.textSecondary, lineHeight: 20},
+  liveCard: {
+    backgroundColor: Colors.white,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 14,
+  },
+  liveSaved: {marginTop: 2, fontSize: 12, color: Colors.textSecondary},
+  liveThumb: {
+    width: '100%',
+    height: 150,
+    borderRadius: 10,
+    marginTop: 10,
+    backgroundColor: '#F4EFE6',
+  },
+  liveTitle: {
+    marginTop: 10,
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  liveSub: {marginTop: 2, color: Colors.textSecondary},
+  chipRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10},
+  chip: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+    backgroundColor: '#F4EFE6',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  deleteBtn: {
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderColor: '#D32F2F',
+    borderRadius: 12,
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
   label: {
     marginTop: 14,
     marginBottom: 6,
@@ -832,6 +975,5 @@ const styles = StyleSheet.create({
   },
   mediaClearText: {fontSize: 11, fontWeight: '800', color: '#D32F2F'},
   saveWrap: {marginTop: 20},
-  clearBtn: {alignItems: 'center', paddingVertical: 14},
   clearText: {fontSize: 13, fontWeight: '800', color: '#D32F2F'},
 });

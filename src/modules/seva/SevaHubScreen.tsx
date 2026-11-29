@@ -116,7 +116,7 @@ const SevaHubScreen = () => {
         route: 'BanaLingam',
       },
       {
-        icon: 'bowl' as AppIconName,
+        icon: 'annaSeva' as AppIconName,
         title: t('tileAnnadanam'),
         itemName: t('tileAnnadanam'),
         sub: t('tileAnnadanamSub'),

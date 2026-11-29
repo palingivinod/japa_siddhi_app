@@ -400,7 +400,7 @@ const HomeScreen = () => {
         itemName: t('tileAnnadanam'),
         sub: t('tileAnnadanamSub'),
         route: 'Donate',
-        icon: 'bowl' as AppIconName,
+        icon: 'annaSeva' as AppIconName,
         tone: 'gold' as const,
       },
       {
@@ -1348,24 +1348,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
     backgroundColor: '#25D366',
     borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingVertical: 14,
+    // Side padding keeps the centred text clear of the logo at the left edge.
+    paddingHorizontal: 44,
     marginTop: 0,
     marginBottom: 14,
     borderWidth: 1,
     borderColor: '#1EBE57',
   },
+  // Logo sits at the left edge; the text stays centred on the whole button.
   whatsappGroupLogo: {
+    position: 'absolute',
+    left: 16,
+    top: '50%',
+    marginTop: -11,
     width: 22,
     height: 22,
   },
   whatsappGroupText: {
+    flexShrink: 1,
     color: '#FFFFFF',
     fontWeight: '800',
-    fontSize: 14,
+    fontSize: 17,
     textAlign: 'center',
   },
   // Saffron (top of the India flag): official flag colour #FF9933.
