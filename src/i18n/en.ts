@@ -342,7 +342,7 @@ const en = {
   homamDakshinaNextMonth:
     'From next month, the pooja dakshina will be ₹500 per month',
   quickActions: 'Our Services',
-  ourActivities: 'Our Activities',
+  ourActivities: 'Daily Activities',
   tileHomamActivity: 'Homam',
   tileAnnaSeva: 'Anna Seva',
   activityAnnaSub: 'Click to see today Anna Seva videos',

@@ -792,8 +792,8 @@ const AdminActivitiesScreen = () => {
   const [tab, setTab] = useState<ActivityKey>('annasantharpana');
 
   return (
-    <AdminScreenLayout title="Our Activities" tab="AdminDashboard" showBack>
-      <Text style={styles.heading}>Our Activities</Text>
+    <AdminScreenLayout title="Daily Activities" tab="AdminDashboard" showBack>
+      <Text style={styles.heading}>Daily Activities</Text>
       <Text style={styles.sub}>
         Content for the Anna Santharpana and Homam cards on Home. Each card
         keeps its content until you save new content, which replaces the old.

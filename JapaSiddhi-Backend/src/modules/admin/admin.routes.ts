@@ -9642,7 +9642,7 @@ router.get(
   engagementHandler(async () => {
     const {getActivityAnalytics} = await import('./engagementAnalytics.service');
     return getActivityAnalytics();
-  }, 'Could not load Our Activities analytics.'),
+  }, 'Could not load Daily Activities analytics.'),
 );
 
 // ---- Our Activities (Home cards: Anna Santharpana + Homam) ----

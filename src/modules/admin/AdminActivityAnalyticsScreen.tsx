@@ -44,7 +44,7 @@ const AdminActivityAnalyticsScreen = () => {
         homam: d.homam || emptyPeriods(),
       });
     } catch (err) {
-      setError(getApiError(err, 'Could not load Our Activities analytics.'));
+      setError(getApiError(err, 'Could not load Daily Activities analytics.'));
     } finally {
       setLoading(false);
     }
@@ -58,10 +58,10 @@ const AdminActivityAnalyticsScreen = () => {
 
   return (
     <AdminScreenLayout
-      title="Our Activities Analytics"
+      title="Daily Activities Analytics"
       tab="AdminDashboard"
       showBack>
-      <Text style={styles.heading}>Our Activities Analytics</Text>
+      <Text style={styles.heading}>Daily Activities Analytics</Text>
       <Text style={styles.sub}>
         Members who tapped the Anna Santharpana and Homam cards on Home (each
         member counted once per period).

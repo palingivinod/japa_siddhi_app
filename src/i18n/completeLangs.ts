@@ -179,7 +179,7 @@ export const kn: TranslationDict = {
   quickLoginFailed: 'ಬೆರಳಚ್ಚು ಲಾಗಿನ್ ಆನ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   quickLoginExpired: 'ಈ ಫೋನ್‌ನಲ್ಲಿ ಬೆರಳಚ್ಚು ಲಾಗಿನ್ ಇನ್ನು ಮಾನ್ಯವಲ್ಲ. ದಯವಿಟ್ಟು ಒಮ್ಮೆ OTP ಯಿಂದ ಲಾಗಿನ್ ಮಾಡಿ.',
   quickLoginRetry: 'ಸರ್ವರ್ ತಲುಪಲಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
-  ourActivities: 'ನಮ್ಮ ಚಟುವಟಿಕೆಗಳು',
+  ourActivities: 'ದೈನಂದಿನ ಚಟುವಟಿಕೆಗಳು',
   tileHomamActivity: 'ಹೋಮ',
   tileAnnaSeva: 'ಅನ್ನ ಸೇವೆ',
   activityAnnaSub: 'ಇಂದಿನ ಅನ್ನ ಸೇವೆ ವೀಡಿಯೊಗಳನ್ನು ನೋಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ',

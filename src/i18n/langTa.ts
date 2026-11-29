@@ -180,7 +180,7 @@ export const ta: TranslationDict = {
   quickLoginFailed: 'கைரேகை உள்நுழைவை இயக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
   quickLoginExpired: 'இந்த ஃபோனில் கைரேகை உள்நுழைவு இனி செல்லாது. ஒருமுறை OTP மூலம் உள்நுழையவும்.',
   quickLoginRetry: 'சர்வரை அடைய முடியவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
-  ourActivities: 'எங்கள் செயல்பாடுகள்',
+  ourActivities: 'தினசரி செயல்பாடுகள்',
   tileHomamActivity: 'ஹோமம்',
   tileAnnaSeva: 'அன்ன சேவை',
   activityAnnaSub: 'இன்றைய அன்ன சேவை வீடியோக்களைக் காண கிளிக் செய்யவும்',
