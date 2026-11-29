@@ -7200,7 +7200,9 @@ const ensureRewardColumns = async () => {
   } catch {
     // Non-fatal.
   }
-  // Heal Marakata Shivling to absolute 8,000 Japas (no present+).
+  // Marakata Shivling: default to absolute 8,000 Japas (no present+) ONLY when
+  // no target is saved. This runs on every rewards request, so it must never
+  // overwrite a target count the admin has saved.
   try {
     await mysql.query(
       `
@@ -7216,12 +7218,13 @@ const ensureRewardColumns = async () => {
         AND lower(name) NOT LIKE '%chakra%'
         AND lower(name) NOT LIKE '%chakram%'
         AND lower(name) NOT LIKE '%yantra%'
+        AND IFNULL(eligibility_criteria, 0) <= 0
       `,
     );
   } catch {
     // Non-fatal.
   }
-  // Soft-heal Sandal Wood / Chandan from old 30k default → 75k (do not overwrite other admin values).
+  // Sandal Wood / Chandan: default 75k only when no target is saved.
   try {
     await mysql.query(
       `
@@ -7231,13 +7234,15 @@ const ensureRewardColumns = async () => {
         lower(name) LIKE '%sandal%'
         OR lower(name) LIKE '%chandan%'
       )
-        AND IFNULL(eligibility_criteria, 0) IN (0, 30000)
+        AND IFNULL(eligibility_criteria, 0) <= 0
       `,
     );
   } catch {
     // Non-fatal.
   }
-  // Heal / seed Narmada Baanalingam as absolute 5,000 Japas (no present+).
+  // Seed Narmada Baanalingam as absolute 5,000 Japas (no present+). An existing
+  // reward is only given the default when no target is saved, so an admin's
+  // saved target count is never reset.
   try {
     const banaRows = await mysql.query<any[]>(
       `
@@ -7259,7 +7264,7 @@ const ensureRewardColumns = async () => {
           `
           UPDATE challenge_rewards
           SET unlock_mode = 'fixed', eligibility_criteria = 5000
-          WHERE id = ?
+          WHERE id = ? AND IFNULL(eligibility_criteria, 0) <= 0
           `,
           [row.id],
         );

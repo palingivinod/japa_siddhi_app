@@ -652,6 +652,8 @@ const TABLES_WITHOUT_ID_SERIAL = new Set([
   'user_annadanam_milestones',
   // Keyed by `slug` (no id column): without this, INSERT gets ", RETURNING id" and fails.
   'admin_shared_notification',
+  // Our Activities cards, keyed by `activity_key` (no id column).
+  'app_activities',
 ]);
 
 const ALL_TABLES_IN_COPY_ORDER = [
