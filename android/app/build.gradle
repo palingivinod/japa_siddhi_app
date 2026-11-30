@@ -46,7 +46,7 @@ android {
         applicationId "com.japasiddhi"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 52
+        versionCode 53
         versionName "1.3.5"
     }
     signingConfigs {
@@ -81,9 +81,10 @@ android {
             shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
             ndk {
-                // Same device set as before (32-bit + 64-bit + emulator).
-                // Play delivers only the matching ABI per device.
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                // Release drops x86_64 (emulator-only 64-bit) because its bundled
+                // libconceal.so (from react-native-keychain) is not 16 KB aligned,
+                // which Play rejects. Phones use arm64-v8a / armeabi-v7a; x86 kept.
+                abiFilters "armeabi-v7a", "arm64-v8a", "x86"
             }
         }
     }

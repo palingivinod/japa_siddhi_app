@@ -458,6 +458,17 @@ const AdminNotificationAnalyticsScreen = () => {
     const showRecipients = Boolean(expandedRecipients[item.id]);
     const itemCategory = resolveItemCategory(item);
     const recipients = Array.isArray(item.recipients) ? item.recipients : [];
+    // Seen first (Actual / Read), then Unread, then no status. Same order
+    // within each group as the server sent.
+    const recipientRank = (person: NotificationAnalyticsRecipient) =>
+      person.isOpened === true || person.isRead === true
+        ? 0
+        : person.isRead === false
+          ? 1
+          : 2;
+    const sortedRecipients = [...recipients].sort(
+      (a, b) => recipientRank(a) - recipientRank(b),
+    );
     const recipientTotal = Math.max(
       Number(item.recipientTotal || 0),
       recipients.length,
@@ -576,7 +587,7 @@ const AdminNotificationAnalyticsScreen = () => {
                 Recipient names not available for this batch yet.
               </Text>
             ) : (
-              recipients.map(person => {
+              sortedRecipients.map(person => {
                 const code = String(person.userCode || '').trim();
                 const uidLabel = code || `UID ${person.userId}`;
                 const city = String(person.city || '').trim();

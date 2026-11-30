@@ -47,6 +47,7 @@ const ensureTable = async () => {
         link_url TEXT NULL,
         event_date VARCHAR(10) NULL,
         translations TEXT NULL,
+        media_json TEXT NULL,
         updated_at VARCHAR(40) NOT NULL
       )
     `);
@@ -63,9 +64,16 @@ const ensureTable = async () => {
         link_url TEXT,
         event_date TEXT,
         translations TEXT,
+        media_json TEXT,
         updated_at TEXT NOT NULL
       )
     `);
+  }
+  // Tables created before the media list existed get the column here.
+  try {
+    await mysql.query(`ALTER TABLE app_activities ADD COLUMN media_json TEXT NULL`);
+  } catch {
+    // Column already exists.
   }
   tableReady = true;
 };
@@ -81,8 +89,44 @@ const COLUMNS = `
   link_url AS linkUrl,
   event_date AS eventDate,
   translations,
+  media_json AS mediaJson,
   updated_at AS updatedAt
 `;
+
+/** One photo, video or audio file on a card. A card can hold several. */
+export type ActivityMedia = {type: 'image' | 'video' | 'audio'; url: string};
+
+export const MAX_ACTIVITY_MEDIA = 10;
+const MEDIA_TYPES = ['image', 'video', 'audio'];
+
+/** Keeps only valid, unique entries (type + URL). Used for reads and saves. */
+const cleanMediaList = (items: unknown[]): ActivityMedia[] => {
+  const seen = new Set<string>();
+  const out: ActivityMedia[] = [];
+  for (const item of items) {
+    const raw = item as any;
+    const type = String(raw?.type ?? '').trim();
+    const url = String(raw?.url ?? '').trim().slice(0, 2000);
+    if (!url || !MEDIA_TYPES.includes(type) || seen.has(url)) {
+      continue;
+    }
+    seen.add(url);
+    out.push({type: type as ActivityMedia['type'], url});
+  }
+  return out;
+};
+
+const parseMediaJson = (value: unknown): unknown[] => {
+  if (!value) {
+    return [];
+  }
+  try {
+    const parsed = typeof value === 'string' ? JSON.parse(value) : value;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
 
 const parseJsonSafely = (value: unknown): Record<string, any> => {
   if (!value) {
@@ -125,12 +169,25 @@ const localize = (row: any, lang?: string) => {
   const title = str(pack.title || row.title);
   const subtitle = str(pack.subtitle || row.subtitle);
   const description = str(pack.description || row.description);
-  const imageUrl = str(row.imageUrl);
-  const videoUrl = str(row.videoUrl);
-  const audioUrl = str(row.audioUrl);
+  // Several files per card. Rows saved before the list existed use the
+  // single photo / video / audio columns instead.
+  const stored = cleanMediaList(parseMediaJson(row.mediaJson));
+  const media = stored.length
+    ? stored
+    : cleanMediaList([
+        {type: 'image', url: row.imageUrl},
+        {type: 'video', url: row.videoUrl},
+        {type: 'audio', url: row.audioUrl},
+      ]);
+  const firstOf = (type: ActivityMedia['type']) =>
+    media.find(item => item.type === type)?.url || '';
+  // First of each kind, kept so app versions from before the list still work.
+  const imageUrl = firstOf('image');
+  const videoUrl = firstOf('video');
+  const audioUrl = firstOf('audio');
   const linkUrl = str(row.linkUrl);
   const hasData = Boolean(
-    title || subtitle || description || imageUrl || videoUrl || audioUrl || linkUrl,
+    title || subtitle || description || media.length || linkUrl,
   );
   return {
     key: String(row.activityKey),
@@ -138,6 +195,7 @@ const localize = (row: any, lang?: string) => {
     title,
     subtitle,
     description,
+    media,
     imageUrl,
     videoUrl,
     audioUrl,
@@ -209,6 +267,9 @@ export const saveActivity = async (
     title?: string;
     subtitle?: string;
     description?: string;
+    /** Full list of files on the card (the admin app sends this). */
+    media?: unknown;
+    /** Single-file fields, still accepted from app versions before the list. */
     imageUrl?: string;
     videoUrl?: string;
     audioUrl?: string;
@@ -241,17 +302,35 @@ export const saveActivity = async (
     }
   }
 
+  const media = Array.isArray(input.media)
+    ? cleanMediaList(input.media)
+    : cleanMediaList([
+        {type: 'image', url: input.imageUrl},
+        {type: 'video', url: input.videoUrl},
+        {type: 'audio', url: input.audioUrl},
+      ]);
+  if (media.length > MAX_ACTIVITY_MEDIA) {
+    const error: any = new Error(
+      `You can add up to ${MAX_ACTIVITY_MEDIA} files to one card.`,
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+  const firstOf = (type: ActivityMedia['type']) =>
+    media.find(item => item.type === type)?.url || '';
+
   const translations = JSON.stringify(parseJsonSafely(input.translations));
   const values = [
     title.slice(0, 255),
     str(input.subtitle).slice(0, 500),
     str(input.description),
-    str(input.imageUrl),
-    str(input.videoUrl),
-    str(input.audioUrl),
+    firstOf('image'),
+    firstOf('video'),
+    firstOf('audio'),
     str(input.linkUrl),
     eventDate,
     translations,
+    JSON.stringify(media),
     new Date().toISOString(),
   ];
 
@@ -265,7 +344,7 @@ export const saveActivity = async (
       UPDATE app_activities
       SET title = ?, subtitle = ?, description = ?, image_url = ?,
           video_url = ?, audio_url = ?, link_url = ?, event_date = ?,
-          translations = ?, updated_at = ?
+          translations = ?, media_json = ?, updated_at = ?
       WHERE activity_key = ?
       `,
       [...values, key],
@@ -275,8 +354,8 @@ export const saveActivity = async (
       `
       INSERT INTO app_activities (
         title, subtitle, description, image_url, video_url, audio_url,
-        link_url, event_date, translations, updated_at, activity_key
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        link_url, event_date, translations, media_json, updated_at, activity_key
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [...values, key],
     );

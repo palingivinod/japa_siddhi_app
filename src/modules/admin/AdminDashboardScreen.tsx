@@ -164,6 +164,8 @@ const AdminDashboardScreen = () => {
                 ? 'How many members opened each Home activity card'
                 : item.title === 'Nithya Homam Analytics'
                 ? 'Who got homam messages and who opened them'
+                : item.title === 'Top 10 List'
+                ? 'Top 10 chanters of any date, with member details'
                 : 'Central management'}
             </Text>
           </View>

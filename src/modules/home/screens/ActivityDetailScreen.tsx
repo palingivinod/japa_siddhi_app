@@ -4,9 +4,11 @@ import {
   Alert,
   Image,
   Linking,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {useRoute} from '@react-navigation/native';
@@ -19,6 +21,8 @@ import Colors from '../../../theme/colors';
 import FullScreenImage from '../../common/FullScreenImage';
 import ScreenLayout from '../../common/ScreenLayout';
 
+type MediaItem = {type: 'image' | 'video' | 'audio'; url: string};
+
 type ActivityDetail = {
   key: string;
   hasData: boolean;
@@ -26,26 +30,44 @@ type ActivityDetail = {
   subtitle: string;
   description: string;
   dateLabel: string;
-  imageUrl: string;
-  videoUrl: string;
-  audioUrl: string;
+  media: MediaItem[];
   linkUrl: string;
+};
+
+/** Used when the server did not send the media list (older responses). */
+const mediaFromRow = (row: any): MediaItem[] => {
+  if (Array.isArray(row?.media)) {
+    return row.media
+      .filter(
+        (item: any) =>
+          item &&
+          (item.type === 'image' || item.type === 'video' || item.type === 'audio') &&
+          item.url,
+      )
+      .map((item: any) => ({type: item.type, url: String(item.url)}));
+  }
+  const legacy: MediaItem[] = [];
+  if (row?.imageUrl) legacy.push({type: 'image', url: String(row.imageUrl)});
+  if (row?.videoUrl) legacy.push({type: 'video', url: String(row.videoUrl)});
+  if (row?.audioUrl) legacy.push({type: 'audio', url: String(row.audioUrl)});
+  return legacy;
 };
 
 /**
  * Opens from the Home "Our Activities" cards (Anna Santharpana / Homam).
- * Shows what the admin added: photo, video, audio, description and link.
+ * Shows everything the admin added: photos (swipe through), videos, audio,
+ * description and link.
  */
 const ActivityDetailScreen = () => {
   const route = useRoute<any>();
   const {t, language} = useLanguage();
+  const {width: screenWidth} = useWindowDimensions();
   const activityKey: string = route.params?.activityKey || '';
   const [item, setItem] = useState<ActivityDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [playing, setPlaying] = useState<'video' | 'audio' | ''>('');
-  const [viewerOpen, setViewerOpen] = useState(false);
-  const [imageRatio, setImageRatio] = useState(4 / 3);
+  const [playing, setPlaying] = useState<string>('');
+  const [viewerUri, setViewerUri] = useState<string | null>(null);
 
   const cardName =
     activityKey === 'homam' ? t('tileHomamActivity') : t('tileAnnadanam');
@@ -73,9 +95,7 @@ const ActivityDetailScreen = () => {
         subtitle: String(row.subtitle || ''),
         description: String(row.description || ''),
         dateLabel: String(row.dateLabel || ''),
-        imageUrl: String(row.imageUrl || ''),
-        videoUrl: String(row.videoUrl || ''),
-        audioUrl: String(row.audioUrl || ''),
+        media: mediaFromRow(row),
         linkUrl: String(row.linkUrl || ''),
       });
     } catch (err) {
@@ -90,29 +110,20 @@ const ActivityDetailScreen = () => {
     void load();
   }, [load]);
 
-  const imageUri = item ? resolveMediaUrl(item.imageUrl) : null;
+  const photos = (item?.media || []).filter(entry => entry.type === 'image');
+  const videos = (item?.media || []).filter(entry => entry.type === 'video');
+  const audios = (item?.media || []).filter(entry => entry.type === 'audio');
 
-  useEffect(() => {
-    if (!imageUri) {
-      return;
-    }
-    Image.getSize(
-      imageUri,
-      (w, h) => {
-        if (w > 0 && h > 0) {
-          setImageRatio(w / h);
-        }
-      },
-      () => {},
-    );
-  }, [imageUri]);
+  // Photos are shown at a fixed 4:3 frame so a gallery of mixed sizes lines up.
+  const photoWidth = Math.max(160, screenWidth - 32);
+  const photoHeight = Math.round(photoWidth * 0.75);
 
-  const playMedia = async (kind: 'video' | 'audio', url: string) => {
+  const playMedia = async (kind: 'video' | 'audio', url: string, slot: string) => {
     const uri = resolveMediaUrl(url);
     if (!uri || playing) {
       return;
     }
-    setPlaying(kind);
+    setPlaying(slot);
     const ok = await playIntroVideo(uri);
     setPlaying('');
     if (!ok) {
@@ -164,60 +175,93 @@ const ActivityDetailScreen = () => {
             <Text style={styles.subtitle}>{item.subtitle}</Text>
           ) : null}
 
-          {imageUri ? (
+          {photos.length > 0 ? (
             <>
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={() => setViewerOpen(true)}
-                accessibilityLabel="Open photo full screen">
-                <Image
-                  source={{uri: imageUri}}
-                  style={[styles.image, {aspectRatio: imageRatio}]}
-                  resizeMode="contain"
-                />
-              </TouchableOpacity>
-              <Text style={styles.imageHint}>Tap photo to view full screen</Text>
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={photos.length > 1}
+                style={styles.gallery}>
+                {photos.map((photo, index) => {
+                  const uri = resolveMediaUrl(photo.url);
+                  return (
+                    <TouchableOpacity
+                      key={`photo-${index}-${photo.url}`}
+                      activeOpacity={0.9}
+                      onPress={() => setViewerUri(uri)}
+                      accessibilityLabel="Open photo full screen"
+                      style={{width: photoWidth, marginRight: 8}}>
+                      <Image
+                        source={{uri: uri || undefined}}
+                        style={[styles.image, {width: photoWidth, height: photoHeight}]}
+                        resizeMode="contain"
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              <Text style={styles.imageHint}>
+                {photos.length > 1
+                  ? `${photos.length} photos · swipe to see more · tap to view full screen`
+                  : 'Tap photo to view full screen'}
+              </Text>
               <FullScreenImage
-                uri={imageUri}
-                visible={viewerOpen}
-                onClose={() => setViewerOpen(false)}
+                uri={viewerUri || ''}
+                visible={Boolean(viewerUri)}
+                onClose={() => setViewerUri(null)}
               />
             </>
           ) : null}
 
-          {item.videoUrl ? (
-            <TouchableOpacity
-              style={styles.mediaCard}
-              activeOpacity={0.85}
-              disabled={Boolean(playing)}
-              onPress={() => void playMedia('video', item.videoUrl)}>
-              {playing === 'video' ? (
-                <ActivityIndicator size="small" color={Colors.templeGold} />
-              ) : (
-                <Text style={styles.mediaIcon}>▶</Text>
-              )}
-              <Text style={styles.mediaLabel}>
-                {playing === 'video' ? 'Opening video…' : 'Tap to play video'}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
+          {videos.map((video, index) => {
+            const slot = `video-${index}`;
+            return (
+              <TouchableOpacity
+                key={slot}
+                style={styles.mediaCard}
+                activeOpacity={0.85}
+                disabled={Boolean(playing)}
+                onPress={() => void playMedia('video', video.url, slot)}>
+                {playing === slot ? (
+                  <ActivityIndicator size="small" color={Colors.templeGold} />
+                ) : (
+                  <Text style={styles.mediaIcon}>▶</Text>
+                )}
+                <Text style={styles.mediaLabel}>
+                  {playing === slot
+                    ? 'Opening video…'
+                    : videos.length > 1
+                      ? `Tap to play video ${index + 1}`
+                      : 'Tap to play video'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
 
-          {item.audioUrl ? (
-            <TouchableOpacity
-              style={styles.mediaCard}
-              activeOpacity={0.85}
-              disabled={Boolean(playing)}
-              onPress={() => void playMedia('audio', item.audioUrl)}>
-              {playing === 'audio' ? (
-                <ActivityIndicator size="small" color={Colors.templeGold} />
-              ) : (
-                <Text style={styles.mediaIcon}>🔊</Text>
-              )}
-              <Text style={styles.mediaLabel}>
-                {playing === 'audio' ? 'Opening audio…' : 'Tap to play audio'}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
+          {audios.map((audio, index) => {
+            const slot = `audio-${index}`;
+            return (
+              <TouchableOpacity
+                key={slot}
+                style={styles.mediaCard}
+                activeOpacity={0.85}
+                disabled={Boolean(playing)}
+                onPress={() => void playMedia('audio', audio.url, slot)}>
+                {playing === slot ? (
+                  <ActivityIndicator size="small" color={Colors.templeGold} />
+                ) : (
+                  <Text style={styles.mediaIcon}>🔊</Text>
+                )}
+                <Text style={styles.mediaLabel}>
+                  {playing === slot
+                    ? 'Opening audio…'
+                    : audios.length > 1
+                      ? `Tap to play audio ${index + 1}`
+                      : 'Tap to play audio'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
 
           {item.description ? (
             <Text style={styles.description}>{item.description}</Text>
@@ -282,10 +326,9 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     lineHeight: 22,
   },
+  gallery: {marginTop: 16},
   image: {
-    width: '100%',
     borderRadius: 16,
-    marginTop: 16,
     backgroundColor: Colors.cream,
   },
   imageHint: {

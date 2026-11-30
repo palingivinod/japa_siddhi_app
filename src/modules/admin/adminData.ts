@@ -104,6 +104,7 @@ const ADMIN_CONTROL_ITEMS_RAW: Array<{
   {title: 'Payments', route: 'AdminPayments'},
   {title: 'Seva Hub Stock', route: 'AdminProducts'},
   {title: 'Support Tickets', route: 'AdminSupport'},
+  {title: 'Top 10 List', route: 'AdminTop10List'},
   {title: 'User Demographics', route: 'AdminUserDemographics'},
   {title: 'User Lookup', route: 'AdminUserLookup'},
   {title: 'User Management', route: 'AdminUsers'},

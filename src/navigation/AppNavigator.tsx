@@ -140,6 +140,7 @@ import AdminBannerAnalyticsScreen from '../modules/admin/AdminBannerAnalyticsScr
 import AdminHomamAnalyticsScreen from '../modules/admin/AdminHomamAnalyticsScreen';
 import AdminActivitiesScreen from '../modules/admin/AdminActivitiesScreen';
 import AdminActivityAnalyticsScreen from '../modules/admin/AdminActivityAnalyticsScreen';
+import AdminTop10ListScreen from '../modules/admin/AdminTop10ListScreen';
 import AdminPaymentsScreen from '../modules/admin/AdminPaymentsScreen';
 import AdminPaymentDetailScreen from '../modules/admin/AdminPaymentDetailScreen';
 import AdminAnnadanamScreen from '../modules/admin/AdminAnnadanamScreen';
@@ -495,6 +496,7 @@ export type RootStackParamList = {
   AdminHomamAnalytics: undefined;
   AdminActivities: undefined;
   AdminActivityAnalytics: undefined;
+  AdminTop10List: undefined;
   AdminPayments: undefined;
   AdminPaymentDetail:
     | {
@@ -666,6 +668,7 @@ const ProtectedAdminActivities = withAdminAuth(AdminActivitiesScreen);
 const ProtectedAdminActivityAnalytics = withAdminAuth(
   AdminActivityAnalyticsScreen,
 );
+const ProtectedAdminTop10List = withAdminAuth(AdminTop10ListScreen);
 const ProtectedAdminPayments = withAdminAuth(AdminPaymentsScreen);
 const ProtectedAdminPaymentDetail = withAdminAuth(AdminPaymentDetailScreen);
 const ProtectedAdminAnnadanam = withAdminAuth(AdminAnnadanamScreen);
@@ -1036,6 +1039,10 @@ const AppNavigator = () => {
         <Stack.Screen
           name="AdminActivityAnalytics"
           component={ProtectedAdminActivityAnalytics}
+        />
+        <Stack.Screen
+          name="AdminTop10List"
+          component={ProtectedAdminTop10List}
         />
         <Stack.Screen
           name="AdminBannerAnalytics"

@@ -9645,6 +9645,22 @@ router.get(
   }, 'Could not load Daily Activities analytics.'),
 );
 
+// ---- Top 10 List: top 10 chanters of a chosen date, with member details ----
+router.get('/top-chanters', async (req: Request, res: Response) => {
+  try {
+    const {getAdminTopChanters} = await import('./topChantersAdmin.service');
+    return res.json({
+      success: true,
+      data: await getAdminTopChanters(req.query.date),
+    });
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Could not load the Top 10 list.',
+    });
+  }
+});
+
 // ---- Our Activities (Home cards: Anna Santharpana + Homam) ----
 router.get('/activities/:key', async (req: Request, res: Response) => {
   try {
@@ -9675,6 +9691,7 @@ router.put('/activities/:key', async (req: Request, res: Response) => {
       title: req.body?.title,
       subtitle: req.body?.subtitle,
       description: req.body?.description,
+      media: req.body?.media,
       imageUrl: req.body?.imageUrl,
       videoUrl: req.body?.videoUrl,
       audioUrl: req.body?.audioUrl,

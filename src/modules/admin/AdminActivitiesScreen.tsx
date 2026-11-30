@@ -15,7 +15,12 @@ import PrimaryButton from '../common/PrimaryButton';
 import DatePickerModal from '../common/DatePickerModal';
 import apiService, {getApiError} from '../../services/apiService';
 import {autoTranslateFields} from '../../services/translationService';
-import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
+import {
+  pickAudioFiles,
+  pickFeedbackVideo,
+  pickGalleryPhotos,
+  pickGalleryVideos,
+} from '../../services/mediaPick';
 import {pickProfilePhoto, resolveMediaUrl} from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminLanguageTabs, {
@@ -24,6 +29,36 @@ import AdminLanguageTabs, {
 } from './components/AdminLanguageTabs';
 
 type ActivityKey = 'annasantharpana' | 'homam';
+type MediaKind = 'image' | 'video' | 'audio';
+
+/** One file on the card (photo, video or audio). A card holds up to MAX_MEDIA. */
+interface MediaItem {
+  type: MediaKind;
+  url: string;
+}
+
+/** A file just picked on the phone, before it is uploaded. */
+type PickedFile = {uri: string; type?: string | null; fileName?: string | null};
+
+const MAX_MEDIA = 10;
+
+const KIND_LABEL: Record<MediaKind, string> = {
+  image: 'Photo',
+  video: 'Video',
+  audio: 'Audio',
+};
+
+const UPLOAD_ENDPOINT: Record<MediaKind, string> = {
+  image: '/admin/notifications/upload-image',
+  video: '/admin/notifications/upload-video',
+  audio: '/admin/notifications/upload-audio',
+};
+
+const FALLBACK_FILE: Record<MediaKind, {type: string; name: string}> = {
+  image: {type: 'image/jpeg', name: 'activity.jpg'},
+  video: {type: 'video/mp4', name: 'activity.mp4'},
+  audio: {type: 'audio/mpeg', name: 'activity.mp3'},
+};
 
 interface LangFields {
   title: string;
@@ -37,27 +72,51 @@ type Translations = Record<AdminSupportedLang, LangFields>;
 interface SavedInfo {
   title: string;
   subtitle: string;
-  imageUrl: string;
-  videoUrl: string;
-  audioUrl: string;
+  media: MediaItem[];
   linkUrl: string;
   dateLabel: string;
   savedAt: string;
 }
+
+const toMediaList = (raw: unknown): MediaItem[] =>
+  Array.isArray(raw)
+    ? raw
+        .filter(
+          (item: any) =>
+            item &&
+            (item.type === 'image' || item.type === 'video' || item.type === 'audio') &&
+            item.url,
+        )
+        .map((item: any) => ({type: item.type as MediaKind, url: String(item.url)}))
+    : [];
 
 const toSavedInfo = (data: any): SavedInfo | null =>
   data?.hasData
     ? {
         title: String(data.title || ''),
         subtitle: String(data.subtitle || ''),
-        imageUrl: String(data.imageUrl || ''),
-        videoUrl: String(data.videoUrl || ''),
-        audioUrl: String(data.audioUrl || ''),
+        media: toMediaList(data.media),
         linkUrl: String(data.linkUrl || ''),
         dateLabel: String(data.dateLabel || ''),
         savedAt: String(data.version || ''),
       }
     : null;
+
+const countOf = (list: MediaItem[], kind: MediaKind) =>
+  list.filter(item => item.type === kind).length;
+
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/** Last part of the file link, for a short label in the list. */
+const shortFileName = (url: string) => {
+  const last = String(url || '').split('/').pop() || '';
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+};
 
 const MONTHS_SHORT_UI = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -141,14 +200,10 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
   const [eventDate, setEventDate] = useState(() => new Date());
   const [datePickerOpen, setDatePickerOpen] = useState(false);
 
-  const [imageUrl, setImageUrl] = useState('');
-  const [videoUrl, setVideoUrl] = useState('');
-  const [audioUrl, setAudioUrl] = useState('');
+  const [media, setMedia] = useState<MediaItem[]>([]);
   const [linkUrl, setLinkUrl] = useState('');
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [uploadingVideo, setUploadingVideo] = useState(false);
-  const [uploadingAudio, setUploadingAudio] = useState(false);
-  const uploading = uploadingImage || uploadingVideo || uploadingAudio;
+  const [uploadingKind, setUploadingKind] = useState<'' | MediaKind>('');
+  const uploading = uploadingKind !== '';
 
   const latestEnRef = useRef({title: '', subtitle: '', description: ''});
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -188,9 +243,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
       description: next.en.description,
     };
     setTranslations(next);
-    setImageUrl(String(data?.imageUrl || ''));
-    setVideoUrl(String(data?.videoUrl || ''));
-    setAudioUrl(String(data?.audioUrl || ''));
+    setMedia(toMediaList(data?.media));
     setLinkUrl(String(data?.linkUrl || ''));
     setEventDate(data?.eventDate ? parseIsoDate(data.eventDate) : new Date());
     setHasContent(Boolean(data?.hasData));
@@ -321,125 +374,149 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
     }));
   };
 
-  const pickAndUploadImage = async () => {
-    try {
-      const picked = await pickProfilePhoto({
-        title: 'Photo',
-        camera: 'Camera',
-        gallery: 'Gallery',
-        cancel: 'Cancel',
-      });
-      if (!picked?.uri) {
-        return;
-      }
-      setUploadingImage(true);
-      const formData = new FormData();
-      formData.append('image', {
-        uri: picked.uri,
-        type: picked.type || 'image/jpeg',
-        name: picked.fileName || 'activity.jpg',
-      } as any);
-      const response = await apiService.post(
-        '/admin/notifications/upload-image',
-        formData,
+  /** Uploads one picked file and returns its server link. */
+  const uploadOne = async (
+    kind: MediaKind,
+    picked: PickedFile,
+  ): Promise<string> => {
+    const formData = new FormData();
+    formData.append(kind, {
+      uri: picked.uri,
+      type: picked.type || FALLBACK_FILE[kind].type,
+      name: picked.fileName || FALLBACK_FILE[kind].name,
+    } as any);
+    const response = await apiService.post(UPLOAD_ENDPOINT[kind], formData);
+    const data = response.data?.data || {};
+    const uploaded =
+      (kind === 'image'
+        ? data.imageUrl
+        : kind === 'video'
+          ? data.videoUrl
+          : data.audioUrl) ||
+      data.path ||
+      '';
+    if (!uploaded) {
+      throw new Error(`No ${kind} URL returned`);
+    }
+    return String(uploaded);
+  };
+
+  const reportUploadError = (err: any, kind: MediaKind) => {
+    const message = String(err?.message || '');
+    if (message === 'native_module_missing') {
+      Alert.alert(
+        'Picker unavailable',
+        'Rebuild the app so the media picker native module is linked.',
       );
-      const uploaded =
-        response.data?.data?.imageUrl || response.data?.data?.path || '';
-      if (!uploaded) {
-        throw new Error('No image URL returned');
-      }
-      setImageUrl(String(uploaded));
-    } catch (err: any) {
-      if (String(err?.message || '') === 'native_module_missing') {
-        Alert.alert(
-          'Photo picker unavailable',
-          'Rebuild the app so the image picker native module is linked.',
-        );
+      return;
+    }
+    if (message === 'permission') {
+      Alert.alert(
+        'Permission needed',
+        'Please allow gallery access to attach this file.',
+      );
+      return;
+    }
+    if (message === 'not_audio') {
+      Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
+      return;
+    }
+    Alert.alert(
+      'Upload failed',
+      getApiError(err, `Could not upload ${KIND_LABEL[kind].toLowerCase()}.`),
+    );
+  };
+
+  /** Adds several photos, videos or audio files. Existing files are kept. */
+  const addMedia = async (kind: MediaKind) => {
+    const room = MAX_MEDIA - media.length;
+    if (room <= 0) {
+      Alert.alert(
+        'Limit reached',
+        `You can add up to ${MAX_MEDIA} files to one card. Remove a file first.`,
+      );
+      return;
+    }
+    const uploaded: string[] = [];
+    try {
+      const picked =
+        kind === 'image'
+          ? await pickGalleryPhotos(room)
+          : kind === 'video'
+            ? await pickGalleryVideos(room)
+            : await pickAudioFiles(room);
+      if (!picked.length) {
         return;
       }
-      Alert.alert('Upload failed', getApiError(err, 'Could not upload photo.'));
+      setUploadingKind(kind);
+      for (const file of picked.slice(0, room)) {
+        uploaded.push(await uploadOne(kind, file));
+      }
+    } catch (err: any) {
+      reportUploadError(err, kind);
     } finally {
-      setUploadingImage(false);
+      // Keep the files that did upload, even if a later one failed.
+      if (uploaded.length) {
+        setMedia(prev =>
+          [...prev, ...uploaded.map(url => ({type: kind, url}))].slice(
+            0,
+            MAX_MEDIA,
+          ),
+        );
+      }
+      setUploadingKind('');
     }
   };
 
-  const pickAndUploadVideo = async () => {
+  /** Swaps one file for a new one of the same kind. */
+  const replaceItem = async (index: number) => {
+    const current = media[index];
+    if (!current) {
+      return;
+    }
+    const kind = current.type;
     try {
-      const picked = await pickFeedbackVideo();
+      let picked: PickedFile | null = null;
+      if (kind === 'image') {
+        picked = await pickProfilePhoto({
+          title: 'Photo',
+          camera: 'Camera',
+          gallery: 'Gallery',
+          cancel: 'Cancel',
+        });
+      } else if (kind === 'video') {
+        picked = await pickFeedbackVideo();
+      } else {
+        const [first] = await pickAudioFiles(1);
+        picked = first || null;
+      }
       if (!picked?.uri) {
         return;
       }
-      setUploadingVideo(true);
-      const formData = new FormData();
-      formData.append('video', {
-        uri: picked.uri,
-        type: picked.type || 'video/mp4',
-        name: picked.fileName || 'activity.mp4',
-      } as any);
-      const response = await apiService.post(
-        '/admin/notifications/upload-video',
-        formData,
+      setUploadingKind(kind);
+      const url = await uploadOne(kind, picked);
+      setMedia(prev =>
+        prev.map((item, i) => (i === index ? {type: kind, url} : item)),
       );
-      const uploaded =
-        response.data?.data?.videoUrl || response.data?.data?.path || '';
-      if (!uploaded) {
-        throw new Error('No video URL returned');
-      }
-      setVideoUrl(String(uploaded));
     } catch (err: any) {
-      if (String(err?.message || '') === 'native_module_missing') {
-        Alert.alert(
-          'Video picker unavailable',
-          'Rebuild the app so the media picker native module is linked.',
-        );
-        return;
-      }
-      if (String(err?.message || '') === 'permission') {
-        Alert.alert(
-          'Permission needed',
-          'Please allow gallery access to attach a video.',
-        );
-        return;
-      }
-      Alert.alert('Upload failed', getApiError(err, 'Could not upload video.'));
+      reportUploadError(err, kind);
     } finally {
-      setUploadingVideo(false);
+      setUploadingKind('');
     }
   };
 
-  const pickAndUploadAudio = async () => {
-    try {
-      const picked = await pickAudioFile();
-      if (!picked?.uri) {
-        return;
-      }
-      setUploadingAudio(true);
-      const formData = new FormData();
-      formData.append('audio', {
-        uri: picked.uri,
-        type: picked.type || 'audio/mpeg',
-        name: picked.fileName || 'activity.mp3',
-      } as any);
-      const response = await apiService.post(
-        '/admin/notifications/upload-audio',
-        formData,
-      );
-      const uploaded =
-        response.data?.data?.audioUrl || response.data?.data?.path || '';
-      if (!uploaded) {
-        throw new Error('No audio URL returned');
-      }
-      setAudioUrl(String(uploaded));
-    } catch (err: any) {
-      if (String(err?.message || '') === 'not_audio') {
-        Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
-        return;
-      }
-      Alert.alert('Upload failed', getApiError(err, 'Could not upload audio.'));
-    } finally {
-      setUploadingAudio(false);
-    }
-  };
+  const removeItem = (index: number) =>
+    setMedia(prev => prev.filter((_, i) => i !== index));
+
+  const removeAll = () =>
+    Alert.alert(
+      'Remove all files',
+      'Remove every photo, video and audio file from this card? Press save to apply.',
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {text: 'Remove', style: 'destructive', onPress: () => setMedia([])},
+      ],
+    );
 
   const save = async (opts: {silent?: boolean} = {}) => {
     // Do not wait for translation: save now, and re-save quietly when it ends.
@@ -468,9 +545,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
         description:
           translations.en.description.trim() ||
           translations[activeLang].description.trim(),
-        imageUrl,
-        videoUrl,
-        audioUrl,
+        media: media.map(item => ({type: item.type, url: item.url})),
         linkUrl: link,
         ...(isAnna ? {eventDate: toIsoDate(eventDate)} : {}),
         translations,
@@ -530,6 +605,8 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
     );
   }
 
+  const savedPhoto = saved?.media.find(item => item.type === 'image');
+
   return (
     <View>
       {hasContent && saved ? (
@@ -540,9 +617,9 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
               Saved {formatSavedAt(saved.savedAt)}
             </Text>
           ) : null}
-          {saved.imageUrl ? (
+          {savedPhoto ? (
             <Image
-              source={{uri: resolveMediaUrl(saved.imageUrl) || undefined}}
+              source={{uri: resolveMediaUrl(savedPhoto.url) || undefined}}
               style={styles.liveThumb}
               resizeMode="cover"
             />
@@ -555,9 +632,21 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
             Date on the card: {saved.dateLabel || '—'}
           </Text>
           <View style={styles.chipRow}>
-            {saved.imageUrl ? <Text style={styles.chip}>Photo</Text> : null}
-            {saved.videoUrl ? <Text style={styles.chip}>Video</Text> : null}
-            {saved.audioUrl ? <Text style={styles.chip}>Audio</Text> : null}
+            {countOf(saved.media, 'image') ? (
+              <Text style={styles.chip}>
+                {plural(countOf(saved.media, 'image'), 'photo', 'photos')}
+              </Text>
+            ) : null}
+            {countOf(saved.media, 'video') ? (
+              <Text style={styles.chip}>
+                {plural(countOf(saved.media, 'video'), 'video', 'videos')}
+              </Text>
+            ) : null}
+            {countOf(saved.media, 'audio') ? (
+              <Text style={styles.chip}>
+                {plural(countOf(saved.media, 'audio'), 'audio', 'audio files')}
+              </Text>
+            ) : null}
             {saved.linkUrl ? <Text style={styles.chip}>Link</Text> : null}
           </View>
           <Text style={styles.statusText}>
@@ -677,83 +766,93 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
         placeholderTextColor={Colors.placeholder}
       />
 
-      <Text style={styles.label}>Photo, video and audio</Text>
-      {imageUrl ? (
-        <Image
-          source={{uri: resolveMediaUrl(imageUrl) || undefined}}
-          style={styles.imagePreview}
-          resizeMode="contain"
-        />
+      <Text style={styles.label}>
+        Photos, videos and audio ({media.length}/{MAX_MEDIA})
+      </Text>
+      {media.length === 0 ? (
+        <Text style={styles.hint}>No photos, videos or audio yet.</Text>
       ) : null}
-      {imageUrl ? <Text style={styles.attached}>Photo attached ✓</Text> : null}
-      {videoUrl ? <Text style={styles.attached}>Video attached ✓</Text> : null}
-      {audioUrl ? <Text style={styles.attached}>Audio attached ✓</Text> : null}
+      {media.map((item, index) => {
+        const ordinal = media
+          .slice(0, index + 1)
+          .filter(entry => entry.type === item.type).length;
+        return (
+          <View key={`${item.type}-${index}-${item.url}`} style={styles.mediaItem}>
+            {item.type === 'image' ? (
+              <Image
+                source={{uri: resolveMediaUrl(item.url) || undefined}}
+                style={styles.mediaThumb}
+                resizeMode="cover"
+              />
+            ) : (
+              <View style={styles.mediaIconBox}>
+                <Text style={styles.mediaIconText}>
+                  {item.type === 'video' ? '▶' : '🔊'}
+                </Text>
+              </View>
+            )}
+            <View style={styles.mediaItemCopy}>
+              <Text style={styles.mediaItemTitle}>
+                {KIND_LABEL[item.type]} {ordinal}
+              </Text>
+              <Text style={styles.mediaItemUrl} numberOfLines={1}>
+                {shortFileName(item.url)}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.miniBtn}
+              onPress={() => void replaceItem(index)}
+              disabled={uploading || saving}>
+              <Text style={styles.miniBtnText}>REPLACE</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.miniBtn, styles.miniBtnDanger]}
+              onPress={() => removeItem(index)}
+              disabled={uploading || saving}>
+              <Text style={styles.miniBtnDangerText}>REMOVE</Text>
+            </TouchableOpacity>
+          </View>
+        );
+      })}
+
       <View style={styles.mediaRow}>
         <TouchableOpacity
           style={styles.mediaBtn}
-          onPress={() => void pickAndUploadImage()}
+          onPress={() => void addMedia('image')}
           disabled={uploading || saving}>
           <Text style={styles.mediaBtnText}>
-            {uploadingImage
-              ? 'UPLOADING...'
-              : imageUrl
-                ? 'CHANGE PHOTO'
-                : 'UPLOAD PHOTO'}
+            {uploadingKind === 'image' ? 'UPLOADING...' : 'ADD PHOTOS'}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.mediaBtn}
-          onPress={() => void pickAndUploadVideo()}
+          onPress={() => void addMedia('video')}
           disabled={uploading || saving}>
           <Text style={styles.mediaBtnText}>
-            {uploadingVideo
-              ? 'UPLOADING...'
-              : videoUrl
-                ? 'CHANGE VIDEO'
-                : 'UPLOAD VIDEO'}
+            {uploadingKind === 'video' ? 'UPLOADING...' : 'ADD VIDEOS'}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.mediaBtn}
-          onPress={() => void pickAndUploadAudio()}
+          onPress={() => void addMedia('audio')}
           disabled={uploading || saving}>
           <Text style={styles.mediaBtnText}>
-            {uploadingAudio
-              ? 'UPLOADING...'
-              : audioUrl
-                ? 'CHANGE AUDIO'
-                : 'UPLOAD AUDIO'}
+            {uploadingKind === 'audio' ? 'UPLOADING...' : 'ADD AUDIO'}
           </Text>
         </TouchableOpacity>
       </View>
-      {imageUrl || videoUrl || audioUrl ? (
-        <View style={styles.mediaRow}>
-          {imageUrl ? (
-            <TouchableOpacity
-              style={styles.mediaClearBtn}
-              onPress={() => setImageUrl('')}
-              disabled={uploading || saving}>
-              <Text style={styles.mediaClearText}>REMOVE PHOTO</Text>
-            </TouchableOpacity>
-          ) : null}
-          {videoUrl ? (
-            <TouchableOpacity
-              style={styles.mediaClearBtn}
-              onPress={() => setVideoUrl('')}
-              disabled={uploading || saving}>
-              <Text style={styles.mediaClearText}>REMOVE VIDEO</Text>
-            </TouchableOpacity>
-          ) : null}
-          {audioUrl ? (
-            <TouchableOpacity
-              style={styles.mediaClearBtn}
-              onPress={() => setAudioUrl('')}
-              disabled={uploading || saving}>
-              <Text style={styles.mediaClearText}>REMOVE AUDIO</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
+      {media.length > 0 ? (
+        <TouchableOpacity
+          style={styles.mediaClearAll}
+          onPress={removeAll}
+          disabled={uploading || saving}>
+          <Text style={styles.mediaClearText}>REMOVE ALL FILES</Text>
+        </TouchableOpacity>
       ) : null}
+      <Text style={styles.hint}>
+        Add keeps the files already on the card. REPLACE swaps one file. Up to{' '}
+        {MAX_MEDIA} files per card, in any mix of photos, videos and audio.
+      </Text>
 
       <Text style={styles.label}>Link</Text>
       <TextInput
@@ -939,14 +1038,45 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
   },
   inputMultiline: {minHeight: 110},
-  imagePreview: {
-    width: '100%',
-    height: 180,
+  mediaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
     borderRadius: 12,
-    backgroundColor: Colors.cream,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 8,
     marginBottom: 8,
   },
-  attached: {fontSize: 13, fontWeight: '700', color: Colors.leafGreen, marginBottom: 4},
+  mediaThumb: {
+    width: 52,
+    height: 52,
+    borderRadius: 8,
+    backgroundColor: Colors.cream,
+  },
+  mediaIconBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F4EFE6',
+  },
+  mediaIconText: {fontSize: 20, color: Colors.leafGreen},
+  mediaItemCopy: {flex: 1, marginHorizontal: 8},
+  mediaItemTitle: {fontSize: 13, fontWeight: '800', color: Colors.sacredBrown},
+  mediaItemUrl: {marginTop: 2, fontSize: 11, color: Colors.textSecondary},
+  miniBtn: {
+    borderWidth: 1,
+    borderColor: Colors.sacredBrown,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    marginLeft: 6,
+  },
+  miniBtnText: {fontSize: 10.5, fontWeight: '800', color: Colors.sacredBrown},
+  miniBtnDanger: {borderColor: '#D32F2F'},
+  miniBtnDangerText: {fontSize: 10.5, fontWeight: '800', color: '#D32F2F'},
   mediaRow: {flexDirection: 'row', gap: 8, marginTop: 6},
   mediaBtn: {
     flex: 1,
@@ -964,8 +1094,8 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
     textAlign: 'center',
   },
-  mediaClearBtn: {
-    flex: 1,
+  mediaClearAll: {
+    marginTop: 8,
     alignItems: 'center',
     paddingVertical: 9,
     borderRadius: 12,

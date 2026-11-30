@@ -135,6 +135,41 @@ export const ensureTopChantersReport = async (
 export const getTopChantersReport = () =>
   ensureTopChantersReport(publishedReportDate());
 
+/**
+ * Admin view of any past report date. Uses the saved list when one exists
+ * (the same list members saw); otherwise counts live with the same rules.
+ * It never saves anything and never changes japa counts.
+ */
+export const getTopChantersForAdminDate = async (
+  isoDate: string,
+): Promise<{report: TopChantersReport; source: 'saved' | 'live'}> => {
+  const stored = await readStored(isoDate);
+  if (stored) {
+    return {report: stored, source: 'saved'};
+  }
+  const dayStartMs = Date.parse(`${isoDate}T00:00:00+05:30`);
+  const pickMs = dayStartMs + TOP_CHANTERS_PICK_HOUR_IST * 60 * 60 * 1000;
+  const rows = await japaRepository.getTopChantersBetween(
+    toUtcSql(dayStartMs),
+    toUtcSql(pickMs),
+    LIST_SIZE,
+  );
+  return {
+    source: 'live',
+    report: {
+      date: isoDate,
+      pickedAtHour: TOP_CHANTERS_PICK_HOUR_IST,
+      chanters: rows.map((row, index) => ({
+        rank: index + 1,
+        userId: row.userId,
+        name: row.name,
+        city: row.city,
+        total: row.total,
+      })),
+    },
+  };
+};
+
 /** Next morning at this hour (IST) each Top 10 chanter gets their rank push. */
 export const TOP_CHANTERS_PUSH_HOUR_IST = 7;
 /** Not sent after this hour, so a late server restart never pushes in the evening. */

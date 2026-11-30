@@ -193,6 +193,90 @@ export const pickFeedbackVideo = (): Promise<PickedMedia | null> =>
     );
   });
 
+/** Several photos from the gallery in one go (at most `limit`). */
+export const pickGalleryPhotos = async (limit: number): Promise<PickedMedia[]> =>
+  pickGalleryAssets('photo', 'photo.jpg', 'image/jpeg', limit);
+
+/** Several videos from the gallery in one go (at most `limit`). */
+export const pickGalleryVideos = async (limit: number): Promise<PickedMedia[]> =>
+  pickGalleryAssets('video', 'video.mp4', 'video/mp4', limit);
+
+const pickGalleryAssets = async (
+  mediaType: 'photo' | 'video',
+  fallbackName: string,
+  fallbackType: string,
+  limit: number,
+): Promise<PickedMedia[]> => {
+  const max = Math.max(1, Math.min(10, Math.floor(limit)));
+  assertPickerReady();
+  const result = await launchImageLibrary({
+    mediaType,
+    selectionLimit: max,
+    videoQuality: mediaType === 'video' ? 'medium' : undefined,
+  });
+  if (result.didCancel) {
+    return [];
+  }
+  if (result.errorCode) {
+    throw new Error(
+      result.errorCode === 'permission' ? 'permission' : result.errorCode,
+    );
+  }
+  return (result.assets || [])
+    .map(asset => fromAsset(asset, fallbackName, fallbackType))
+    .filter((item): item is PickedMedia => Boolean(item));
+};
+
+/** Several audio files from the device (at most `limit`). */
+export const pickAudioFiles = async (limit: number): Promise<PickedMedia[]> => {
+  const max = Math.max(1, Math.min(10, Math.floor(limit)));
+  try {
+    const results = await pick({
+      type: [types.audio],
+      allowMultiSelection: max > 1,
+    });
+    const picked: PickedMedia[] = [];
+    for (const file of (results || []).slice(0, max)) {
+      if (!file?.uri) {
+        continue;
+      }
+      const fileName = String(file.name || 'audio.mp3');
+      const mimeType = String(file.type || 'audio/mpeg');
+      if (
+        mimeType &&
+        !mimeType.startsWith('audio/') &&
+        mimeType !== 'application/octet-stream'
+      ) {
+        throw new Error('not_audio');
+      }
+      let uri = file.uri;
+      try {
+        const copies = await keepLocalCopy({
+          files: [{uri: file.uri, fileName}],
+          destination: 'cachesDirectory',
+        });
+        const local = copies?.[0];
+        if (local && (local as any).status === 'success' && (local as any).localUri) {
+          uri = String((local as any).localUri);
+        }
+      } catch {
+        // Use the original content URI if local copy is unavailable.
+      }
+      picked.push({
+        uri,
+        type: mimeType.startsWith('audio/') ? mimeType : 'audio/mpeg',
+        fileName,
+      });
+    }
+    return picked;
+  } catch (error) {
+    if (isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED) {
+      return [];
+    }
+    throw error;
+  }
+};
+
 export const pickSupportScreenshot = (): Promise<PickedMedia | null> =>
   new Promise((resolve, reject) => {
     let settled = false;

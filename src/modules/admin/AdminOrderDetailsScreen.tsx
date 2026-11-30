@@ -33,22 +33,28 @@ const adminStatus = (raw: string): AdminOrderStatus => {
 };
 
 /** Joins address parts, dropping blanks and repeats (e.g. region and city both "Guntur"). */
+/**
+ * Joins address parts with ", " and leaves out any part that is already there:
+ * an identical part (e.g. region and city both "Guntur") or one already written
+ * inside an earlier part (e.g. the pincode typed in the address line).
+ */
 const joinUniqueParts = (parts: Array<string | null | undefined>): string => {
-  const seen = new Set<string>();
-  return parts
-    .map(part => String(part || '').trim())
-    .filter(part => {
-      if (!part) {
-        return false;
-      }
-      const key = part.toLowerCase();
-      if (seen.has(key)) {
-        return false;
-      }
-      seen.add(key);
-      return true;
-    })
-    .join(', ');
+  const kept: string[] = [];
+  parts.forEach(raw => {
+    const part = String(raw || '').trim();
+    if (!part) {
+      return;
+    }
+    const key = part.toLowerCase();
+    const alreadyThere = kept.some(existing => {
+      const text = existing.toLowerCase();
+      return text === key || (key.length >= 3 && text.includes(key));
+    });
+    if (!alreadyThere) {
+      kept.push(part);
+    }
+  });
+  return kept.join(', ');
 };
 
 type OrderDetail = {
@@ -583,16 +589,15 @@ const AdminOrderDetailsScreen = () => {
 
   const delivery = order?.delivery || {};
   const addressText = String(delivery.address || '').trim();
-  const pinInAddress = /\b\d{6}\b/.test(addressText);
-  const addressLines = pinInAddress
-    ? addressText
-    : joinUniqueParts([
-        addressText,
-        delivery.region,
-        delivery.city,
-        delivery.state,
-        delivery.pinCode,
-      ]);
+  // Always add the region, city, state and pincode that the address text does
+  // not already contain; anything already written is not repeated.
+  const addressLines = joinUniqueParts([
+    addressText,
+    delivery.region,
+    delivery.city,
+    delivery.state,
+    delivery.pinCode,
+  ]);
   const deliveryName = String(delivery.fullName || order?.customer || '').trim();
   const deliveryPhone = String(
     delivery.mobile || order?.customerMobile || '',
