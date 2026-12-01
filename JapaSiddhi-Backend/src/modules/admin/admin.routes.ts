@@ -9192,7 +9192,14 @@ router.post('/seva-donations/notify', async (req: Request, res: Response) => {
       scheduledAt,
       userIds,
       bypassHours: true,
-      actionType: sevaType === 'NITHYA_HOMAM' ? 'NITHYA_HOMAM_ANNOUNCEMENT' : 'SEVA_ANNOUNCEMENT',
+      // Nithya Homam and Anna Santharpana each get their own type so the app can
+      // show the red card + updates list for just that seva.
+      actionType:
+        sevaType === 'NITHYA_HOMAM'
+          ? 'NITHYA_HOMAM_ANNOUNCEMENT'
+          : sevaType === 'ANNADANAM'
+            ? 'ANNADANAM_ANNOUNCEMENT'
+            : 'SEVA_ANNOUNCEMENT',
       imageUrl: imageUrl || undefined,
       videoUrl: videoUrl || undefined,
       url: linkUrl || undefined,

@@ -316,7 +316,8 @@ class NotificationRepository {
           'DOB_WISH',
           'MEETING_LIVE',
           'MEETING_SCHEDULED',
-          'NITHYA_HOMAM_ANNOUNCEMENT'
+          'NITHYA_HOMAM_ANNOUNCEMENT',
+          'ANNADANAM_ANNOUNCEMENT'
         )
         ${userFilter}
       `,

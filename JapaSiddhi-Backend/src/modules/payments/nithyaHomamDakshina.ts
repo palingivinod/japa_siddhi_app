@@ -1,11 +1,21 @@
-/** Full monthly dakshina outside the one-month tiered promo. */
-export const NITHYA_HOMAM_FULL_DAKSHINA = 500;
-
 /**
- * Tiered dakshina applies only during this IST calendar month.
- * From the next month onward, always ₹500.
+ * Nithya Homam dakshina, every month, by the IST day-of-month the devotee pays:
+ *   Days 1-10  -> Rs 500
+ *   Days 11-20 -> Rs 300
+ *   Days 21-25 -> Rs 200
+ *   Days 26+   -> Rs 100
+ * The server locks the Razorpay order amount to this value.
  */
-export const NITHYA_HOMAM_TIERED_YEAR_MONTH = '2026-11';
+export const NITHYA_HOMAM_SLABS: ReadonlyArray<{
+  fromDay: number;
+  toDay: number;
+  amount: number;
+}> = [
+  {fromDay: 1, toDay: 10, amount: 500},
+  {fromDay: 11, toDay: 20, amount: 300},
+  {fromDay: 21, toDay: 25, amount: 200},
+  {fromDay: 26, toDay: 31, amount: 100},
+];
 
 const istIsoDate = (value?: Date | null) =>
   new Intl.DateTimeFormat('en-CA', {
@@ -15,34 +25,19 @@ const istIsoDate = (value?: Date | null) =>
     day: '2-digit',
   }).format(value ?? new Date());
 
-const istParts = (value?: Date | null) => {
-  const iso = istIsoDate(value);
-  const [year, month, day] = iso.split('-').map(Number);
-  return {
-    iso,
-    yearMonth: `${year}-${String(month).padStart(2, '0')}`,
-    day,
-  };
+const istDayOfMonth = (value?: Date | null) => {
+  const [, , day] = istIsoDate(value).split('-').map(Number);
+  return day;
 };
 
 export const isNithyaHomamNote = (note: string) =>
   /nithya\s*homam|nitya\s*homam/i.test(String(note || ''));
 
-/**
- * Dakshina in ₹ based on IST enrollment date.
- * Promo month only: 1–10 → 500, 11–20 → 300, 21+ → 200.
- * After that month → always 500.
- */
+/** Dakshina in rupees for the IST payment date (defaults to now). */
 export const getNithyaHomamDakshina = (value?: Date | null) => {
-  const {yearMonth, day} = istParts(value);
-  if (yearMonth !== NITHYA_HOMAM_TIERED_YEAR_MONTH) {
-    return NITHYA_HOMAM_FULL_DAKSHINA;
-  }
-  if (day <= 10) {
-    return 500;
-  }
-  if (day <= 20) {
-    return 300;
-  }
-  return 200;
+  const day = istDayOfMonth(value);
+  const slab = NITHYA_HOMAM_SLABS.find(
+    item => day >= item.fromDay && day <= item.toDay,
+  );
+  return slab ? slab.amount : NITHYA_HOMAM_SLABS[0].amount;
 };

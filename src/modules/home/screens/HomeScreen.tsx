@@ -24,6 +24,7 @@ import {useLanguage} from '../../../i18n/LanguageContext';
 import AppIcon, {AppIconName} from '../../../components/icons/AppIcon';
 import apiService from '../../../services/apiService';
 import {fetchHomamUnreadCount} from '../../homam/homamUpdates';
+import {fetchAnnaUnreadCount} from '../../donate/annaUpdates';
 import {logEngagement} from '../../../services/engagement';
 import {
   ActivityKey,
@@ -87,6 +88,8 @@ const HomeScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   // Unread Nithya Homam messages from the admin (0 for everyone else).
   const [homamUnread, setHomamUnread] = useState(0);
+  // Unread Anna Santharpana messages from the admin (0 for everyone else).
+  const [annaUnread, setAnnaUnread] = useState(0);
 
   // Slow border blink so Panchangam / Meeting cards are easy to notice
   const cardBorderAnim = useRef(new Animated.Value(0)).current;
@@ -596,6 +599,11 @@ const HomeScreen = () => {
       fetchHomamUnreadCount().then(count => {
         if (active) {
           setHomamUnread(count);
+        }
+      });
+      fetchAnnaUnreadCount().then(count => {
+        if (active) {
+          setAnnaUnread(count);
         }
       });
       return () => {
@@ -1131,14 +1139,18 @@ const HomeScreen = () => {
               const outOfStock =
                 isSevaStockRoute(item.route) &&
                 !isSevaOfferingInStock(sevaStock, item.route);
-              const homamNotice =
-                item.route === 'NithyaHomam' && homamUnread > 0
+              // Red card + badge = unread admin messages for that seva.
+              const sevaUnread =
+                item.route === 'NithyaHomam'
                   ? homamUnread
-                  : 0;
+                  : item.route === 'Donate'
+                    ? annaUnread
+                    : 0;
+              const noticeCount = sevaUnread > 0 ? sevaUnread : 0;
               return (
                 <TouchableOpacity
                   key={item.route}
-                  style={[styles.tile, homamNotice > 0 && styles.tileNotice]}
+                  style={[styles.tile, noticeCount > 0 && styles.tileNotice]}
                   activeOpacity={0.85}
                   onPress={() => {
                     if (outOfStock) {
@@ -1174,17 +1186,17 @@ const HomeScreen = () => {
                       color={Colors.sacredBrown}
                     />
                   </View>
-                  {homamNotice > 0 ? (
+                  {noticeCount > 0 ? (
                     <View style={styles.tileBadge}>
                       <Text style={styles.tileBadgeText}>
-                        {homamNotice > 99 ? '99+' : homamNotice}
+                        {noticeCount > 99 ? '99+' : noticeCount}
                       </Text>
                     </View>
                   ) : null}
                   <Text style={styles.tileTitle}>{item.title}</Text>
-                  {homamNotice > 0 ? (
+                  {noticeCount > 0 ? (
                     <Text style={styles.tileNoticeText}>
-                      🔔 {t('homamNewNotifications', {count: homamNotice})}
+                      🔔 {t('homamNewNotifications', {count: noticeCount})}
                     </Text>
                   ) : outOfStock ? (
                     <Text style={styles.tileOos}>

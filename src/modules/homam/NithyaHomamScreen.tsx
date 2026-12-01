@@ -157,23 +157,35 @@ const NithyaHomamScreen = () => {
       />
 
       {updatesTotal > 0 ? (
-        <TouchableOpacity
-          style={[
-            styles.updatesStrip,
-            updatesUnread > 0 && styles.updatesStripNew,
-          ]}
-          activeOpacity={0.85}
-          onPress={() =>
-            navigation.navigate('HomamUpdates', {source: 'services'})
-          }>
-          <Text style={styles.updatesStripText}>
-            🔔{' '}
-            {updatesUnread > 0
-              ? t('homamUpdatesStripNew', {count: updatesUnread})
-              : t('homamUpdatesStrip')}
-          </Text>
-          <Text style={styles.updatesStripArrow}>›</Text>
-        </TouchableOpacity>
+        <>
+          <TouchableOpacity
+            style={[
+              styles.updatesStrip,
+              updatesUnread > 0 && styles.updatesStripNew,
+            ]}
+            activeOpacity={0.85}
+            onPress={() =>
+              navigation.navigate('HomamUpdates', {source: 'services'})
+            }>
+            <Text style={styles.updatesStripText}>
+              🔔{' '}
+              {updatesUnread > 0
+                ? t('homamUpdatesStripNew', {count: updatesUnread})
+                : t('homamUpdatesStrip')}
+            </Text>
+            <Text style={styles.updatesStripArrow}>›</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() =>
+              navigation.navigate('HomamUpdates', {source: 'services'})
+            }>
+            <Text style={styles.updatesHint}>
+              {t('homamUpdatesHint') ||
+                'Please click to see Homam videos and pictures.'}
+            </Text>
+          </TouchableOpacity>
+        </>
       ) : null}
 
       {loading ? (
@@ -363,6 +375,14 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     lineHeight: 26,
+  },
+  updatesHint: {
+    marginTop: 6,
+    marginLeft: 4,
+    color: Colors.leafGreen,
+    fontSize: 13.5,
+    fontWeight: '700',
+    lineHeight: 19,
   },
   statusCard: {
     marginTop: 12,

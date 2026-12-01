@@ -1148,10 +1148,12 @@ export const flushDueAdminNotifications = async () => {
       } catch {
         queuedExtra = {};
       }
-      // Only Nithya Homam / Seva messages keep their own type when delayed.
-      const queuedActionType = ['NITHYA_HOMAM_ANNOUNCEMENT', 'SEVA_ANNOUNCEMENT'].includes(
-        String(job.actionType || ''),
-      )
+      // Only Nithya Homam / Anna Santharpana / Seva messages keep their own type when delayed.
+      const queuedActionType = [
+        'NITHYA_HOMAM_ANNOUNCEMENT',
+        'ANNADANAM_ANNOUNCEMENT',
+        'SEVA_ANNOUNCEMENT',
+      ].includes(String(job.actionType || ''))
         ? String(job.actionType)
         : '';
       const result = await deliverAdminNotification({

@@ -14,10 +14,7 @@ import {
   getSavedFormComments,
   saveFormComments,
 } from '../../utils/savedFormComments';
-import {
-  getNithyaHomamDakshina,
-  isNithyaHomamTieredMonth,
-} from '../../utils/nithyaHomamDakshina';
+import {getNithyaHomamDakshina} from '../../utils/nithyaHomamDakshina';
 import {MOBILE_DIGITS, digitsOnly, isMobile} from '../../utils/validators';
 
 const HomamEnrollScreen = () => {
@@ -30,15 +27,11 @@ const HomamEnrollScreen = () => {
   const [purpose, setPurpose] = useState('');
   const [comments, setComments] = useState('');
   const [dakshina, setDakshina] = useState(() => getNithyaHomamDakshina());
-  const [tieredMonth, setTieredMonth] = useState(() =>
-    isNithyaHomamTieredMonth(),
-  );
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
       setDakshina(getNithyaHomamDakshina());
-      setTieredMonth(isNithyaHomamTieredMonth());
       const load = async () => {
         try {
           const [stored, profile, savedComments] = await Promise.all([
@@ -81,6 +74,32 @@ const HomamEnrollScreen = () => {
     () => `₹${dakshina.toLocaleString('en-IN')}`,
     [dakshina],
   );
+
+  // Same slabs every month, by the day of the month the devotee pays (IST).
+  const slabLines = [
+    {
+      amount: 500,
+      text:
+        t('homamDakshina1to10') || '₹500 if you enroll from the 1st to the 10th',
+    },
+    {
+      amount: 300,
+      text:
+        t('homamDakshina11to20') ||
+        '₹300 if you enroll from the 11th to the 20th',
+    },
+    {
+      amount: 200,
+      text:
+        t('homamDakshina21to25') ||
+        '₹200 if you enroll from the 21st to the 25th',
+    },
+    {
+      amount: 100,
+      text:
+        t('homamDakshina26plus') || '₹100 if you enroll from the 26th onwards',
+    },
+  ];
 
   const continuePay = async () => {
     const cleanName = fullName.trim();
@@ -191,34 +210,30 @@ const HomamEnrollScreen = () => {
         <Text style={styles.amountLabel}>{t('nithyaHomam') || 'Nithya Homam'}</Text>
         <Text style={styles.amountValue}>{amountLabel}</Text>
       </View>
-      {tieredMonth ? (
-        <View style={styles.dakshinaCard}>
-          <Text style={styles.dakshinaTitle}>
-            {t('homamDakshinaThisMonthTitle') || 'Enrollment dakshina this month'}
+      <View style={styles.dakshinaCard}>
+        <Text style={styles.dakshinaTitle}>
+          {t('homamDakshinaThisMonthTitle') || 'Nithya Homam dakshina'}
+        </Text>
+        {slabLines.map(line => (
+          <Text
+            key={line.amount}
+            style={[
+              styles.dakshinaLine,
+              line.amount === dakshina && styles.dakshinaLineActive,
+            ]}>
+            {line.text}
           </Text>
-          <Text style={styles.dakshinaLine}>
-            {t('homamDakshina1to10') ||
-              '₹500 if you enroll from the 1st to the 10th'}
-          </Text>
-          <Text style={styles.dakshinaLine}>
-            {t('homamDakshina11to20') ||
-              '₹300 if you enroll from the 11th to the 20th'}
-          </Text>
-          <Text style={styles.dakshinaLine}>
-            {t('homamDakshinaAfter20') ||
-              '₹200 if you enroll after the 20th'}
-          </Text>
-          <Text style={styles.dakshinaToday}>
-            {t('homamDakshinaToday', {
-              amount: dakshina.toLocaleString('en-IN'),
-            })}
-          </Text>
-          <Text style={styles.dakshinaNext}>
-            {t('homamDakshinaNextMonth') ||
-              'From next month, the pooja dakshina will be ₹500 per month'}
-          </Text>
-        </View>
-      ) : null}
+        ))}
+        <Text style={styles.dakshinaToday}>
+          {t('homamDakshinaToday', {
+            amount: dakshina.toLocaleString('en-IN'),
+          })}
+        </Text>
+        <Text style={styles.dakshinaNext}>
+          {t('homamDakshinaEveryMonth') ||
+            'The same slabs apply every month, based on the date you pay.'}
+        </Text>
+      </View>
       <PrimaryButton
         title={
           detailsReady
@@ -283,6 +298,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     lineHeight: 20,
     marginBottom: 2,
+  },
+  dakshinaLineActive: {
+    color: Colors.leafGreen,
+    fontWeight: '800',
   },
   dakshinaToday: {
     marginTop: 10,

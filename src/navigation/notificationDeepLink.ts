@@ -65,6 +65,7 @@ export const openFromNotificationPayload = async (raw: PushLike) => {
     /^https?:\/\//i.test(extractedUrl) &&
     action !== 'ORDER_STATUS' &&
     action !== 'NITHYA_HOMAM_ANNOUNCEMENT' &&
+    action !== 'ANNADANAM_ANNOUNCEMENT' &&
     action !== 'CHALLENGE_DEADLINE' &&
     action !== 'DAILY_JAPA_PENDING'
   ) {
@@ -89,6 +90,12 @@ export const openFromNotificationPayload = async (raw: PushLike) => {
   // Admin message about Nithya Homam → the homam updates (photo/video/audio/link).
   if (action === 'NITHYA_HOMAM_ANNOUNCEMENT') {
     navigateTo('HomamUpdates' as any, {source: 'notification'} as any);
+    return;
+  }
+
+  // Admin message about Anna Santharpana → the Anna Santharpana updates.
+  if (action === 'ANNADANAM_ANNOUNCEMENT') {
+    navigateTo('AnnaUpdates' as any, {source: 'notification'} as any);
     return;
   }
 

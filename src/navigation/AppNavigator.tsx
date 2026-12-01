@@ -83,6 +83,7 @@ import TransactionHistoryScreen from '../modules/profile/TransactionHistoryScree
 import BanaLingamScreen from '../modules/banaLingam/BanaLingamScreen';
 import NithyaHomamScreen from '../modules/homam/NithyaHomamScreen';
 import HomamUpdatesScreen from '../modules/homam/HomamUpdatesScreen';
+import AnnaUpdatesScreen from '../modules/donate/AnnaUpdatesScreen';
 import HomamEnrollScreen from '../modules/homam/HomamEnrollScreen';
 import HomamConfirmationScreen from '../modules/homam/HomamConfirmationScreen';
 import CheckoutScreen from '../modules/payments/CheckoutScreen';
@@ -383,6 +384,7 @@ export type RootStackParamList = {
   PaymentReceiptView: any;
   NithyaHomam: undefined;
   HomamUpdates: {source?: 'services' | 'notification'} | undefined;
+  AnnaUpdates: {source?: 'services' | 'notification'} | undefined;
   HomamEnroll: undefined;
   HomamPayment: any;
   HomamConfirmation: any;
@@ -608,6 +610,7 @@ const ProtectedAvailableRewards = withAuth(AvailableRewardsScreen);
 const ProtectedBanaLingam = withAuth(BanaLingamScreen);
 const ProtectedHomam = withAuth(NithyaHomamScreen);
 const ProtectedHomamUpdates = withAuth(HomamUpdatesScreen);
+const ProtectedAnnaUpdates = withAuth(AnnaUpdatesScreen);
 const ProtectedHomamEnroll = withAuth(HomamEnrollScreen);
 const ProtectedHomamConfirmation = withAuth(HomamConfirmationScreen);
 const ProtectedOrders = withAuth(OrdersScreen);
@@ -923,6 +926,7 @@ const AppNavigator = () => {
         />
         <Stack.Screen name="NithyaHomam" component={ProtectedHomam} />
         <Stack.Screen name="HomamUpdates" component={ProtectedHomamUpdates} />
+        <Stack.Screen name="AnnaUpdates" component={ProtectedAnnaUpdates} />
         <Stack.Screen name="HomamEnroll" component={ProtectedHomamEnroll} />
         <Stack.Screen name="HomamPayment" component={ProtectedCheckout} />
         <Stack.Screen

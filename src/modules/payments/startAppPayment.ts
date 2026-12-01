@@ -172,7 +172,9 @@ export async function startAppPayment(input: AppPaymentInput) {
       orderNumber: paymentId,
       confirmationId: paymentId,
       razorpayOrderId: paidOrderId,
-      amount,
+      // Show what Razorpay actually charged (the server may set the amount,
+      // e.g. Nithya Homam dakshina by payment date).
+      amount: amountPaise / 100,
       name: input.name,
       phone: input.phone,
     };
