@@ -979,7 +979,13 @@ class PostgresEngine {
 
   async init(): Promise<void> {
     if (!this.ready) {
-      this.ready = this.open();
+      this.ready = this.open().catch(async error => {
+        const failedPool = this.pool;
+        this.pool = null;
+        this.ready = null;
+        await failedPool?.end().catch(() => undefined);
+        throw error;
+      });
     }
     await this.ready;
   }
