@@ -75,6 +75,12 @@ const ensureTable = async () => {
   } catch {
     // Column already exists.
   }
+  // Name shown on the link button (admin types it; blank = default per card).
+  try {
+    await mysql.query(`ALTER TABLE app_activities ADD COLUMN link_label TEXT NULL`);
+  } catch {
+    // Column already exists.
+  }
   tableReady = true;
 };
 
@@ -87,6 +93,7 @@ const COLUMNS = `
   video_url AS videoUrl,
   audio_url AS audioUrl,
   link_url AS linkUrl,
+  link_label AS linkLabel,
   event_date AS eventDate,
   translations,
   media_json AS mediaJson,
@@ -162,6 +169,50 @@ const formatDateLabel = (isoDate: unknown): string => {
 
 const str = (value: unknown) => String(value ?? '').trim();
 
+/** Link button name used when the admin leaves it blank (only shown with a link). */
+const DEFAULT_LINK_LABELS: Record<string, string> = {
+  homam: 'Enroll here',
+  annasantharpana: 'Support Anna Seva',
+};
+
+const MAX_LINK_LABEL = 60;
+
+/**
+ * Turns whatever is in the admin Link box into a working web address.
+ * The box sometimes holds words plus the address (e.g. "Enroll here:  https://x.org/book/",
+ * or that text with "https://" already put in front). The real address is the last
+ * http(s) address in the text; the words before it become the button name.
+ */
+export const parseActivityLink = (raw: unknown): {url: string; hint: string} => {
+  const text = str(raw);
+  if (!text) {
+    return {url: '', hint: ''};
+  }
+  const matches = text.match(/https?:\/\/\S+/gi);
+  if (matches?.length) {
+    const last = matches[matches.length - 1];
+    const url = last.replace(/[),.;]+$/, '');
+    const hint = text
+      .slice(0, text.lastIndexOf(last))
+      .trim()
+      .replace(/^https?:\/\//i, '')
+      .replace(/[\s:–—-]+$/, '')
+      .trim();
+    return {url, hint};
+  }
+  // No http(s) address: accept a plain "example.com/path" if there is one.
+  const domain = text.match(/[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/\S*)?/i);
+  if (domain) {
+    const hint = text
+      .replace(domain[0], '')
+      .trim()
+      .replace(/[\s:–—-]+$/, '')
+      .trim();
+    return {url: `https://${domain[0].replace(/[),.;]+$/, '')}`, hint};
+  }
+  return {url: '', hint: ''};
+};
+
 const localize = (row: any, lang?: string) => {
   const translations = parseJsonSafely(row.translations);
   const code = String(lang || 'en').toLowerCase().slice(0, 2);
@@ -185,7 +236,17 @@ const localize = (row: any, lang?: string) => {
   const imageUrl = firstOf('image');
   const videoUrl = firstOf('video');
   const audioUrl = firstOf('audio');
-  const linkUrl = str(row.linkUrl);
+  // Always a clean, openable address. No link means no button and no label.
+  const parsedLink = parseActivityLink(row.linkUrl);
+  const linkUrl = parsedLink.url;
+  const linkLabel = linkUrl
+    ? (
+        str(row.linkLabel) ||
+        parsedLink.hint ||
+        DEFAULT_LINK_LABELS[String(row.activityKey)] ||
+        ''
+      ).slice(0, MAX_LINK_LABEL)
+    : '';
   const hasData = Boolean(
     title || subtitle || description || media.length || linkUrl,
   );
@@ -200,6 +261,7 @@ const localize = (row: any, lang?: string) => {
     videoUrl,
     audioUrl,
     linkUrl,
+    linkLabel,
     eventDate: str(row.eventDate),
     dateLabel: hasData ? formatDateLabel(row.eventDate) : '',
     // Changes every time the admin saves; the app uses it to show the
@@ -274,6 +336,8 @@ export const saveActivity = async (
     videoUrl?: string;
     audioUrl?: string;
     linkUrl?: string;
+    /** Name on the link button. Blank = default for the card. */
+    linkLabel?: string;
     eventDate?: string;
     translations?: unknown;
   },
@@ -320,6 +384,12 @@ export const saveActivity = async (
     media.find(item => item.type === type)?.url || '';
 
   const translations = JSON.stringify(parseJsonSafely(input.translations));
+  // Store a clean address. With no link, the name is dropped too, so
+  // devotees never see a label without a link.
+  const parsedLink = parseActivityLink(input.linkUrl);
+  const linkLabel = parsedLink.url
+    ? (str(input.linkLabel) || parsedLink.hint).slice(0, MAX_LINK_LABEL)
+    : '';
   const values = [
     title.slice(0, 255),
     str(input.subtitle).slice(0, 500),
@@ -327,7 +397,8 @@ export const saveActivity = async (
     firstOf('image'),
     firstOf('video'),
     firstOf('audio'),
-    str(input.linkUrl),
+    parsedLink.url,
+    linkLabel,
     eventDate,
     translations,
     JSON.stringify(media),
@@ -343,7 +414,7 @@ export const saveActivity = async (
       `
       UPDATE app_activities
       SET title = ?, subtitle = ?, description = ?, image_url = ?,
-          video_url = ?, audio_url = ?, link_url = ?, event_date = ?,
+          video_url = ?, audio_url = ?, link_url = ?, link_label = ?, event_date = ?,
           translations = ?, media_json = ?, updated_at = ?
       WHERE activity_key = ?
       `,
@@ -354,8 +425,8 @@ export const saveActivity = async (
       `
       INSERT INTO app_activities (
         title, subtitle, description, image_url, video_url, audio_url,
-        link_url, event_date, translations, media_json, updated_at, activity_key
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        link_url, link_label, event_date, translations, media_json, updated_at, activity_key
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [...values, key],
     );

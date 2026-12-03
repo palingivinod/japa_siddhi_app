@@ -87,5 +87,11 @@ export type RootStackParamList = {
   ChallengeDetails: {id?: number} | undefined;
   ChallengeRewardSelect: {id?: number} | undefined;
   MantraSelect: any;
+  AdminOutOfApp:
+    | {
+        type?: 'HOMAM' | 'ANNADANAM';
+        title?: string;
+      }
+    | undefined;
   AdminMeeting: undefined;
 };

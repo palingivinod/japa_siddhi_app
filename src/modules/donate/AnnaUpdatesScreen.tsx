@@ -12,6 +12,7 @@ import {
 import {useFocusEffect} from '@react-navigation/native';
 
 import {useLanguage} from '../../i18n/LanguageContext';
+import {playIntroVideo} from '../../services/introVideos';
 import {resolveMediaUrl} from '../../services/profilePhoto';
 import Colors from '../../theme/colors';
 import ScreenLayout from '../common/ScreenLayout';
@@ -56,6 +57,7 @@ const AnnaUpdatesScreen = () => {
   const [items, setItems] = useState<AnnaUpdate[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [playing, setPlaying] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -79,6 +81,22 @@ const AnnaUpdatesScreen = () => {
       load();
     }, [load]),
   );
+
+  const playMedia = async (key: string, kind: 'video' | 'audio', url: string) => {
+    const uri = resolveMediaUrl(url);
+    if (!uri || playing) {
+      return;
+    }
+    setPlaying(key);
+    const ok = await playIntroVideo(uri);
+    setPlaying('');
+    if (!ok) {
+      Alert.alert(
+        kind === 'video' ? 'Video' : 'Audio',
+        `Could not play this ${kind}. Check your connection.`,
+      );
+    }
+  };
 
   const openLink = async (url: string) => {
     try {
@@ -114,6 +132,8 @@ const AnnaUpdatesScreen = () => {
       {!loading && !failed
         ? items.map(item => {
             const imageUri = resolveMediaUrl(item.imageUrl);
+            const videoKey = `v${item.id}`;
+            const audioKey = `a${item.id}`;
             return (
               <View
                 key={item.id}
@@ -140,6 +160,48 @@ const AnnaUpdatesScreen = () => {
 
                 {item.message ? (
                   <Text style={styles.message}>{item.message}</Text>
+                ) : null}
+
+                {item.videoUrl ? (
+                  <TouchableOpacity
+                    style={styles.mediaCard}
+                    activeOpacity={0.85}
+                    disabled={Boolean(playing)}
+                    onPress={() =>
+                      void playMedia(videoKey, 'video', item.videoUrl)
+                    }>
+                    {playing === videoKey ? (
+                      <ActivityIndicator size="small" color={Colors.templeGold} />
+                    ) : (
+                      <Text style={styles.mediaIcon}>▶</Text>
+                    )}
+                    <Text style={styles.mediaLabel}>
+                      {playing === videoKey
+                        ? t('openingVideo') || 'Opening video…'
+                        : 'Tap to play video'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+
+                {item.audioUrl ? (
+                  <TouchableOpacity
+                    style={styles.mediaCard}
+                    activeOpacity={0.85}
+                    disabled={Boolean(playing)}
+                    onPress={() =>
+                      void playMedia(audioKey, 'audio', item.audioUrl)
+                    }>
+                    {playing === audioKey ? (
+                      <ActivityIndicator size="small" color={Colors.templeGold} />
+                    ) : (
+                      <Text style={styles.mediaIcon}>🔊</Text>
+                    )}
+                    <Text style={styles.mediaLabel}>
+                      {playing === audioKey
+                        ? 'Opening audio…'
+                        : 'Tap to play audio'}
+                    </Text>
+                  </TouchableOpacity>
                 ) : null}
 
                 {item.linkUrl ? (
@@ -227,6 +289,23 @@ const styles = StyleSheet.create({
     fontSize: 15.5,
     lineHeight: 23,
     color: Colors.textPrimary,
+  },
+  mediaCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.cream,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 14,
+    marginTop: 12,
+  },
+  mediaIcon: {fontSize: 20, color: Colors.leafGreen, marginRight: 12},
+  mediaLabel: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
   },
   linkBtn: {
     marginTop: 12,

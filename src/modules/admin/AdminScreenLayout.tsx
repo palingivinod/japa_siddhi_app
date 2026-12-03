@@ -23,6 +23,11 @@ type Props = {
   pinned?: React.ReactNode;
   enableScrollToTop?: boolean;
   enableFastScroll?: boolean;
+  /**
+   * Adds a "scroll to bottom" arrow. Off by default. When on, the top arrow sits
+   * above it and both jump instantly.
+   */
+  enableScrollBottom?: boolean;
 };
 
 const THUMB_HEIGHT = 44;
@@ -38,9 +43,14 @@ const AdminScreenLayout: React.FC<Props> = ({
   pinned,
   enableScrollToTop = false,
   enableFastScroll = false,
+  enableScrollBottom = false,
 }) => {
   const scrollRef = useRef<ScrollView | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const offsetYRef = useRef(0);
+  const contentHeightRef = useRef(0);
+  const visibleHeightRef = useRef(0);
 
   const [contentHeight, setContentHeight] = useState(0);
   const [visibleHeight, setVisibleHeight] = useState(0);
@@ -101,11 +111,28 @@ const AdminScreenLayout: React.FC<Props> = ({
     [],
   );
 
+  /** Shows the bottom arrow until the last ~200px. Only re-renders when it flips. */
+  const updateBottomArrow = () => {
+    if (!enableScrollBottom) {
+      return;
+    }
+    const remaining =
+      contentHeightRef.current -
+      visibleHeightRef.current -
+      offsetYRef.current;
+    setShowScrollBottom(
+      contentHeightRef.current > visibleHeightRef.current + 200 &&
+        remaining > 200,
+    );
+  };
+
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offsetY = event.nativeEvent.contentOffset.y;
+    offsetYRef.current = offsetY;
     if (enableScrollToTop) {
       setShowScrollTop(offsetY > 200);
     }
+    updateBottomArrow();
     if (enableFastScroll && !isDraggingRef.current && maxScrollRef.current > 0) {
       const ratio = Math.min(
         1,
@@ -116,7 +143,12 @@ const AdminScreenLayout: React.FC<Props> = ({
   };
 
   const scrollToTop = () => {
-    scrollRef.current?.scrollTo({y: 0, animated: true});
+    // With the bottom arrow on, jump instantly so long lists feel fast.
+    scrollRef.current?.scrollTo({y: 0, animated: !enableScrollBottom});
+  };
+
+  const scrollToBottom = () => {
+    scrollRef.current?.scrollToEnd({animated: false});
   };
 
   return (
@@ -128,8 +160,16 @@ const AdminScreenLayout: React.FC<Props> = ({
           ref={scrollRef}
           onScroll={handleScroll}
           scrollEventThrottle={16}
-          onLayout={e => setVisibleHeight(e.nativeEvent.layout.height)}
-          onContentSizeChange={(_w, h) => setContentHeight(h)}
+          onLayout={e => {
+            visibleHeightRef.current = e.nativeEvent.layout.height;
+            setVisibleHeight(e.nativeEvent.layout.height);
+            updateBottomArrow();
+          }}
+          onContentSizeChange={(_w, h) => {
+            contentHeightRef.current = h;
+            setContentHeight(h);
+            updateBottomArrow();
+          }}
           style={styles.scroll}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
@@ -160,12 +200,27 @@ const AdminScreenLayout: React.FC<Props> = ({
         {/* Floating Top Arrow */}
         {enableScrollToTop && showScrollTop ? (
           <TouchableOpacity
-            style={styles.floatingTopBtn}
+            style={[
+              styles.floatingTopBtn,
+              enableScrollBottom && styles.floatingTopBtnStacked,
+            ]}
             onPress={scrollToTop}
             activeOpacity={0.8}
             accessibilityRole="button"
             accessibilityLabel="Scroll to top">
             <Text style={styles.floatingTopArrow}>↑</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {/* Floating Bottom Arrow (opt-in) */}
+        {enableScrollBottom && showScrollBottom ? (
+          <TouchableOpacity
+            style={styles.floatingTopBtn}
+            onPress={scrollToBottom}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Scroll to bottom">
+            <Text style={styles.floatingTopArrow}>↓</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -244,6 +299,10 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.white,
     zIndex: 999,
+  },
+  // Top arrow sits above the bottom arrow when both are on.
+  floatingTopBtnStacked: {
+    bottom: 70,
   },
   floatingTopArrow: {
     color: Colors.white,

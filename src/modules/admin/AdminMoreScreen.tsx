@@ -27,6 +27,12 @@ const MORE_LINKS_RAW: MoreLink[] = [
     sub: 'Food offering bookings & prefer dates',
   },
   {
+    title: 'Anna Santharpana out of app',
+    route: 'AdminOutOfApp',
+    params: {type: 'ANNADANAM', title: 'Anna Santharpana out of app'},
+    sub: 'Devotees not on the app (saved by admin)',
+  },
+  {
     title: 'Challenge Reports',
     route: 'AdminChallenges',
     sub: 'Joined, completed, progress & Excel',
@@ -35,6 +41,12 @@ const MORE_LINKS_RAW: MoreLink[] = [
     title: 'DOB / other details',
     route: 'AdminDobDetails',
     sub: 'Birthdays and occasions',
+  },
+  {
+    title: 'Homam out of app',
+    route: 'AdminOutOfApp',
+    params: {type: 'HOMAM', title: 'Homam out of app'},
+    sub: 'Devotees not on the app (saved by admin)',
   },
   {
     title: 'Japa Reports',

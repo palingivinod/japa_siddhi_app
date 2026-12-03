@@ -147,6 +147,19 @@ const environment = {
   NAVAMSHA_LON: Number(process.env.NAVAMSHA_LON || 72.8777),
   NAVAMSHA_TIMEZONE: Number(process.env.NAVAMSHA_TIMEZONE || 5.5),
 
+  // Shopify (one-way: app orders -> Shopify). Set both on Render to switch on.
+  // Never put the token in code or chat. Leave empty to keep the feature off.
+  SHOPIFY_STORE_DOMAIN: String(process.env.SHOPIFY_STORE_DOMAIN || '').trim(),
+  SHOPIFY_ADMIN_TOKEN: String(process.env.SHOPIFY_ADMIN_TOKEN || '').trim(),
+  SHOPIFY_API_VERSION: String(
+    process.env.SHOPIFY_API_VERSION || '2025-07',
+  ).trim(),
+  // Optional: send orders with id greater than this. Default = orders created
+  // after Shopify is first switched on (old orders are never back-filled).
+  SHOPIFY_SYNC_FROM_ORDER_ID: String(
+    process.env.SHOPIFY_SYNC_FROM_ORDER_ID || '',
+  ).trim(),
+
   DEV_LOGIN_EMAIL:
     process.env.DEV_LOGIN_EMAIL || 'test@japasiddhi.local',
 

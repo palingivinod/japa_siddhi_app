@@ -176,6 +176,12 @@ const parseIsoDate = (raw?: string) => {
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 };
 
+/** Name on the devotee's link button when the admin does not type one. */
+const DEFAULT_LINK_LABEL: Record<ActivityKey, string> = {
+  annasantharpana: 'Support Anna Seva',
+  homam: 'Enroll here',
+};
+
 const TABS: Array<{key: ActivityKey; label: string}> = [
   {key: 'annasantharpana', label: 'Anna Santharpana'},
   {key: 'homam', label: 'Homam'},
@@ -202,6 +208,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
 
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [linkUrl, setLinkUrl] = useState('');
+  const [linkLabel, setLinkLabel] = useState(DEFAULT_LINK_LABEL[activityKey]);
   const [uploadingKind, setUploadingKind] = useState<'' | MediaKind>('');
   const uploading = uploadingKind !== '';
 
@@ -245,12 +252,15 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
     setTranslations(next);
     setMedia(toMediaList(data?.media));
     setLinkUrl(String(data?.linkUrl || ''));
+    setLinkLabel(
+      String(data?.linkLabel || '').trim() || DEFAULT_LINK_LABEL[activityKey],
+    );
     setEventDate(data?.eventDate ? parseIsoDate(data.eventDate) : new Date());
     setHasContent(Boolean(data?.hasData));
     setSaved(toSavedInfo(data));
     setActiveLang('en');
     setLastAutoTranslatedAt(null);
-  }, []);
+  }, [activityKey]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -532,7 +542,9 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
       return;
     }
     let link = linkUrl.trim();
-    if (link && !/^https?:\/\//i.test(link)) {
+    // A plain "example.com" gets https://. Text with spaces or a full address
+    // inside is sent as typed; the server picks out the real address.
+    if (link && !/\s/.test(link) && !/^https?:\/\//i.test(link)) {
       link = `https://${link}`;
     }
     setSaving(true);
@@ -547,6 +559,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
           translations[activeLang].description.trim(),
         media: media.map(item => ({type: item.type, url: item.url})),
         linkUrl: link,
+        linkLabel: link ? linkLabel.trim() : '',
         ...(isAnna ? {eventDate: toIsoDate(eventDate)} : {}),
         translations,
       });
@@ -852,6 +865,20 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
       <Text style={styles.hint}>
         Add keeps the files already on the card. REPLACE swaps one file. Up to{' '}
         {MAX_MEDIA} files per card, in any mix of photos, videos and audio.
+      </Text>
+
+      <Text style={styles.label}>Link name (shown on the button)</Text>
+      <TextInput
+        style={styles.input}
+        value={linkLabel}
+        onChangeText={setLinkLabel}
+        maxLength={60}
+        placeholder={DEFAULT_LINK_LABEL[activityKey]}
+        placeholderTextColor={Colors.placeholder}
+      />
+      <Text style={styles.hint}>
+        Users see this name on the link button. The button only shows when a
+        link is added below.
       </Text>
 
       <Text style={styles.label}>Link</Text>

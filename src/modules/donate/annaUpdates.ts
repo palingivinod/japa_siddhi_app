@@ -8,6 +8,8 @@ export type AnnaUpdate = {
   title: string;
   message: string;
   imageUrl: string;
+  videoUrl: string;
+  audioUrl: string;
   linkUrl: string;
   isRead: boolean;
   createdAt: string;
@@ -46,6 +48,8 @@ export const fetchAnnaUpdates = async (): Promise<AnnaUpdate[]> => {
       title: text(extra.pushTitle || row.title),
       message: text(extra.detail || extra.pushBody || row.message),
       imageUrl: text(row.imageUrl || extra.imageUrl),
+      videoUrl: text(row.videoUrl || extra.videoUrl),
+      audioUrl: text(extra.audioUrl),
       linkUrl: text(extra.url || extra.link),
       isRead: Number(row.isRead) === 1 || row.isRead === true,
       createdAt: text(row.sentAt || row.createdAt),

@@ -10,6 +10,7 @@ import { purgeDemoData } from './utils/demoData';
 import { startNotificationReminderScheduler } from './modules/notification/notificationReminder.service';
 import { startPanchangDailyScheduler } from './modules/festival/panchangDailyCache';
 import { startTopChantersScheduler } from './modules/japa/topChanters.service';
+import { startShopifySyncScheduler } from './modules/shopify/shopify.service';
 import { syncRecentRazorpayDonations, startRazorpayCatchUpScheduler } from './modules/payments/razorpay.service';
 
 // ✅ Initialize Firebase Admin BEFORE starting the server
@@ -33,6 +34,11 @@ server.listen(PORT, '0.0.0.0', async () => {
     startNotificationReminderScheduler();
     startPanchangDailyScheduler();
     startTopChantersScheduler();
+    try {
+        startShopifySyncScheduler();
+    } catch (error) {
+        console.warn('[shopify] Could not start:', error);
+    }
     console.log('========================================');
     console.log(`🚀 Japa Siddhi Backend Started`);
     console.log(`🌐 Port : ${PORT}`);

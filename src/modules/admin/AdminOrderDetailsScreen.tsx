@@ -91,6 +91,14 @@ type OrderDetail = {
   };
   userReceived?: boolean;
   userReceivedAt?: string;
+  /** Present only when Shopify sync is switched on in the backend. */
+  shopify?: {
+    enabled?: boolean;
+    status?: string;
+    shopifyOrderName?: string;
+    error?: string;
+    syncedAt?: string;
+  } | null;
   statusHistory?: Array<{
     status: string;
     statusCode?: string;
@@ -316,6 +324,7 @@ const AdminOrderDetailsScreen = () => {
     userReceived: Boolean(data.userReceived ?? data.user_received),
     userReceivedAt: data.userReceivedAt || data.user_received_at || '',
     delivery: data.delivery || {},
+    shopify: data.shopify || null,
     statusHistory: Array.isArray(data.statusHistory)
       ? data.statusHistory.map((row: any) => ({
           status: String(row.status || row.statusCode || ''),
@@ -349,6 +358,28 @@ const AdminOrderDetailsScreen = () => {
       loadOrder();
     }, [loadOrder]),
   );
+
+  const resendToShopify = async () => {
+    if (!order) {
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await apiService.post(
+        `/admin/orders/${order.id}/shopify-resend`,
+      );
+      const shopify = response.data?.data?.shopify || null;
+      setOrder(prev => (prev ? {...prev, shopify} : prev));
+      Alert.alert(
+        response.data?.success ? 'Shopify' : 'Shopify not updated',
+        String(response.data?.message || ''),
+      );
+    } catch (err) {
+      Alert.alert('Shopify', getApiError(err, 'Could not send to Shopify.'));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const confirmOrder = async () => {
     if (!order) {
@@ -787,6 +818,49 @@ const AdminOrderDetailsScreen = () => {
             ) : null}
           </View>
 
+          {order.shopify?.enabled ? (
+            <View style={styles.card}>
+              <Text style={styles.cardLabel}>Shopify</Text>
+              <DetailRow
+                label="Status"
+                value={
+                  order.shopify.status === 'SENT'
+                    ? 'Sent'
+                    : order.shopify.status === 'FAILED'
+                      ? 'Failed (will retry)'
+                      : order.shopify.status === 'UNKNOWN'
+                        ? 'Unclear - check Shopify'
+                        : order.shopify.status === 'SKIPPED'
+                          ? 'Not sent (not an order)'
+                          : 'Waiting to send'
+                }
+              />
+              {order.shopify.shopifyOrderName ? (
+                <DetailRow
+                  label="Shopify order"
+                  value={order.shopify.shopifyOrderName}
+                />
+              ) : null}
+              {order.shopify.error && order.shopify.status !== 'SENT' ? (
+                <DetailRow label="Reason" value={order.shopify.error} />
+              ) : null}
+              {order.shopify.status !== 'SENT' &&
+              order.shopify.status !== 'SKIPPED' ? (
+                <TouchableOpacity
+                  style={[
+                    styles.undoBtn,
+                    styles.shopifyResendBtn,
+                    saving && styles.btnDisabled,
+                  ]}
+                  disabled={saving}
+                  activeOpacity={0.8}
+                  onPress={resendToShopify}>
+                  <Text style={styles.undoBtnText}>Re-send to Shopify</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : null}
+
           {nextAction ? (
             <PrimaryButton
               rawTitle
@@ -1003,6 +1077,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     letterSpacing: 0.5,
+  },
+  shopifyResendBtn: {
+    marginBottom: 0,
   },
   btnDisabled: {
     opacity: 0.6,

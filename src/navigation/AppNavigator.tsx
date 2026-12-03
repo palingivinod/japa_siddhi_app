@@ -166,6 +166,7 @@ import AdminRegionAnalyticsScreen from '../modules/admin/AdminRegionAnalyticsScr
 import AdminAutopayRequestsScreen from '../modules/admin/AdminAutopayRequestsScreen';
 import AdminSevaScreen from '../modules/admin/AdminSevaScreen';
 import AdminSevaDetailListScreen from '../modules/admin/AdminSevaDetailListScreen';
+import AdminOutOfAppScreen from '../modules/admin/AdminOutOfAppScreen';
 import AdminMoreScreen from '../modules/admin/AdminMoreScreen';
 
 export type RootStackParamList = {
@@ -490,6 +491,12 @@ export type RootStackParamList = {
         title?: string;
       }
     | undefined;
+  AdminOutOfApp:
+    | {
+        type?: 'HOMAM' | 'ANNADANAM';
+        title?: string;
+      }
+    | undefined;
   AdminMeeting: undefined;
   AdminOrderDetails: {orderId?: string} | undefined;
   AdminProducts: undefined;
@@ -661,6 +668,7 @@ const ProtectedAdminOrderHistory = withAdminAuth(AdminOrderHistoryScreen);
 const ProtectedAdminAutopayRequests = withAdminAuth(AdminAutopayRequestsScreen);
 const ProtectedAdminSeva = withAdminAuth(AdminSevaScreen);
 const ProtectedAdminSevaDetailList = withAdminAuth(AdminSevaDetailListScreen);
+const ProtectedAdminOutOfApp = withAdminAuth(AdminOutOfAppScreen);
 const ProtectedAdminMeeting = withAdminAuth(AdminMeetingScreen);
 const ProtectedAdminOrderDetails = withAdminAuth(AdminOrderDetailsScreen);
 const ProtectedAdminProducts = withAdminAuth(AdminProductsScreen);
@@ -1028,6 +1036,10 @@ const AppNavigator = () => {
         <Stack.Screen
           name="AdminSevaDetailList"
           component={ProtectedAdminSevaDetailList}
+        />
+        <Stack.Screen
+          name="AdminOutOfApp"
+          component={ProtectedAdminOutOfApp}
         />
         <Stack.Screen name="AdminMeeting" component={ProtectedAdminMeeting} />
         <Stack.Screen

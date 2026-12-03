@@ -32,6 +32,8 @@ type ActivityDetail = {
   dateLabel: string;
   media: MediaItem[];
   linkUrl: string;
+  /** Button name chosen by the admin (or the card's default). Empty with no link. */
+  linkLabel: string;
 };
 
 /** Used when the server did not send the media list (older responses). */
@@ -97,6 +99,7 @@ const ActivityDetailScreen = () => {
         dateLabel: String(row.dateLabel || ''),
         media: mediaFromRow(row),
         linkUrl: String(row.linkUrl || ''),
+        linkLabel: String(row.linkLabel || ''),
       });
     } catch (err) {
       setItem(null);
@@ -273,7 +276,8 @@ const ActivityDetailScreen = () => {
               activeOpacity={0.85}
               onPress={() => void openLink(item.linkUrl)}>
               <Text style={styles.linkText} numberOfLines={1}>
-                🔗 {item.linkUrl.replace(/^https?:\/\//i, '')}
+                🔗{' '}
+                {item.linkLabel || item.linkUrl.replace(/^https?:\/\//i, '')}
               </Text>
             </TouchableOpacity>
           ) : null}

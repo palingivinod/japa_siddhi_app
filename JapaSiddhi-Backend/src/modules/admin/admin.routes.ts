@@ -6,8 +6,13 @@ import adminAccountService from './adminAccount.service';
 import {ensureDonationColumns} from '../payments/razorpay.service';
 import {demoDonationSql, demoUserSql} from '../../utils/demoData';
 import {ensureRegionColumn} from '../profile/profile.repository';
+import {getShopifyInfo, pushOrderToShopify} from '../shopify/shopify.service';
+import outOfAppRoutes from './outOfApp.routes';
 
 const router = Router();
+
+// Homam / Anna Santharpana "out of app" devotee lists (own table and APIs).
+router.use('/out-of-app', outOfAppRoutes);
 
 const adminOtpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
@@ -4027,7 +4032,7 @@ const parseAddressParts = (fullAddress: string) => {
   return {city: '', state: '', pinCode};
 };
 
-const mapOrderDetail = (row: any) => {
+export const mapOrderDetail = (row: any) => {
   const base = mapOrderRow(row);
   const remarks = String(row.remarks || '');
   const deliveryName =
@@ -4114,7 +4119,7 @@ const mapOrderDetail = (row: any) => {
   };
 };
 
-const orderDetailSelect = `
+export const orderDetailSelect = `
   SELECT
     o.id,
     o.user_id AS userId,
@@ -4168,7 +4173,7 @@ const orderDetailSelect = `
   LEFT JOIN states bst ON bst.id = bl.state_id
 `;
 
-const ensureOrderCancelColumns = async () => {
+export const ensureOrderCancelColumns = async () => {
   const alters = [
     'ALTER TABLE orders ADD COLUMN cancel_reason TEXT NULL',
     'ALTER TABLE orders ADD COLUMN cancelled_by TEXT NULL',
@@ -4200,7 +4205,7 @@ const ensureOrderDeletedColumn = async () => {
   }
 };
 
-const ensureOrderUserReceivedColumn = async () => {
+export const ensureOrderUserReceivedColumn = async () => {
   const alters = [
     'ALTER TABLE orders ADD COLUMN IF NOT EXISTS user_received INTEGER DEFAULT 0',
     'ALTER TABLE orders ADD COLUMN user_received INTEGER DEFAULT 0',
@@ -4407,7 +4412,7 @@ router.get('/orders', async (req: Request, res: Response) => {
   }
 });
 
-const ensureOrderDetailJoins = async () => {
+export const ensureOrderDetailJoins = async () => {
   const alters = [
     'ALTER TABLE challenge_reward_claims ADD COLUMN full_name TEXT NULL',
     'ALTER TABLE challenge_reward_claims ADD COLUMN mobile TEXT NULL',
@@ -4449,9 +4454,10 @@ router.get('/orders/:id', async (req: Request, res: Response) => {
     }
     const detail = mapOrderDetail(rows[0]);
     const statusHistory = await loadOrderStatusHistory(id);
+    const shopify = await getShopifyInfo(id);
     return res.json({
       success: true,
-      data: {...detail, statusHistory},
+      data: {...detail, statusHistory, ...(shopify ? {shopify} : {})},
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -4459,6 +4465,26 @@ router.get('/orders/:id', async (req: Request, res: Response) => {
       message: error?.message || 'Unable to load order.',
     });
   }
+});
+
+/** Re-send one order to Shopify (never sends an order twice). */
+router.post('/orders/:id/shopify-resend', async (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  if (!id) {
+    return res.status(400).json({success: false, message: 'Invalid order id.'});
+  }
+  let result = {ok: false, message: 'Could not send to Shopify.'};
+  try {
+    result = await pushOrderToShopify(id, {manual: true});
+  } catch {
+    result = {ok: false, message: 'Shopify is busy. Try again in a minute.'};
+  }
+  const shopify = await getShopifyInfo(id);
+  return res.json({
+    success: result.ok,
+    message: result.message,
+    data: {shopify},
+  });
 });
 
 /** Admin order note under phone: Save only, or Save + notify devotee in-app. */
@@ -9251,6 +9277,253 @@ router.post('/seva-donations/notify', async (req: Request, res: Response) => {
   }
 });
 
+// ---- Manually added devotees for Nithya Homam / Anna Santharpana messages ----
+// The admin can add any registered devotee (by id, phone, name or email) so they
+// show as a card on the seva screen and can be ticked for a message, even when
+// they have no offering of that seva.
+const SEVA_RECIPIENT_TYPES = ['NITHYA_HOMAM', 'ANNADANAM'];
+
+let sevaRecipientsTableEnsured = false;
+const ensureSevaRecipientsTable = async () => {
+  if (sevaRecipientsTableEnsured) {
+    return;
+  }
+  await mysql.query('SELECT 1');
+  if (mysql.getEngineName() === 'mysql') {
+    await mysql.query(`
+      CREATE TABLE IF NOT EXISTS seva_message_recipients (
+        id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        seva_type VARCHAR(32) NOT NULL,
+        user_id INT NOT NULL,
+        created_at VARCHAR(40) NOT NULL,
+        UNIQUE KEY uniq_seva_message_recipient (seva_type, user_id)
+      )
+    `);
+  } else {
+    await mysql.query(`
+      CREATE TABLE IF NOT EXISTS seva_message_recipients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        seva_type TEXT NOT NULL,
+        user_id INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (seva_type, user_id)
+      )
+    `);
+  }
+  sevaRecipientsTableEnsured = true;
+};
+
+const parseSevaRecipientType = (raw: unknown) => {
+  const type = String(raw || '').trim().toUpperCase();
+  return SEVA_RECIPIENT_TYPES.includes(type) ? type : '';
+};
+
+const sevaRecipientUserColumns = `
+  u.id,
+  u.user_code AS userCode,
+  u.full_name AS fullName,
+  u.email,
+  u.mobile_country_code AS mobileCountryCode,
+  u.mobile_number AS mobileNumber,
+  u.gothram,
+  u.nakshatram,
+  ci.name AS cityName
+`;
+
+const mapSevaRecipientUser = (row: any) => {
+  const user = mapUserRow(row);
+  return {
+    userId: Number(user.id),
+    userCode: user.userCode,
+    name: user.name,
+    email: user.email,
+    mobile: user.mobile,
+    mobileNumber: user.mobileNumber,
+    cityName: user.cityName,
+    gothram: user.gothram,
+    nakshatram: user.nakshatram,
+    addedAt: row.addedAt ? String(row.addedAt) : '',
+  };
+};
+
+/** Search registered devotees by id, phone, name, email or user code. */
+router.get('/seva-recipients/search', async (req: Request, res: Response) => {
+  try {
+    await ensureAdminUserProfileColumnsOnce();
+    const q = String(req.query.q || '').trim();
+    const onlyDigits = /^\d+$/.test(q);
+    if (q.length < 2 && !onlyDigits) {
+      return res.json({
+        success: true,
+        data: {users: [], query: q},
+        message: 'Enter at least 2 characters to search.',
+      });
+    }
+
+    const like = `%${q.toLowerCase()}%`;
+    const digits = q.replace(/\D/g, '');
+    const conditions = [
+      `lower(IFNULL(u.full_name, '')) LIKE ?`,
+      `lower(IFNULL(u.email, '')) LIKE ?`,
+      `lower(IFNULL(u.user_code, '')) LIKE ?`,
+    ];
+    const params: any[] = [like, like, like];
+    if (onlyDigits) {
+      conditions.push('u.id = ?');
+      params.push(Number(q));
+    }
+    if (digits.length >= 4) {
+      // Works for 10-digit numbers and for numbers typed with +91.
+      const phoneTail = digits.length > 10 ? digits.slice(-10) : digits;
+      conditions.push(`IFNULL(u.mobile_number, '') LIKE ?`);
+      params.push(`%${phoneTail}%`);
+    }
+
+    const rows = await mysql.query<any[]>(
+      `
+      SELECT ${sevaRecipientUserColumns}
+      FROM users u
+      LEFT JOIN cities ci ON u.city_id = ci.id
+      WHERE u.deleted_at IS NULL
+        AND (${conditions.join(' OR ')})
+      ORDER BY lower(IFNULL(u.full_name, '')) ASC, u.id ASC
+      LIMIT 20
+      `,
+      params,
+    );
+
+    return res.json({
+      success: true,
+      data: {query: q, users: (rows || []).map(mapSevaRecipientUser)},
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to search devotees.',
+    });
+  }
+});
+
+/** Devotees the admin added for one seva (Nithya Homam or Anna Santharpana). */
+router.get('/seva-recipients', async (req: Request, res: Response) => {
+  try {
+    const type = parseSevaRecipientType(req.query.type);
+    if (!type) {
+      return res
+        .status(400)
+        .json({success: false, message: 'Invalid seva type.'});
+    }
+    await ensureSevaRecipientsTable();
+    await ensureAdminUserProfileColumnsOnce();
+
+    const rows = await mysql.query<any[]>(
+      `
+      SELECT r.created_at AS addedAt, ${sevaRecipientUserColumns}
+      FROM seva_message_recipients r
+      JOIN users u ON u.id = r.user_id
+      LEFT JOIN cities ci ON u.city_id = ci.id
+      WHERE r.seva_type = ?
+        AND u.deleted_at IS NULL
+      ORDER BY r.id DESC
+      `,
+      [type],
+    );
+
+    return res.json({
+      success: true,
+      data: {users: (rows || []).map(mapSevaRecipientUser)},
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load added devotees.',
+    });
+  }
+});
+
+router.post('/seva-recipients', async (req: Request, res: Response) => {
+  try {
+    const type = parseSevaRecipientType(req.body?.type);
+    const userId = Number(req.body?.userId);
+    if (!type) {
+      return res
+        .status(400)
+        .json({success: false, message: 'Invalid seva type.'});
+    }
+    if (!Number.isFinite(userId) || userId <= 0) {
+      return res
+        .status(400)
+        .json({success: false, message: 'Select a devotee to add.'});
+    }
+    await ensureSevaRecipientsTable();
+    await ensureAdminUserProfileColumnsOnce();
+
+    const userRows = await mysql.query<any[]>(
+      `
+      SELECT ${sevaRecipientUserColumns}
+      FROM users u
+      LEFT JOIN cities ci ON u.city_id = ci.id
+      WHERE u.id = ? AND u.deleted_at IS NULL
+      LIMIT 1
+      `,
+      [userId],
+    );
+    if (!userRows || userRows.length === 0) {
+      return res
+        .status(404)
+        .json({success: false, message: 'Devotee not found.'});
+    }
+
+    const existing = await mysql.query<any[]>(
+      `SELECT id FROM seva_message_recipients WHERE seva_type = ? AND user_id = ? LIMIT 1`,
+      [type, userId],
+    );
+    const alreadyAdded = Boolean(existing && existing.length > 0);
+    if (!alreadyAdded) {
+      await mysql.query(
+        `INSERT INTO seva_message_recipients (seva_type, user_id, created_at) VALUES (?, ?, ?)`,
+        [type, userId, new Date().toISOString()],
+      );
+    }
+
+    return res.json({
+      success: true,
+      message: alreadyAdded
+        ? 'This devotee is already in the list.'
+        : 'Devotee added.',
+      data: {alreadyAdded, user: mapSevaRecipientUser(userRows[0])},
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to add devotee.',
+    });
+  }
+});
+
+router.delete('/seva-recipients/:userId', async (req: Request, res: Response) => {
+  try {
+    const type = parseSevaRecipientType(req.query.type);
+    const userId = Number(req.params.userId);
+    if (!type || !Number.isFinite(userId) || userId <= 0) {
+      return res
+        .status(400)
+        .json({success: false, message: 'Invalid request.'});
+    }
+    await ensureSevaRecipientsTable();
+    await mysql.query(
+      `DELETE FROM seva_message_recipients WHERE seva_type = ? AND user_id = ?`,
+      [type, userId],
+    );
+    return res.json({success: true, message: 'Devotee removed.'});
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to remove devotee.',
+    });
+  }
+});
+
 router.get('/meeting', async (_req: Request, res: Response) => {
   try {
     const appSettingsService = (await import('./appSettings.service')).default;
@@ -9703,6 +9976,7 @@ router.put('/activities/:key', async (req: Request, res: Response) => {
       videoUrl: req.body?.videoUrl,
       audioUrl: req.body?.audioUrl,
       linkUrl: req.body?.linkUrl,
+      linkLabel: req.body?.linkLabel,
       eventDate: req.body?.eventDate,
       translations: req.body?.translations,
     });

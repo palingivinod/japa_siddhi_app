@@ -1,0 +1,758 @@
+import React, {useCallback, useMemo, useState} from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {useFocusEffect, useRoute} from '@react-navigation/native';
+
+import Colors from '../../theme/colors';
+import apiService, {getApiError} from '../../services/apiService';
+import AdminScreenLayout from './AdminScreenLayout';
+
+/**
+ * Homam / Anna Santharpana "out of app" devotees.
+ * Records the admin keeps by hand for people who do not use the app.
+ * No notifications are sent from this screen.
+ */
+type OutOfAppType = 'HOMAM' | 'ANNADANAM';
+
+type OutOfAppDevotee = {
+  id: number;
+  name: string;
+  phone: string;
+  gothram: string;
+  message: string;
+  createdAt?: string;
+};
+
+const handleCall = (phone: string) => {
+  const clean = phone.replace(/[^\d+]/g, '');
+  if (!clean) {
+    return;
+  }
+  Linking.openURL(`tel:${clean}`).catch(() => {
+    Alert.alert('Call Error', 'Unable to open phone dialer.');
+  });
+};
+
+const handleWhatsApp = (phone: string) => {
+  let clean = phone.replace(/[^\d]/g, '');
+  if (!clean) {
+    return;
+  }
+  if (clean.length === 10) {
+    clean = `91${clean}`;
+  }
+  Linking.openURL(`https://wa.me/${clean}`).catch(() => {
+    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+  });
+};
+
+const formatAdded = (raw?: string) => {
+  if (!raw) {
+    return '';
+  }
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const AdminOutOfAppScreen = () => {
+  const route = useRoute<any>();
+  const type: OutOfAppType =
+    String(route.params?.type || 'HOMAM').toUpperCase() === 'ANNADANAM'
+      ? 'ANNADANAM'
+      : 'HOMAM';
+  const screenTitle =
+    route.params?.title ||
+    (type === 'ANNADANAM'
+      ? 'Anna Santharpana out of app'
+      : 'Homam out of app');
+
+  const [items, setItems] = useState<OutOfAppDevotee[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+
+  const [formVisible, setFormVisible] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [gothram, setGothram] = useState('');
+  const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setError('');
+    try {
+      const res = await apiService.get(
+        `/admin/out-of-app?type=${encodeURIComponent(type)}`,
+      );
+      setItems(res.data?.data?.items || []);
+    } catch (err) {
+      setError(getApiError(err, 'Could not load devotees.'));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [type]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    load();
+  };
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) {
+      return items;
+    }
+    return items.filter(item =>
+      [item.name, item.phone, item.gothram, item.message]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [items, search]);
+
+  const openAdd = () => {
+    setEditingId(null);
+    setName('');
+    setPhone('');
+    setGothram('');
+    setMessage('');
+    setFormVisible(true);
+  };
+
+  const openEdit = (item: OutOfAppDevotee) => {
+    setEditingId(item.id);
+    setName(item.name);
+    setPhone(item.phone);
+    setGothram(item.gothram);
+    setMessage(item.message);
+    setFormVisible(true);
+  };
+
+  const closeForm = () => {
+    if (!saving) {
+      setFormVisible(false);
+    }
+  };
+
+  const save = async () => {
+    const cleanName = name.trim();
+    const phoneDigits = phone.replace(/\D/g, '');
+    if (!cleanName) {
+      Alert.alert('Name required', 'Enter the devotee name.');
+      return;
+    }
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+      Alert.alert(
+        'Phone number',
+        'Enter a valid phone number (10 to 15 digits).',
+      );
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        name: cleanName,
+        phone: phone.trim(),
+        gothram: gothram.trim(),
+        message: message.trim(),
+      };
+      if (editingId) {
+        const res = await apiService.put(
+          `/admin/out-of-app/${editingId}`,
+          payload,
+        );
+        const updated: OutOfAppDevotee = res.data?.data?.item;
+        setItems(prev =>
+          prev.map(item => (item.id === editingId ? updated : item)),
+        );
+      } else {
+        const res = await apiService.post('/admin/out-of-app', {
+          type,
+          ...payload,
+        });
+        const created: OutOfAppDevotee = res.data?.data?.item;
+        setItems(prev => [created, ...prev]);
+      }
+      setFormVisible(false);
+    } catch (err) {
+      Alert.alert('Save failed', getApiError(err, 'Could not save devotee.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmDelete = (item: OutOfAppDevotee) => {
+    Alert.alert('Delete devotee', `Delete ${item.name}? This cannot be undone.`, [
+      {text: 'Cancel', style: 'cancel'},
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await apiService.delete(`/admin/out-of-app/${item.id}`);
+            setItems(prev => prev.filter(row => row.id !== item.id));
+          } catch (err) {
+            Alert.alert(
+              'Delete failed',
+              getApiError(err, 'Could not delete devotee.'),
+            );
+          }
+        },
+      },
+    ]);
+  };
+
+  return (
+    <AdminScreenLayout
+      title={screenTitle}
+      tab="AdminMore"
+      showBack
+      enableScrollToTop
+      enableScrollBottom>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.headerRow}>
+          <View style={styles.headerCopy}>
+            <Text style={styles.title}>{screenTitle}</Text>
+            <Text style={styles.subtitle}>
+              Devotees who are not on the app. {items.length} saved.
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.addBtn}
+            onPress={openAdd}
+            activeOpacity={0.85}>
+            <Text style={styles.addBtnText}>＋ Add devotee</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.searchWrap}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search by name, phone or gothram..."
+            placeholderTextColor={Colors.placeholder}
+            value={search}
+            onChangeText={setSearch}
+          />
+          {search ? (
+            <TouchableOpacity onPress={() => setSearch('')} style={styles.clearBtn}>
+              <Text style={styles.clearText}>✕</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {loading ? (
+          <View style={styles.centerBox}>
+            <ActivityIndicator color={Colors.templeGold} size="large" />
+          </View>
+        ) : null}
+
+        {error ? (
+          <TouchableOpacity onPress={load} style={styles.errorBox}>
+            <Text style={styles.errorText}>{error} Tap to retry.</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {!loading && !error && filtered.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyTitle}>
+              {items.length === 0 ? 'No devotees yet' : 'No matches'}
+            </Text>
+            <Text style={styles.emptySub}>
+              {items.length === 0
+                ? 'Tap "Add devotee" to save the first one.'
+                : 'Try a different name, phone or gothram.'}
+            </Text>
+          </View>
+        ) : null}
+
+        {filtered.map(item => (
+          <View key={item.id} style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Text selectable style={styles.name}>
+                {item.name}
+              </Text>
+              {formatAdded(item.createdAt) ? (
+                <Text style={styles.added}>
+                  Added {formatAdded(item.createdAt)}
+                </Text>
+              ) : null}
+            </View>
+
+            {item.gothram ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Gothram:</Text>
+                <Text selectable style={styles.detailValue}>
+                  {item.gothram}
+                </Text>
+              </View>
+            ) : null}
+
+            {item.message ? (
+              <View style={styles.messageBox}>
+                <Text style={styles.messageLabel}>Message:</Text>
+                <Text selectable style={styles.messageText}>
+                  {item.message}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={styles.contactRow}>
+              <View style={styles.phoneCol}>
+                <Text style={styles.phoneLabel}>Phone:</Text>
+                <Text selectable style={styles.phoneNumber}>
+                  {item.phone}
+                </Text>
+              </View>
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, styles.callBtn]}
+                  onPress={() => handleCall(item.phone)}
+                  activeOpacity={0.75}>
+                  <Text style={styles.actionIcon}>📞</Text>
+                  <Text style={styles.actionText}>Call</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, styles.whatsappBtn]}
+                  onPress={() => handleWhatsApp(item.phone)}
+                  activeOpacity={0.75}>
+                  <Text style={styles.actionIcon}>💬</Text>
+                  <Text style={styles.actionText}>WhatsApp</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, styles.editBtn]}
+                  onPress={() => openEdit(item)}
+                  activeOpacity={0.75}>
+                  <Text style={styles.actionIcon}>✏️</Text>
+                  <Text style={styles.actionText}>Edit</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, styles.deleteBtn]}
+                  onPress={() => confirmDelete(item)}
+                  activeOpacity={0.75}>
+                  <Text style={styles.actionIcon}>🗑️</Text>
+                  <Text style={styles.actionText}>Delete</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+
+      <Modal
+        visible={formVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={closeForm}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {editingId ? 'Edit devotee' : 'Add devotee'}
+              </Text>
+              <TouchableOpacity onPress={closeForm} style={styles.modalClose}>
+                <Text style={styles.modalCloseText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
+              <Text style={styles.inputLabel}>Name *</Text>
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholder="Devotee name"
+                placeholderTextColor={Colors.placeholder}
+              />
+
+              <Text style={styles.inputLabel}>Phone number *</Text>
+              <TextInput
+                style={styles.input}
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="10-digit mobile number"
+                placeholderTextColor={Colors.placeholder}
+                keyboardType="phone-pad"
+              />
+
+              <Text style={styles.inputLabel}>Gothram</Text>
+              <TextInput
+                style={styles.input}
+                value={gothram}
+                onChangeText={setGothram}
+                placeholder="Gothram (optional)"
+                placeholderTextColor={Colors.placeholder}
+              />
+
+              <Text style={styles.inputLabel}>Message</Text>
+              <TextInput
+                style={[styles.input, styles.inputMultiline]}
+                value={message}
+                onChangeText={setMessage}
+                placeholder="Note or message (optional, saved only, not sent)"
+                placeholderTextColor={Colors.placeholder}
+                multiline
+                textAlignVertical="top"
+              />
+            </ScrollView>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={closeForm}
+                disabled={saving}>
+                <Text style={styles.cancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.saveBtn, saving && styles.saveBtnBusy]}
+                onPress={save}
+                disabled={saving}>
+                {saving ? (
+                  <ActivityIndicator color={Colors.white} size="small" />
+                ) : (
+                  <Text style={styles.saveText}>Save</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </AdminScreenLayout>
+  );
+};
+
+export default AdminOutOfAppScreen;
+
+const styles = StyleSheet.create({
+  container: {
+    paddingBottom: 40,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 14,
+  },
+  headerCopy: {
+    flex: 1,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 4,
+  },
+  addBtn: {
+    backgroundColor: Colors.templeGold,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  addBtnText: {
+    color: Colors.white,
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    paddingHorizontal: 12,
+    marginBottom: 14,
+  },
+  searchInput: {
+    flex: 1,
+    height: 42,
+    fontSize: 13,
+    color: Colors.sacredBrown,
+  },
+  clearBtn: {
+    padding: 6,
+  },
+  clearText: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    fontWeight: '700',
+  },
+  centerBox: {
+    alignItems: 'center',
+    paddingVertical: 30,
+  },
+  errorBox: {
+    backgroundColor: '#FEF2F2',
+    padding: 12,
+    borderRadius: 10,
+    marginBottom: 12,
+  },
+  errorText: {
+    color: '#B91C1C',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  emptyBox: {
+    alignItems: 'center',
+    paddingVertical: 36,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  emptySub: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  card: {
+    backgroundColor: Colors.white,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    elevation: 2,
+  },
+  cardHeader: {
+    marginBottom: 8,
+  },
+  name: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  added: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+    gap: 8,
+  },
+  detailLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  detailValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+    flex: 1,
+  },
+  messageBox: {
+    backgroundColor: '#FAF8F5',
+    borderRadius: 8,
+    padding: 9,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#ECE6DF',
+  },
+  messageLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.textSecondary,
+    marginBottom: 2,
+  },
+  messageText: {
+    fontSize: 13,
+    color: Colors.sacredBrown,
+    lineHeight: 18,
+  },
+  contactRow: {
+    backgroundColor: '#FAF8F5',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 4,
+    gap: 8,
+  },
+  phoneCol: {
+    marginBottom: 2,
+  },
+  phoneLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  phoneNumber: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+    marginTop: 1,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 4,
+  },
+  callBtn: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#93C5FD',
+  },
+  whatsappBtn: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#86EFAC',
+  },
+  editBtn: {
+    backgroundColor: '#F3E8FF',
+    borderColor: '#D8B4FE',
+  },
+  deleteBtn: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FCA5A5',
+  },
+  actionIcon: {
+    fontSize: 13,
+  },
+  actionText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalCard: {
+    backgroundColor: Colors.white,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 18,
+    maxHeight: '90%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  modalClose: {
+    padding: 6,
+  },
+  modalCloseText: {
+    fontSize: 18,
+    color: Colors.textSecondary,
+    fontWeight: '700',
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+    marginBottom: 6,
+    marginTop: 10,
+  },
+  input: {
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: Colors.sacredBrown,
+    fontWeight: '600',
+  },
+  inputMultiline: {
+    minHeight: 90,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 16,
+  },
+  cancelBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.textSecondary,
+  },
+  saveBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: Colors.templeGold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnBusy: {
+    opacity: 0.6,
+  },
+  saveText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.white,
+  },
+});

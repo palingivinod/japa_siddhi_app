@@ -43,6 +43,22 @@ export type SevaDonationItem = {
   adminRepliedAt?: string | null;
 };
 
+/** A registered devotee the admin added by hand (may have no offering of this seva). */
+type ManualDevotee = {
+  userId: number;
+  userCode?: string;
+  name: string;
+  email?: string;
+  mobile?: string;
+  mobileNumber?: string;
+  cityName?: string;
+  gothram?: string;
+  nakshatram?: string;
+};
+
+/** Selection key for a manually added devotee inside `selectedIds`. */
+const manualKey = (userId: number) => `m-${userId}`;
+
 type TabScope = 'upcoming' | 'past' | 'all';
 
 const QUICK_TEMPLATES = [
@@ -51,6 +67,60 @@ const QUICK_TEMPLATES = [
   'We will contact you shortly regarding the seva arrangements 🪔',
   'Seva successfully performed. May Lord Shiva bless you and your family! 🕉️',
 ];
+
+/** Title + message template (Nithya Homam). {prev_month} and {month} fill in automatically (IST). */
+const NITHYA_FULL_TEMPLATE = {
+  title: 'Nitya Homam Blessings🙏',
+  message: [
+    'Homam and abhishekam on your given names was successfully completed for the month of {prev_month} Please register for Homa bhasmam as prasadham.',
+    '',
+    'Please continue to pay the pooja dhakshana of 500 rupees for the month of {month}.',
+    '',
+    'You can see the homam photos in the Daily activities on home screen please continue to see the daily Homam photos and videos done on your name',
+    '',
+    'Parmeswara anugraham🙌',
+    'Maa kali and Bhirav bless your family 🙌',
+    '',
+    'Ravi Shankar',
+  ].join('\n'),
+};
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** Anna Santharpana title template. The date in front is today (IST) and editable. */
+const ANNA_TITLE_TEMPLATE_BODY =
+  'As per your request Anna santhrpana was done as per your given names and gotras Anna Santarpana Anna Seva for 375 persons';
+
+/** Today's date in India as DD.MM.YY, e.g. "02.12.26". */
+const istDateDotted = (): string => {
+  const d = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const yy = String(d.getUTCFullYear()).slice(-2);
+  return `${dd}.${mm}.${yy}`;
+};
+
+/** Replaces {prev_month} and {month} with the IST previous and current month names. */
+const fillMonthPlaceholders = (text: string): string => {
+  const istMonth = new Date(Date.now() + 5.5 * 60 * 60 * 1000).getUTCMonth();
+  const prevMonth = (istMonth + 11) % 12;
+  return text
+    .replace(/\{prev_month\}/g, MONTH_NAMES[prevMonth])
+    .replace(/\{month\}/g, MONTH_NAMES[istMonth]);
+};
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -236,6 +306,14 @@ const AdminSevaDetailListScreen = () => {
   const [editNakshatram, setEditNakshatram] = useState('');
   const [editComments, setEditComments] = useState('');
 
+  // Devotees added by hand (saved on the server per seva).
+  const [manualDevotees, setManualDevotees] = useState<ManualDevotee[]>([]);
+  const [addQuery, setAddQuery] = useState('');
+  const [addResults, setAddResults] = useState<ManualDevotee[]>([]);
+  const [addSearching, setAddSearching] = useState(false);
+  const [addSearched, setAddSearched] = useState(false);
+  const [addingUserId, setAddingUserId] = useState<number | null>(null);
+
   // Checklist & Broadcast State
   const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
   const [broadcastTitle, setBroadcastTitle] = useState('');
@@ -307,9 +385,110 @@ const AdminSevaDetailListScreen = () => {
     }, [loadData]),
   );
 
+  const loadManualDevotees = useCallback(async () => {
+    try {
+      const res = await apiService.get(
+        `/admin/seva-recipients?type=${encodeURIComponent(sevaType)}`,
+      );
+      setManualDevotees(res.data?.data?.users || []);
+    } catch {
+      // Keep whatever is already shown; the main list reports its own errors.
+    }
+  }, [sevaType]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadManualDevotees();
+    }, [loadManualDevotees]),
+  );
+
   const onRefresh = () => {
     setRefreshing(true);
     loadData();
+    loadManualDevotees();
+  };
+
+  const searchDevoteesToAdd = async () => {
+    const q = addQuery.trim();
+    if (q.length < 2 && !/^\d+$/.test(q)) {
+      Alert.alert(
+        'Search devotee',
+        'Enter a user ID, phone number, name or email (at least 2 characters).',
+      );
+      return;
+    }
+    setAddSearching(true);
+    try {
+      const res = await apiService.get(
+        `/admin/seva-recipients/search?q=${encodeURIComponent(q)}`,
+      );
+      setAddResults(res.data?.data?.users || []);
+      setAddSearched(true);
+    } catch (err) {
+      Alert.alert('Search failed', getApiError(err, 'Could not search devotees.'));
+    } finally {
+      setAddSearching(false);
+    }
+  };
+
+  const addDevotee = async (devotee: ManualDevotee) => {
+    setAddingUserId(devotee.userId);
+    try {
+      const res = await apiService.post('/admin/seva-recipients', {
+        type: sevaType,
+        userId: devotee.userId,
+      });
+      const user: ManualDevotee = res.data?.data?.user || devotee;
+      setManualDevotees(prev =>
+        prev.some(item => item.userId === user.userId) ? prev : [user, ...prev],
+      );
+      // Added devotees start ticked so they are included in the message.
+      setSelectedIds(prev => ({...prev, [manualKey(user.userId)]: true}));
+      setAddResults(prev => prev.filter(item => item.userId !== user.userId));
+      if (res.data?.data?.alreadyAdded) {
+        Alert.alert('Already added', 'This devotee is already in the list.');
+      }
+    } catch (err) {
+      Alert.alert('Add failed', getApiError(err, 'Could not add devotee.'));
+    } finally {
+      setAddingUserId(null);
+    }
+  };
+
+  const removeDevotee = (devotee: ManualDevotee) => {
+    Alert.alert(
+      'Remove devotee',
+      `Remove ${devotee.name || 'this devotee'} from this list? Their account is not deleted.`,
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await apiService.delete(
+                `/admin/seva-recipients/${devotee.userId}?type=${encodeURIComponent(
+                  sevaType,
+                )}`,
+              );
+              setManualDevotees(prev =>
+                prev.filter(item => item.userId !== devotee.userId),
+              );
+              setSelectedIds(prev => {
+                const next = {...prev};
+                delete next[manualKey(devotee.userId)];
+                return next;
+              });
+            } catch (err) {
+              Alert.alert(
+                'Remove failed',
+                getApiError(err, 'Could not remove devotee.'),
+              );
+            }
+          },
+        },
+      ],
+    );
   };
 
   const openDatePicker = () => {
@@ -488,7 +667,16 @@ const AdminSevaDetailListScreen = () => {
   };
 
   useEffect(() => {
-    setSelectedIds({});
+    // Filters only change the offering cards; keep ticks on added devotees.
+    setSelectedIds(prev => {
+      const kept: Record<string, boolean> = {};
+      Object.keys(prev).forEach(key => {
+        if (key.startsWith('m-') && prev[key]) {
+          kept[key] = true;
+        }
+      });
+      return kept;
+    });
   }, [activeTab, preferDateFilter, search]);
 
   const broadcastTemplates = useMemo(
@@ -519,16 +707,28 @@ const AdminSevaDetailListScreen = () => {
     [notifyableItems, selectedIds],
   );
 
+  const selectedManual = useMemo(
+    () => manualDevotees.filter(item => selectedIds[manualKey(item.userId)]),
+    [manualDevotees, selectedIds],
+  );
+
+  const selectableTotal = notifyableItems.length + manualDevotees.length;
+  const selectedTotal = selectedItems.length + selectedManual.length;
+
   const allSelected =
-    notifyableItems.length > 0 &&
-    notifyableItems.every(item => selectedIds[item.id]);
+    selectableTotal > 0 &&
+    notifyableItems.every(item => selectedIds[item.id]) &&
+    manualDevotees.every(item => selectedIds[manualKey(item.userId)]);
 
   const toggleSelectAll = () => {
-    if (!notifyableItems.length) return;
+    if (!selectableTotal) return;
     const next: Record<string, boolean> = {...selectedIds};
     const val = !allSelected;
     notifyableItems.forEach(item => {
       next[item.id] = val;
+    });
+    manualDevotees.forEach(item => {
+      next[manualKey(item.userId)] = val;
     });
     setSelectedIds(next);
   };
@@ -628,11 +828,10 @@ const AdminSevaDetailListScreen = () => {
 
   const sendBroadcastMessage = async () => {
     const userIds = Array.from(
-      new Set(
-        selectedItems
-          .map(item => Number(item.userId))
-          .filter(id => Boolean(id && id > 0)),
-      ),
+      new Set([
+        ...selectedItems.map(item => Number(item.userId)),
+        ...selectedManual.map(item => Number(item.userId)),
+      ].filter(id => Boolean(id && id > 0))),
     );
 
     if (!userIds.length) {
@@ -676,18 +875,15 @@ const AdminSevaDetailListScreen = () => {
         userIds,
         title: finalTitle,
         message: cleanMsg,
-        ...(sevaType === 'NITHYA_HOMAM'
-          ? {
-              imageUrl: homamImageUrl || undefined,
-              videoUrl: homamVideoUrl || undefined,
-              audioUrl: homamAudioUrl || undefined,
-              linkUrl: homamLinkUrl.trim()
-                ? /^https?:\/\//i.test(homamLinkUrl.trim())
-                  ? homamLinkUrl.trim()
-                  : `https://${homamLinkUrl.trim()}`
-                : undefined,
-            }
-          : {}),
+        // Photo / video / audio / link are optional for Nithya Homam and Anna Santharpana.
+        imageUrl: homamImageUrl || undefined,
+        videoUrl: homamVideoUrl || undefined,
+        audioUrl: homamAudioUrl || undefined,
+        linkUrl: homamLinkUrl.trim()
+          ? /^https?:\/\//i.test(homamLinkUrl.trim())
+            ? homamLinkUrl.trim()
+            : `https://${homamLinkUrl.trim()}`
+          : undefined,
         schedule: broadcastSchedule,
         scheduledAt:
           broadcastSchedule === 'Later'
@@ -727,7 +923,12 @@ const AdminSevaDetailListScreen = () => {
   };
 
   return (
-    <AdminScreenLayout title={screenTitle} tab="AdminMore" showBack>
+    <AdminScreenLayout
+      title={screenTitle}
+      tab="AdminMore"
+      showBack
+      enableScrollToTop
+      enableScrollBottom>
       <ScrollView
         contentContainerStyle={styles.container}
         refreshControl={
@@ -913,8 +1114,96 @@ const AdminSevaDetailListScreen = () => {
           </View>
         ) : null}
 
+        {/* Add a registered devotee by id / phone / name / email */}
+        <View style={styles.addDevoteeCard}>
+          <Text style={styles.addDevoteeTitle}>Add devotee to message</Text>
+          <Text style={styles.addDevoteeHint}>
+            Search by user ID, phone, name or email. Added devotees stay saved
+            here until you remove them.
+          </Text>
+          <View style={styles.addDevoteeRow}>
+            <TextInput
+              style={styles.addDevoteeInput}
+              value={addQuery}
+              onChangeText={text => {
+                setAddQuery(text);
+                setAddSearched(false);
+              }}
+              placeholder="User ID, phone, name or email"
+              placeholderTextColor={Colors.placeholder}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              onSubmitEditing={searchDevoteesToAdd}
+            />
+            <TouchableOpacity
+              style={[
+                styles.addDevoteeSearchBtn,
+                addSearching && styles.addDevoteeSearchBtnBusy,
+              ]}
+              onPress={searchDevoteesToAdd}
+              disabled={addSearching}
+              activeOpacity={0.8}>
+              {addSearching ? (
+                <ActivityIndicator size="small" color={Colors.white} />
+              ) : (
+                <Text style={styles.addDevoteeSearchText}>Search</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {addSearched && addResults.length === 0 ? (
+            <Text style={styles.addDevoteeEmpty}>
+              No devotee found, or already added. Check the ID, phone, name or
+              email and try again.
+            </Text>
+          ) : null}
+
+          {addResults.map(user => {
+            const already = manualDevotees.some(
+              item => item.userId === user.userId,
+            );
+            return (
+              <View key={user.userId} style={styles.addResultRow}>
+                <View style={styles.addResultInfo}>
+                  <Text selectable style={styles.addResultName}>
+                    {user.name || 'Devotee'}
+                  </Text>
+                  <Text selectable style={styles.addResultMeta}>
+                    ID {user.userId}
+                    {user.userCode ? ` · ${user.userCode}` : ''}
+                    {user.mobile && user.mobile !== '—' ? ` · ${user.mobile}` : ''}
+                  </Text>
+                  {user.email ? (
+                    <Text selectable style={styles.addResultMeta}>
+                      {user.email}
+                    </Text>
+                  ) : null}
+                </View>
+                <TouchableOpacity
+                  style={[
+                    styles.addResultBtn,
+                    (already || addingUserId === user.userId) &&
+                      styles.addDevoteeSearchBtnBusy,
+                  ]}
+                  onPress={() => addDevotee(user)}
+                  disabled={already || addingUserId === user.userId}
+                  activeOpacity={0.8}>
+                  {addingUserId === user.userId ? (
+                    <ActivityIndicator size="small" color={Colors.white} />
+                  ) : (
+                    <Text style={styles.addDevoteeSearchText}>
+                      {already ? 'Added' : 'Add'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </View>
+
         {/* Bulk Select Bar */}
-        {!loading && items.length > 0 ? (
+        {!loading && (items.length > 0 || manualDevotees.length > 0) ? (
           <View style={styles.selectBar}>
             <TouchableOpacity
               style={styles.selectAllBtn}
@@ -931,13 +1220,124 @@ const AdminSevaDetailListScreen = () => {
               <Text style={styles.selectAllText}>Select all</Text>
             </TouchableOpacity>
             <Text style={styles.countText}>
-              {selectedItems.length} selected of {notifyableItems.length}
+              {selectedTotal} selected of {selectableTotal}
               {items.length !== notifyableItems.length
                 ? ` (${items.length - notifyableItems.length} no app account)`
                 : ''}
             </Text>
           </View>
         ) : null}
+
+        {/* Devotees added by hand */}
+        {manualDevotees.length > 0 ? (
+          <Text style={styles.manualSectionTitle}>
+            Added devotees ({manualDevotees.length})
+          </Text>
+        ) : null}
+        {manualDevotees.map(devotee => {
+          const checked = Boolean(selectedIds[manualKey(devotee.userId)]);
+          const phone = String(devotee.mobileNumber || '').trim();
+          return (
+            <View key={`m-${devotee.userId}`} style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <TouchableOpacity
+                  style={styles.cardCheckHit}
+                  onPress={() => toggleOne(manualKey(devotee.userId))}
+                  activeOpacity={0.7}>
+                  <View style={[styles.checkbox, checked && styles.checkboxOn]}>
+                    {checked ? <Text style={styles.checkMark}>✓</Text> : null}
+                  </View>
+                </TouchableOpacity>
+
+                <View style={styles.nameCol}>
+                  <Text selectable style={styles.devoteeName}>
+                    {devotee.name || 'Devotee'}
+                  </Text>
+                  <Text selectable style={styles.donatedAtText}>
+                    User ID: {devotee.userId}
+                    {devotee.userCode ? ` · ${devotee.userCode}` : ''}
+                  </Text>
+                </View>
+                <View style={styles.manualTag}>
+                  <Text style={styles.manualTagText}>Added manually</Text>
+                </View>
+              </View>
+
+              {devotee.email ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Email:</Text>
+                  <Text selectable style={styles.detailValue}>
+                    {devotee.email}
+                  </Text>
+                </View>
+              ) : null}
+              {String(devotee.cityName || '').trim() ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>City:</Text>
+                  <Text selectable style={styles.detailValue}>
+                    {String(devotee.cityName).trim()}
+                  </Text>
+                </View>
+              ) : null}
+              {String(devotee.gothram || '').trim() && sevaType !== 'ANNADANAM' ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Gothram:</Text>
+                  <Text selectable style={styles.detailValue}>
+                    {String(devotee.gothram).trim()}
+                  </Text>
+                </View>
+              ) : null}
+              {String(devotee.nakshatram || '').trim() &&
+              sevaType !== 'ANNADANAM' ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Nakshatram / Star:</Text>
+                  <Text selectable style={styles.detailValue}>
+                    {String(devotee.nakshatram).trim()}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={styles.contactRow}>
+                <View style={styles.phoneCol}>
+                  <Text style={styles.phoneLabel}>Phone:</Text>
+                  <Text selectable style={styles.phoneNumber}>
+                    {devotee.mobile || '—'}
+                  </Text>
+                </View>
+                <View style={styles.actionButtonsRow}>
+                  {phone ? (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.actionBtn, styles.callBtn]}
+                        onPress={() => handleCall(phone)}
+                        activeOpacity={0.75}
+                        hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                        <Text style={styles.actionBtnIcon}>📞</Text>
+                        <Text style={styles.actionBtnText}>Call</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionBtn, styles.whatsappBtn]}
+                        onPress={() => handleWhatsApp(phone)}
+                        activeOpacity={0.75}
+                        hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                        <Text style={styles.actionBtnIcon}>💬</Text>
+                        <Text style={styles.actionBtnText}>Msg</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : null}
+                  <TouchableOpacity
+                    style={[styles.actionBtn, styles.removeManualBtn]}
+                    onPress={() => removeDevotee(devotee)}
+                    activeOpacity={0.75}
+                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    <Text style={styles.actionBtnIcon}>🗑️</Text>
+                    <Text style={styles.actionBtnText}>Remove</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          );
+        })}
 
         {/* Devotee Offerings List */}
         {items.map(item => {
@@ -1151,7 +1551,7 @@ const AdminSevaDetailListScreen = () => {
           );
         })}
         {/* Broadcast Message Card */}
-        {!loading && items.length > 0 ? (
+        {!loading && (items.length > 0 || manualDevotees.length > 0) ? (
           <View style={styles.broadcastCard}>
             <View style={styles.broadcastHeader}>
               <Text style={styles.broadcastTitle}>Send Message to Devotees</Text>
@@ -1172,6 +1572,27 @@ const AdminSevaDetailListScreen = () => {
               }
               placeholderTextColor={Colors.placeholder}
             />
+
+            {sevaType === 'ANNADANAM' ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.titleTemplateRow}
+                contentContainerStyle={styles.templateScroll}>
+                <TouchableOpacity
+                  style={styles.broadcastTemplateChip}
+                  onPress={() =>
+                    setBroadcastTitle(
+                      `${istDateDotted()} ${ANNA_TITLE_TEMPLATE_BODY}`,
+                    )
+                  }
+                  activeOpacity={0.7}>
+                  <Text style={styles.broadcastTemplateChipText} numberOfLines={1}>
+                    {`${istDateDotted()} ${ANNA_TITLE_TEMPLATE_BODY}`}
+                  </Text>
+                </TouchableOpacity>
+              </ScrollView>
+            ) : null}
 
             <Text style={[styles.broadcastInputLabel, styles.broadcastInputLabelSpaced]}>
               Message
@@ -1194,6 +1615,23 @@ const AdminSevaDetailListScreen = () => {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.templateScroll}>
+              {sevaType === 'NITHYA_HOMAM' ? (
+                <TouchableOpacity
+                  style={styles.broadcastTemplateChip}
+                  onPress={() => {
+                    setBroadcastTitle(
+                      fillMonthPlaceholders(NITHYA_FULL_TEMPLATE.title),
+                    );
+                    setBroadcastMessage(
+                      fillMonthPlaceholders(NITHYA_FULL_TEMPLATE.message),
+                    );
+                  }}
+                  activeOpacity={0.7}>
+                  <Text style={styles.broadcastTemplateChipText} numberOfLines={1}>
+                    {NITHYA_FULL_TEMPLATE.title}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
               {broadcastTemplates.map((template, idx) => (
                 <TouchableOpacity
                   key={idx}
@@ -1207,8 +1645,8 @@ const AdminSevaDetailListScreen = () => {
               ))}
             </ScrollView>
 
-            {sevaType === 'NITHYA_HOMAM' ? (
-              <>
+            {/* Same media section for Nithya Homam and Anna Santharpana. */}
+            <>
                 <Text
                   style={[
                     styles.broadcastInputLabel,
@@ -1271,8 +1709,7 @@ const AdminSevaDetailListScreen = () => {
                   placeholder="Link, e.g. https://example.com (optional)"
                   placeholderTextColor={Colors.placeholder}
                 />
-              </>
-            ) : null}
+            </>
 
             <Text style={[styles.broadcastInputLabel, styles.broadcastInputLabelSpaced]}>
               When to Send
@@ -2311,6 +2748,121 @@ const styles = StyleSheet.create({
     paddingTop: 2,
     justifyContent: 'center',
   },
+  addDevoteeCard: {
+    backgroundColor: Colors.white,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 14,
+    marginBottom: 12,
+  },
+  addDevoteeTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  addDevoteeHint: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 3,
+    marginBottom: 10,
+    lineHeight: 16,
+  },
+  addDevoteeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  addDevoteeInput: {
+    flex: 1,
+    height: 42,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontSize: 13,
+    color: Colors.sacredBrown,
+    fontWeight: '600',
+  },
+  addDevoteeSearchBtn: {
+    minWidth: 72,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: Colors.templeGold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  addDevoteeSearchBtnBusy: {
+    opacity: 0.6,
+  },
+  addDevoteeSearchText: {
+    color: Colors.white,
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  addDevoteeEmpty: {
+    marginTop: 10,
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  addResultRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#ECE6DF',
+  },
+  addResultInfo: {
+    flex: 1,
+  },
+  addResultName: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  addResultMeta: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  addResultBtn: {
+    minWidth: 64,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: Colors.templeGold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  manualSectionTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+    marginBottom: 8,
+    marginLeft: 2,
+  },
+  manualTag: {
+    backgroundColor: '#E0F2FE',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  manualTagText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#0369A1',
+  },
+  removeManualBtn: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FCA5A5',
+  },
   broadcastCard: {
     backgroundColor: Colors.white,
     borderRadius: 16,
@@ -2410,6 +2962,9 @@ const styles = StyleSheet.create({
   templateScroll: {
     gap: 8,
     paddingVertical: 2,
+  },
+  titleTemplateRow: {
+    marginTop: 8,
   },
   broadcastTemplateChip: {
     backgroundColor: '#F8F4EE',
