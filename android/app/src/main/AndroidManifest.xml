@@ -30,9 +30,11 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- Value matches react-native-image-crop-picker (29) so the merged
+         manifest has one agreed value and Android 10 keeps this permission. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
+        android:maxSdkVersion="29" />
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
