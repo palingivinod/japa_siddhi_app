@@ -18,12 +18,13 @@ import {
   PeriodCounts,
 } from './EngagementUi';
 
-type ActivityKey = 'annasantharpana' | 'homam';
+type ActivityKey = 'annasantharpana' | 'homam' | 'other';
 type Data = Record<ActivityKey, PeriodCounts>;
 
 const TABS: Array<{key: ActivityKey; label: string}> = [
   {key: 'annasantharpana', label: 'Anna Santharpana'},
   {key: 'homam', label: 'Homam'},
+  {key: 'other', label: 'Other Spiritual'},
 ];
 
 /** How many members tapped each Home "Our Activities" card. */
@@ -42,6 +43,7 @@ const AdminActivityAnalyticsScreen = () => {
       setData({
         annasantharpana: d.annasantharpana || emptyPeriods(),
         homam: d.homam || emptyPeriods(),
+        other: d.other || emptyPeriods(),
       });
     } catch (err) {
       setError(getApiError(err, 'Could not load Daily Activities analytics.'));
@@ -63,8 +65,8 @@ const AdminActivityAnalyticsScreen = () => {
       showBack>
       <Text style={styles.heading}>Daily Activities Analytics</Text>
       <Text style={styles.sub}>
-        Members who tapped the Anna Santharpana and Homam cards on Home (each
-        member counted once per period).
+        Members who tapped the Anna Santharpana, Homam and Other Spiritual
+        Activities cards on Home (each member counted once per period).
       </Text>
 
       <View style={styles.tabs}>
@@ -129,6 +131,11 @@ const styles = StyleSheet.create({
     borderColor: Colors.sacredBrown,
     backgroundColor: '#F3E2C6',
   },
-  tabText: {fontSize: 14, fontWeight: '700', color: Colors.textSecondary},
+  tabText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+    textAlign: 'center',
+  },
   tabTextActive: {color: Colors.sacredBrown, fontWeight: '800'},
 });

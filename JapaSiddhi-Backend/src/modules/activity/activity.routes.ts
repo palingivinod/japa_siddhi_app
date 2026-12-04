@@ -5,6 +5,7 @@ import {
   getActivitySummaries,
   isActivityKey,
 } from '../admin/activity.service';
+import {getOtherSummary, listOtherPosts} from '../admin/otherActivities.service';
 
 const router = Router();
 
@@ -18,11 +19,32 @@ const langOf = (req: Request) =>
 router.get('/summary', async (req: Request, res: Response) => {
   try {
     const data = await getActivitySummaries(langOf(req));
-    return res.json({success: true, data});
+    // Third card ("Other Spiritual Activities"). Older app versions only read
+    // the two keys they know and ignore this one.
+    let other = null;
+    try {
+      other = await getOtherSummary();
+    } catch (otherError) {
+      console.warn('[activities] other summary failed:', otherError);
+    }
+    return res.json({success: true, data: other ? [...data, other] : data});
   } catch (error: any) {
     return res.status(500).json({
       success: false,
       message: error?.message || 'Unable to load activities.',
+    });
+  }
+});
+
+/** The latest posts of the "Other Spiritual Activities" card, newest first. */
+router.get('/other', async (_req: Request, res: Response) => {
+  try {
+    const posts = await listOtherPosts();
+    return res.json({success: true, data: {posts}});
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load these activities.',
     });
   }
 });

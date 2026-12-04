@@ -3,7 +3,40 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiService from './apiService';
 import {userScopedKey} from './session';
 
-export type ActivityKey = 'annasantharpana' | 'homam';
+export type ActivityKey = 'annasantharpana' | 'homam' | 'other';
+
+/** One post on the "Other Spiritual Activities" card: a single file + its text. */
+export type OtherPost = {
+  id: string;
+  description: string;
+  mediaType: 'image' | 'video' | 'audio';
+  mediaUrl: string;
+  dateLabel: string;
+};
+
+/** The latest posts (newest first) for the "Other Spiritual Activities" screen. */
+export const fetchOtherPosts = async (): Promise<OtherPost[]> => {
+  const response = await apiService.get('/activities/other');
+  const rows: any[] = Array.isArray(response.data?.data?.posts)
+    ? response.data.data.posts
+    : [];
+  return rows
+    .filter(
+      row =>
+        row &&
+        row.mediaUrl &&
+        (row.mediaType === 'image' ||
+          row.mediaType === 'video' ||
+          row.mediaType === 'audio'),
+    )
+    .map(row => ({
+      id: String(row.id),
+      description: String(row.description || ''),
+      mediaType: row.mediaType,
+      mediaUrl: String(row.mediaUrl),
+      dateLabel: String(row.dateLabel || ''),
+    }));
+};
 
 export type ActivitySummary = {
   key: ActivityKey;
@@ -26,6 +59,7 @@ const emptySummary = (key: ActivityKey): ActivitySummary => ({
 export const EMPTY_ACTIVITIES: Record<ActivityKey, ActivitySummary> = {
   annasantharpana: emptySummary('annasantharpana'),
   homam: emptySummary('homam'),
+  other: emptySummary('other'),
 };
 
 export const fetchActivitySummaries = async (
@@ -40,7 +74,7 @@ export const fetchActivitySummaries = async (
   const out = {...EMPTY_ACTIVITIES};
   rows.forEach(row => {
     const key = String(row?.key || '') as ActivityKey;
-    if (key === 'annasantharpana' || key === 'homam') {
+    if (key === 'annasantharpana' || key === 'homam' || key === 'other') {
       out[key] = {
         key,
         hasData: Boolean(row.hasData),

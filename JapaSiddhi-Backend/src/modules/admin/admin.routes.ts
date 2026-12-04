@@ -10129,6 +10129,62 @@ router.delete('/activities/:key', async (req: Request, res: Response) => {
   }
 });
 
+// ---- Other Spiritual Activities (third Home card: latest 4 posts) ----
+router.get('/other-activities', async (_req: Request, res: Response) => {
+  try {
+    const {listOtherPosts, MAX_OTHER_POSTS} = await import(
+      './otherActivities.service'
+    );
+    return res.json({
+      success: true,
+      data: {posts: await listOtherPosts(), max: MAX_OTHER_POSTS},
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load these activities.',
+    });
+  }
+});
+
+router.post('/other-activities', async (req: Request, res: Response) => {
+  try {
+    const {addOtherPosts, MAX_OTHER_POSTS} = await import(
+      './otherActivities.service'
+    );
+    const posts = await addOtherPosts(req.body?.posts);
+    return res.json({
+      success: true,
+      message: 'Posted.',
+      data: {posts, max: MAX_OTHER_POSTS},
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to save these posts.',
+    });
+  }
+});
+
+router.delete('/other-activities/:id', async (req: Request, res: Response) => {
+  try {
+    const {deleteOtherPost, MAX_OTHER_POSTS} = await import(
+      './otherActivities.service'
+    );
+    const posts = await deleteOtherPost(String(req.params.id || ''));
+    return res.json({
+      success: true,
+      message: 'Deleted.',
+      data: {posts, max: MAX_OTHER_POSTS},
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to delete this post.',
+    });
+  }
+});
+
 router.get(
   '/analytics/nithya-homam',
   engagementHandler(async () => {

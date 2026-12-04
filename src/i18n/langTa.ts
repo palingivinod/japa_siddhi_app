@@ -191,6 +191,8 @@ export const ta: TranslationDict = {
   tileAnnaSeva: 'அன்ன சேவை',
   activityAnnaSub: 'இன்றைய அன்ன சேவை வீடியோக்களைக் காண கிளிக் செய்யவும்',
   activityHomamSub: 'ஹோமம் வீடியோக்கள் மற்றும் அற்புதங்களைக் காண கிளிக் செய்யவும்',
+  tileOtherActivities: 'பிற ஆன்மீக செயல்பாடுகள்',
+  activityOtherSub: 'சமீபத்திய ஆன்மீக செயல்பாடுகளைக் காண கிளிக் செய்யவும்',
   activityNoData: 'இன்னும் தரவு இல்லை',
   bannerSubtitle: 'ஜபம், Annadanam மற்றும் ஆன்மீக பங்கேற்புக்கான டிஜிட்டல் இடம்.',
   startChanting: 'ஜபம் தொடங்கு',

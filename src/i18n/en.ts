@@ -355,6 +355,8 @@ const en = {
   activityAnnaSub: 'Click to see today Anna Seva videos',
   activityHomamSub: 'Click to see Homam videos and miracles',
   activityNoData: 'No data yet',
+  tileOtherActivities: 'Other Spiritual Activities',
+  activityOtherSub: 'Click to see the latest spiritual activities',
   tileJapaChanting: 'Japa',
   tileJapaSub: 'Start or resume',
   tileBaanalingam: 'Baanalingam',

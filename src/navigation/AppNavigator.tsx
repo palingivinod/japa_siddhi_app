@@ -21,6 +21,7 @@ import HomeScreen from '../modules/home/screens/HomeScreen';
 import IntroVideosScreen from '../modules/home/screens/IntroVideosScreen';
 import BannerDetailScreen from '../modules/home/screens/BannerDetailScreen';
 import ActivityDetailScreen from '../modules/home/screens/ActivityDetailScreen';
+import OtherActivitiesScreen from '../modules/home/screens/OtherActivitiesScreen';
 import TopChantersScreen from '../modules/home/screens/TopChantersScreen';
 import IntroVideoPlayerScreen from '../modules/home/screens/IntroVideoPlayerScreen';
 import JapaHubScreen from '../modules/japa/JapaHubScreen';
@@ -355,6 +356,7 @@ export type RootStackParamList = {
   IntroVideos: undefined;
   BannerDetail: {bannerId: number | string};
   ActivityDetail: {activityKey: 'annasantharpana' | 'homam'};
+  OtherActivities: undefined;
   TopChanters: {source?: 'home' | 'notification'} | undefined;
   IntroVideoPlayer:
     | {videoId?: string; fromAuth?: boolean}
@@ -551,6 +553,7 @@ const ProtectedHome = withAuth(HomeScreen);
 const ProtectedIntroVideos = withAuth(IntroVideosScreen);
 const ProtectedBannerDetail = withAuth(BannerDetailScreen);
 const ProtectedActivityDetail = withAuth(ActivityDetailScreen);
+const ProtectedOtherActivities = withAuth(OtherActivitiesScreen);
 const ProtectedTopChanters = withAuth(TopChantersScreen);
 const ProtectedIntroVideoPlayer = withAuth(IntroVideoPlayerScreen);
 const ProtectedJapaHub = withAuth(JapaHubScreen);
@@ -765,6 +768,10 @@ const AppNavigator = () => {
         <Stack.Screen
           name="ActivityDetail"
           component={ProtectedActivityDetail}
+        />
+        <Stack.Screen
+          name="OtherActivities"
+          component={ProtectedOtherActivities}
         />
         <Stack.Screen name="TopChanters" component={ProtectedTopChanters} />
         <Stack.Screen

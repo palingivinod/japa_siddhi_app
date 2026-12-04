@@ -1,0 +1,224 @@
+import React, {useCallback, useEffect, useState} from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+
+import {useLanguage} from '../../../i18n/LanguageContext';
+import {fetchOtherPosts, OtherPost} from '../../../services/activities';
+import {getApiError} from '../../../services/apiService';
+import {playIntroVideo} from '../../../services/introVideos';
+import {resolveMediaUrl} from '../../../services/profilePhoto';
+import Colors from '../../../theme/colors';
+import FullScreenImage from '../../common/FullScreenImage';
+import ScreenLayout from '../../common/ScreenLayout';
+
+/**
+ * Opens from the Home "Other Spiritual Activities" card.
+ * Shows the latest posts (up to 4), newest on top. Each post is one photo,
+ * video or audio file with its own description.
+ */
+const OtherActivitiesScreen = () => {
+  const {t} = useLanguage();
+  const {width: screenWidth} = useWindowDimensions();
+  const [posts, setPosts] = useState<OtherPost[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [playing, setPlaying] = useState('');
+  const [viewerUri, setViewerUri] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setPosts(await fetchOtherPosts());
+    } catch (err) {
+      setPosts([]);
+      setError(getApiError(err, 'Could not load this page.'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Photos use a fixed 4:3 frame so a mix of sizes lines up.
+  const photoWidth = Math.max(160, screenWidth - 64);
+  const photoHeight = Math.round(photoWidth * 0.75);
+
+  const playMedia = async (post: OtherPost) => {
+    const uri = resolveMediaUrl(post.mediaUrl);
+    if (!uri || playing) {
+      return;
+    }
+    setPlaying(post.id);
+    const ok = await playIntroVideo(uri);
+    setPlaying('');
+    if (!ok) {
+      Alert.alert(
+        post.mediaType === 'video' ? 'Video' : 'Audio',
+        `Could not play this ${post.mediaType}. Check your connection.`,
+      );
+    }
+  };
+
+  const renderMedia = (post: OtherPost) => {
+    if (post.mediaType === 'image') {
+      const uri = resolveMediaUrl(post.mediaUrl);
+      return (
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => setViewerUri(uri)}
+          accessibilityLabel="Open photo full screen">
+          <Image
+            source={{uri: uri || undefined}}
+            style={[styles.image, {width: photoWidth, height: photoHeight}]}
+            resizeMode="contain"
+          />
+        </TouchableOpacity>
+      );
+    }
+    const isVideo = post.mediaType === 'video';
+    return (
+      <TouchableOpacity
+        style={styles.mediaCard}
+        activeOpacity={0.85}
+        disabled={Boolean(playing)}
+        onPress={() => void playMedia(post)}>
+        {playing === post.id ? (
+          <ActivityIndicator size="small" color={Colors.templeGold} />
+        ) : (
+          <Text style={styles.mediaIcon}>{isVideo ? '▶' : '🔊'}</Text>
+        )}
+        <Text style={styles.mediaLabel}>
+          {playing === post.id
+            ? isVideo
+              ? 'Opening video…'
+              : 'Opening audio…'
+            : isVideo
+              ? 'Tap to play video'
+              : 'Tap to play audio'}
+        </Text>
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <ScreenLayout title="Japa Siddhi" showBack>
+      <Text style={styles.cardName}>{t('tileOtherActivities')}</Text>
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={Colors.templeGold} />
+        </View>
+      ) : null}
+
+      {!loading && error ? (
+        <View style={styles.center}>
+          <Text style={styles.messageText}>{error}</Text>
+          <TouchableOpacity style={styles.retryBtn} onPress={() => void load()}>
+            <Text style={styles.retryText}>↻</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {!loading && !error && posts.length === 0 ? (
+        <Text style={styles.messageText}>{t('activityNoData')}</Text>
+      ) : null}
+
+      {!loading && !error
+        ? posts.map(post => (
+            <View key={post.id} style={styles.post}>
+              {post.dateLabel ? (
+                <Text style={styles.date}>{post.dateLabel}</Text>
+              ) : null}
+              {renderMedia(post)}
+              {post.description ? (
+                <Text style={styles.description}>{post.description}</Text>
+              ) : null}
+            </View>
+          ))
+        : null}
+
+      <FullScreenImage
+        uri={viewerUri || ''}
+        visible={Boolean(viewerUri)}
+        onClose={() => setViewerUri(null)}
+      />
+    </ScreenLayout>
+  );
+};
+
+export default OtherActivitiesScreen;
+
+const styles = StyleSheet.create({
+  center: {paddingVertical: 40, alignItems: 'center'},
+  messageText: {
+    color: Colors.textSecondary,
+    fontSize: 15,
+    textAlign: 'center',
+    marginTop: 12,
+  },
+  retryBtn: {
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.sacredBrown,
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+  },
+  retryText: {color: Colors.sacredBrown, fontWeight: '800', fontSize: 18},
+  cardName: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.leafGreen,
+    marginBottom: 4,
+  },
+  post: {
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 16,
+    marginTop: 14,
+  },
+  date: {
+    marginBottom: 10,
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  image: {
+    borderRadius: 12,
+    backgroundColor: Colors.cream,
+    alignSelf: 'center',
+  },
+  mediaCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.cream,
+    borderRadius: 14,
+    padding: 16,
+  },
+  mediaIcon: {fontSize: 22, color: Colors.leafGreen, marginRight: 12},
+  mediaLabel: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+  },
+  description: {
+    marginTop: 12,
+    fontSize: 16,
+    lineHeight: 24,
+    color: Colors.textPrimary,
+  },
+});

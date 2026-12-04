@@ -190,6 +190,8 @@ export const kn: TranslationDict = {
   tileAnnaSeva: 'ಅನ್ನ ಸೇವೆ',
   activityAnnaSub: 'ಇಂದಿನ ಅನ್ನ ಸೇವೆ ವೀಡಿಯೊಗಳನ್ನು ನೋಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ',
   activityHomamSub: 'ಹೋಮ ವೀಡಿಯೊಗಳು ಮತ್ತು ಪವಾಡಗಳನ್ನು ನೋಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ',
+  tileOtherActivities: 'ಇತರ ಆಧ್ಯಾತ್ಮಿಕ ಚಟುವಟಿಕೆಗಳು',
+  activityOtherSub: 'ಇತ್ತೀಚಿನ ಆಧ್ಯಾತ್ಮಿಕ ಚಟುವಟಿಕೆಗಳನ್ನು ನೋಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ',
   activityNoData: 'ಇನ್ನೂ ಡೇಟಾ ಇಲ್ಲ',
   bannerSubtitle: 'ಜಪ, ಅನ್ನದಾನ ಮತ್ತು ಆಧ್ಯಾತ್ಮಿಕ ಭಾಗವಹಿಸುವಿಕೆಗೆ ಡಿಜಿಟಲ್ ಸ್ಥಳ.',
   startChanting: 'ಜಪ ಪ್ರಾರಂಭಿಸಿ',

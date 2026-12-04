@@ -10,7 +10,7 @@ export const ENGAGEMENT_TYPES = [
   'BANNER_TAP',
   'TOP10_OPEN',
   'HOMAM_UPDATES_OPEN',
-  // Home "Our Activities" cards (ref_id = annasantharpana | homam).
+  // Home "Our Activities" cards (ref_id = annasantharpana | homam | other).
   'ACTIVITY_OPEN',
 ] as const;
 export type EngagementType = (typeof ENGAGEMENT_TYPES)[number];
@@ -287,7 +287,7 @@ export const getHomamAnalytics = async () => {
 export const getActivityAnalytics = async () => {
   await ensureTable();
   const w = windows();
-  const keys = ['annasantharpana', 'homam'] as const;
+  const keys = ['annasantharpana', 'homam', 'other'] as const;
   const out: Record<string, Record<WindowKey, Counts>> = {};
   for (const key of keys) {
     const perWindow: Record<WindowKey, Counts> = {

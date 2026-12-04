@@ -747,9 +747,24 @@ const HomeScreen = () => {
     [t],
   );
 
+  // Third card: full width under the two cards above, opens its own screen.
+  const otherCard = useMemo(
+    () => ({
+      key: 'other' as ActivityKey,
+      title: t('tileOtherActivities'),
+      sub: t('activityOtherSub'),
+      icon: 'flame' as AppIconName,
+      tone: 'gold' as const,
+    }),
+    [t],
+  );
+
   const onActivityPress = (key: ActivityKey) => {
     const info = activities[key];
-    const card = activityCards.find(item => item.key === key);
+    const card =
+      key === 'other'
+        ? otherCard
+        : activityCards.find(item => item.key === key);
     // Counts every tap (admin: Our Activities Analytics).
     logEngagement('ACTIVITY_OPEN', key, 'home');
     if (!info.hasData) {
@@ -761,6 +776,10 @@ const HomeScreen = () => {
     // Back to the normal border once the member has opened it.
     setSeenVersions(prev => ({...prev, [key]: info.version}));
     void markActivitySeen(key, info.version);
+    if (key === 'other') {
+      navigation.navigate('OtherActivities');
+      return;
+    }
     navigation.navigate('ActivityDetail', {activityKey: key});
   };
 
@@ -1132,6 +1151,46 @@ const HomeScreen = () => {
               );
             })}
           </View>
+
+          {(() => {
+            const info = activities.other;
+            const isNew =
+              info.hasData && seenVersions.other !== info.version;
+            return (
+              <TouchableOpacity
+                style={[
+                  styles.tile,
+                  styles.otherActivityTile,
+                  isNew && styles.tileNew,
+                ]}
+                activeOpacity={0.85}
+                onPress={() => onActivityPress('other')}
+                accessibilityRole="button"
+                accessibilityLabel={`${otherCard.title}. ${otherCard.sub}`}>
+                <View style={styles.activityTop}>
+                  <View
+                    style={[
+                      styles.tileIcon,
+                      styles.activityIcon,
+                      styles.tileIconGold,
+                    ]}>
+                    <AppIcon
+                      name={otherCard.icon}
+                      size={32}
+                      color={Colors.sacredBrown}
+                    />
+                  </View>
+                  {info.dateLabel ? (
+                    <Text style={styles.activityDateInTile} numberOfLines={1}>
+                      {info.dateLabel}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text style={styles.tileTitle}>{otherCard.title}</Text>
+                <Text style={styles.tileSub}>{otherCard.sub}</Text>
+              </TouchableOpacity>
+            );
+          })()}
 
           <Text style={styles.section}>{t('quickActions')}</Text>
           <View style={styles.grid}>
@@ -1857,6 +1916,8 @@ const styles = StyleSheet.create({
     color: Colors.leafGreen,
   },
   activityTile: {width: '100%', flex: 1},
+  // Full-width card under the two activity cards.
+  otherActivityTile: {width: '100%', marginBottom: 0},
   // New content the member has not opened yet.
   tileNew: {
     borderColor: '#E67E22',

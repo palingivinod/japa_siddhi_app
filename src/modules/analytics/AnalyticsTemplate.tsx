@@ -1,14 +1,19 @@
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Modal,
+  NativeModules,
+  Platform,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
+import ViewShot from 'react-native-view-shot';
 
 import apiService, {getApiError} from '../../services/apiService';
 import {useLanguage} from '../../i18n/LanguageContext';
@@ -110,6 +115,8 @@ const AnalyticsTemplate = ({
   );
   const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [yearModalVisible, setYearModalVisible] = useState(false);
+  const shotRef = useRef<any>(null);
+  const [sharing, setSharing] = useState(false);
 
   const showYearSelector = period === 'overview' || period === 'lifetime';
 
@@ -170,6 +177,37 @@ const AnalyticsTemplate = ({
     load(year);
   };
 
+  /** Capture this analytics page (no header, tabs, or Share button) and share it. */
+  const shareScreen = async () => {
+    if (sharing) {
+      return;
+    }
+    setSharing(true);
+    try {
+      // Let the Share button leave the layout before the snapshot is taken.
+      await new Promise(resolve => setTimeout(resolve, 80));
+      const capture = shotRef.current?.capture;
+      if (!capture) {
+        throw new Error('Capture unavailable');
+      }
+      const uri = String(await capture());
+      const caption = `${title} · Japa Siddhi`;
+      if (Platform.OS === 'android' && NativeModules.AppShare?.shareImage) {
+        await NativeModules.AppShare.shareImage(uri, caption);
+        return;
+      }
+      await Share.share(
+        Platform.OS === 'ios'
+          ? {url: uri, message: caption}
+          : {title: caption, message: caption, url: uri},
+      );
+    } catch {
+      Alert.alert('Share', 'Could not share this screen. Please try again.');
+    } finally {
+      setSharing(false);
+    }
+  };
+
   return (
     <ScreenLayout title={title} showBack tab="JapaHub">
       {loading ? <ActivityIndicator color={Colors.templeGold} /> : null}
@@ -181,8 +219,23 @@ const AnalyticsTemplate = ({
         />
       ) : null}
       {data ? (
+        <ViewShot ref={shotRef} options={{format: 'png', quality: 1}}>
         <View>
-          <Text style={styles.source}>{t('updatedFromSavedJapa')}</Text>
+          <View style={styles.sourceRow}>
+            <Text style={styles.source}>{t('updatedFromSavedJapa')}</Text>
+            {sharing ? null : (
+              <TouchableOpacity
+                style={styles.shareButton}
+                activeOpacity={0.7}
+                onPress={shareScreen}
+                accessibilityRole="button"
+                accessibilityLabel={t('share')}>
+                <Text style={styles.shareButtonText} numberOfLines={1}>
+                  {t('share')}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
           <MilestoneProgressCard
             milestone={data.milestone}
             onPress={() => navigation.navigate('MilestoneNotifications')}
@@ -282,6 +335,7 @@ const AnalyticsTemplate = ({
             </Modal>
           ) : null}
         </View>
+        </ViewShot>
       ) : null}
     </ScreenLayout>
   );
@@ -290,11 +344,31 @@ const AnalyticsTemplate = ({
 export default AnalyticsTemplate;
 
 const styles = StyleSheet.create({
+  sourceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    gap: 8,
+  },
   source: {
+    flex: 1,
     color: Colors.textSecondary,
     fontSize: 12,
     fontWeight: '600',
-    marginBottom: 12,
+  },
+  shareButton: {
+    borderWidth: 1,
+    borderColor: Colors.templeGold,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    backgroundColor: Colors.white,
+  },
+  shareButtonText: {
+    color: Colors.templeGold,
+    fontSize: 12,
+    fontWeight: '800',
   },
   trendHeaderRow: {
     flexDirection: 'row',

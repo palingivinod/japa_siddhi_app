@@ -23,6 +23,7 @@ import {
 import {pickAndCropPhotos, pickCroppedPhoto} from '../../services/cropPhoto';
 import {resolveMediaUrl} from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
+import AdminOtherActivitiesForm from './AdminOtherActivitiesForm';
 import AdminLanguageTabs, {
   ADMIN_LANGUAGES,
   AdminSupportedLang,
@@ -182,9 +183,12 @@ const DEFAULT_LINK_LABEL: Record<ActivityKey, string> = {
   homam: 'Enroll here',
 };
 
-const TABS: Array<{key: ActivityKey; label: string}> = [
+type TabKey = ActivityKey | 'other';
+
+const TABS: Array<{key: TabKey; label: string}> = [
   {key: 'annasantharpana', label: 'Anna Santharpana'},
   {key: 'homam', label: 'Homam'},
+  {key: 'other', label: 'Other Spiritual'},
 ];
 
 /**
@@ -915,14 +919,16 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
 
 /** Admin: the two "Our Activities" cards shown on the member Home screen. */
 const AdminActivitiesScreen = () => {
-  const [tab, setTab] = useState<ActivityKey>('annasantharpana');
+  const [tab, setTab] = useState<TabKey>('annasantharpana');
 
   return (
     <AdminScreenLayout title="Daily Activities" tab="AdminDashboard" showBack>
       <Text style={styles.heading}>Daily Activities</Text>
       <Text style={styles.sub}>
-        Content for the Anna Santharpana and Homam cards on Home. Each card
-        keeps its content until you save new content, which replaces the old.
+        Content for the Anna Santharpana, Homam and Other Spiritual Activities
+        cards on Home. Anna Santharpana and Homam keep their content until you
+        save new content, which replaces the old. Other Spiritual Activities
+        shows the latest 4 posts.
       </Text>
 
       <View style={styles.tabs}>
@@ -940,7 +946,11 @@ const AdminActivitiesScreen = () => {
         ))}
       </View>
 
-      <ActivityForm key={tab} activityKey={tab} />
+      {tab === 'other' ? (
+        <AdminOtherActivitiesForm key="other" />
+      ) : (
+        <ActivityForm key={tab} activityKey={tab} />
+      )}
     </AdminScreenLayout>
   );
 };
@@ -965,7 +975,12 @@ const styles = StyleSheet.create({
     borderColor: Colors.sacredBrown,
     backgroundColor: '#F3E2C6',
   },
-  tabText: {fontSize: 14, fontWeight: '700', color: Colors.textSecondary},
+  tabText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+    textAlign: 'center',
+  },
   tabTextActive: {color: Colors.sacredBrown, fontWeight: '800'},
   statusCard: {
     backgroundColor: Colors.white,
