@@ -9,6 +9,7 @@ import { initializeFirebase } from './firebase/firebase';
 import { purgeDemoData } from './utils/demoData';
 import { startNotificationReminderScheduler } from './modules/notification/notificationReminder.service';
 import { startPanchangDailyScheduler } from './modules/festival/panchangDailyCache';
+import { startFestivalCalendarSync } from './modules/festival/festivalCalendar';
 import { startTopChantersScheduler } from './modules/japa/topChanters.service';
 import { startShopifySyncScheduler } from './modules/shopify/shopify.service';
 import { syncRecentRazorpayDonations, startRazorpayCatchUpScheduler } from './modules/payments/razorpay.service';
@@ -33,6 +34,7 @@ server.listen(PORT, '0.0.0.0', async () => {
     startRazorpayCatchUpScheduler();
     startNotificationReminderScheduler();
     startPanchangDailyScheduler();
+    startFestivalCalendarSync();
     startTopChantersScheduler();
     try {
         startShopifySyncScheduler();

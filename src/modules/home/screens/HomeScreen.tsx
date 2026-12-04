@@ -1113,7 +1113,7 @@ const HomeScreen = () => {
                         ]}>
                         <AppIcon
                           name={card.icon}
-                          size={38}
+                          size={32}
                           color={Colors.sacredBrown}
                         />
                       </View>
@@ -1182,7 +1182,7 @@ const HomeScreen = () => {
                     ]}>
                     <AppIcon
                       name={item.icon}
-                      size={38}
+                      size={32}
                       color={Colors.sacredBrown}
                     />
                   </View>
@@ -1801,20 +1801,20 @@ const styles = StyleSheet.create({
   tile: {
     width: '48%',
     backgroundColor: Colors.white,
-    borderRadius: 14,
-    padding: 12,
-    paddingBottom: 13,
-    marginBottom: 10,
+    borderRadius: 12,
+    padding: 10,
+    paddingBottom: 11,
+    marginBottom: 8,
     borderWidth: 1,
     borderColor: Colors.cardBorder,
   },
   tileIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
     overflow: 'hidden',
   },
   tileIconGold: {
@@ -1824,8 +1824,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#E4EFDF',
   },
   tileTitle: {
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: '800',
     color: Colors.sacredBrown,
     includeFontPadding: false,
@@ -1834,8 +1834,8 @@ const styles = StyleSheet.create({
   tileSub: {
     marginTop: 2,
     color: Colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
     includeFontPadding: false,
     paddingBottom: 1,
   },
@@ -1846,13 +1846,13 @@ const styles = StyleSheet.create({
   activityTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
+    gap: 6,
+    marginBottom: 6,
   },
   activityIcon: {marginBottom: 0},
   activityDateInTile: {
     flexShrink: 1,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
     color: Colors.leafGreen,
   },
@@ -1888,8 +1888,8 @@ const styles = StyleSheet.create({
   tileNoticeText: {
     marginTop: 2,
     color: '#B3261E',
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '700',
     includeFontPadding: false,
     paddingBottom: 1,
@@ -1897,8 +1897,8 @@ const styles = StyleSheet.create({
   tileOos: {
     marginTop: 2,
     color: '#B45309',
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '700',
     includeFontPadding: false,
     paddingBottom: 2,

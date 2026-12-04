@@ -46,7 +46,23 @@ type AmritKalam = {
   nextNakshatraPeriod?: AmritKalamPeriod | null;
 };
 
+type RawFestival = {
+  date?: string;
+  name?: string;
+  teluguName?: string;
+  localizedName?: LocalizedName;
+  type?: string;
+};
+
+/** A festival the VedicOrbit API reports for one IST date. */
+export type VedicOrbitFestival = {
+  date: string;
+  name: string;
+  type: string;
+};
+
 type Astronomical = {
+  festivals?: RawFestival[];
   sunrise?: TimeWindow;
   sunset?: TimeWindow;
   moonrise?: TimeWindow;
@@ -108,6 +124,8 @@ type VedicOrbitResponse = {
 
 export type ExternalPanchangResult = PanchangResult & {
   source: string;
+  /** Festivals the API lists for this date (empty when none). VedicOrbit only. */
+  festivals?: VedicOrbitFestival[];
   locationName?: string;
   sunrise?: string;
   sunset?: string;
@@ -378,6 +396,18 @@ const formatDisplayDate = (date: string, lang: string) => {
   }).format(parsed);
 };
 
+const mapFestivals = (
+  items: RawFestival[] | undefined,
+  fallbackDate: string,
+): VedicOrbitFestival[] =>
+  (items || [])
+    .map(item => ({
+      date: String(item.date || fallbackDate).slice(0, 10),
+      name: String(item.name || item.localizedName?.en || '').trim(),
+      type: String(item.type || 'festival'),
+    }))
+    .filter(item => item.date && item.name);
+
 const mapResponse = (
   payload: VedicOrbitResponse,
   lang: string,
@@ -425,6 +455,7 @@ const mapResponse = (
       amruthaGadiyalu: mapAmruthaGadiyalu(astro.amritKalam, date),
     },
     choghadiya: mapChoghadiya(astro, lang),
+    festivals: mapFestivals(astro.festivals, date),
   };
 };
 

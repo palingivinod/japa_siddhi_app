@@ -1,4 +1,5 @@
 import homeRepository from './home.repository';
+import festivalService from '../festival/festival.service';
 
 import {
   HomeResponse,
@@ -140,8 +141,9 @@ class HomeService {
       );
 
 
+    // Same source as the Festivals screen (VedicOrbit when configured).
     const upcomingFestival =
-      await homeRepository.getUpcomingFestival();
+      await festivalService.getNextUpcomingFestival();
 
 
 
