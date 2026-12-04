@@ -5,6 +5,7 @@ import {
   Clipboard,
   Linking,
   Platform,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -17,6 +18,7 @@ import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import {matchesAdminSearch} from './adminSearch';
 
 const copyDetail = (text?: string | null, label = 'Detail') => {
   const value = String(text || '').trim();
@@ -184,13 +186,12 @@ const AdminAutopayRequestsScreen = () => {
       if (selectedTab !== 'All' && item.status.toLowerCase() !== selectedTab.toLowerCase()) {
         return false;
       }
-      if (search.trim()) {
-        const q = search.trim().toLowerCase();
-        const nameMatch = item.fullName.toLowerCase().includes(q);
-        const phoneMatch = item.mobile.toLowerCase().includes(q);
-        return nameMatch || phoneMatch;
-      }
-      return true;
+      // Ignores spaces, dashes and +91 / 91 in phone numbers.
+      return matchesAdminSearch(
+        search,
+        [item.fullName, item.status, item.notes, item.amount],
+        [item.mobile],
+      );
     });
   }, [requests, selectedTab, search]);
 
@@ -203,7 +204,16 @@ const AdminAutopayRequestsScreen = () => {
   }, [requests]);
 
   return (
-    <AdminScreenLayout title="Autopay Requests" tab="AdminDashboard" showBack>
+    <AdminScreenLayout
+      title="Autopay Requests"
+      tab="AdminDashboard"
+      showBack
+      enableScrollToTop
+      enableScrollBottom
+      enableFastScroll
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }>
       <Text style={styles.heading}>Autopay Requests</Text>
       <Text style={styles.sub}>
         Devotee requests for monthly autopay / auto-debit setup.
@@ -248,7 +258,7 @@ const AdminAutopayRequestsScreen = () => {
       <View style={styles.searchWrap}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by devotee name or phone..."
+          placeholder="Search by name or phone (any format)..."
           placeholderTextColor={Colors.placeholder}
           value={search}
           onChangeText={setSearch}

@@ -17,6 +17,7 @@ import apiService, {getApiError} from '../../services/apiService';
 import SelectField from '../common/SelectField';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminOrder} from './adminData';
+import {compactText, phoneSearchCandidates} from './adminSearch';
 
 const digitsOnly = (value?: string) => String(value || '').replace(/\D/g, '');
 
@@ -43,6 +44,17 @@ const matchesOrderSearch = (order: AdminOrder, query: string) => {
     .join(' ')
     .toLowerCase();
   if (haystack.includes(q)) {
+    return true;
+  }
+  // "BL0300" matches "BL-0300" / "#BL-0300", and "+91 8125..." matches the saved number.
+  const compactQuery = compactText(q);
+  if (compactQuery.length >= 3 && compactText(order.orderNo).includes(compactQuery)) {
+    return true;
+  }
+  const savedPhoneDigits = digitsOnly(
+    `${order.mobileCountryCode || ''}${order.mobileNumber || order.customerMobile || ''}`,
+  );
+  if (phoneSearchCandidates(q).some(candidate => savedPhoneDigits.includes(candidate))) {
     return true;
   }
   const queryDigits = digitsOnly(q);
@@ -720,6 +732,25 @@ const AdminOrdersScreen = () => {
     });
   }, [itemFilteredOrders, tab, sortMode]);
 
+  const sortOptions = useMemo(
+    () => [
+      {value: 'userIdAsc', label: t('sortByUserIdAsc') || 'User ID (Ascending)'},
+      {value: 'userIdDesc', label: t('sortByUserIdDesc') || 'User ID (Descending)'},
+      {value: 'dateRecent', label: t('sortByDateRecent') || 'Date (Recent)'},
+      {value: 'dateOldest', label: t('sortByDateOldest') || 'Date (Oldest)'},
+    ],
+    [t],
+  );
+
+  const itemOptions = useMemo(
+    () =>
+      ITEM_FILTERS.map(item => ({
+        value: item.id,
+        label: `${item.label} (${itemCounts[item.id] || 0})`,
+      })),
+    [itemCounts],
+  );
+
   const tabCount = (tabId: string) => {
     if (tabId === 'All') return orderCounts.all;
     if (tabId === 'Under Review') return orderCounts.underReview;
@@ -729,6 +760,11 @@ const AdminOrdersScreen = () => {
     if (tabId === 'Packing') return orderCounts.packing;
     return 0;
   };
+
+  const statusOptions = TABS.map(item => ({
+    value: item.id,
+    label: `${item.label} (${tabCount(item.id)})`,
+  }));
 
   return (
     <AdminScreenLayout
@@ -841,49 +877,13 @@ const AdminOrdersScreen = () => {
         <Text style={styles.itemFilterHeader}>
           {t('sortBy') || 'SORT BY'}
         </Text>
-        <ScrollView
-          horizontal
-          nestedScrollEnabled
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.sortScroll}>
-          {(
-            [
-              {
-                id: 'userIdAsc' as const,
-                label: t('sortByUserIdAsc'),
-              },
-              {
-                id: 'userIdDesc' as const,
-                label: t('sortByUserIdDesc'),
-              },
-              {
-                id: 'dateRecent' as const,
-                label: t('sortByDateRecent'),
-              },
-              {
-                id: 'dateOldest' as const,
-                label: t('sortByDateOldest'),
-              },
-            ] as const
-          ).map(item => (
-            <TouchableOpacity
-              key={item.id}
-              style={[
-                styles.tabButton,
-                styles.sortChip,
-                sortMode === item.id && styles.tabButtonActive,
-              ]}
-              onPress={() => setSortMode(item.id)}>
-              <Text
-                style={[
-                  styles.tabButtonText,
-                  sortMode === item.id && styles.tabButtonTextActive,
-                ]}>
-                {item.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <SelectField
+          title="Sort by"
+          placeholder="Sort by"
+          value={sortMode}
+          options={sortOptions}
+          onChange={value => setSortMode(value as OrderSortMode)}
+        />
       </View>
 
       {orderType === 'reward' ? (
@@ -903,80 +903,25 @@ const AdminOrdersScreen = () => {
       ) : (
         <View style={styles.itemFilterContainer}>
           <Text style={styles.itemFilterHeader}>FILTER BY ITEM</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.itemFilterScroll}>
-            {ITEM_FILTERS.map(item => {
-              const active = itemFilter === item.id;
-              const count = itemCounts[item.id] || 0;
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  activeOpacity={0.8}
-                  style={[
-                    styles.itemFilterChip,
-                    active && styles.itemFilterChipActive,
-                  ]}
-                  onPress={() => setItemFilter(item.id)}>
-                  <View
-                    style={[
-                      styles.codeBadge,
-                      active && styles.codeBadgeActive,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.codeBadgeText,
-                        active && styles.codeBadgeTextActive,
-                      ]}>
-                      {item.code}
-                    </Text>
-                  </View>
-                  <Text
-                    style={[
-                      styles.itemFilterLabel,
-                      active && styles.itemFilterLabelActive,
-                    ]}>
-                    {item.label}
-                  </Text>
-                  <View
-                    style={[
-                      styles.itemCountBadge,
-                      active && styles.itemCountBadgeActive,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.itemCountText,
-                        active && styles.itemCountTextActive,
-                      ]}>
-                      {count}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+          <SelectField
+            title="Filter by item"
+            placeholder="All Items"
+            value={itemFilter}
+            options={itemOptions}
+            onChange={value => setItemFilter(value as ProductFilterType)}
+          />
         </View>
       )}
 
-      <View style={styles.tabBar}>
-        {TABS.map(item => {
-          const count = tabCount(item.id);
-          return (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.tabButton, tab === item.id && styles.tabButtonActive]}
-              onPress={() => setTab(item.id)}>
-              <Text
-                style={[
-                  styles.tabButtonText,
-                  tab === item.id && styles.tabButtonTextActive,
-                ]}>
-                {item.label} ({count})
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+      <View style={styles.sortBox}>
+        <Text style={styles.itemFilterHeader}>FILTER BY STATUS</Text>
+        <SelectField
+          title="Filter by status"
+          placeholder="All"
+          value={tab}
+          options={statusOptions}
+          onChange={value => setTab(value)}
+        />
       </View>
 
       {loading ? (

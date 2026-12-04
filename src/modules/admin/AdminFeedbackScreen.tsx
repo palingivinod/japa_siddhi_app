@@ -1,9 +1,11 @@
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
+  RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -14,6 +16,7 @@ import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminMediaLink from './AdminMediaLink';
 import {AdminFeedback} from './adminData';
+import {matchesAdminSearch} from './adminSearch';
 
 const formatFeedbackDate = (raw?: string | null) => {
   const str = String(raw || '').trim();
@@ -41,9 +44,13 @@ const AdminFeedbackScreen = () => {
   const navigation = useNavigation<any>();
   const [items, setItems] = useState<AdminFeedback[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const response = await apiService.get('/admin/feedback');
       const rows = Array.isArray(response.data?.data)
@@ -69,6 +76,7 @@ const AdminFeedbackScreen = () => {
       Alert.alert('Feedback', getApiError(err, 'Could not load feedback.'));
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -78,16 +86,62 @@ const AdminFeedbackScreen = () => {
     }, [load]),
   );
 
+  const onRefresh = () => {
+    setRefreshing(true);
+    load(true);
+  };
+
+  // Ignores spaces, dashes and +91 / 91 in phone numbers, and dashes in ids.
+  const filteredItems = useMemo(
+    () =>
+      items.filter(item =>
+        matchesAdminSearch(
+          search,
+          [
+            item.name,
+            item.userCode,
+            item.userId,
+            item.rating,
+            item.comment,
+            item.mobileNumber,
+          ],
+          [item.mobileNumber],
+        ),
+      ),
+    [items, search],
+  );
+
   return (
     <AdminScreenLayout
       title="Feedback Management"
       tab="AdminDashboard"
-      showBack>
+      showBack
+      enableScrollToTop
+      enableScrollBottom
+      enableFastScroll
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }>
       <Text style={styles.heading}>Feedback Management</Text>
       <Text style={styles.sub}>
         Ratings, comments, and any attached videos. Details are also emailed to
         admin.
       </Text>
+
+      <View style={styles.searchWrap}>
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search by name, phone, ID or comment..."
+          placeholderTextColor={Colors.placeholder}
+          value={search}
+          onChangeText={setSearch}
+        />
+        {search ? (
+          <TouchableOpacity onPress={() => setSearch('')} style={styles.clearBtn}>
+            <Text style={styles.clearText}>✕</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       {loading ? (
         <ActivityIndicator color={Colors.templeGold} style={{marginVertical: 20}} />
@@ -97,7 +151,11 @@ const AdminFeedbackScreen = () => {
         <Text style={styles.empty}>No feedback yet.</Text>
       ) : null}
 
-      {items.map(item => (
+      {!loading && items.length > 0 && filteredItems.length === 0 ? (
+        <Text style={styles.empty}>No feedback matches your search.</Text>
+      ) : null}
+
+      {filteredItems.map(item => (
         <View key={item.id} style={styles.card}>
           <TouchableOpacity
             activeOpacity={0.85}
@@ -154,6 +212,24 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   empty: {color: Colors.textSecondary, marginBottom: 12},
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+  },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: Colors.sacredBrown,
+  },
+  clearBtn: {padding: 4},
+  clearText: {fontSize: 14, color: Colors.textSecondary},
   card: {
     backgroundColor: Colors.white,
     borderRadius: 16,

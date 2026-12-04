@@ -177,7 +177,7 @@ class AppSettingsService {
     const raw = await this.getSetting('active_meeting_config', '');
     if (!raw) {
       return {
-        enabled: true,
+        enabled: false,
         title: 'Lalitha Sahasram Class',
         link: 'https://meet.google.com/ryz-hxyg-byc',
         time: '',

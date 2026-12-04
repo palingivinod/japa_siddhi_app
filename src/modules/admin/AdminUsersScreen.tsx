@@ -265,7 +265,13 @@ const AdminUsersScreen = () => {
   };
 
   return (
-    <AdminScreenLayout title="User Management" tab="AdminUsers" showBack={false}>
+    <AdminScreenLayout
+      title="User Management"
+      tab="AdminUsers"
+      showBack={false}
+      enableScrollToTop
+      enableScrollBottom
+      enableFastScroll>
       <Text style={styles.heading}>User Management</Text>
       <Text style={styles.sub}>
         Live users from the server database (30 per page). Soft-deleted accounts

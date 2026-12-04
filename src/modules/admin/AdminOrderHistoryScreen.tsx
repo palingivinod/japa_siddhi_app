@@ -15,8 +15,10 @@ import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import {resolveProfilePhone} from '../../utils/profilePhone';
+import SelectField from '../common/SelectField';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminOrder} from './adminData';
+import {compactText, phoneSearchCandidates} from './adminSearch';
 
 const digitsOnly = (value?: string) => String(value || '').replace(/\D/g, '');
 
@@ -59,6 +61,17 @@ const matchesOrderSearch = (order: AdminOrder, query: string) => {
     .join(' ')
     .toLowerCase();
   if (haystack.includes(q)) {
+    return true;
+  }
+  // "BL0300" matches "BL-0300" / "#BL-0300", and "+91 8125..." matches the saved number.
+  const compactQuery = compactText(q);
+  if (compactQuery.length >= 3 && compactText(order.orderNo).includes(compactQuery)) {
+    return true;
+  }
+  const savedPhoneDigits = digitsOnly(
+    `${order.mobileCountryCode || ''}${order.mobileNumber || order.customerMobile || ''}`,
+  );
+  if (phoneSearchCandidates(q).some(candidate => savedPhoneDigits.includes(candidate))) {
     return true;
   }
   const queryDigits = digitsOnly(q);
@@ -521,6 +534,8 @@ const AdminOrderHistoryScreen = () => {
       ALL: orders.length,
       BL: orders.filter(o => matchesHistoryCategory(o, 'BL')).length,
       RK: orders.filter(o => matchesHistoryCategory(o, 'RK')).length,
+      SK: orders.filter(o => matchesHistoryCategory(o, 'SK')).length,
+      PB: orders.filter(o => matchesHistoryCategory(o, 'PB')).length,
       BP: orders.filter(o => matchesHistoryCategory(o, 'BP')).length,
       HB: orders.filter(o => matchesHistoryCategory(o, 'HB')).length,
       REWARD: orders.filter(o => matchesHistoryCategory(o, 'REWARD')).length,
@@ -536,7 +551,13 @@ const AdminOrderHistoryScreen = () => {
   }, [orders]);
 
   return (
-    <AdminScreenLayout title="Order History" tab="AdminDashboard" showBack>
+    <AdminScreenLayout
+      title="Order History"
+      tab="AdminDashboard"
+      showBack
+      enableScrollToTop
+      enableScrollBottom
+      enableFastScroll>
       <Text style={styles.heading}>Order History</Text>
       <Text style={styles.sub}>
         All shipped and delivered orders archive across all categories.
@@ -573,89 +594,46 @@ const AdminOrderHistoryScreen = () => {
       {/* Sort — same options as Active Orders */}
       <View style={styles.sortBox}>
         <Text style={styles.sortHeader}>SORT BY</Text>
-        <ScrollView
-          horizontal
-          nestedScrollEnabled
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.sortScroll}>
-          {HISTORY_SORT_TABS.map(item => {
-            const active = sortMode === item.id;
-            return (
-              <TouchableOpacity
-                key={item.id}
-                style={[styles.sortChip, active && styles.sortChipActive]}
-                activeOpacity={0.8}
-                onPress={() => setSortMode(item.id)}>
-                <Text
-                  style={[
-                    styles.sortChipText,
-                    active && styles.sortChipTextActive,
-                  ]}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        <SelectField
+          title="Sort by"
+          placeholder="Sort by"
+          value={sortMode}
+          options={HISTORY_SORT_TABS.map(item => ({
+            value: item.id,
+            label: item.label,
+          }))}
+          onChange={value => setSortMode(value as HistorySortMode)}
+        />
       </View>
 
       {/* Status Filter: All / Shipped / Delivered */}
-      <View style={styles.categoryContainer}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryScroll}>
-          {STATUS_FILTERS.map(f => {
-            const active = statusFilter === f.id;
-            const count = statusCounts[f.id] || 0;
-            return (
-              <TouchableOpacity
-                key={f.id}
-                style={[
-                  styles.categoryChip,
-                  active && styles.statusChipActive,
-                ]}
-                activeOpacity={0.8}
-                onPress={() => setStatusFilter(f.id)}>
-                <Text
-                  style={[
-                    styles.categoryChipText,
-                    active && styles.categoryChipTextActive,
-                  ]}>
-                  {f.label} ({count})
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+      <View style={styles.sortBox}>
+        <Text style={styles.sortHeader}>FILTER BY STATUS</Text>
+        <SelectField
+          title="Filter by status"
+          placeholder="All status"
+          value={statusFilter}
+          options={STATUS_FILTERS.map(f => ({
+            value: f.id,
+            label: `${f.label} (${statusCounts[f.id] || 0})`,
+          }))}
+          onChange={value => setStatusFilter(value as HistoryStatusFilter)}
+        />
       </View>
 
-      {/* Category Filter Scroll */}
-      <View style={styles.categoryContainer}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryScroll}>
-          {HISTORY_FILTERS.map(f => {
-            const active = categoryFilter === f.id;
-            const count = categoryCounts[f.id] || 0;
-            return (
-              <TouchableOpacity
-                key={f.id}
-                style={[styles.categoryChip, active && styles.categoryChipActive]}
-                activeOpacity={0.8}
-                onPress={() => setCategoryFilter(f.id)}>
-                <Text
-                  style={[
-                    styles.categoryChipText,
-                    active && styles.categoryChipTextActive,
-                  ]}>
-                  {f.label} ({count})
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+      {/* Item / category filter */}
+      <View style={styles.sortBox}>
+        <Text style={styles.sortHeader}>FILTER BY ITEM</Text>
+        <SelectField
+          title="Filter by item"
+          placeholder="All Orders"
+          value={categoryFilter}
+          options={HISTORY_FILTERS.map(f => ({
+            value: f.id,
+            label: `${f.label} (${categoryCounts[f.id] || 0})`,
+          }))}
+          onChange={value => setCategoryFilter(value as HistoryItemFilter)}
+        />
       </View>
 
       {/* Loading & Error States */}

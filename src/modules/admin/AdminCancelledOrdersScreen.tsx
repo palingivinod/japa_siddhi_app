@@ -289,7 +289,13 @@ const AdminCancelledOrdersScreen = () => {
   }, [orders]);
 
   return (
-    <AdminScreenLayout title="Cancelled Orders" tab="AdminDashboard" showBack>
+    <AdminScreenLayout
+      title="Cancelled Orders"
+      tab="AdminDashboard"
+      showBack
+      enableScrollToTop
+      enableScrollBottom
+      enableFastScroll>
       <View style={styles.headerRow}>
         <Text style={styles.heading}>Cancelled Orders</Text>
         <View style={styles.badgeCount}>

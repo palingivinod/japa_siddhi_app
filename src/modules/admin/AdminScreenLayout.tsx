@@ -28,6 +28,8 @@ type Props = {
    * above it and both jump instantly.
    */
   enableScrollBottom?: boolean;
+  /** Optional pull-to-refresh. Omitted on screens that do not refresh. */
+  refreshControl?: React.ReactElement;
 };
 
 const THUMB_HEIGHT = 44;
@@ -44,6 +46,7 @@ const AdminScreenLayout: React.FC<Props> = ({
   enableScrollToTop = false,
   enableFastScroll = false,
   enableScrollBottom = false,
+  refreshControl,
 }) => {
   const scrollRef = useRef<ScrollView | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -173,6 +176,7 @@ const AdminScreenLayout: React.FC<Props> = ({
           style={styles.scroll}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
+          refreshControl={refreshControl}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           removeClippedSubviews={false}

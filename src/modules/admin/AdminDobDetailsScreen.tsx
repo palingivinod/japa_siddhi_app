@@ -317,7 +317,13 @@ const AdminDobDetailsScreen = () => {
   };
 
   return (
-    <AdminScreenLayout title="DOB / other details" tab="AdminDashboard" showBack>
+    <AdminScreenLayout
+      title="DOB / other details"
+      tab="AdminDashboard"
+      showBack
+      enableScrollToTop
+      enableScrollBottom
+      enableFastScroll>
       <Text style={styles.heading}>DOB / other details</Text>
       <Text style={styles.sub}>
         Choose a month / year or a specific date, open a list, select devotees,

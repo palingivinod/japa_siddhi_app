@@ -5,6 +5,13 @@ import mysql from '../../database/mysql';
 import adminAccountService from './adminAccount.service';
 import {ensureDonationColumns} from '../payments/razorpay.service';
 import {demoDonationSql, demoUserSql} from '../../utils/demoData';
+import {
+  compactSearch,
+  orderNumberSearchClause,
+  phoneSearchCandidates,
+  phoneSearchClause,
+  sqlCompact,
+} from '../../utils/adminSearch';
 import {ensureRegionColumn} from '../profile/profile.repository';
 import {getShopifyInfo, pushOrderToShopify} from '../shopify/shopify.service';
 import outOfAppRoutes from './outOfApp.routes';
@@ -1079,6 +1086,7 @@ router.get('/users', async (req: Request, res: Response) => {
     if (q) {
       const like = `%${q.toLowerCase()}%`;
       const digits = q.replace(/\D/g, '');
+      const phoneSearch = phoneSearchClause(q, 'u.mobile_number');
       where.push(`(
         lower(IFNULL(u.full_name, '')) LIKE ?
         OR lower(IFNULL(u.email, '')) LIKE ?
@@ -1087,11 +1095,13 @@ router.get('/users', async (req: Request, res: Response) => {
         OR lower(IFNULL(u.mobile_number, '')) LIKE ?
         OR lower(IFNULL(u.mobile_country_code, '') || IFNULL(u.mobile_number, '')) LIKE ?
         ${digits.length >= 2 ? 'OR IFNULL(u.mobile_number, \'\') LIKE ? OR (\'\' || u.id) LIKE ?' : ''}
+        ${phoneSearch.sql}
       )`);
       params.push(like, like, like, like, like, like);
       if (digits.length >= 2) {
         params.push(`%${digits}%`, `%${digits}%`);
       }
+      params.push(...phoneSearch.params);
     }
 
     if (enrolledOn && /^\d{4}-\d{2}-\d{2}$/.test(enrolledOn)) {
@@ -1350,6 +1360,7 @@ router.get('/user-lookup', async (req: Request, res: Response) => {
 
     const like = `%${q.toLowerCase()}%`;
     const digits = q.replace(/\D/g, '');
+    const phoneSearch = phoneSearchClause(q, 'u.mobile_number');
     const whereParts = [
       'u.deleted_at IS NULL',
       `(
@@ -1360,12 +1371,14 @@ router.get('/user-lookup', async (req: Request, res: Response) => {
         OR lower(IFNULL(u.mobile_number, '')) LIKE ?
         OR lower(IFNULL(u.mobile_country_code, '') || IFNULL(u.mobile_number, '')) LIKE ?
         ${digits.length >= 2 ? 'OR IFNULL(u.mobile_number, \'\') LIKE ? OR (\'\' || u.id) LIKE ?' : ''}
+        ${phoneSearch.sql}
       )`,
     ];
     const params: any[] = [like, like, like, like, like, like];
     if (digits.length >= 2) {
       params.push(`%${digits}%`, `%${digits}%`);
     }
+    params.push(...phoneSearch.params);
 
     const userRows = await mysql.query<any[]>(
       `
@@ -4287,6 +4300,8 @@ router.get('/orders', async (req: Request, res: Response) => {
     if (q) {
       const like = `%${q.toLowerCase()}%`;
       const digits = q.replace(/\D/g, '');
+      const orderNoSearch = orderNumberSearchClause(q, 'o.order_number');
+      const phoneSearch = phoneSearchClause(q, 'u.mobile_number');
       whereParts.push(`(
         lower(IFNULL(o.order_number, '')) LIKE ?
         OR lower(IFNULL(o.item_name, '')) LIKE ?
@@ -4297,11 +4312,14 @@ router.get('/orders', async (req: Request, res: Response) => {
         OR lower(IFNULL(u.mobile_number, '')) LIKE ?
         OR ('' || o.id) LIKE ?
         ${digits.length >= 2 ? 'OR IFNULL(u.mobile_number, \'\') LIKE ? OR (\'\' || o.id) LIKE ?' : ''}
+        ${orderNoSearch.sql}
+        ${phoneSearch.sql}
       )`);
       params.push(like, like, like, like, like, like, like, like);
       if (digits.length >= 2) {
         params.push(`%${digits}%`, `%${digits}%`);
       }
+      params.push(...orderNoSearch.params, ...phoneSearch.params);
     }
     const whereClause = whereParts.length
       ? `WHERE ${whereParts.join(' AND ')}`
@@ -9310,7 +9328,40 @@ const ensureSevaRecipientsTable = async () => {
       )
     `);
   }
+  // Optional prefer date (YYYY-MM-DD) for Anna Santharpana devotees. Additive,
+  // nullable column on this admin-only table.
+  const dateAlters = [
+    'ALTER TABLE seva_message_recipients ADD COLUMN IF NOT EXISTS prefer_date TEXT NULL',
+    'ALTER TABLE seva_message_recipients ADD COLUMN prefer_date TEXT NULL',
+  ];
+  for (const sql of dateAlters) {
+    try {
+      await mysql.query(sql);
+      break;
+    } catch {
+      // Column already exists or this engine uses different syntax.
+    }
+  }
   sevaRecipientsTableEnsured = true;
+};
+
+/** Valid YYYY-MM-DD, or '' for none. Returns null when a value was given but is invalid. */
+const parseSevaPreferDate = (raw: unknown): string | null => {
+  const value = String(raw ?? '').trim();
+  if (!value) {
+    return '';
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+  const date = new Date(`${value}T00:00:00Z`);
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value
+  ) {
+    return null;
+  }
+  return value;
 };
 
 const parseSevaRecipientType = (raw: unknown) => {
@@ -9343,6 +9394,7 @@ const mapSevaRecipientUser = (row: any) => {
     gothram: user.gothram,
     nakshatram: user.nakshatram,
     addedAt: row.addedAt ? String(row.addedAt) : '',
+    preferDate: row.preferDate ? String(row.preferDate).slice(0, 10) : '',
   };
 };
 
@@ -9352,7 +9404,8 @@ router.get('/seva-recipients/search', async (req: Request, res: Response) => {
     await ensureAdminUserProfileColumnsOnce();
     const q = String(req.query.q || '').trim();
     const onlyDigits = /^\d+$/.test(q);
-    if (q.length < 2 && !onlyDigits) {
+    const compactKey = compactSearch(q);
+    if (compactKey.length < 2 && !onlyDigits) {
       return res.json({
         success: true,
         data: {users: [], query: q},
@@ -9377,6 +9430,19 @@ router.get('/seva-recipients/search', async (req: Request, res: Response) => {
       const phoneTail = digits.length > 10 ? digits.slice(-10) : digits;
       conditions.push(`IFNULL(u.mobile_number, '') LIKE ?`);
       params.push(`%${phoneTail}%`);
+    }
+    // Ignore spaces, dashes and other separators in names, ids and phones, e.g.
+    // "ABC-123", "abc 123", "+91 81259 44079", "91-8125944079".
+    if (compactKey.length >= 2) {
+      const compactLike = `%${compactKey}%`;
+      conditions.push(`${sqlCompact('u.full_name')} LIKE ?`);
+      params.push(compactLike);
+      conditions.push(`${sqlCompact('u.user_code')} LIKE ?`);
+      params.push(compactLike);
+    }
+    for (const candidate of phoneSearchCandidates(q)) {
+      conditions.push(`${sqlCompact('u.mobile_number')} LIKE ?`);
+      params.push(`%${candidate}%`);
     }
 
     const rows = await mysql.query<any[]>(
@@ -9418,7 +9484,7 @@ router.get('/seva-recipients', async (req: Request, res: Response) => {
 
     const rows = await mysql.query<any[]>(
       `
-      SELECT r.created_at AS addedAt, ${sevaRecipientUserColumns}
+      SELECT r.created_at AS addedAt, r.prefer_date AS preferDate, ${sevaRecipientUserColumns}
       FROM seva_message_recipients r
       JOIN users u ON u.id = r.user_id
       LEFT JOIN cities ci ON u.city_id = ci.id
@@ -9479,19 +9545,36 @@ router.post('/seva-recipients', async (req: Request, res: Response) => {
       [type, userId],
     );
     const alreadyAdded = Boolean(existing && existing.length > 0);
+    // The prefer date is optional and only used for Anna Santharpana. A bad or
+    // missing date never blocks adding; it is simply left empty.
+    const preferDate =
+      type === 'ANNADANAM' ? parseSevaPreferDate(req.body?.preferDate) || '' : '';
     if (!alreadyAdded) {
       await mysql.query(
-        `INSERT INTO seva_message_recipients (seva_type, user_id, created_at) VALUES (?, ?, ?)`,
-        [type, userId, new Date().toISOString()],
+        `INSERT INTO seva_message_recipients (seva_type, user_id, created_at, prefer_date) VALUES (?, ?, ?, ?)`,
+        [type, userId, new Date().toISOString(), preferDate || null],
+      );
+    } else if (preferDate) {
+      await mysql.query(
+        `UPDATE seva_message_recipients SET prefer_date = ? WHERE seva_type = ? AND user_id = ?`,
+        [preferDate, type, userId],
       );
     }
+
+    const savedRows = await mysql.query<any[]>(
+      `SELECT created_at AS addedAt, prefer_date AS preferDate FROM seva_message_recipients WHERE seva_type = ? AND user_id = ? LIMIT 1`,
+      [type, userId],
+    );
 
     return res.json({
       success: true,
       message: alreadyAdded
         ? 'This devotee is already in the list.'
         : 'Devotee added.',
-      data: {alreadyAdded, user: mapSevaRecipientUser(userRows[0])},
+      data: {
+        alreadyAdded,
+        user: mapSevaRecipientUser({...userRows[0], ...(savedRows?.[0] || {})}),
+      },
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -9500,6 +9583,43 @@ router.post('/seva-recipients', async (req: Request, res: Response) => {
     });
   }
 });
+
+/** Set, change or clear the prefer date of an added Anna Santharpana devotee. */
+router.put(
+  '/seva-recipients/:userId/prefer-date',
+  async (req: Request, res: Response) => {
+    try {
+      const type = parseSevaRecipientType(req.body?.type);
+      const userId = Number(req.params.userId);
+      if (type !== 'ANNADANAM' || !Number.isFinite(userId) || userId <= 0) {
+        return res
+          .status(400)
+          .json({success: false, message: 'Invalid request.'});
+      }
+      const preferDate = parseSevaPreferDate(req.body?.preferDate);
+      if (preferDate === null) {
+        return res
+          .status(400)
+          .json({success: false, message: 'Enter a valid date.'});
+      }
+      await ensureSevaRecipientsTable();
+      await mysql.query(
+        `UPDATE seva_message_recipients SET prefer_date = ? WHERE seva_type = ? AND user_id = ?`,
+        [preferDate || null, type, userId],
+      );
+      return res.json({
+        success: true,
+        message: preferDate ? 'Prefer date saved.' : 'Prefer date cleared.',
+        data: {userId, preferDate},
+      });
+    } catch (error: any) {
+      return res.status(500).json({
+        success: false,
+        message: error?.message || 'Unable to save prefer date.',
+      });
+    }
+  },
+);
 
 router.delete('/seva-recipients/:userId', async (req: Request, res: Response) => {
   try {

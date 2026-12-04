@@ -54,10 +54,47 @@ type ManualDevotee = {
   cityName?: string;
   gothram?: string;
   nakshatram?: string;
+  /** Optional prefer date (YYYY-MM-DD), Anna Santharpana only. */
+  preferDate?: string;
+  /** When the admin added the devotee (ISO time). */
+  addedAt?: string;
 };
 
 /** Selection key for a manually added devotee inside `selectedIds`. */
 const manualKey = (userId: number) => `m-${userId}`;
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/** YYYY-MM-DD in India time, the same clock the server uses for Upcoming / Past. */
+const istDateStamp = (value: Date | number): string => {
+  const time = value instanceof Date ? value.getTime() : value;
+  return new Date(time + IST_OFFSET_MS).toISOString().slice(0, 10);
+};
+
+/**
+ * The date an added devotee is filed under. Same rule as the other cards: the
+ * prefer date, or the day they were added when no prefer date is set.
+ */
+const manualEffectiveDate = (devotee: ManualDevotee): string => {
+  const preferred = String(devotee.preferDate || '').trim().slice(0, 10);
+  if (preferred) {
+    return preferred;
+  }
+  const added = devotee.addedAt ? new Date(devotee.addedAt) : null;
+  return added && !Number.isNaN(added.getTime()) ? istDateStamp(added) : '';
+};
+
+/** Upcoming when the date is today or later, otherwise Past (same as the server). */
+const manualBucket = (devotee: ManualDevotee): 'upcoming' | 'past' =>
+  manualEffectiveDate(devotee) >= istDateStamp(Date.now()) ? 'upcoming' : 'past';
+
+/** Stamp (YYYY-MM-DD) from a locally picked date. */
+const pickedDateStamp = (selected: Date): string => {
+  const yyyy = selected.getFullYear();
+  const mm = String(selected.getMonth() + 1).padStart(2, '0');
+  const dd = String(selected.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};
 
 type TabScope = 'upcoming' | 'past' | 'all';
 
@@ -284,7 +321,12 @@ const AdminSevaDetailListScreen = () => {
   // Date picker state (filter vs edit prefer-date)
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [datePickerValue, setDatePickerValue] = useState<Date>(new Date());
-  const [datePickerMode, setDatePickerMode] = useState<'filter' | 'edit'>('filter');
+  const [datePickerMode, setDatePickerMode] = useState<
+    'filter' | 'edit' | 'manualAdd' | 'manualEdit'
+  >('filter');
+  // Added devotee whose prefer date is being chosen (on Add, or later on edit).
+  const [manualDateTarget, setManualDateTarget] =
+    useState<ManualDevotee | null>(null);
 
   // Reply modal state
   const [replyModalVisible, setReplyModalVisible] = useState(false);
@@ -431,28 +473,126 @@ const AdminSevaDetailListScreen = () => {
     }
   };
 
-  const addDevotee = async (devotee: ManualDevotee) => {
+  const addDevotee = async (devotee: ManualDevotee, preferDate = '') => {
     setAddingUserId(devotee.userId);
     try {
       const res = await apiService.post('/admin/seva-recipients', {
         type: sevaType,
         userId: devotee.userId,
+        // Optional: an empty date never blocks adding.
+        ...(sevaType === 'ANNADANAM' && preferDate ? {preferDate} : {}),
       });
-      const user: ManualDevotee = res.data?.data?.user || devotee;
+      const user: ManualDevotee = {
+        ...devotee,
+        ...(res.data?.data?.user || {}),
+      };
       setManualDevotees(prev =>
-        prev.some(item => item.userId === user.userId) ? prev : [user, ...prev],
+        prev.some(item => item.userId === user.userId)
+          ? prev.map(item => (item.userId === user.userId ? user : item))
+          : [user, ...prev],
       );
       // Added devotees start ticked so they are included in the message.
       setSelectedIds(prev => ({...prev, [manualKey(user.userId)]: true}));
       setAddResults(prev => prev.filter(item => item.userId !== user.userId));
       if (res.data?.data?.alreadyAdded) {
         Alert.alert('Already added', 'This devotee is already in the list.');
+      } else if (sevaType === 'ANNADANAM') {
+        const bucket = manualBucket(user);
+        if (activeTab !== 'all' && bucket !== activeTab) {
+          Alert.alert(
+            'Devotee added',
+            `${user.name || 'Devotee'} was added and is shown in the ${
+              bucket === 'upcoming' ? 'Upcoming' : 'Past'
+            } tab.`,
+          );
+        }
       }
     } catch (err) {
       Alert.alert('Add failed', getApiError(err, 'Could not add devotee.'));
     } finally {
       setAddingUserId(null);
     }
+  };
+
+  /** Add button: Anna Santharpana asks for an optional prefer date first. */
+  const onAddPress = (devotee: ManualDevotee) => {
+    if (sevaType !== 'ANNADANAM') {
+      addDevotee(devotee);
+      return;
+    }
+    Alert.alert(
+      'Prefer date',
+      `Choose a prefer date for ${devotee.name || 'this devotee'}. It is optional and you can add or change it later.`,
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {text: 'Add without date', onPress: () => addDevotee(devotee)},
+        {
+          text: 'Choose date',
+          onPress: () => {
+            setManualDateTarget(devotee);
+            setDatePickerMode('manualAdd');
+            setDatePickerValue(new Date());
+            setShowDatePicker(true);
+          },
+        },
+      ],
+    );
+  };
+
+  /** Save a new, changed or cleared prefer date on an added devotee. */
+  const saveManualPreferDate = async (
+    devotee: ManualDevotee,
+    preferDate: string,
+  ) => {
+    try {
+      await apiService.put(`/admin/seva-recipients/${devotee.userId}/prefer-date`, {
+        type: sevaType,
+        preferDate,
+      });
+      setManualDevotees(prev =>
+        prev.map(item =>
+          item.userId === devotee.userId ? {...item, preferDate} : item,
+        ),
+      );
+    } catch (err) {
+      Alert.alert(
+        'Could not save date',
+        getApiError(err, 'Could not save the prefer date.'),
+      );
+    }
+  };
+
+  const editManualPreferDate = (devotee: ManualDevotee) => {
+    const openPicker = () => {
+      setManualDateTarget(devotee);
+      setDatePickerMode('manualEdit');
+      const parsed = devotee.preferDate ? new Date(devotee.preferDate) : null;
+      setDatePickerValue(
+        parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date(),
+      );
+      setShowDatePicker(true);
+    };
+    const buttons: any[] = [{text: 'Cancel', style: 'cancel'}];
+    if (devotee.preferDate) {
+      buttons.push({
+        text: 'Clear date',
+        style: 'destructive',
+        onPress: () => saveManualPreferDate(devotee, ''),
+      });
+    }
+    buttons.push({
+      text: devotee.preferDate ? 'Change date' : 'Choose date',
+      onPress: openPicker,
+    });
+    Alert.alert(
+      'Prefer date',
+      `${devotee.name || 'Devotee'}${
+        devotee.preferDate
+          ? ` - ${formatPreferDate(devotee.preferDate)}`
+          : ' - not specified'
+      }`,
+      buttons,
+    );
   };
 
   const removeDevotee = (devotee: ManualDevotee) => {
@@ -510,10 +650,19 @@ const AdminSevaDetailListScreen = () => {
 
   const onDatePicked = (selected: Date) => {
     setShowDatePicker(false);
-    const yyyy = selected.getFullYear();
-    const mm = String(selected.getMonth() + 1).padStart(2, '0');
-    const dd = String(selected.getDate()).padStart(2, '0');
-    const stamp = `${yyyy}-${mm}-${dd}`;
+    const stamp = pickedDateStamp(selected);
+    if (datePickerMode === 'manualAdd' || datePickerMode === 'manualEdit') {
+      const target = manualDateTarget;
+      setManualDateTarget(null);
+      if (target) {
+        if (datePickerMode === 'manualAdd') {
+          addDevotee(target, stamp);
+        } else {
+          saveManualPreferDate(target, stamp);
+        }
+      }
+      return;
+    }
     if (datePickerMode === 'edit') {
       setEditPreferDate(stamp);
       return;
@@ -697,6 +846,48 @@ const AdminSevaDetailListScreen = () => {
     [sevaType],
   );
 
+  // Anna Santharpana: added devotees follow the Upcoming / Past / All tabs and
+  // the prefer date filter, just like the other cards. Nithya Homam is unchanged.
+  const visibleManual = useMemo(() => {
+    if (sevaType !== 'ANNADANAM') {
+      return manualDevotees;
+    }
+    const filtered = manualDevotees.filter(devotee => {
+      if (activeTab !== 'all' && manualBucket(devotee) !== activeTab) {
+        return false;
+      }
+      const preferred = String(devotee.preferDate || '').trim().slice(0, 10);
+      if (preferDateFilter === '__none__') {
+        return !preferred;
+      }
+      if (preferDateFilter) {
+        return preferred === preferDateFilter;
+      }
+      return true;
+    });
+    // Upcoming: nearest date first. Past and All: latest date first.
+    const direction = activeTab === 'upcoming' ? 1 : -1;
+    return filtered.sort(
+      (a, b) =>
+        direction *
+        manualEffectiveDate(a).localeCompare(manualEffectiveDate(b)),
+    );
+  }, [manualDevotees, sevaType, activeTab, preferDateFilter]);
+
+  const tabCounts = useMemo(() => {
+    if (sevaType !== 'ANNADANAM') {
+      return counts;
+    }
+    const upcoming = manualDevotees.filter(
+      item => manualBucket(item) === 'upcoming',
+    ).length;
+    return {
+      upcoming: counts.upcoming + upcoming,
+      past: counts.past + (manualDevotees.length - upcoming),
+      total: counts.total + manualDevotees.length,
+    };
+  }, [counts, manualDevotees, sevaType]);
+
   const notifyableItems = useMemo(
     () => items.filter(item => Boolean(item.userId && Number(item.userId) > 0)),
     [items],
@@ -708,17 +899,17 @@ const AdminSevaDetailListScreen = () => {
   );
 
   const selectedManual = useMemo(
-    () => manualDevotees.filter(item => selectedIds[manualKey(item.userId)]),
-    [manualDevotees, selectedIds],
+    () => visibleManual.filter(item => selectedIds[manualKey(item.userId)]),
+    [visibleManual, selectedIds],
   );
 
-  const selectableTotal = notifyableItems.length + manualDevotees.length;
+  const selectableTotal = notifyableItems.length + visibleManual.length;
   const selectedTotal = selectedItems.length + selectedManual.length;
 
   const allSelected =
     selectableTotal > 0 &&
     notifyableItems.every(item => selectedIds[item.id]) &&
-    manualDevotees.every(item => selectedIds[manualKey(item.userId)]);
+    visibleManual.every(item => selectedIds[manualKey(item.userId)]);
 
   const toggleSelectAll = () => {
     if (!selectableTotal) return;
@@ -727,7 +918,7 @@ const AdminSevaDetailListScreen = () => {
     notifyableItems.forEach(item => {
       next[item.id] = val;
     });
-    manualDevotees.forEach(item => {
+    visibleManual.forEach(item => {
       next[manualKey(item.userId)] = val;
     });
     setSelectedIds(next);
@@ -928,13 +1119,12 @@ const AdminSevaDetailListScreen = () => {
       tab="AdminMore"
       showBack
       enableScrollToTop
-      enableScrollBottom>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-        showsVerticalScrollIndicator={false}>
+      enableScrollBottom
+      enableFastScroll
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }>
+      <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerRow}>
@@ -971,7 +1161,7 @@ const AdminSevaDetailListScreen = () => {
                 styles.tabBtnText,
                 activeTab === 'upcoming' && styles.tabBtnTextActive,
               ]}>
-              {t('upcomingTab') || 'Upcoming'} ({counts.upcoming})
+              {t('upcomingTab') || 'Upcoming'} ({tabCounts.upcoming})
             </Text>
           </TouchableOpacity>
 
@@ -983,7 +1173,7 @@ const AdminSevaDetailListScreen = () => {
                 styles.tabBtnText,
                 activeTab === 'past' && styles.tabBtnTextActive,
               ]}>
-              {t('pastTab') || 'Past'} ({counts.past})
+              {t('pastTab') || 'Past'} ({tabCounts.past})
             </Text>
           </TouchableOpacity>
 
@@ -995,7 +1185,7 @@ const AdminSevaDetailListScreen = () => {
                 styles.tabBtnText,
                 activeTab === 'all' && styles.tabBtnTextActive,
               ]}>
-              {t('orderTabAll') || 'All'} ({counts.total})
+              {t('orderTabAll') || 'All'} ({tabCounts.total})
             </Text>
           </TouchableOpacity>
         </View>
@@ -1093,7 +1283,7 @@ const AdminSevaDetailListScreen = () => {
         ) : null}
 
         {/* Empty Notice */}
-        {!loading && !error && items.length === 0 ? (
+        {!loading && !error && items.length === 0 && visibleManual.length === 0 ? (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyEmoji}>🪔</Text>
             <Text style={styles.emptyTitle}>No offerings found</Text>
@@ -1186,7 +1376,7 @@ const AdminSevaDetailListScreen = () => {
                     (already || addingUserId === user.userId) &&
                       styles.addDevoteeSearchBtnBusy,
                   ]}
-                  onPress={() => addDevotee(user)}
+                  onPress={() => onAddPress(user)}
                   disabled={already || addingUserId === user.userId}
                   activeOpacity={0.8}>
                   {addingUserId === user.userId ? (
@@ -1203,7 +1393,7 @@ const AdminSevaDetailListScreen = () => {
         </View>
 
         {/* Bulk Select Bar */}
-        {!loading && (items.length > 0 || manualDevotees.length > 0) ? (
+        {!loading && (items.length > 0 || visibleManual.length > 0) ? (
           <View style={styles.selectBar}>
             <TouchableOpacity
               style={styles.selectAllBtn}
@@ -1229,13 +1419,16 @@ const AdminSevaDetailListScreen = () => {
         ) : null}
 
         {/* Devotees added by hand */}
-        {manualDevotees.length > 0 ? (
+        {visibleManual.length > 0 ? (
           <Text style={styles.manualSectionTitle}>
-            Added devotees ({manualDevotees.length})
+            Added devotees ({visibleManual.length})
           </Text>
         ) : null}
-        {manualDevotees.map(devotee => {
+        {visibleManual.map(devotee => {
           const checked = Boolean(selectedIds[manualKey(devotee.userId)]);
+          // Same badge colours as the other cards: coloured only when a date is set.
+          const manualUpcoming =
+            Boolean(devotee.preferDate) && manualBucket(devotee) === 'upcoming';
           const phone = String(devotee.mobileNumber || '').trim();
           return (
             <View key={`m-${devotee.userId}`} style={styles.card}>
@@ -1262,6 +1455,35 @@ const AdminSevaDetailListScreen = () => {
                   <Text style={styles.manualTagText}>Added manually</Text>
                 </View>
               </View>
+
+              {sevaType === 'ANNADANAM' ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Prefer Date:</Text>
+                  <TouchableOpacity
+                    onPress={() => editManualPreferDate(devotee)}
+                    activeOpacity={0.7}
+                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    <View
+                      style={[
+                        styles.preferDateBadge,
+                        manualUpcoming
+                          ? styles.preferDateUpcoming
+                          : styles.preferDatePast,
+                      ]}>
+                      <Text
+                        style={[
+                          styles.preferDateText,
+                          manualUpcoming
+                            ? styles.preferDateTextUpcoming
+                            : styles.preferDateTextPast,
+                        ]}>
+                        📅 {formatPreferDate(devotee.preferDate) || 'Not specified'}
+                        {'  ✎'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
 
               {devotee.email ? (
                 <View style={styles.detailRow}>
@@ -1551,7 +1773,7 @@ const AdminSevaDetailListScreen = () => {
           );
         })}
         {/* Broadcast Message Card */}
-        {!loading && (items.length > 0 || manualDevotees.length > 0) ? (
+        {!loading && (items.length > 0 || visibleManual.length > 0) ? (
           <View style={styles.broadcastCard}>
             <View style={styles.broadcastHeader}>
               <Text style={styles.broadcastTitle}>Send Message to Devotees</Text>
@@ -1782,7 +2004,7 @@ const AdminSevaDetailListScreen = () => {
             </TouchableOpacity>
           </View>
         ) : null}
-      </ScrollView>
+      </View>
 
       {/* Broadcast Date Pickers */}
       <DatePickerModal
@@ -1822,7 +2044,10 @@ const AdminSevaDetailListScreen = () => {
       <DatePickerModal
         visible={showDatePicker}
         value={datePickerValue}
-        onCancel={() => setShowDatePicker(false)}
+        onCancel={() => {
+          setShowDatePicker(false);
+          setManualDateTarget(null);
+        }}
         onConfirm={onDatePicked}
       />
 

@@ -1270,9 +1270,7 @@ export const startNotificationReminderScheduler = () => {
   setTimeout(() => {
     runReminderSweep().catch(() => undefined);
     import('../admin/meetingNotify.service')
-      .then(({checkAndNotifyMeetingLive, checkAndAutoOffMeeting}) =>
-        Promise.all([checkAndAutoOffMeeting(), checkAndNotifyMeetingLive()]),
-      )
+      .then(({checkAndNotifyMeetingLive}) => checkAndNotifyMeetingLive())
       .catch(() => undefined);
   }, 15_000);
   reminderTimer = setInterval(() => {
@@ -1291,9 +1289,7 @@ export const startNotificationReminderScheduler = () => {
         )
         .catch(() => undefined);
       import('../admin/meetingNotify.service')
-        .then(({checkAndNotifyMeetingLive, checkAndAutoOffMeeting}) =>
-          Promise.all([checkAndAutoOffMeeting(), checkAndNotifyMeetingLive()]),
-        )
+        .then(({checkAndNotifyMeetingLive}) => checkAndNotifyMeetingLive())
         .catch(() => undefined);
       import('./advanceBirthdayReminder.service')
         .then(({checkAndRunScheduledBirthdaySweeps}) =>

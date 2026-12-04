@@ -19,6 +19,8 @@ import {useFocusEffect, useRoute} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import DatePickerModal from '../common/DatePickerModal';
+import {matchesAdminSearch} from './adminSearch';
 
 /**
  * Homam / Anna Santharpana "out of app" devotees.
@@ -33,7 +35,22 @@ type OutOfAppDevotee = {
   phone: string;
   gothram: string;
   message: string;
+  /** Optional prefer date (YYYY-MM-DD), Anna Santharpana only. */
+  preferDate?: string;
   createdAt?: string;
+};
+
+/** DD.MM.YYYY from YYYY-MM-DD. */
+const formatPreferDate = (raw?: string) => {
+  const match = String(raw || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : '';
+};
+
+const pickedDateStamp = (selected: Date) => {
+  const yyyy = selected.getFullYear();
+  const mm = String(selected.getMonth() + 1).padStart(2, '0');
+  const dd = String(selected.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
 };
 
 const handleCall = (phone: string) => {
@@ -98,6 +115,8 @@ const AdminOutOfAppScreen = () => {
   const [phone, setPhone] = useState('');
   const [gothram, setGothram] = useState('');
   const [message, setMessage] = useState('');
+  const [preferDate, setPreferDate] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -127,15 +146,19 @@ const AdminOutOfAppScreen = () => {
   };
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) {
-      return items;
-    }
+    // Ignores spaces, dashes and +91 / 91 in phone numbers.
     return items.filter(item =>
-      [item.name, item.phone, item.gothram, item.message]
-        .join(' ')
-        .toLowerCase()
-        .includes(q),
+      matchesAdminSearch(
+        search,
+        [
+          item.name,
+          item.gothram,
+          item.message,
+          item.preferDate,
+          formatPreferDate(item.preferDate),
+        ],
+        [item.phone],
+      ),
     );
   }, [items, search]);
 
@@ -145,6 +168,7 @@ const AdminOutOfAppScreen = () => {
     setPhone('');
     setGothram('');
     setMessage('');
+    setPreferDate('');
     setFormVisible(true);
   };
 
@@ -154,6 +178,7 @@ const AdminOutOfAppScreen = () => {
     setPhone(item.phone);
     setGothram(item.gothram);
     setMessage(item.message);
+    setPreferDate(item.preferDate || '');
     setFormVisible(true);
   };
 
@@ -185,6 +210,8 @@ const AdminOutOfAppScreen = () => {
         phone: phone.trim(),
         gothram: gothram.trim(),
         message: message.trim(),
+        // Optional. An empty value clears the date; never blocks saving.
+        ...(type === 'ANNADANAM' ? {preferDate} : {}),
       };
       if (editingId) {
         const res = await apiService.put(
@@ -238,14 +265,12 @@ const AdminOutOfAppScreen = () => {
       tab="AdminMore"
       showBack
       enableScrollToTop
-      enableScrollBottom>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
+      enableScrollBottom
+      enableFastScroll
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }>
+      <View style={styles.container}>
         <View style={styles.headerRow}>
           <View style={styles.headerCopy}>
             <Text style={styles.title}>{screenTitle}</Text>
@@ -264,7 +289,7 @@ const AdminOutOfAppScreen = () => {
         <View style={styles.searchWrap}>
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by name, phone or gothram..."
+            placeholder="Search by name, phone (any format) or gothram..."
             placeholderTextColor={Colors.placeholder}
             value={search}
             onChangeText={setSearch}
@@ -313,6 +338,17 @@ const AdminOutOfAppScreen = () => {
                 </Text>
               ) : null}
             </View>
+
+            {type === 'ANNADANAM' ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Prefer Date:</Text>
+                <View style={styles.preferBadge}>
+                  <Text selectable style={styles.preferBadgeText}>
+                    📅 {formatPreferDate(item.preferDate) || 'Not specified'}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
 
             {item.gothram ? (
               <View style={styles.detailRow}>
@@ -372,7 +408,7 @@ const AdminOutOfAppScreen = () => {
             </View>
           </View>
         ))}
-      </ScrollView>
+      </View>
 
       <Modal
         visible={formVisible}
@@ -423,6 +459,34 @@ const AdminOutOfAppScreen = () => {
                 placeholderTextColor={Colors.placeholder}
               />
 
+              {type === 'ANNADANAM' ? (
+                <>
+                  <Text style={styles.inputLabel}>Prefer date (optional)</Text>
+                  <View style={styles.dateRow}>
+                    <TouchableOpacity
+                      style={styles.dateField}
+                      onPress={() => setShowDatePicker(true)}
+                      activeOpacity={0.8}>
+                      <Text
+                        style={[
+                          styles.dateFieldText,
+                          !preferDate && styles.dateFieldPlaceholder,
+                        ]}>
+                        📅 {formatPreferDate(preferDate) || 'Tap to select date'}
+                      </Text>
+                    </TouchableOpacity>
+                    {preferDate ? (
+                      <TouchableOpacity
+                        style={styles.dateClear}
+                        onPress={() => setPreferDate('')}
+                        hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                        <Text style={styles.dateClearText}>✕</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </>
+              ) : null}
+
               <Text style={styles.inputLabel}>Message</Text>
               <TextInput
                 style={[styles.input, styles.inputMultiline]}
@@ -456,6 +520,20 @@ const AdminOutOfAppScreen = () => {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <DatePickerModal
+        visible={showDatePicker}
+        value={
+          preferDate && !Number.isNaN(new Date(preferDate).getTime())
+            ? new Date(preferDate)
+            : new Date()
+        }
+        onCancel={() => setShowDatePicker(false)}
+        onConfirm={selected => {
+          setShowDatePicker(false);
+          setPreferDate(pickedDateStamp(selected));
+        }}
+      />
     </AdminScreenLayout>
   );
 };
@@ -716,6 +794,50 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.sacredBrown,
     fontWeight: '600',
+  },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dateField: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  dateFieldText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.sacredBrown,
+  },
+  dateFieldPlaceholder: {
+    color: Colors.placeholder,
+  },
+  dateClear: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  dateClearText: {
+    fontSize: 16,
+    color: Colors.textSecondary,
+    fontWeight: '700',
+  },
+  preferBadge: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  preferBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#B45309',
   },
   inputMultiline: {
     minHeight: 90,

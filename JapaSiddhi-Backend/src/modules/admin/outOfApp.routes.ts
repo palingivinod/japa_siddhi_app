@@ -51,7 +51,33 @@ const ensureTable = async () => {
       `CREATE INDEX IF NOT EXISTS idx_out_of_app_type_id ON out_of_app_devotees (seva_type, id)`,
     );
   }
+  // Optional prefer date (YYYY-MM-DD), used by Anna Santharpana. Additive and
+  // nullable, so existing rows are untouched.
+  for (const sql of [
+    'ALTER TABLE out_of_app_devotees ADD COLUMN IF NOT EXISTS prefer_date TEXT NULL',
+    'ALTER TABLE out_of_app_devotees ADD COLUMN prefer_date TEXT NULL',
+  ]) {
+    try {
+      await mysql.query(sql);
+      break;
+    } catch {
+      // Column already exists or this engine uses different syntax.
+    }
+  }
   tableEnsured = true;
+};
+
+/** Valid YYYY-MM-DD, or '' when empty/invalid. The date is optional, so it never blocks saving. */
+const cleanPreferDate = (raw: unknown): string => {
+  const value = String(raw ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return '';
+  }
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value
+    ? value
+    : '';
 };
 
 const parseType = (raw: unknown) => {
@@ -71,6 +97,8 @@ type Fields = {
   phone: string;
   gothram: string;
   message: string;
+  /** undefined = not sent (keep the saved date), '' = no date. */
+  preferDate?: string;
 };
 
 /** Returns the cleaned fields, or an error message for the admin. */
@@ -96,7 +124,11 @@ const readFields = (body: any): {fields?: Fields; error?: string} => {
   if (message.length > 2000) {
     return {error: 'Message is too long (max 2000 characters).'};
   }
-  return {fields: {name, phone, gothram, message}};
+  const preferDate =
+    body && Object.prototype.hasOwnProperty.call(body, 'preferDate')
+      ? cleanPreferDate(body.preferDate)
+      : undefined;
+  return {fields: {name, phone, gothram, message, preferDate}};
 };
 
 const SELECT_COLUMNS = `
@@ -106,6 +138,7 @@ const SELECT_COLUMNS = `
   phone,
   gothram,
   message,
+  prefer_date AS preferDate,
   created_at AS createdAt,
   updated_at AS updatedAt
 `;
@@ -117,6 +150,7 @@ const mapRow = (row: any) => ({
   phone: String(row.phone || ''),
   gothram: String(row.gothram || ''),
   message: String(row.message || ''),
+  preferDate: row.preferDate ? String(row.preferDate).slice(0, 10) : '',
   createdAt: String(row.createdAt || ''),
   updatedAt: String(row.updatedAt || ''),
 });
@@ -168,9 +202,18 @@ router.post('/', async (req: Request, res: Response) => {
     const now = new Date().toISOString();
     const result = await mysql.query<any>(
       `INSERT INTO out_of_app_devotees
-         (seva_type, name, phone, gothram, message, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [type, fields.name, fields.phone, fields.gothram, fields.message, now, now],
+         (seva_type, name, phone, gothram, message, prefer_date, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        type,
+        fields.name,
+        fields.phone,
+        fields.gothram,
+        fields.message,
+        type === 'ANNADANAM' ? fields.preferDate || null : null,
+        now,
+        now,
+      ],
     );
 
     let id = Number((result as any)?.insertId ?? (result as any)?.id ?? 0);
@@ -189,7 +232,11 @@ router.post('/', async (req: Request, res: Response) => {
         item: {
           id,
           sevaType: type,
-          ...fields,
+          name: fields.name,
+          phone: fields.phone,
+          gothram: fields.gothram,
+          message: fields.message,
+          preferDate: type === 'ANNADANAM' ? fields.preferDate || '' : '',
           createdAt: now,
           updatedAt: now,
         },
@@ -224,6 +271,14 @@ router.put('/:id', async (req: Request, res: Response) => {
        WHERE id = ?`,
       [fields.name, fields.phone, fields.gothram, fields.message, now, id],
     );
+    // Only touch the prefer date when the app sent it, so older app builds
+    // never wipe a saved date. Empty clears it.
+    if (fields.preferDate !== undefined) {
+      await mysql.query(
+        `UPDATE out_of_app_devotees SET prefer_date = ? WHERE id = ? AND seva_type = 'ANNADANAM'`,
+        [fields.preferDate || null, id],
+      );
+    }
 
     const rows = await mysql.query<any[]>(
       `SELECT ${SELECT_COLUMNS} FROM out_of_app_devotees WHERE id = ? LIMIT 1`,
