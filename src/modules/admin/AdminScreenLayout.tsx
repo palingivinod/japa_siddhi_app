@@ -133,7 +133,8 @@ const AdminScreenLayout: React.FC<Props> = ({
     const offsetY = event.nativeEvent.contentOffset.y;
     offsetYRef.current = offsetY;
     if (enableScrollToTop) {
-      setShowScrollTop(offsetY > 200);
+      // Show soon after leaving the top. 200px hid the arrow through the filters.
+      setShowScrollTop(offsetY > 48);
     }
     updateBottomArrow();
     if (enableFastScroll && !isDraggingRef.current && maxScrollRef.current > 0) {

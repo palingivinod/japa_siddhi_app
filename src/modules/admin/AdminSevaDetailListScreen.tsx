@@ -22,7 +22,8 @@ import DatePickerModal from '../common/DatePickerModal';
 import {alertExcelError, downloadAdminExcel} from './adminExcelDownload';
 import {useLanguage} from '../../i18n/LanguageContext';
 import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
-import {pickProfilePhoto, resolveMediaUrl} from '../../services/profilePhoto';
+import {pickCroppedPhoto} from '../../services/cropPhoto';
+import {resolveMediaUrl} from '../../services/profilePhoto';
 
 export type SevaDonationItem = {
   id: string;
@@ -933,7 +934,7 @@ const AdminSevaDetailListScreen = () => {
       const formData = new FormData();
       let endpoint = '';
       if (kind === 'image') {
-        const picked = await pickProfilePhoto({
+        const picked = await pickCroppedPhoto({
           title: 'Homam photo',
           camera: 'Camera',
           gallery: 'Gallery',

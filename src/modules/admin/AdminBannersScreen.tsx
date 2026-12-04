@@ -20,7 +20,8 @@ import DatePickerModal from '../common/DatePickerModal';
 import apiService, {getApiError} from '../../services/apiService';
 import {autoTranslateFields} from '../../services/translationService';
 import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
-import {pickProfilePhoto, resolveMediaUrl} from '../../services/profilePhoto';
+import {pickCroppedPhoto} from '../../services/cropPhoto';
+import {resolveMediaUrl} from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminTop10OpensPanel from './AdminTop10OpensPanel';
 import {AdminBanner, AdminBannerStatus} from './adminData';
@@ -352,7 +353,7 @@ const AdminBannersScreen = () => {
 
   const pickAndUploadImage = async () => {
     try {
-      const picked = await pickProfilePhoto({
+      const picked = await pickCroppedPhoto({
         title: 'Banner photo',
         camera: 'Camera',
         gallery: 'Gallery',

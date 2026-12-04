@@ -18,10 +18,10 @@ import {autoTranslateFields} from '../../services/translationService';
 import {
   pickAudioFiles,
   pickFeedbackVideo,
-  pickGalleryPhotos,
   pickGalleryVideos,
 } from '../../services/mediaPick';
-import {pickProfilePhoto, resolveMediaUrl} from '../../services/profilePhoto';
+import {pickAndCropPhotos, pickCroppedPhoto} from '../../services/cropPhoto';
+import {resolveMediaUrl} from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminLanguageTabs, {
   ADMIN_LANGUAGES,
@@ -451,7 +451,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
     try {
       const picked =
         kind === 'image'
-          ? await pickGalleryPhotos(room)
+          ? await pickAndCropPhotos(room)
           : kind === 'video'
             ? await pickGalleryVideos(room)
             : await pickAudioFiles(room);
@@ -488,7 +488,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
     try {
       let picked: PickedFile | null = null;
       if (kind === 'image') {
-        picked = await pickProfilePhoto({
+        picked = await pickCroppedPhoto({
           title: 'Photo',
           camera: 'Camera',
           gallery: 'Gallery',

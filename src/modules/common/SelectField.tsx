@@ -24,6 +24,8 @@ interface Props {
   onChange: (value: string) => void;
   placeholder?: string;
   title?: string;
+  /** Shorter closed field. The option list stays the same size. */
+  compact?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ const SelectField: React.FC<Props> = ({
   onChange,
   placeholder = 'Select',
   title,
+  compact = false,
 }) => {
   const [visible, setVisible] = useState(false);
   const [query, setQuery] = useState('');
@@ -69,13 +72,18 @@ const SelectField: React.FC<Props> = ({
   return (
     <>
       <TouchableOpacity
-        style={styles.field}
+        style={[styles.field, compact && styles.fieldCompact]}
         activeOpacity={0.8}
         onPress={open}>
-        <Text style={selected ? styles.value : styles.placeholder} numberOfLines={2}>
+        <Text
+          style={[
+            selected ? styles.value : styles.placeholder,
+            compact && styles.valueCompact,
+          ]}
+          numberOfLines={compact ? 1 : 2}>
           {selected?.label || placeholder}
         </Text>
-        <Text style={styles.chevron}>▾</Text>
+        <Text style={[styles.chevron, compact && styles.chevronCompact]}>▾</Text>
       </TouchableOpacity>
 
       <Modal
@@ -161,7 +169,15 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   placeholder: {flex: 1, fontSize: 16, color: Colors.textSecondary},
+  fieldCompact: {
+    minHeight: 40,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    marginBottom: 2,
+  },
+  valueCompact: {fontSize: 14},
   chevron: {fontSize: 16, color: Colors.templeGold, marginLeft: 12},
+  chevronCompact: {fontSize: 13, marginLeft: 8},
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',

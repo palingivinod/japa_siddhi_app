@@ -772,6 +772,7 @@ const AdminOrdersScreen = () => {
       tab="AdminOrders"
       showBack={false}
       enableScrollToTop
+      enableScrollBottom
       enableFastScroll>
       <Text style={styles.heading}>Order Management</Text>
       <Text style={styles.sub}>Review and approve devotee orders.</Text>
@@ -878,6 +879,7 @@ const AdminOrdersScreen = () => {
           {t('sortBy') || 'SORT BY'}
         </Text>
         <SelectField
+          compact
           title="Sort by"
           placeholder="Sort by"
           value={sortMode}
@@ -890,6 +892,7 @@ const AdminOrdersScreen = () => {
         <View style={styles.rewardFilterBox}>
           <Text style={styles.itemFilterHeader}>FILTER BY REWARD TYPE</Text>
           <SelectField
+            compact
             title="Select reward"
             placeholder="All rewards"
             value={rewardFilter}
@@ -904,6 +907,7 @@ const AdminOrdersScreen = () => {
         <View style={styles.itemFilterContainer}>
           <Text style={styles.itemFilterHeader}>FILTER BY ITEM</Text>
           <SelectField
+            compact
             title="Filter by item"
             placeholder="All Items"
             value={itemFilter}
@@ -916,6 +920,7 @@ const AdminOrdersScreen = () => {
       <View style={styles.sortBox}>
         <Text style={styles.itemFilterHeader}>FILTER BY STATUS</Text>
         <SelectField
+          compact
           title="Filter by status"
           placeholder="All"
           value={tab}
@@ -1312,7 +1317,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.leafGreen,
     letterSpacing: 0.8,
-    marginBottom: 8,
+    marginBottom: 4,
   },
   itemFilterScroll: {
     flexDirection: 'row',

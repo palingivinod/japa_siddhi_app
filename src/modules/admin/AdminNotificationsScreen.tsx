@@ -17,10 +17,8 @@ import PrimaryButton from '../common/PrimaryButton';
 import DatePickerModal from '../common/DatePickerModal';
 import apiService, {getApiError} from '../../services/apiService';
 import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
-import {
-  pickProfilePhoto,
-  resolveMediaUrl,
-} from '../../services/profilePhoto';
+import {pickCroppedPhoto} from '../../services/cropPhoto';
+import {resolveMediaUrl} from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminLanguageTabs, {
   ADMIN_LANGUAGES,
@@ -313,7 +311,7 @@ const AdminNotificationsScreen = () => {
 
   const pickAndUploadImage = async () => {
     try {
-      const picked = await pickProfilePhoto({
+      const picked = await pickCroppedPhoto({
         title: 'Notification media',
         camera: 'Camera',
         gallery: 'Gallery',

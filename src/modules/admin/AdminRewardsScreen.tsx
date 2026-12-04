@@ -15,10 +15,8 @@ import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import PrimaryButton from '../common/PrimaryButton';
 import apiService, {getApiError} from '../../services/apiService';
-import {
-  pickProfilePhoto,
-  resolveMediaUrl,
-} from '../../services/profilePhoto';
+import {pickCroppedPhoto} from '../../services/cropPhoto';
+import {resolveMediaUrl} from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminReward} from './adminData';
 import {
@@ -124,7 +122,7 @@ const AdminRewardsScreen = () => {
 
   const pickNewImage = async () => {
     try {
-      const picked = await pickProfilePhoto({
+      const picked = await pickCroppedPhoto({
         title: 'Reward image',
         camera: 'Camera',
         gallery: 'Gallery',
@@ -258,7 +256,7 @@ const AdminRewardsScreen = () => {
 
   const uploadImage = async (item: AdminReward) => {
     try {
-      const picked = await pickProfilePhoto({
+      const picked = await pickCroppedPhoto({
         title: 'Reward image',
         camera: 'Camera',
         gallery: 'Gallery',

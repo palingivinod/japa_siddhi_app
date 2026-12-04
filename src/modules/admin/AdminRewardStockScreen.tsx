@@ -15,10 +15,8 @@ import {useNavigation, useRoute} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import PrimaryButton from '../common/PrimaryButton';
 import apiService, {getApiError} from '../../services/apiService';
-import {
-  pickProfilePhoto,
-  resolveMediaUrl,
-} from '../../services/profilePhoto';
+import {pickCroppedPhoto} from '../../services/cropPhoto';
+import {resolveMediaUrl} from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
 import {getRewardRequirement} from '../../utils/rewardContent';
 import {
@@ -207,7 +205,7 @@ const AdminRewardStockScreen = () => {
 
   const pickImage = async () => {
     try {
-      const picked = await pickProfilePhoto({
+      const picked = await pickCroppedPhoto({
         title: 'Reward image',
         camera: 'Camera',
         gallery: 'Gallery',

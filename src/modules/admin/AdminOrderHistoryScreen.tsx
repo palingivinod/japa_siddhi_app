@@ -595,6 +595,7 @@ const AdminOrderHistoryScreen = () => {
       <View style={styles.sortBox}>
         <Text style={styles.sortHeader}>SORT BY</Text>
         <SelectField
+          compact
           title="Sort by"
           placeholder="Sort by"
           value={sortMode}
@@ -610,6 +611,7 @@ const AdminOrderHistoryScreen = () => {
       <View style={styles.sortBox}>
         <Text style={styles.sortHeader}>FILTER BY STATUS</Text>
         <SelectField
+          compact
           title="Filter by status"
           placeholder="All status"
           value={statusFilter}
@@ -625,6 +627,7 @@ const AdminOrderHistoryScreen = () => {
       <View style={styles.sortBox}>
         <Text style={styles.sortHeader}>FILTER BY ITEM</Text>
         <SelectField
+          compact
           title="Filter by item"
           placeholder="All Orders"
           value={categoryFilter}
@@ -895,14 +898,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   sortBox: {
-    marginBottom: 10,
+    marginBottom: 6,
   },
   sortHeader: {
     fontSize: 11,
     fontWeight: '800',
     color: Colors.leafGreen,
     letterSpacing: 0.8,
-    marginBottom: 8,
+    marginBottom: 4,
   },
   sortScroll: {
     flexDirection: 'row',
