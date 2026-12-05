@@ -1,6 +1,7 @@
 import {randomUUID} from 'crypto';
 import {compare as bcryptCompare, hash as bcryptHash} from 'bcrypt';
 import {admin, isFirebaseReady} from '../../firebase/firebase';
+import {verifyAppleIdentityToken} from './appleIdentity';
 
 import authRepository, {isPlaceholderMobile} from './auth.repository';
 import otpRepository from './otp.repository';
@@ -241,8 +242,10 @@ class AuthService {
    */
   async socialLogin(
     data: {
-      firebaseToken: string;
+      firebaseToken?: string;
+      identityToken?: string;
       provider?: string;
+      fullName?: string;
       deviceType?: 'ANDROID' | 'IOS';
       deviceModel?: string;
       deviceOs?: string;
@@ -252,42 +255,66 @@ class AuthService {
     const providerRaw = String(data.provider || 'google')
       .trim()
       .toLowerCase();
-    const authProvider: 'google' | 'facebook' =
-      providerRaw === 'facebook' ? 'facebook' : 'google';
-    const providerLabel = authProvider === 'facebook' ? 'Facebook' : 'Google';
+    const authProvider: 'google' | 'facebook' | 'apple' =
+      providerRaw === 'facebook'
+        ? 'facebook'
+        : providerRaw === 'apple'
+          ? 'apple'
+          : 'google';
+    const providerLabel =
+      authProvider === 'facebook'
+        ? 'Facebook'
+        : authProvider === 'apple'
+          ? 'Apple'
+          : 'Google';
 
-    if (!isFirebaseReady()) {
+    const appleIdentityToken = String(data.identityToken || '').trim();
+    const useAppleIdentity = authProvider === 'apple' && Boolean(appleIdentityToken);
+
+    if (!useAppleIdentity && !isFirebaseReady()) {
       throw new AppError(
         `${providerLabel} sign-in is not configured on the server yet.`,
         503,
       );
     }
 
-    let decoded: any;
-    try {
-      decoded = await admin.auth().verifyIdToken(String(data.firebaseToken || ''));
-    } catch {
+    let decoded: any = {};
+    let firebaseUid = '';
+    let email = '';
+    if (useAppleIdentity) {
+      const appleUser = await verifyAppleIdentityToken(appleIdentityToken);
+      firebaseUid = `apple:${appleUser.sub}`;
+      email = appleUser.email;
+    } else {
+      try {
+        decoded = await admin.auth().verifyIdToken(String(data.firebaseToken || ''));
+      } catch {
+        throw new AppError(`Invalid ${providerLabel} sign-in token.`, 401);
+      }
+      firebaseUid = String(decoded.uid || '').trim();
+      email = String(decoded.email || '')
+        .trim()
+        .toLowerCase();
+    }
+    const fullName =
+      String(data.fullName || decoded.name || '').trim() ||
+      (email.includes('@') ? email.split('@')[0] : 'Devotee');
+
+    if (!firebaseUid) {
       throw new AppError(`Invalid ${providerLabel} sign-in token.`, 401);
     }
 
-    const firebaseUid = String(decoded.uid || '').trim();
-    const email = String(decoded.email || '')
-      .trim()
-      .toLowerCase();
-    const fullName =
-      String(decoded.name || '').trim() ||
-      (email.includes('@') ? email.split('@')[0] : 'Devotee');
+    let user = await authRepository.findUserByFirebaseUid(firebaseUid);
+    if (!user && email.includes('@')) {
+      user = await authRepository.findUserByEmail(email);
+    }
 
-    if (!firebaseUid || !email || !email.includes('@')) {
+    if (!user && !email.includes('@')) {
       throw new AppError(
         `${providerLabel} account must include a valid email.`,
         400,
       );
     }
-
-    let user =
-      (await authRepository.findUserByFirebaseUid(firebaseUid)) ||
-      (await authRepository.findUserByEmail(email));
 
     let isNewUser = false;
 

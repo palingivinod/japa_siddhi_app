@@ -476,7 +476,10 @@ class AuthRepository {
     this.authProviderReady = true;
   }
 
-  async setAuthProvider(userId: number, provider: 'google' | 'facebook'): Promise<void> {
+  async setAuthProvider(
+    userId: number,
+    provider: 'google' | 'facebook' | 'apple',
+  ): Promise<void> {
     await this.ensureAuthProviderColumn();
     await mysql.query(
       `

@@ -281,28 +281,41 @@ class AuthController {
       const provider = String(req.body?.provider || 'google')
         .trim()
         .toLowerCase();
-      if (provider !== 'google' && provider !== 'facebook') {
+      if (
+        provider !== 'google' &&
+        provider !== 'facebook' &&
+        provider !== 'apple'
+      ) {
         return apiResponse.error(
           res,
-          `${provider} login is not available yet. Use Google, Facebook, or email and password.`,
+          `${provider} login is not available yet. Use Apple, Google, Facebook, or email and password.`,
           400,
         );
       }
+      const providerLabel =
+        provider === 'facebook'
+          ? 'Facebook'
+          : provider === 'apple'
+            ? 'Apple'
+            : 'Google';
 
       const firebaseToken = String(
         req.body?.firebaseToken || req.body?.idToken || '',
       ).trim();
-      if (!firebaseToken) {
+      const identityToken = String(req.body?.identityToken || '').trim();
+      if (!firebaseToken && !(provider === 'apple' && identityToken)) {
         return apiResponse.error(
           res,
-          `${provider === 'facebook' ? 'Facebook' : 'Google'} sign-in token is required.`,
+          `${providerLabel} sign-in token is required.`,
           400,
         );
       }
 
       const result = await authService.socialLogin({
         firebaseToken,
+        identityToken,
         provider,
+        fullName: String(req.body?.fullName || '').trim() || undefined,
         deviceType:
           String(req.body?.deviceType || '').toUpperCase() === 'IOS'
             ? 'IOS'
@@ -314,7 +327,7 @@ class AuthController {
 
       return apiResponse.success(
         res,
-        `Signed in with ${provider === 'facebook' ? 'Facebook' : 'Google'}`,
+        `Signed in with ${providerLabel}`,
         result,
       );
     } catch (error) {
