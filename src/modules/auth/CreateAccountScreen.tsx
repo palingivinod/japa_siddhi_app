@@ -1,12 +1,14 @@
 import React, {useState} from 'react';
 import {
   Alert,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import {AppleButton} from '@invertase/react-native-apple-authentication';
 import {useNavigation} from '@react-navigation/native';
 
 import Colors from '../../theme/colors';
@@ -21,6 +23,7 @@ import {MOBILE_DIGITS, digitsOnly, isMobile} from '../../utils/validators';
 import CountrySelector from './components/CountrySelector';
 import countries, {CountryItem} from '../../constants/countries';
 import {signInWithGoogle, explainGoogleSignInError} from './services/googleAuthService';
+import {explainAppleSignInError, signInWithApple} from './services/appleAuthService';
 import {resetAuthGate} from '../common/AuthGate';
 import {resetToHomeAfterAuth} from '../../navigation/goHomeAfterAuth';
 import ProfileApi from './services/profileApi';
@@ -83,6 +86,7 @@ const CreateAccountScreen = () => {
   const {t} = useLanguage();
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
 
   // Mobile signup fields
   const [selectedCountry, setSelectedCountry] =
@@ -102,7 +106,7 @@ const CreateAccountScreen = () => {
   const [googleSaving, setGoogleSaving] = useState(false);
 
   const handleGoogleSignup = async () => {
-    if (googleBusy || submitting) {
+    if (googleBusy || appleBusy || submitting) {
       return;
     }
     setGoogleBusy(true);
@@ -137,8 +141,12 @@ const CreateAccountScreen = () => {
       const updated = await ProfileApi.updateProfile({
         dateOfBirth: payload.dateOfBirth,
         gender: payload.gender,
-        mobileCountryCode: payload.mobileCountryCode,
-        mobileNumber: payload.mobileNumber,
+        ...(payload.mobileNumber
+          ? {
+              mobileCountryCode: payload.mobileCountryCode,
+              mobileNumber: payload.mobileNumber,
+            }
+          : {}),
       });
       const session = await getValidSession();
       if (session.token) {
@@ -161,6 +169,33 @@ const CreateAccountScreen = () => {
       );
     } finally {
       setGoogleSaving(false);
+    }
+  };
+
+  const handleAppleSignup = async () => {
+    if (appleBusy || googleBusy || submitting) {
+      return;
+    }
+    setAppleBusy(true);
+    await waitForLoadingPaint();
+    try {
+      const signedIn = await signInWithApple();
+      const user = signedIn.user || {};
+      if (!googleAccountNeedsDetails(user)) {
+        resetAuthGate();
+        await resetToHomeAfterAuth(navigation);
+        return;
+      }
+      setGoogleUser(user);
+      setShowGoogleDetailsModal(true);
+    } catch (error: any) {
+      const message = explainAppleSignInError(error);
+      if (String(error?.message || message).includes('CANCELLED')) {
+        return;
+      }
+      Alert.alert('Sign in with Apple', message);
+    } finally {
+      setAppleBusy(false);
     }
   };
 
@@ -276,28 +311,41 @@ const CreateAccountScreen = () => {
   return (
     <ScreenLayout title={t('createAccountTitle') || 'Create Account'} showBack>
       <AuthLoadingOverlay
-        visible={googleBusy || submitting}
+        visible={googleBusy || appleBusy || submitting}
         title={
-          googleBusy
+          googleBusy || appleBusy
             ? t('loggingIn') || 'Signing in...'
             : t('sendingOtp') || 'Sending OTP...'
         }
         subtitle={
-          googleBusy
-            ? 'Connecting your Google account'
-            : 'Sending SMS code to your phone'
+          appleBusy
+            ? 'Connecting your Apple ID'
+            : googleBusy
+              ? 'Connecting your Google account'
+              : 'Sending SMS code to your phone'
         }
       />
       <Text style={styles.heading}>{t('createYourAccount') || 'Create your account'}</Text>
       <Text style={styles.helper}>
-        Sign up with Google or enter your mobile number to get started.
+        {Platform.OS === 'ios'
+          ? 'Sign up with Apple or Google. A phone number is only needed if you choose mobile sign-up.'
+          : 'Sign up with Google or enter your mobile number to get started.'}
       </Text>
+
+      {Platform.OS === 'ios' ? (
+        <AppleButton
+          buttonStyle={AppleButton.Style.BLACK}
+          buttonType={AppleButton.Type.SIGN_UP}
+          style={styles.appleButton}
+          onPress={handleAppleSignup}
+        />
+      ) : null}
 
       {/* 1. Sign up with Google */}
       <TouchableOpacity
         style={styles.googleBtn}
         onPress={handleGoogleSignup}
-        disabled={googleBusy || submitting}
+        disabled={googleBusy || appleBusy || submitting}
         activeOpacity={0.85}>
         <View style={styles.googleBtnContent}>
           <Text style={styles.googleLogo}>G</Text>
@@ -496,6 +544,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     lineHeight: 20,
     fontSize: 14,
+  },
+  appleButton: {
+    width: '100%',
+    height: 52,
+    marginBottom: 12,
   },
   googleBtn: {
     backgroundColor: Colors.templeGold,

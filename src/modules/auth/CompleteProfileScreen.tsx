@@ -10,6 +10,7 @@ import {
   Alert,
   BackHandler,
   Image,
+  Platform,
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -167,6 +168,9 @@ const CompleteProfileScreen = ({
       countryCode.replace(/\D/g, '') ||
       '91';
     const number = mobileNumber.replace(/\D/g, '');
+    if (Platform.OS === 'ios' && !number) {
+      return true;
+    }
     if (!number || /^0+$/.test(number)) {
       return false;
     }
@@ -267,16 +271,16 @@ const CompleteProfileScreen = ({
       countryCode.replace(/\D/g, '') ||
       '91';
     const number = mobileNumber.replace(/\D/g, '');
-    if (code === '91') {
-      if (!isMobile(number) || /^0+$/.test(number)) {
-        Alert.alert(
-          t('validation'),
-          t('enterMobileDigits', {digits: MOBILE_DIGITS}),
-        );
-        return;
-      }
-    } else {
-      if (number.length < 6 || number.length > 15 || /^0+$/.test(number)) {
+    if (number || Platform.OS !== 'ios') {
+      if (code === '91') {
+        if (!isMobile(number) || /^0+$/.test(number)) {
+          Alert.alert(
+            t('validation'),
+            t('enterMobileDigits', {digits: MOBILE_DIGITS}),
+          );
+          return;
+        }
+      } else if (number.length < 6 || number.length > 15 || /^0+$/.test(number)) {
         Alert.alert(t('validation'), t('enterValidMobileNumber'));
         return;
       }
@@ -504,7 +508,9 @@ const CompleteProfileScreen = ({
           )}
 
         <Text style={styles.label}>
-          {t('mobileNumber')} *
+          {Platform.OS === 'ios'
+            ? `${t('mobileNumber')} (optional)`
+            : `${t('mobileNumber')} *`}
         </Text>
 
         <View style={styles.mobileRow}>

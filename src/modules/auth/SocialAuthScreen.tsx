@@ -135,8 +135,12 @@ const SocialAuthScreen = () => {
       const updated = await ProfileApi.updateProfile({
         dateOfBirth: payload.dateOfBirth,
         gender: payload.gender,
-        mobileCountryCode: payload.mobileCountryCode,
-        mobileNumber: payload.mobileNumber,
+        ...(payload.mobileNumber
+          ? {
+              mobileCountryCode: payload.mobileCountryCode,
+              mobileNumber: payload.mobileNumber,
+            }
+          : {}),
       });
       const session = await getValidSession();
       if (session.token) {

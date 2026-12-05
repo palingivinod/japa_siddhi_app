@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -48,7 +49,10 @@ export const googleAccountNeedsDetails = (user: any): boolean => {
   const phone = resolveProfilePhone(user);
   const hasDob = /^\d{4}-\d{2}-\d{2}$/.test(dob);
   const hasGender = gender === 'Male' || gender === 'Female';
-  const hasPhone = isValidProfileMobile(phone.countryCode, phone.mobile);
+  // iOS App Review: a phone number is optional. Android still requires one.
+  const hasPhone =
+    Platform.OS === 'ios' ||
+    isValidProfileMobile(phone.countryCode, phone.mobile);
   return !hasDob || !hasGender || !hasPhone;
 };
 
@@ -125,20 +129,23 @@ const GoogleCompleteDetailsModal = ({
       String(country.code === 'IN' ? '91' : '') ||
       '91';
     const number = String(mobile || '').replace(/\D/g, '');
-    if (!isValidProfileMobile(code, number)) {
-      setLocalError(
-        code === '91'
-          ? t('enterValidIndianMobile') ||
-              'Enter a valid 10-digit Indian mobile number'
-          : t('enterValidMobileNumber') || 'Enter a valid mobile number',
-      );
-      return;
+    const phoneOptional = Platform.OS === 'ios';
+    if (number || !phoneOptional) {
+      if (!isValidProfileMobile(code, number)) {
+        setLocalError(
+          code === '91'
+            ? t('enterValidIndianMobile') ||
+                'Enter a valid 10-digit Indian mobile number'
+            : t('enterValidMobileNumber') || 'Enter a valid mobile number',
+        );
+        return;
+      }
     }
     setLocalError('');
     onSubmit({
       dateOfBirth: parsed,
       gender: title === 'Mrs' ? 'Female' : 'Male',
-      mobileCountryCode: code,
+      mobileCountryCode: number ? code : '',
       mobileNumber: number,
     });
   };
@@ -160,12 +167,18 @@ const GoogleCompleteDetailsModal = ({
               {t('completeDetailsTitle') || 'Complete Details'}
             </Text>
             <Text style={styles.subtitle}>
-              {t('completeDetailsSubtitle') ||
-                'Please provide your phone number, Date of Birth, and Mr or Mrs to continue.'}
+              {Platform.OS === 'ios'
+                ? 'Please enter your Date of Birth and Mr or Mrs. Phone number is optional.'
+                : t('completeDetailsSubtitle') ||
+                  'Please provide your phone number, Date of Birth, and Mr or Mrs to continue.'}
             </Text>
 
             <MobileWithCountryField
-              label={`${t('mobileNumber') || 'Mobile Number'} *`}
+              label={
+                Platform.OS === 'ios'
+                  ? `${t('mobileNumber') || 'Mobile Number'} (optional)`
+                  : `${t('mobileNumber') || 'Mobile Number'} *`
+              }
               country={country}
               mobile={mobile}
               onCountryChange={item => {
