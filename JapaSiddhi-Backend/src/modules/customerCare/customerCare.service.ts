@@ -4,20 +4,39 @@ import emailOtpService from '../../services/emailOtp.service';
 import mysql from '../../database/mysql';
 
 class CustomerCareService {
-  private async resolveUserName(userId: number) {
+  private async resolveUserContact(userId: number) {
     try {
-      const rows = await mysql.query<Array<{fullName?: string}>>(
+      const rows = await mysql.query<
+        Array<{
+          fullName?: string;
+          mobileNumber?: string;
+          mobileCountryCode?: string;
+        }>
+      >(
         `
-        SELECT full_name AS fullName
+        SELECT
+          full_name AS fullName,
+          mobile_number AS mobileNumber,
+          mobile_country_code AS mobileCountryCode
         FROM users
         WHERE id = ?
         LIMIT 1
         `,
         [userId],
       );
-      return String(rows?.[0]?.fullName || '').trim() || `User #${userId}`;
+      const row = rows?.[0];
+      const fullName =
+        String(row?.fullName || '').trim() || `User #${userId}`;
+      const digits = String(row?.mobileNumber || '').replace(/\D/g, '');
+      const code =
+        String(row?.mobileCountryCode || '').replace(/\D/g, '') || '91';
+      // +91XXXXXXXXXX so mobile email apps can tap-to-call.
+      const phone = digits
+        ? `+${code}${digits}`
+        : '-';
+      return {fullName, phone};
     } catch {
-      return `User #${userId}`;
+      return {fullName: `User #${userId}`, phone: '-'};
     }
   }
 
@@ -37,14 +56,15 @@ class CustomerCareService {
       : /^https?:\/\//i.test(rawScreenshot)
         ? rawScreenshot
         : `${mediaBaseUrl || ''}${rawScreenshot}`;
-    const userName = await this.resolveUserName(data.userId);
+    const {fullName, phone} = await this.resolveUserContact(data.userId);
 
     await emailOtpService.notifyAdmin(
       'New customer care ticket',
       [
         'A new support ticket was raised.',
         `User ID: ${data.userId}`,
-        `User Name: ${userName}`,
+        `User Name: ${fullName}`,
+        `Phone Number: ${phone}`,
         `Subject: ${data.subject}`,
         `Order / Service: ${data.orderService || '-'}`,
         `Message: ${data.message}`,

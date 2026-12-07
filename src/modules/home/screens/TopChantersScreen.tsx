@@ -55,8 +55,8 @@ const MAX_CARD_HEIGHT = 64;
 const DEFAULT_CARD_HEIGHT = 52;
 
 /**
- * Top 10 chanters report. The backend picks the list every day at 9 PM (India
- * time): until then everyone sees yesterday's report, after that today's.
+ * Top 10 chanters report. Backend picks at 9 PM IST for admin review; users
+ * see the list only after admin Publishes. Otherwise: “Not yet updated”.
  */
 const TopChantersScreen = () => {
   const {t} = useLanguage();
@@ -64,6 +64,7 @@ const TopChantersScreen = () => {
   const openLogged = useRef(false);
   const [date, setDate] = useState(topChantersReportIso());
   const [chanters, setChanters] = useState<Chanter[]>([]);
+  const [published, setPublished] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [listHeight, setListHeight] = useState(0);
@@ -75,9 +76,11 @@ const TopChantersScreen = () => {
       const response = await apiService.get('/japa/top-chanters');
       const data = response.data?.data || {};
       const rows: any[] = Array.isArray(data.chanters) ? data.chanters : [];
+      const isPublished = Boolean(data.published);
       if (data.date) {
         setDate(String(data.date));
       }
+      setPublished(isPublished);
       // Counted once per visit, after the list actually loaded (admin analytics).
       if (!openLogged.current) {
         openLogged.current = true;
@@ -88,21 +91,24 @@ const TopChantersScreen = () => {
         );
       }
       setChanters(
-        rows.map(row => ({
-          rank: Number(row.rank) || 0,
-          userId: Number(row.userId) || 0,
-          name: String(row.name || '').trim() || '—',
-          city: String(row.city || '').trim(),
-          total: Number(row.total) || 0,
-        })),
+        isPublished
+          ? rows.map(row => ({
+              rank: Number(row.rank) || 0,
+              userId: Number(row.userId) || 0,
+              name: String(row.name || '').trim() || '—',
+              city: String(row.city || '').trim(),
+              total: Number(row.total) || 0,
+            }))
+          : [],
       );
     } catch (err) {
       setChanters([]);
+      setPublished(false);
       setError(getApiError(err, t('topChantersLoadError')));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, route.params?.source]);
 
   useEffect(() => {
     void load();
@@ -131,7 +137,9 @@ const TopChantersScreen = () => {
     <ScreenLayout title={t('topChantersTitle')} showBack scroll={false}>
       <View style={styles.head}>
         <Text style={styles.headTitle}>🏆 {t('topChantersTitle')}</Text>
-        <Text style={styles.headDate}>{formatIsoDateLabel(date)}</Text>
+        {published ? (
+          <Text style={styles.headDate}>{formatIsoDateLabel(date)}</Text>
+        ) : null}
         <Text style={styles.headNote}>{t('topChantersNote')}</Text>
       </View>
 
@@ -154,13 +162,21 @@ const TopChantersScreen = () => {
           </View>
         ) : null}
 
-        {!loading && !error && chanters.length === 0 ? (
+        {!loading && !error && !published ? (
+          <View style={styles.center}>
+            <Text style={styles.messageText}>
+              {t('topChantersNotYetUpdated') || 'Not yet updated'}
+            </Text>
+          </View>
+        ) : null}
+
+        {!loading && !error && published && chanters.length === 0 ? (
           <View style={styles.center}>
             <Text style={styles.messageText}>{t('topChantersEmpty')}</Text>
           </View>
         ) : null}
 
-        {!loading && !error && chanters.length > 0 ? (
+        {!loading && !error && published && chanters.length > 0 ? (
           <ScrollView
             showsVerticalScrollIndicator={false}
             overScrollMode="never"

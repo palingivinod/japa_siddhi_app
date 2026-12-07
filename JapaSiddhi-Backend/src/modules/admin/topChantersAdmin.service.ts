@@ -1,8 +1,11 @@
 import mysql from '../../database/mysql';
 import {
+  getPublishedTopChantersDate,
   getTopChantersForAdminDate,
+  publishTopChantersDate,
   publishedReportDate,
   TOP_CHANTERS_PICK_HOUR_IST,
+  unpublishTopChantersDate,
 } from '../japa/topChanters.service';
 
 /**
@@ -103,11 +106,52 @@ export const getAdminTopChanters = async (dateInput: unknown) => {
     };
   });
 
+  const publishedDate = await getPublishedTopChantersDate();
+
   return {
     date,
     latestDate: latest,
     pickedAtHour: report.pickedAtHour,
     source,
+    publishedDate: publishedDate || null,
+    isPublished: publishedDate === date,
     members,
+  };
+};
+
+export const publishAdminTopChanters = async (dateInput: unknown) => {
+  const latest = publishedReportDate();
+  const date = text(dateInput) || latest;
+  if (!ISO_DATE.test(date) || !isRealDate(date)) {
+    throw new TopChantersDateError('Choose a valid date.');
+  }
+  if (date > latest) {
+    throw new TopChantersDateError(
+      `The Top 10 for this date is ready after ${
+        TOP_CHANTERS_PICK_HOUR_IST - 12
+      } PM IST. Latest available date: ${latest}.`,
+    );
+  }
+  const report = await publishTopChantersDate(date);
+  return {
+    date: report.date,
+    published: true,
+    publishedDate: report.date,
+    chanterCount: report.chanters.length,
+  };
+};
+
+export const unpublishAdminTopChanters = async (dateInput?: unknown) => {
+  const date = text(dateInput);
+  if (date && (!ISO_DATE.test(date) || !isRealDate(date))) {
+    throw new TopChantersDateError('Choose a valid date.');
+  }
+  const result = await unpublishTopChantersDate(date || undefined);
+  return {
+    date: result.date || null,
+    published: result.published,
+    publishedDate: result.published
+      ? await getPublishedTopChantersDate()
+      : null,
   };
 };

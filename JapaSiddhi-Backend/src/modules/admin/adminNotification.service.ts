@@ -1891,13 +1891,6 @@ type AnalyticsRecipient = {
   phone?: string;
 };
 
-type AnalyticsUserLabel = {
-  userCode: string;
-  name: string;
-  city: string;
-  phone: string;
-};
-
 const formatAnalyticsPhone = (countryCode?: unknown, mobile?: unknown) => {
   const digits = String(mobile || '').replace(/\D/g, '');
   if (!digits) {
@@ -1907,57 +1900,9 @@ const formatAnalyticsPhone = (countryCode?: unknown, mobile?: unknown) => {
   return `+${cc}${digits}`;
 };
 
-const loadUserLabelsByIds = async (
-  userIds: number[],
-): Promise<Map<number, AnalyticsUserLabel>> => {
-  const ids = [
-    ...new Set(
-      (userIds || [])
-        .map(id => Number(id))
-        .filter(id => Number.isFinite(id) && id > 0),
-    ),
-  ];
-  const out = new Map<number, AnalyticsUserLabel>();
-  if (!ids.length) {
-    return out;
-  }
-  const placeholders = ids.map(() => '?').join(',');
-  try {
-    const rows = await mysql.query<any[]>(
-      `
-      SELECT
-        u.id AS userId,
-        IFNULL(u.user_code, '') AS userCode,
-        IFNULL(NULLIF(TRIM(u.full_name), ''), 'Devotee') AS name,
-        IFNULL(ci.name, '') AS city,
-        IFNULL(u.mobile_country_code, '') AS mobileCountryCode,
-        IFNULL(u.mobile_number, '') AS mobileNumber
-      FROM users u
-      LEFT JOIN cities ci ON u.city_id = ci.id
-      WHERE u.id IN (${placeholders})
-      `,
-      ids,
-    );
-    for (const row of rows || []) {
-      const userId = Number(row.userId || 0);
-      if (!userId) continue;
-      out.set(userId, {
-        userCode: String(row.userCode || '').trim(),
-        name: String(row.name || 'Devotee').trim() || 'Devotee',
-        city: String(row.city || '').trim(),
-        phone: formatAnalyticsPhone(row.mobileCountryCode, row.mobileNumber),
-      });
-    }
-  } catch (err) {
-    console.warn('loadUserLabelsByIds failed:', err);
-  }
-  return out;
-};
-
 /**
- * Resolve who each analytics broadcast went to (UID + name).
- * For order notifications also include city + phone.
- * Prefer notification rows (includes read flag); fall back to queued recipient_ids.
+ * Resolve who read/opened each analytics broadcast (UID + name), A–Z by name.
+ * For order notifications also include city + phone. Unread recipients omitted.
  */
 const loadAnalyticsRecipients = async (
   pageRows: Array<{
@@ -1995,6 +1940,7 @@ const loadAnalyticsRecipients = async (
   const placeholders = queueIds.map(() => '?').join(',');
 
   try {
+    // Analytics lists readers only (read and/or actual open) — not unread.
     const countRows = await mysql.query<any[]>(
       `
       SELECT
@@ -2002,6 +1948,7 @@ const loadAnalyticsRecipients = async (
         COUNT(DISTINCT user_id) AS total
       FROM notifications
       WHERE broadcast_id IN (${placeholders})
+        AND (IFNULL(is_read, 0) = 1 OR IFNULL(user_opened, 0) = 1)
       GROUP BY broadcast_id
       `,
       queueIds,
@@ -2044,7 +1991,8 @@ const loadAnalyticsRecipients = async (
           LEFT JOIN users u ON u.id = n.user_id
           LEFT JOIN cities ci ON u.city_id = ci.id
           WHERE n.broadcast_id = ?
-          ORDER BY u.full_name ASC, n.user_id ASC
+            AND (IFNULL(n.is_read, 0) = 1 OR IFNULL(n.user_opened, 0) = 1)
+          ORDER BY LOWER(IFNULL(NULLIF(TRIM(u.full_name), ''), 'Devotee')) ASC, n.user_id ASC
           LIMIT ?
           `
             : `
@@ -2057,7 +2005,8 @@ const loadAnalyticsRecipients = async (
           FROM notifications n
           LEFT JOIN users u ON u.id = n.user_id
           WHERE n.broadcast_id = ?
-          ORDER BY u.full_name ASC, n.user_id ASC
+            AND (IFNULL(n.is_read, 0) = 1 OR IFNULL(n.user_opened, 0) = 1)
+          ORDER BY LOWER(IFNULL(NULLIF(TRIM(u.full_name), ''), 'Devotee')) ASC, n.user_id ASC
           LIMIT ?
           `,
           [broadcastId, ANALYTICS_RECIPIENT_PREVIEW_LIMIT],
@@ -2091,7 +2040,6 @@ const loadAnalyticsRecipients = async (
     console.warn('loadAnalyticsRecipients preview failed:', err);
   }
 
-  const fallbackIdSet = new Set<number>();
   for (const row of pageRows || []) {
     const id = Number(row.id);
     if (!id) continue;
@@ -2105,58 +2053,11 @@ const loadAnalyticsRecipients = async (
       });
       continue;
     }
-    for (const uid of parseRecipientIds(row.recipientIds)) {
-      fallbackIdSet.add(uid);
-    }
-  }
-
-  if (!fallbackIdSet.size) {
-    for (const row of pageRows || []) {
-      const id = Number(row.id);
-      if (id && !out.has(id)) {
-        out.set(id, {
-          recipients: [],
-          recipientTotal: 0,
-          recipientsTruncated: false,
-        });
-      }
-    }
-    return out;
-  }
-
-  const labels = await loadUserLabelsByIds([...fallbackIdSet]);
-  for (const row of pageRows || []) {
-    const id = Number(row.id);
-    if (!id || out.has(id)) continue;
-    const ids = parseRecipientIds(row.recipientIds);
-    const includeContact = Boolean(row.includeContact);
-    if (!ids.length) {
-      out.set(id, {
-        recipients: [],
-        recipientTotal: 0,
-        recipientsTruncated: false,
-      });
-      continue;
-    }
-    const recipients: AnalyticsRecipient[] = ids.map(userId => {
-      const label = labels.get(userId);
-      const person: AnalyticsRecipient = {
-        userId,
-        userCode: label?.userCode || '',
-        name: label?.name || `User #${userId}`,
-        isRead: null,
-        isOpened: null,
-      };
-      if (includeContact) {
-        person.city = label?.city || '';
-        person.phone = label?.phone || '';
-      }
-      return person;
-    });
+    // No notification rows / no readers yet — empty list (never invent unread names).
     out.set(id, {
-      recipients: recipients.slice(0, ANALYTICS_RECIPIENT_PREVIEW_LIMIT),
-      recipientTotal: recipients.length,
-      recipientsTruncated: recipients.length > ANALYTICS_RECIPIENT_PREVIEW_LIMIT,
+      recipients: [],
+      recipientTotal: Math.max(0, totals.get(id) || 0),
+      recipientsTruncated: false,
     });
   }
 
@@ -2400,9 +2301,10 @@ export const getNotificationAnalytics = async (opts?: {
       readRate,
       openedRate,
       recipients: recipientInfo?.recipients || [],
+      // Reader list size only (read and/or actual open) — never the full send count.
       recipientTotal:
         recipientInfo?.recipientTotal ??
-        Math.max(0, Number(row.recipientCount || 0)),
+        Math.max(readCount, openedCount, (recipientInfo?.recipients || []).length),
       recipientsTruncated: Boolean(recipientInfo?.recipientsTruncated),
     };
   });

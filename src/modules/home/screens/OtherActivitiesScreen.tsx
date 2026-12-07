@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -21,8 +22,8 @@ import ScreenLayout from '../../common/ScreenLayout';
 
 /**
  * Opens from the Home "Other Spiritual Activities" card.
- * Shows the latest posts (up to 4), newest on top. Each post is one photo,
- * video or audio file with its own description.
+ * Shows the latest posts (up to 4), newest on top. A post may be text, a link,
+ * and/or one photo, video or audio file.
  */
 const OtherActivitiesScreen = () => {
   const {t} = useLanguage();
@@ -70,7 +71,18 @@ const OtherActivitiesScreen = () => {
     }
   };
 
+  const openLink = async (url: string) => {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('Link', 'Could not open this link.');
+    }
+  };
+
   const renderMedia = (post: OtherPost) => {
+    if (post.mediaType === 'text' || !post.mediaUrl) {
+      return null;
+    }
     if (post.mediaType === 'image') {
       const uri = resolveMediaUrl(post.mediaUrl);
       return (
@@ -143,6 +155,16 @@ const OtherActivitiesScreen = () => {
               {renderMedia(post)}
               {post.description ? (
                 <Text style={styles.description}>{post.description}</Text>
+              ) : null}
+              {post.linkUrl ? (
+                <TouchableOpacity
+                  style={styles.linkBtn}
+                  activeOpacity={0.85}
+                  onPress={() => void openLink(post.linkUrl)}>
+                  <Text style={styles.linkText} numberOfLines={1}>
+                    🔗 {post.linkUrl.replace(/^https?:\/\//i, '')}
+                  </Text>
+                </TouchableOpacity>
               ) : null}
             </View>
           ))
@@ -221,4 +243,14 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: Colors.textPrimary,
   },
+  linkBtn: {
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.leafGreen,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  linkText: {color: Colors.leafGreen, fontWeight: '800', fontSize: 15},
 });

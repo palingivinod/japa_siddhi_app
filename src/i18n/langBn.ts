@@ -57,6 +57,8 @@ export const bn: TranslationDict = {
     'নোট: প্রতি মাসে বই শেষ হওয়ার কাছাকাছি ২–৩টি বই পাঠানো হবে, অথবা প্রতি মাসের শেষে আপনি আবার শিব কোটি বইয়ের জন্য নিবন্ধন করতে পারেন।',
   tileGouMayaBhasma: 'পূজা ভস্ম',
   tileGouMayaBhasmaSub: 'পূজা ভস্মের অনুরোধ',
+  tileYantras: 'যন্ত্র',
+  tileYantrasSub: 'পবিত্র যন্ত্রের অনুরোধ',
   gouMayaBhasma: 'পূজা ভস্ম',
   gouMayaBhasmaDesc:
     'পূজা, অভিষেক ও অলংকারের জন্য ভস্ম। এই ভস্ম দেশী গরুর গোবর থেকে তৈরি হয়।',
@@ -233,7 +235,8 @@ export const bn: TranslationDict = {
     'আপনি {{orderedOn}}-এ {{item}} অর্ডার করেছিলেন। ৩০ দিন পর, {{availableOn}}-এ আবার অর্ডার করতে পারবেন।',
   tileAnnadanam: 'অন্নদান',
   tileAnnadanamSub: 'অন্ন সেবা অর্পণ করুন',
-  tileNithyaHomam: 'নিত্য হোম',
+  tileNithyaHomam: 'হোম / অভিষেক',
+  tileHomamActivity: 'হোম / অভিষেক',
   tileNithyaHomamSub: 'এখনই নথিভুক্ত হন',
   tileOrders: 'অর্ডার ও ট্র্যাকিং',
   tileOrdersSub: 'অর্ডার দেখুন',
@@ -636,6 +639,11 @@ export const bn: TranslationDict = {
   autopayAlreadySubmittedMessage:
     'আপনার একটি অটো-পে অনুরোধ ইতিমধ্যে চলছে। আমাদের দল শীঘ্রই যোগাযোগ করবে। এখন আর একটি অনুরোধ পাঠানো যাবে না।',
   autopayCustomAmount: 'অন্যান্য / নিজের পছন্দের পরিমাণ',
+  autopayUpiPhoneLabel: 'UPI-লিংকড ফোন (ঐচ্ছিক)',
+  autopayUpiPhoneHint:
+    'উপরের নম্বর ব্যাংক / PhonePe / GPay / Paytm / UPI-এর সঙ্গে লিংক না থাকলে, যে নম্বর লিংক আছে সেটি লিখুন।',
+  autopayUpiPhoneInvalid:
+    'সঠিক UPI ফোন নম্বর দিন, অথবা খালি রাখুন।',
   editSpiritualDetails: 'আধ্যাত্মিক বিবরণ সম্পাদনা',
   editPersonalDetails: 'ব্যক্তিগত বিবরণ সম্পাদনা',
   achievedMilestone: 'অর্জিত মাইলফলক',

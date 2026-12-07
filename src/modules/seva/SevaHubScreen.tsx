@@ -164,6 +164,13 @@ const SevaHubScreen = () => {
         sub: t('tileGouMayaBhasmaSub'),
         route: 'GouMayaBhasma',
       },
+      {
+        icon: 'yantras' as AppIconName,
+        title: `${t('tileYantras')} ${freeOfCostBracket}`,
+        itemName: t('tileYantras'),
+        sub: t('tileYantrasSub'),
+        route: 'Yantras',
+      },
     ];
     return all
       .filter(item => item.route !== 'Donate' || annadanamEnabled)

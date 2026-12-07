@@ -1,4 +1,5 @@
 import apiService from '../../services/apiService';
+import {filterVisibleSevaUpdates} from '../../services/sevaUpdateVisibility';
 
 /** Notification type the admin uses for Anna Santharpana messages. */
 export const ANNA_ACTION_TYPE = 'ANNADANAM_ANNOUNCEMENT';
@@ -15,33 +16,10 @@ export type AnnaUpdate = {
   createdAt: string;
 };
 
-/**
- * How many Anna Santharpana messages this devotee has not opened yet.
- * Devotees the admin never messaged always get 0, so nothing shows for them.
- */
-export const fetchAnnaUnreadCount = async (): Promise<number> => {
-  try {
-    const response = await apiService.get('/notifications/unread-count', {
-      params: {actionType: ANNA_ACTION_TYPE},
-    });
-    const count = Number(response.data?.data?.unreadCount ?? 0);
-    return Number.isFinite(count) && count > 0 ? count : 0;
-  } catch {
-    return 0;
-  }
-};
-
 const text = (value: unknown) => String(value ?? '').trim();
 
-/** Messages sent to this devotee, newest first. */
-export const fetchAnnaUpdates = async (): Promise<AnnaUpdate[]> => {
-  const response = await apiService.get('/notifications', {
-    params: {actionType: ANNA_ACTION_TYPE, limit: 50},
-  });
-  const rows: any[] = Array.isArray(response.data?.data)
-    ? response.data.data
-    : [];
-  return rows.map(row => {
+const mapRows = (rows: any[]): AnnaUpdate[] =>
+  rows.map(row => {
     const extra = row?.extraData || {};
     return {
       id: Number(row.id),
@@ -55,6 +33,33 @@ export const fetchAnnaUpdates = async (): Promise<AnnaUpdate[]> => {
       createdAt: text(row.sentAt || row.createdAt),
     };
   });
+
+/**
+ * Messages sent to this devotee, newest first.
+ * Only the latest admin update day is shown, and nothing older than 48 hours
+ * from that update time.
+ */
+export const fetchAnnaUpdates = async (): Promise<AnnaUpdate[]> => {
+  const response = await apiService.get('/notifications', {
+    params: {actionType: ANNA_ACTION_TYPE, limit: 50},
+  });
+  const rows: any[] = Array.isArray(response.data?.data)
+    ? response.data.data
+    : [];
+  return filterVisibleSevaUpdates(mapRows(rows));
+};
+
+/**
+ * How many visible Anna Santharpana messages this devotee has not opened yet.
+ * Hidden (older-day or expired) messages do not count toward the badge.
+ */
+export const fetchAnnaUnreadCount = async (): Promise<number> => {
+  try {
+    const rows = await fetchAnnaUpdates();
+    return rows.filter(row => !row.isRead).length;
+  } catch {
+    return 0;
+  }
 };
 
 /** Opening the updates screen clears the badge. */

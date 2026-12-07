@@ -340,7 +340,7 @@ const AdminNotificationAnalyticsScreen = () => {
           <Text style={styles.heading}>Notification Analytics</Text>
           <Text style={styles.sub}>
             {t('notificationAnalyticsSub10d') ||
-              'Last 10 days — delivery and read stats (General / Specific / Orders).'}
+              'Last 10 days — delivery and read stats (General / Specific / Orders). Readers listed A–Z by name.'}
           </Text>
         </View>
         <TouchableOpacity
@@ -400,13 +400,6 @@ const AdminNotificationAnalyticsScreen = () => {
             </Text>
             <Text style={styles.summaryLabel}>Read</Text>
           </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryBox}>
-            <Text style={[styles.summaryNum, {color: '#6B7280'}]}>
-              {activeSummary.totalUnread.toLocaleString()}
-            </Text>
-            <Text style={styles.summaryLabel}>Unread</Text>
-          </View>
         </View>
         <View style={styles.summaryActualRow}>
           <View style={styles.summaryActualBox}>
@@ -458,21 +451,23 @@ const AdminNotificationAnalyticsScreen = () => {
     const showRecipients = Boolean(expandedRecipients[item.id]);
     const itemCategory = resolveItemCategory(item);
     const recipients = Array.isArray(item.recipients) ? item.recipients : [];
-    // Seen first (Actual / Read), then Unread, then no status. Same order
-    // within each group as the server sent.
-    const recipientRank = (person: NotificationAnalyticsRecipient) =>
-      person.isOpened === true || person.isRead === true
-        ? 0
-        : person.isRead === false
-          ? 1
-          : 2;
-    const sortedRecipients = [...recipients].sort(
-      (a, b) => recipientRank(a) - recipientRank(b),
-    );
+    // Readers only (read and/or actual open), A–Z by name.
+    const sortedRecipients = [...recipients]
+      .filter(
+        person => person.isOpened === true || person.isRead === true,
+      )
+      .sort((a, b) =>
+        String(a.name || '')
+          .trim()
+          .localeCompare(String(b.name || '').trim(), undefined, {
+            sensitivity: 'base',
+          }),
+      );
     const recipientTotal = Math.max(
       Number(item.recipientTotal || 0),
-      recipients.length,
-      Number(item.sentCount || 0),
+      sortedRecipients.length,
+      Number(item.readCount || 0),
+      Number(item.openedCount || 0),
     );
 
     return (
@@ -554,13 +549,6 @@ const AdminNotificationAnalyticsScreen = () => {
             </Text>
             <Text style={styles.statLabel}>✅ Actual</Text>
           </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statCol}>
-            <Text style={[styles.statNum, {color: '#6B7280'}]}>
-              {item.unreadCount.toLocaleString()}
-            </Text>
-            <Text style={styles.statLabel}>⏳ Unread</Text>
-          </View>
         </View>
         <View style={styles.statsCardSecondary}>
           <Text style={styles.statSecondaryText}>
@@ -575,16 +563,16 @@ const AdminNotificationAnalyticsScreen = () => {
           onPress={() => toggleRecipients(item.id)}>
           <Text style={styles.recipientsToggleText}>
             {showRecipients
-              ? 'Hide recipients ▲'
-              : `Show recipients (${recipientTotal.toLocaleString('en-IN')}) ▼`}
+              ? 'Hide readers ▲'
+              : `Show readers (${recipientTotal.toLocaleString('en-IN')}) ▼`}
           </Text>
         </TouchableOpacity>
 
         {showRecipients ? (
           <View style={styles.recipientsBox}>
-            {recipients.length === 0 ? (
+            {sortedRecipients.length === 0 ? (
               <Text style={styles.recipientEmpty}>
-                Recipient names not available for this batch yet.
+                No readers yet for this notification.
               </Text>
             ) : (
               sortedRecipients.map(person => {
@@ -595,15 +583,7 @@ const AdminNotificationAnalyticsScreen = () => {
                 const showOrderContact =
                   itemCategory === 'orders' && (city || phone);
                 const statusLabel =
-                  person.isOpened === true
-                    ? 'Actual'
-                    : person.isRead === true
-                      ? 'Read'
-                      : person.isRead === false
-                        ? 'Unread'
-                        : null;
-                const statusOn =
-                  person.isOpened === true || person.isRead === true;
+                  person.isOpened === true ? 'Actual' : 'Read';
                 return (
                   <View
                     key={`${item.id}-${person.userId}`}
@@ -622,27 +602,23 @@ const AdminNotificationAnalyticsScreen = () => {
                         </Text>
                       ) : null}
                     </View>
-                    {statusLabel ? (
-                      <Text
-                        style={[
-                          styles.recipientRead,
-                          statusOn
-                            ? person.isOpened
-                              ? styles.recipientOpenedOn
-                              : styles.recipientReadOn
-                            : styles.recipientReadOff,
-                        ]}>
-                        {statusLabel}
-                      </Text>
-                    ) : null}
+                    <Text
+                      style={[
+                        styles.recipientRead,
+                        person.isOpened
+                          ? styles.recipientOpenedOn
+                          : styles.recipientReadOn,
+                      ]}>
+                      {statusLabel}
+                    </Text>
                   </View>
                 );
               })
             )}
             {item.recipientsTruncated ? (
               <Text style={styles.recipientMore}>
-                Showing first {recipients.length.toLocaleString('en-IN')} of{' '}
-                {recipientTotal.toLocaleString('en-IN')} recipients.
+                Showing first {sortedRecipients.length.toLocaleString('en-IN')} of{' '}
+                {recipientTotal.toLocaleString('en-IN')} readers.
               </Text>
             ) : null}
           </View>
@@ -664,7 +640,7 @@ const AdminNotificationAnalyticsScreen = () => {
               ? 'No specific (birthday or occasion) notifications found yet.'
               : activeTab === 'orders'
                 ? 'No order-related notifications found yet.'
-                : 'Notifications sent by admin will appear here with delivery and read counts.'}
+                : 'Notifications sent by admin will appear here with delivery and read counts (readers A–Z).'}
         </Text>
       </View>
     );

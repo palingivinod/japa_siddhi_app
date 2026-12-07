@@ -140,9 +140,11 @@ import AdminProductsScreen from '../modules/admin/AdminProductsScreen';
 import AdminBannersScreen from '../modules/admin/AdminBannersScreen';
 import AdminBannerAnalyticsScreen from '../modules/admin/AdminBannerAnalyticsScreen';
 import AdminHomamAnalyticsScreen from '../modules/admin/AdminHomamAnalyticsScreen';
+import AdminAnnaAnalyticsScreen from '../modules/admin/AdminAnnaAnalyticsScreen';
 import AdminActivitiesScreen from '../modules/admin/AdminActivitiesScreen';
 import AdminActivityAnalyticsScreen from '../modules/admin/AdminActivityAnalyticsScreen';
 import AdminTop10ListScreen from '../modules/admin/AdminTop10ListScreen';
+import AdminTodosScreen from '../modules/admin/AdminTodosScreen';
 import AdminPaymentsScreen from '../modules/admin/AdminPaymentsScreen';
 import AdminPaymentDetailScreen from '../modules/admin/AdminPaymentDetailScreen';
 import AdminAnnadanamScreen from '../modules/admin/AdminAnnadanamScreen';
@@ -419,6 +421,8 @@ export type RootStackParamList = {
   ShivakotiBooksReview: any;
   GouMayaBhasma: undefined;
   GouMayaBhasmaReview: any;
+  Yantras: undefined;
+  YantrasReview: any;
   DonationConfirmation: any;
   AdminHub: undefined;
   AdminLogin: undefined;
@@ -505,9 +509,11 @@ export type RootStackParamList = {
   AdminBanners: undefined;
   AdminBannerAnalytics: undefined;
   AdminHomamAnalytics: undefined;
+  AdminAnnaAnalytics: undefined;
   AdminActivities: undefined;
   AdminActivityAnalytics: undefined;
   AdminTop10List: undefined;
+  AdminTodos: undefined;
   AdminPayments: undefined;
   AdminPaymentDetail:
     | {
@@ -678,11 +684,13 @@ const ProtectedAdminProducts = withAdminAuth(AdminProductsScreen);
 const ProtectedAdminBanners = withAdminAuth(AdminBannersScreen);
 const ProtectedAdminBannerAnalytics = withAdminAuth(AdminBannerAnalyticsScreen);
 const ProtectedAdminHomamAnalytics = withAdminAuth(AdminHomamAnalyticsScreen);
+const ProtectedAdminAnnaAnalytics = withAdminAuth(AdminAnnaAnalyticsScreen);
 const ProtectedAdminActivities = withAdminAuth(AdminActivitiesScreen);
 const ProtectedAdminActivityAnalytics = withAdminAuth(
   AdminActivityAnalyticsScreen,
 );
 const ProtectedAdminTop10List = withAdminAuth(AdminTop10ListScreen);
+const ProtectedAdminTodos = withAdminAuth(AdminTodosScreen);
 const ProtectedAdminPayments = withAdminAuth(AdminPaymentsScreen);
 const ProtectedAdminPaymentDetail = withAdminAuth(AdminPaymentDetailScreen);
 const ProtectedAdminAnnadanam = withAdminAuth(AdminAnnadanamScreen);
@@ -930,6 +938,8 @@ const AppNavigator = () => {
         <Stack.Screen name="ShivakotiBooksReview" component={ProtectedSevaRequestReview} />
         <Stack.Screen name="GouMayaBhasma" component={ProtectedSevaRequest} />
         <Stack.Screen name="GouMayaBhasmaReview" component={ProtectedSevaRequestReview} />
+        <Stack.Screen name="Yantras" component={ProtectedSevaRequest} />
+        <Stack.Screen name="YantrasReview" component={ProtectedSevaRequestReview} />
         <Stack.Screen name="BanaLingamPayment" component={ProtectedCheckout} />
         <Stack.Screen
           name="PaymentConfirmation"
@@ -1067,6 +1077,7 @@ const AppNavigator = () => {
           name="AdminTop10List"
           component={ProtectedAdminTop10List}
         />
+        <Stack.Screen name="AdminTodos" component={ProtectedAdminTodos} />
         <Stack.Screen
           name="AdminBannerAnalytics"
           component={ProtectedAdminBannerAnalytics}
@@ -1074,6 +1085,10 @@ const AppNavigator = () => {
         <Stack.Screen
           name="AdminHomamAnalytics"
           component={ProtectedAdminHomamAnalytics}
+        />
+        <Stack.Screen
+          name="AdminAnnaAnalytics"
+          component={ProtectedAdminAnnaAnalytics}
         />
         <Stack.Screen name="AdminPayments" component={ProtectedAdminPayments} />
         <Stack.Screen

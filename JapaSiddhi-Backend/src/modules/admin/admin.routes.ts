@@ -3794,6 +3794,7 @@ const isNormalBaanalingamOrder = (row: any) => {
     type === 'BIRAVA_PENDANT' ||
     type === 'SHIVAKOTI_BOOKS' ||
     type === 'GOU_MAYA_BHASMA' ||
+    type === 'YANTRAS' ||
     number.startsWith('BL-') ||
     number.startsWith('RK') ||
     number.startsWith('HB') ||
@@ -3801,6 +3802,7 @@ const isNormalBaanalingamOrder = (row: any) => {
     number.startsWith('SK') ||
     number.startsWith('PB') ||
     number.startsWith('GM') ||
+    number.startsWith('YT') ||
     item.includes('baanalingam') ||
     item.includes('banalingam') ||
     item.includes('ramakoti') ||
@@ -3811,7 +3813,8 @@ const isNormalBaanalingamOrder = (row: any) => {
     item.includes('sivakoti') ||
     item.includes('gou maya') ||
     item.includes('pooja bhasmam') ||
-    item.includes('pooja bhasma')
+    item.includes('pooja bhasma') ||
+    item.includes('yantra')
   );
 };
 
@@ -3977,6 +3980,8 @@ const mapOrderRow = (row: any) => {
   return {
     id: String(row.id),
     orderNo: orderNo.startsWith('#') ? orderNo : `#${orderNo}`,
+    // Admin-only running count for this item (Item #1, #2…). Not shown to devotees.
+    itemSequence: Number(row.itemSequence || row.item_sequence || 0) || null,
     product: row.itemName || 'Item',
     customer: row.customerName || 'Devotee',
     status: toAdminOrderStatus(row.orderStatus),
@@ -4141,6 +4146,7 @@ export const orderDetailSelect = `
     o.order_source AS orderSource,
     o.item_name AS itemName,
     o.quantity,
+    o.item_sequence AS itemSequence,
     o.payment_id AS paymentId,
     o.payment_status AS paymentStatus,
     o.order_status AS orderStatus,
@@ -4253,6 +4259,13 @@ router.get('/orders', async (req: Request, res: Response) => {
     await ensureOrderDetailJoins();
     await ensureOrderDeletedColumn();
     await ensureOrderUserReceivedColumn();
+    try {
+      const orderRepository = (await import('../orders/order.repository'))
+        .default;
+      await orderRepository.ensureItemSequenceColumn();
+    } catch {
+      // Column backfill is best-effort; list still works without it.
+    }
 
     // Check dynamically if deleted_from_orders column exists on table
     let hasDeletedCol = false;
@@ -4339,6 +4352,7 @@ router.get('/orders', async (req: Request, res: Response) => {
         o.order_source AS orderSource,
         o.item_name AS itemName,
         o.quantity,
+        o.item_sequence AS itemSequence,
         o.payment_status AS paymentStatus,
         o.order_status AS orderStatus,
         o.remarks,
@@ -4459,6 +4473,13 @@ router.get('/orders/:id', async (req: Request, res: Response) => {
     await ensureOrderDetailJoins();
     await ensureOrderCancelColumns();
     await ensureOrderUserReceivedColumn();
+    try {
+      const orderRepository = (await import('../orders/order.repository'))
+        .default;
+      await orderRepository.ensureItemSequenceColumn();
+    } catch {
+      // Best-effort; detail still loads without the column.
+    }
     const rows = await mysql.query<any[]>(
       `
       ${orderDetailSelect}
@@ -8338,6 +8359,7 @@ const SEVA_OFFERING_LABELS: Record<string, string> = {
   BiravaPendant: 'Bhirava Pendant',
   ShivakotiBooks: 'Siva Koti Books',
   GouMayaBhasma: 'Pooja Bhasmam',
+  Yantras: 'Yantras',
 };
 
 router.get('/seva-offerings-stock', async (_req: Request, res: Response) => {
@@ -10061,6 +10083,117 @@ router.get('/top-chanters', async (req: Request, res: Response) => {
   }
 });
 
+router.post('/top-chanters/publish', async (req: Request, res: Response) => {
+  try {
+    const {publishAdminTopChanters} = await import(
+      './topChantersAdmin.service'
+    );
+    return res.json({
+      success: true,
+      message: 'Top 10 list published for users.',
+      data: await publishAdminTopChanters(req.body?.date ?? req.query?.date),
+    });
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Could not publish the Top 10 list.',
+    });
+  }
+});
+
+router.post('/top-chanters/unpublish', async (req: Request, res: Response) => {
+  try {
+    const {unpublishAdminTopChanters} = await import(
+      './topChantersAdmin.service'
+    );
+    return res.json({
+      success: true,
+      message: 'Top 10 list unpublished for users.',
+      data: await unpublishAdminTopChanters(req.body?.date ?? req.query?.date),
+    });
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Could not unpublish the Top 10 list.',
+    });
+  }
+});
+
+// ---- Admin Todo List (per area: Daily Activities, Seva Hub, Rewards…) ----
+router.get('/todos/categories', async (_req: Request, res: Response) => {
+  try {
+    const {listTodoCategories} = await import('./adminTodos.service');
+    return res.json({success: true, data: listTodoCategories()});
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Could not load todo categories.',
+    });
+  }
+});
+
+router.get('/todos', async (req: Request, res: Response) => {
+  try {
+    const {listAdminTodos} = await import('./adminTodos.service');
+    const category =
+      typeof req.query?.category === 'string' ? req.query.category : 'all';
+    return res.json({
+      success: true,
+      data: await listAdminTodos(category),
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Could not load todos.',
+    });
+  }
+});
+
+router.post('/todos', async (req: Request, res: Response) => {
+  try {
+    const {createAdminTodo} = await import('./adminTodos.service');
+    return res.json({
+      success: true,
+      message: 'Task added.',
+      data: await createAdminTodo(req.body || {}),
+    });
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Could not add task.',
+    });
+  }
+});
+
+router.put('/todos/:id', async (req: Request, res: Response) => {
+  try {
+    const {updateAdminTodo} = await import('./adminTodos.service');
+    return res.json({
+      success: true,
+      message: 'Task updated.',
+      data: await updateAdminTodo(String(req.params.id || ''), req.body || {}),
+    });
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Could not update task.',
+    });
+  }
+});
+
+router.delete('/todos/:id', async (req: Request, res: Response) => {
+  try {
+    const {deleteAdminTodo} = await import('./adminTodos.service');
+    await deleteAdminTodo(String(req.params.id || ''));
+    return res.json({success: true, message: 'Task deleted.'});
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Could not delete task.',
+    });
+  }
+});
+
 // ---- Our Activities (Home cards: Anna Santharpana + Homam) ----
 router.get('/activities/:key', async (req: Request, res: Response) => {
   try {
@@ -10191,6 +10324,16 @@ router.get(
     const {getHomamAnalytics} = await import('./engagementAnalytics.service');
     return getHomamAnalytics();
   }, 'Could not load Nithya Homam analytics.'),
+);
+
+router.get(
+  '/analytics/anna-santharpana',
+  engagementHandler(async () => {
+    const {getAnnadanamAnalytics} = await import(
+      './engagementAnalytics.service'
+    );
+    return getAnnadanamAnalytics();
+  }, 'Could not load Anna Santharpana analytics.'),
 );
 
 router.get(

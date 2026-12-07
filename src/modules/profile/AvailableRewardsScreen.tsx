@@ -1,4 +1,4 @@
-import React, {useCallback, useRef, useState} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -364,6 +364,39 @@ const AvailableRewardsScreen = () => {
     };
   };
 
+  // Lowest unlock japa count first (e.g. 5,000 → 50,000 → 75,000 → 1,00,000).
+  const displayedRewards = useMemo(() => {
+    const unlockJapasOf = (item: RewardItem): number => {
+      if (isBaanalingamRewardName(item.name)) {
+        return Number(item.eligibilityCriteria || 0) || BAANALINGAM_JAPAS;
+      }
+      if (isMarakataShivlingName(item.name)) {
+        return (
+          marakataTarget ||
+          Number(item.eligibilityCriteria || 0) ||
+          MARAKATA_SHIVLING_JAPAS
+        );
+      }
+      if (item.unlockMode === 'relative') {
+        const fromMap = relativeTargets[String(item.id)];
+        if (fromMap?.unlockTarget) {
+          return fromMap.unlockTarget;
+        }
+        const extra = Number(item.eligibilityCriteria || 0);
+        return extra > 0 ? userTotalJapas + extra : Number.MAX_SAFE_INTEGER;
+      }
+      const fixed = Number(item.eligibilityCriteria || 0);
+      return fixed > 0 ? fixed : Number.MAX_SAFE_INTEGER;
+    };
+    return [...rewards].sort((a, b) => {
+      const diff = unlockJapasOf(a) - unlockJapasOf(b);
+      if (diff !== 0) {
+        return diff;
+      }
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+  }, [rewards, relativeTargets, userTotalJapas, marakataTarget]);
+
   const eligibilityFor = (item: RewardItem) => {
     // Markata never unlocks if Baanalingam already ordered (even at 8k).
     if (isMarakataShivlingName(item.name) && hasBaanalingamOrder) {
@@ -575,7 +608,7 @@ const AvailableRewardsScreen = () => {
       </Text>
 
       <View style={styles.listContainer}>
-        {rewards.map(item => {
+        {displayedRewards.map(item => {
           const localized = getLocalizedReward(item.name, language);
           const eligibility = eligibilityFor(item);
           const outOfStock = item.inStock === false;

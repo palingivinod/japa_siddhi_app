@@ -19,6 +19,12 @@ import {
   PeriodCounts,
 } from './EngagementUi';
 
+type Reader = {
+  userId: number;
+  userCode?: string;
+  name: string;
+};
+
 type MessageRow = {
   id: number;
   title: string;
@@ -27,21 +33,24 @@ type MessageRow = {
   received: number;
   opened: number;
   openedRate: number;
+  readers?: Reader[];
+  readerTotal?: number;
+  readersTruncated?: boolean;
 };
 
 type Data = {
-  devoteesMessaged: number;
   devoteesOpened: number;
   viaServices: PeriodCounts;
   viaNotifications: PeriodCounts;
   messages: MessageRow[];
 };
 
-/** Nithya Homam messages: who got them and who opened them (and how). */
+/** Nithya Homam messages: who opened them (readers A–Z). */
 const AdminHomamAnalyticsScreen = () => {
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,7 +59,6 @@ const AdminHomamAnalyticsScreen = () => {
       const response = await apiService.get('/admin/analytics/nithya-homam');
       const d = response.data?.data || {};
       setData({
-        devoteesMessaged: Number(d.devoteesMessaged || 0),
         devoteesOpened: Number(d.devoteesOpened || 0),
         viaServices: d.viaServices || emptyPeriods(),
         viaNotifications: d.viaNotifications || emptyPeriods(),
@@ -69,6 +77,10 @@ const AdminHomamAnalyticsScreen = () => {
     }, [load]),
   );
 
+  const toggleReaders = (id: number) => {
+    setExpandedIds(prev => ({...prev, [id]: !prev[id]}));
+  };
+
   return (
     <AdminScreenLayout
       title="Nithya Homam Analytics"
@@ -76,7 +88,7 @@ const AdminHomamAnalyticsScreen = () => {
       showBack>
       <Text style={styles.heading}>Nithya Homam Analytics</Text>
       <Text style={styles.sub}>
-        Devotees who received homam messages and how many opened them.
+        Devotees who opened homam messages. Readers listed A–Z by name.
       </Text>
 
       {loading ? (
@@ -94,10 +106,6 @@ const AdminHomamAnalyticsScreen = () => {
       {!loading && data ? (
         <>
           <View style={styles.summaryRow}>
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryValue}>{n(data.devoteesMessaged)}</Text>
-              <Text style={styles.summaryLabel}>Devotees got a message</Text>
-            </View>
             <View style={styles.summaryBox}>
               <Text style={styles.summaryValue}>{n(data.devoteesOpened)}</Text>
               <Text style={styles.summaryLabel}>Devotees opened one</Text>
@@ -119,33 +127,86 @@ const AdminHomamAnalyticsScreen = () => {
           {data.messages.length === 0 ? (
             <Text style={styles.empty}>No homam messages sent yet.</Text>
           ) : null}
-          {data.messages.map(item => (
-            <View key={item.id} style={styles.card}>
-              <Text style={styles.cardTitle} numberOfLines={2}>
-                {item.title || 'Nithya Homam'}
-              </Text>
-              {item.sentAt ? (
-                <Text style={styles.cardDate}>{item.sentAt} (IST)</Text>
-              ) : null}
-              <Text style={styles.cardMsg} numberOfLines={2}>
-                {item.message}
-              </Text>
-              <View style={styles.cols}>
-                <View style={styles.col}>
-                  <Text style={styles.colValue}>{n(item.received)}</Text>
-                  <Text style={styles.colLabel}>Got it</Text>
+          {data.messages.map(item => {
+            const readers = Array.isArray(item.readers) ? [...item.readers] : [];
+            readers.sort((a, b) =>
+              String(a.name || '')
+                .trim()
+                .localeCompare(String(b.name || '').trim(), undefined, {
+                  sensitivity: 'base',
+                }),
+            );
+            const readerTotal = Math.max(
+              Number(item.readerTotal || 0),
+              readers.length,
+              Number(item.opened || 0),
+            );
+            const showReaders = Boolean(expandedIds[item.id]);
+            return (
+              <View key={item.id} style={styles.card}>
+                <Text style={styles.cardTitle} numberOfLines={2}>
+                  {item.title || 'Nithya Homam'}
+                </Text>
+                {item.sentAt ? (
+                  <Text style={styles.cardDate}>{item.sentAt} (IST)</Text>
+                ) : null}
+                <Text style={styles.cardMsg} numberOfLines={2}>
+                  {item.message}
+                </Text>
+                <View style={styles.cols}>
+                  <View style={styles.col}>
+                    <Text style={styles.colValue}>{n(item.opened)}</Text>
+                    <Text style={styles.colLabel}>Opened</Text>
+                  </View>
+                  <View style={styles.col}>
+                    <Text style={styles.colValue}>{item.openedRate}%</Text>
+                    <Text style={styles.colLabel}>Opened rate</Text>
+                  </View>
                 </View>
-                <View style={styles.col}>
-                  <Text style={styles.colValue}>{n(item.opened)}</Text>
-                  <Text style={styles.colLabel}>Opened</Text>
-                </View>
-                <View style={styles.col}>
-                  <Text style={styles.colValue}>{item.openedRate}%</Text>
-                  <Text style={styles.colLabel}>Opened rate</Text>
-                </View>
+                <TouchableOpacity
+                  style={styles.readersToggle}
+                  activeOpacity={0.75}
+                  onPress={() => toggleReaders(item.id)}>
+                  <Text style={styles.readersToggleText}>
+                    {showReaders
+                      ? 'Hide readers ▲'
+                      : `Show readers (${n(readerTotal)}) ▼`}
+                  </Text>
+                </TouchableOpacity>
+                {showReaders ? (
+                  <View style={styles.readersBox}>
+                    {readers.length === 0 ? (
+                      <Text style={styles.readerEmpty}>
+                        No readers yet for this message.
+                      </Text>
+                    ) : (
+                      readers.map(person => {
+                        const code = String(person.userCode || '').trim();
+                        return (
+                          <View
+                            key={`${item.id}-${person.userId}`}
+                            style={styles.readerRow}>
+                            <Text style={styles.readerName}>
+                              {person.name || 'Devotee'}
+                            </Text>
+                            <Text style={styles.readerMeta}>
+                              {code || `UID ${person.userId}`}
+                            </Text>
+                          </View>
+                        );
+                      })
+                    )}
+                    {item.readersTruncated ? (
+                      <Text style={styles.readerMore}>
+                        Showing first {n(readers.length)} of {n(readerTotal)}{' '}
+                        readers.
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
-            </View>
-          ))}
+            );
+          })}
         </>
       ) : null}
     </AdminScreenLayout>
@@ -209,4 +270,39 @@ const styles = StyleSheet.create({
   col: {flex: 1, alignItems: 'center'},
   colValue: {fontSize: 22, fontWeight: '800', color: Colors.sacredBrown},
   colLabel: {fontSize: 12, fontWeight: '700', color: Colors.textSecondary},
+  readersToggle: {
+    marginTop: 12,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: Colors.cardBorder,
+  },
+  readersToggleText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.leafGreen,
+  },
+  readersBox: {marginTop: 4},
+  readerEmpty: {fontSize: 12.5, color: Colors.textSecondary, marginTop: 4},
+  readerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.cardBorder,
+  },
+  readerName: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+    marginRight: 8,
+  },
+  readerMeta: {fontSize: 11.5, color: Colors.textSecondary, fontWeight: '600'},
+  readerMore: {
+    marginTop: 8,
+    fontSize: 11.5,
+    color: Colors.textSecondary,
+    fontWeight: '600',
+  },
 });

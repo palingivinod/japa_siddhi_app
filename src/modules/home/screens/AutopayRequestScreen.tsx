@@ -23,6 +23,10 @@ import {
   resolveCallingCountry,
   resolveProfilePhone,
 } from '../../../utils/profilePhone';
+import {
+  emptyAlternatePhone,
+  isAlternatePhoneValid,
+} from '../../../utils/alternatePhone';
 import {digitsOnly} from '../../../utils/validators';
 
 const PRESET_AMOUNTS = [58, 116, 200, 216];
@@ -45,6 +49,7 @@ const AutopayRequestScreen = () => {
   );
   const [mobile, setMobile] = useState('');
   const [profileHasPhone, setProfileHasPhone] = useState(false);
+  const [upiPhone, setUpiPhone] = useState(emptyAlternatePhone);
   const [preferredDay, setPreferredDay] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
@@ -146,6 +151,14 @@ const AutopayRequestScreen = () => {
       );
       return;
     }
+    if (!isAlternatePhoneValid(upiPhone)) {
+      Alert.alert(
+        t('validationTitle') || 'Required',
+        t('autopayUpiPhoneInvalid') ||
+          'Enter a valid UPI-linked phone number, or leave it empty.',
+      );
+      return;
+    }
 
     inFlightRef.current = true;
     setSubmitting(true);
@@ -171,12 +184,21 @@ const AutopayRequestScreen = () => {
         }
       }
 
+      const upiDigits = digitsOnly(upiPhone.mobile);
+      const upiCode =
+        upiPhone.country.callingCode.replace(/\D/g, '') || '91';
       const response = await apiService.post('/donations/autopay/request', {
         fullName: fullName || 'Devotee',
         mobile: code === '91' ? digits : `+${code}${digits}`,
         amount,
         preferredDate: preferredDay,
         notes: `Selected plan: ₹${amount} / month`,
+        ...(upiDigits
+          ? {
+              upiMobile:
+                upiCode === '91' ? upiDigits : `+${upiCode}${upiDigits}`,
+            }
+          : {}),
       });
       setAlreadySubmitted(true);
       if (response.data?.data?.alreadySubmitted) {
@@ -286,6 +308,27 @@ const AutopayRequestScreen = () => {
               'Using the mobile number from your profile.'}
           </Text>
         ) : null}
+      </View>
+
+      <View style={styles.block}>
+        <MobileWithCountryField
+          label={
+            t('autopayUpiPhoneLabel') || 'UPI-linked phone (optional)'
+          }
+          country={upiPhone.country}
+          mobile={upiPhone.mobile}
+          onCountryChange={next =>
+            setUpiPhone(prev => ({...prev, country: next}))
+          }
+          onMobileChange={next =>
+            setUpiPhone(prev => ({...prev, mobile: next}))
+          }
+          editable={!submitting}
+        />
+        <Text style={styles.hint}>
+          {t('autopayUpiPhoneHint') ||
+            'Enter the phone number linked to your bank / PhonePe / GPay / Paytm / UPI, if different from above.'}
+        </Text>
       </View>
 
       <View style={styles.block}>

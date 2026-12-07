@@ -463,11 +463,11 @@ const HomeScreen = () => {
         tone: 'gold' as const,
       },
       {
-        title: t('tileOrders'),
-        itemName: t('tileOrders'),
-        sub: t('tileOrdersSub'),
-        route: 'Orders',
-        icon: 'box' as AppIconName,
+        title: `${t('tileYantras')} (${t('freeOfCost')})`,
+        itemName: t('tileYantras'),
+        sub: t('tileYantrasSub'),
+        route: 'Yantras',
+        icon: 'yantras' as AppIconName,
         tone: 'gold' as const,
       },
       {
@@ -747,7 +747,7 @@ const HomeScreen = () => {
     [t],
   );
 
-  // Third card: full width under the two cards above, opens its own screen.
+  // Third Daily Activities card (Other Spiritual).
   const otherCard = useMemo(
     () => ({
       key: 'other' as ActivityKey,
@@ -755,6 +755,17 @@ const HomeScreen = () => {
       sub: t('activityOtherSub'),
       icon: 'flame' as AppIconName,
       tone: 'gold' as const,
+    }),
+    [t],
+  );
+
+  // Fourth Daily Activities card — Orders & Tracking (moved from Our Services).
+  const ordersActivityCard = useMemo(
+    () => ({
+      title: t('tileOrders'),
+      sub: t('tileOrdersSub'),
+      icon: 'box' as AppIconName,
+      tone: 'green' as const,
     }),
     [t],
   );
@@ -1115,7 +1126,7 @@ const HomeScreen = () => {
                     style={[
                       styles.tile,
                       styles.activityTile,
-                      isNew && styles.tileNew,
+                      isNew && styles.tileNotice,
                     ]}
                     activeOpacity={0.85}
                     onPress={() => onActivityPress(card.key)}
@@ -1144,53 +1155,124 @@ const HomeScreen = () => {
                         </Text>
                       ) : null}
                     </View>
-                    <Text style={styles.tileTitle}>{card.title}</Text>
-                    <Text style={styles.tileSub}>{card.sub}</Text>
+                    {isNew ? (
+                      <View style={styles.tileBadge}>
+                        <Text style={styles.tileBadgeText}>1</Text>
+                      </View>
+                    ) : null}
+                    <Text
+                      style={styles.tileTitle}
+                      numberOfLines={2}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.7}>
+                      {card.title}
+                    </Text>
+                    {isNew ? (
+                      <Text style={styles.tileNoticeText}>
+                        🔔 {t('homamNewNotifications', {count: 1})}
+                      </Text>
+                    ) : (
+                      <Text style={styles.tileSub}>{card.sub}</Text>
+                    )}
                   </TouchableOpacity>
                 </View>
               );
             })}
           </View>
 
-          {(() => {
-            const info = activities.other;
-            const isNew =
-              info.hasData && seenVersions.other !== info.version;
-            return (
+          <View style={[styles.grid, styles.activityGrid, {marginTop: 10}]}>
+            {(() => {
+              const info = activities.other;
+              const isNew =
+                info.hasData && seenVersions.other !== info.version;
+              return (
+                <View style={styles.activityCol}>
+                  <TouchableOpacity
+                    style={[
+                      styles.tile,
+                      styles.activityTile,
+                      isNew && styles.tileNotice,
+                    ]}
+                    activeOpacity={0.85}
+                    onPress={() => onActivityPress('other')}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${otherCard.title}. ${otherCard.sub}`}>
+                    <View style={styles.activityTop}>
+                      <View
+                        style={[
+                          styles.tileIcon,
+                          styles.activityIcon,
+                          styles.tileIconGold,
+                        ]}>
+                        <AppIcon
+                          name={otherCard.icon}
+                          size={32}
+                          color={Colors.sacredBrown}
+                        />
+                      </View>
+                      {info.dateLabel ? (
+                        <Text
+                          style={styles.activityDateInTile}
+                          numberOfLines={2}>
+                          {info.dateLabel}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {isNew ? (
+                      <View style={styles.tileBadge}>
+                        <Text style={styles.tileBadgeText}>1</Text>
+                      </View>
+                    ) : null}
+                    <Text
+                      style={styles.tileTitle}
+                      numberOfLines={2}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.7}>
+                      {otherCard.title}
+                    </Text>
+                    {isNew ? (
+                      <Text style={styles.tileNoticeText}>
+                        🔔 {t('homamNewNotifications', {count: 1})}
+                      </Text>
+                    ) : (
+                      <Text style={styles.tileSub}>{otherCard.sub}</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              );
+            })()}
+            <View style={styles.activityCol}>
               <TouchableOpacity
-                style={[
-                  styles.tile,
-                  styles.otherActivityTile,
-                  isNew && styles.tileNew,
-                ]}
+                style={[styles.tile, styles.activityTile]}
                 activeOpacity={0.85}
-                onPress={() => onActivityPress('other')}
+                onPress={() => navigation.navigate('Orders')}
                 accessibilityRole="button"
-                accessibilityLabel={`${otherCard.title}. ${otherCard.sub}`}>
+                accessibilityLabel={`${ordersActivityCard.title}. ${ordersActivityCard.sub}`}>
                 <View style={styles.activityTop}>
                   <View
                     style={[
                       styles.tileIcon,
                       styles.activityIcon,
-                      styles.tileIconGold,
+                      styles.tileIconGreen,
                     ]}>
                     <AppIcon
-                      name={otherCard.icon}
+                      name={ordersActivityCard.icon}
                       size={32}
                       color={Colors.sacredBrown}
                     />
                   </View>
-                  {info.dateLabel ? (
-                    <Text style={styles.activityDateInTile} numberOfLines={1}>
-                      {info.dateLabel}
-                    </Text>
-                  ) : null}
                 </View>
-                <Text style={styles.tileTitle}>{otherCard.title}</Text>
-                <Text style={styles.tileSub}>{otherCard.sub}</Text>
+                <Text
+                  style={styles.tileTitle}
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}>
+                  {ordersActivityCard.title}
+                </Text>
+                <Text style={styles.tileSub}>{ordersActivityCard.sub}</Text>
               </TouchableOpacity>
-            );
-          })()}
+            </View>
+          </View>
 
           <Text style={styles.section}>{t('quickActions')}</Text>
           <View style={styles.grid}>
@@ -1252,7 +1334,13 @@ const HomeScreen = () => {
                       </Text>
                     </View>
                   ) : null}
-                  <Text style={styles.tileTitle}>{item.title}</Text>
+                  <Text
+                    style={styles.tileTitle}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}>
+                    {item.title}
+                  </Text>
                   {noticeCount > 0 ? (
                     <Text style={styles.tileNoticeText}>
                       🔔 {t('homamNewNotifications', {count: noticeCount})}
@@ -1883,8 +1971,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#E4EFDF',
   },
   tileTitle: {
-    fontSize: 14,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 15,
     fontWeight: '800',
     color: Colors.sacredBrown,
     includeFontPadding: false,

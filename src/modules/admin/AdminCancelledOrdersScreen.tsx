@@ -123,6 +123,7 @@ const orderGroupOf = (row: any): AdminOrder['orderGroup'] => {
   const type = String(row.orderType || '').toUpperCase();
   const number = String(row.orderNo || '').replace(/^#/, '').toUpperCase();
   const remarks = String(row.remarks || '').toLowerCase();
+  const product = String(row.product || row.itemName || '').toLowerCase();
   const reward =
     source === 'CHALLENGE' ||
     source === 'MILESTONE' ||
@@ -137,7 +138,10 @@ const orderGroupOf = (row: any): AdminOrder['orderGroup'] => {
     type === 'RAMAKOTI_BOOKS' ||
     type === 'HOMA_BHASMA' ||
     type === 'BIRAVA_PENDANT' ||
-    type === 'SEVA_BOOKING'
+    type === 'YANTRAS' ||
+    type === 'SEVA_BOOKING' ||
+    number.startsWith('YT') ||
+    product.includes('yantra')
   ) {
     return 'normal';
   }
@@ -156,6 +160,7 @@ const mapApiOrder = (row: any): AdminOrder => {
     orderNo: String(orderNoRaw).startsWith('#')
       ? String(orderNoRaw)
       : `#${orderNoRaw}`,
+    itemSequence: Number(row.itemSequence || 0) || null,
     product: productTitle,
     customer: row.customer || row.customerName || 'Devotee',
     date: row.createdAt ? String(row.createdAt).slice(0, 10) : 'Recent',
@@ -388,7 +393,12 @@ const AdminCancelledOrdersScreen = () => {
                 {/* Header: Order No, Date & Cancelled Tag */}
                 <View style={styles.cardHeader}>
                   <View>
-                    <Text selectable={true} style={styles.orderNo}>{order.orderNo}</Text>
+                    <Text selectable={true} style={styles.orderNo}>
+                      {order.orderNo}
+                      {order.itemSequence
+                        ? ` • Item #${order.itemSequence}`
+                        : ''}
+                    </Text>
                     <Text selectable={true} style={styles.orderDate}>{order.date}</Text>
                   </View>
                   <View style={styles.cancelledBadge}>

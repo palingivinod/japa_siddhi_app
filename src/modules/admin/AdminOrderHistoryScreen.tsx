@@ -351,6 +351,7 @@ const orderGroupOf = (row: any): AdminOrder['orderGroup'] => {
     type === 'BIRAVA_PENDANT' ||
     type === 'SHIVAKOTI_BOOKS' ||
     type === 'GOU_MAYA_BHASMA' ||
+    type === 'YANTRAS' ||
     number.startsWith('BL-') ||
     number.startsWith('RK') ||
     number.startsWith('HB') ||
@@ -358,6 +359,7 @@ const orderGroupOf = (row: any): AdminOrder['orderGroup'] => {
     number.startsWith('SK') ||
     number.startsWith('PB') ||
     number.startsWith('GM') ||
+    number.startsWith('YT') ||
     product.includes('baanalingam') ||
     product.includes('banalingam') ||
     product.includes('ramakoti') ||
@@ -368,7 +370,8 @@ const orderGroupOf = (row: any): AdminOrder['orderGroup'] => {
     product.includes('sivakoti') ||
     product.includes('gou maya') ||
     product.includes('pooja bhasmam') ||
-    product.includes('pooja bhasma')
+    product.includes('pooja bhasma') ||
+    product.includes('yantra')
   ) {
     return 'normal';
   }
@@ -417,6 +420,7 @@ const AdminOrderHistoryScreen = () => {
         .map((row: any) => ({
           id: String(row.id),
           orderNo: row.orderNo || `#${row.id}`,
+          itemSequence: Number(row.itemSequence || 0) || null,
           product: row.product || 'Item',
           customer: row.customer || 'Devotee',
           status: mapAdminOrderStatus(String(row.status || '')),
@@ -692,7 +696,12 @@ const AdminOrderHistoryScreen = () => {
             <View style={styles.cardTop}>
               <View style={styles.copy}>
                 <View style={styles.titleRow}>
-                  <Text selectable={true} style={styles.orderNo}>{order.orderNo}</Text>
+                  <Text selectable={true} style={styles.orderNo}>
+                    {order.orderNo}
+                    {order.itemSequence
+                      ? ` • Item #${order.itemSequence}`
+                      : ''}
+                  </Text>
                   <View
                     style={[
                       styles.groupBadge,

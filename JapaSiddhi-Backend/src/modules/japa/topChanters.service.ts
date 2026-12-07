@@ -5,9 +5,9 @@ import japaRepository from './japa.repository';
  * Daily "Top 10 Chanters" report.
  *
  * Every day at 9 PM IST the top 10 chanters of that day are picked (chants
- * from 12:00 AM up to 9 PM) and saved. Until the next 9 PM everyone sees that
- * same saved list: before 9 PM it is yesterday's report, after 9 PM it is
- * today's. This only reads japa counts — it never changes them.
+ * from 12:00 AM up to 9 PM) and saved for admin review. Users only see that
+ * list after admin Publishes it. Until then the user screen shows
+ * "Not yet updated". This only reads japa counts — it never changes them.
  */
 
 /** Hour (IST, 24h) when the day's top 10 is picked. */
@@ -16,6 +16,8 @@ const LIST_SIZE = 10;
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
+/** Which day's list is currently visible to users (admin Publish). */
+const PUBLISHED_DATE_KEY = 'top_chanters_published_date';
 
 export type TopChanter = {
   rank: number;
@@ -31,6 +33,11 @@ export type TopChantersReport = {
   chanters: TopChanter[];
 };
 
+export type UserTopChantersResult = TopChantersReport & {
+  /** False until admin publishes this day's snapshot. */
+  published: boolean;
+};
+
 const memory = new Map<string, TopChantersReport>();
 const inFlight = new Map<string, Promise<TopChantersReport>>();
 let schedulerTimer: ReturnType<typeof setInterval> | null = null;
@@ -42,13 +49,39 @@ const shiftIso = (iso: string, days: number) =>
     .toISOString()
     .slice(0, 10);
 
-/** The report date everyone should see right now (IST clock). */
+/**
+ * Candidate report date for the current IST clock (yesterday before 9 PM,
+ * today after 9 PM). Snapshot is taken for this date; users see it only
+ * after admin Publish.
+ */
 export const publishedReportDate = (nowMs = Date.now()): string => {
   const ist = new Date(nowMs + IST_OFFSET_MS);
   const today = ist.toISOString().slice(0, 10);
   return ist.getUTCHours() >= TOP_CHANTERS_PICK_HOUR_IST
     ? today
     : shiftIso(today, -1);
+};
+
+export const getPublishedTopChantersDate = async (): Promise<string> => {
+  const raw = String(
+    (await appSettingsService.getSetting(PUBLISHED_DATE_KEY, '')) || '',
+  ).trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
+};
+
+export const setPublishedTopChantersDate = async (
+  isoDate: string | null,
+): Promise<string> => {
+  const next = isoDate ? String(isoDate).trim() : '';
+  await appSettingsService.setSetting(PUBLISHED_DATE_KEY, next);
+  return next;
+};
+
+export const isTopChantersDatePublished = async (
+  isoDate: string,
+): Promise<boolean> => {
+  const published = await getPublishedTopChantersDate();
+  return Boolean(published && published === isoDate);
 };
 
 const toUtcSql = (ms: number) =>
@@ -131,14 +164,46 @@ export const ensureTopChantersReport = async (
   return job;
 };
 
-/** The report shown to users right now. */
-export const getTopChantersReport = () =>
-  ensureTopChantersReport(publishedReportDate());
+/**
+ * User-facing report: only returns names when admin has Published the
+ * candidate date. Otherwise `published: false` and an empty list.
+ */
+export const getTopChantersReport = async (): Promise<UserTopChantersResult> => {
+  const candidate = publishedReportDate();
+  const publishedDate = await getPublishedTopChantersDate();
+  if (!publishedDate || publishedDate !== candidate) {
+    return {
+      date: candidate,
+      pickedAtHour: TOP_CHANTERS_PICK_HOUR_IST,
+      chanters: [],
+      published: false,
+    };
+  }
+  const report = await ensureTopChantersReport(candidate);
+  return {...report, published: true};
+};
+
+/** Admin Publish: make this day's snapshot visible to users. */
+export const publishTopChantersDate = async (isoDate: string) => {
+  await ensureTopChantersReport(isoDate);
+  await setPublishedTopChantersDate(isoDate);
+  const report = await ensureTopChantersReport(isoDate);
+  return {...report, published: true as const};
+};
+
+/** Admin Unpublish: hide the list from users ("Not yet updated"). */
+export const unpublishTopChantersDate = async (isoDate?: string) => {
+  const current = await getPublishedTopChantersDate();
+  if (!isoDate || !current || current === isoDate) {
+    await setPublishedTopChantersDate(null);
+    return {published: false as const, date: isoDate || current || ''};
+  }
+  return {published: true as const, date: current};
+};
 
 /**
- * Admin view of any past report date. Uses the saved list when one exists
- * (the same list members saw); otherwise counts live with the same rules.
- * It never saves anything and never changes japa counts.
+ * Admin view of any past report date. Uses the saved list when one exists;
+ * otherwise counts live with the same rules. Never changes japa counts.
  */
 export const getTopChantersForAdminDate = async (
   isoDate: string,
@@ -257,6 +322,10 @@ export const sendTopChantersRankPushes = async () => {
     if (reportDate < startDay) {
       return;
     }
+    // Only notify after admin has published that day's list.
+    if (!(await isTopChantersDatePublished(reportDate))) {
+      return;
+    }
 
     const key = `${PUSH_KEY_PREFIX}${reportDate}`;
     if (await appSettingsService.getSetting(key, '')) {
@@ -315,15 +384,16 @@ export const sendTopChantersRankPushes = async () => {
 };
 
 /**
- * Takes each day's snapshot soon after 9 PM IST. A request also builds it if
- * the server was asleep or restarting at that time, so the list is never lost.
+ * Takes each day's snapshot soon after 9 PM IST (admin review only — does not
+ * publish to users). A request also builds it if the server was asleep.
  */
 export const startTopChantersScheduler = () => {
   if (schedulerTimer) {
     return;
   }
   const tick = () => {
-    getTopChantersReport().catch(error =>
+    const candidate = publishedReportDate();
+    ensureTopChantersReport(candidate).catch(error =>
       console.warn(
         '[top-chanters] Snapshot failed:',
         error instanceof Error ? error.message : error,

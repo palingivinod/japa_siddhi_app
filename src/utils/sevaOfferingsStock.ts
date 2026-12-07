@@ -6,9 +6,13 @@ export const SEVA_STOCK_ROUTES = [
   'BiravaPendant',
   'ShivakotiBooks',
   'GouMayaBhasma',
+  'Yantras',
 ] as const;
 
 export type SevaStockRoute = (typeof SEVA_STOCK_ROUTES)[number];
+
+/** Default Out of Stock until admin enables (matches backend). */
+const DEFAULT_OUT_OF_STOCK = new Set<string>(['Yantras']);
 
 export const isSevaStockRoute = (route: string): route is SevaStockRoute =>
   (SEVA_STOCK_ROUTES as readonly string[]).includes(route);
@@ -28,6 +32,8 @@ export const sevaStockKeyForRoute = (route: string): string | null => {
       return 'ShivakotiBooks';
     case 'GouMayaBhasma':
       return 'GouMayaBhasma';
+    case 'Yantras':
+      return 'Yantras';
     default:
       return null;
   }
@@ -45,7 +51,7 @@ export const isSevaOfferingInStock = (
   }
   const row = stock?.[key];
   if (!row) {
-    return true;
+    return !DEFAULT_OUT_OF_STOCK.has(key);
   }
   return row.inStock !== false;
 };

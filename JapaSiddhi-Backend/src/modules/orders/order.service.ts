@@ -214,19 +214,22 @@ class OrderService {
       type === 'RAMAKOTI_BOOKS' ||
       type === 'SHIVAKOTI_BOOKS' ||
       type === 'BIRAVA_PENDANT' ||
+      type === 'YANTRAS' ||
       number.startsWith('PB') ||
       number.startsWith('GM') ||
       number.startsWith('HB') ||
       number.startsWith('RK') ||
       number.startsWith('SK') ||
       number.startsWith('BP') ||
+      number.startsWith('YT') ||
       item.includes('pooja bhasmam') ||
       item.includes('pooja bhasma') ||
       item.includes('gou maya') ||
       (item.includes('homa') && item.includes('bhasma')) ||
       item.includes('ramakoti') ||
       item.includes('shivakoti') ||
-      item.includes('siva koti');
+      item.includes('siva koti') ||
+      item.includes('yantra');
     const isBaanalingam =
       !isBooksOrBhasmam &&
       (type === 'BANA_LINGAM' ||

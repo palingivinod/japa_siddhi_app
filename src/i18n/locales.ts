@@ -68,6 +68,16 @@ export const hi: TranslationDict = {
     'नोट: हर महीने 2–3 पुस्तकें पुस्तक पूरा होने के निकट भेजी जाएंगी, या हर महीने के अंत में आप शिव कोटि पुस्तकों के लिए फिर से पंजीकरण कर सकते हैं।',
   tileGouMayaBhasma: 'पूजा भस्म',
   tileGouMayaBhasmaSub: 'पूजा भस्म का अनुरोध',
+  tileYantras: 'यंत्र',
+  tileYantrasSub: 'पवित्र यंत्र का अनुरोध',
+  yantras: 'यंत्र',
+  yantrasDesc:
+    'आपको अपने आध्यात्मिक अभ्यास और घर की वेदी के लिए पवित्र यंत्र निःशुल्क प्राप्त होंगे।',
+  yantrasRegisterNote:
+    'नोट: यंत्र उपलब्धता के अनुसार भेजे जाते हैं। पिछला ऑर्डर डिलीवर होने के बाद फिर से अनुरोध कर सकते हैं।',
+  yantrasPendingOrderTitle: 'ऑर्डर समीक्षा में',
+  yantrasPendingOrderMessage:
+    'आपका एक यंत्र ऑर्डर पहले से प्रगति में है। डिलीवर होने के बाद फिर से अनुरोध कर सकते हैं।',
   gouMayaBhasma: 'पूजा भस्म',
   gouMayaBhasmaDesc:
     'पूजा, अभिषेक और अलंकारम के लिए भस्म। यह भस्म देसी गौ गोबर से बनाई जाती है।',
@@ -194,8 +204,9 @@ export const hi: TranslationDict = {
   monthlyAutoPayLinkButton: 'छोटे दान के लिए मासिक ऑटो-पे लिंक',
   topChantersButton: 'टॉप 10 जापक – {{date}}',
   topChantersTitle: 'टॉप 10 जापक',
-  topChantersNote: 'हर दिन रात 9 बजे चुना जाता है',
+  topChantersNote: 'हर दिन रात 9 बजे चुना जाता है · प्रकाशित होने पर दिखेगा',
   topChantersEmpty: 'इस दिन अभी तक कोई जप दर्ज नहीं हुआ।',
+  topChantersNotYetUpdated: 'अभी अपडेट नहीं हुआ',
   topChantersChantsLabel: 'जप',
   topChantersLoadError: 'सूची लोड नहीं हो सकी। कृपया फिर प्रयास करें।',
   homamNewNotifications: 'आपके पास {{count}} नई सूचना है',
@@ -221,7 +232,7 @@ export const hi: TranslationDict = {
   quickLoginExpired: 'इस फ़ोन पर फिंगरप्रिंट लॉगिन अब मान्य नहीं है। कृपया एक बार OTP से लॉगिन करें।',
   quickLoginRetry: 'सर्वर तक नहीं पहुँच सके। इंटरनेट जाँचें और फिर प्रयास करें।',
   ourActivities: 'दैनिक गतिविधियाँ',
-  tileHomamActivity: 'होम',
+  tileHomamActivity: 'होम / अभिषेकम्',
   tileAnnaSeva: 'अन्न सेवा',
   activityAnnaSub: 'आज की अन्न सेवा के वीडियो देखने के लिए क्लिक करें',
   activityHomamSub: 'होम के वीडियो और चमत्कार देखने के लिए क्लिक करें',
@@ -312,7 +323,7 @@ export const hi: TranslationDict = {
     'आपने {{orderedOn}} को {{item}} ऑर्डर किया था। आप 30 दिनों बाद, {{availableOn}} को फिर से ऑर्डर कर सकते हैं।',
   tileAnnadanam: 'अन्नदान',
   tileAnnadanamSub: 'अन्न सेवा अर्पित करें',
-  tileNithyaHomam: 'नित्य होम',
+  tileNithyaHomam: 'होम / अभिषेकम्',
   tileNithyaHomamSub: 'अभी नामांकन',
   tileOrders: 'ऑर्डर और ट्रैकिंग',
   tileOrdersSub: 'ऑर्डर देखें',
@@ -740,6 +751,11 @@ export const hi: TranslationDict = {
   autopayAlreadySubmittedMessage:
     'आपका एक ऑटोपे अनुरोध पहले से जारी है। हमारी टीम जल्द आपसे संपर्क करेगी। अभी दूसरा अनुरोध नहीं भेज सकते।',
   autopayCustomAmount: 'अन्य / अपनी पसंद की राशि',
+  autopayUpiPhoneLabel: 'UPI से जुड़ा फ़ोन (वैकल्पिक)',
+  autopayUpiPhoneHint:
+    'यदि ऊपर वाला नंबर बैंक / PhonePe / GPay / Paytm / UPI से जुड़ा नहीं है, तो वह फ़ोन नंबर लिखें जो जुड़ा है।',
+  autopayUpiPhoneInvalid:
+    'कृपया सही UPI फ़ोन नंबर लिखें, या खाली छोड़ दें।',
   editSpiritualDetails: 'आध्यात्मिक विवरण संपादित करें',
   editPersonalDetails: 'व्यक्तिगत विवरण संपादित करें',
   achievedMilestone: 'प्राप्त मील का पत्थर',
@@ -1222,6 +1238,16 @@ export const te: TranslationDict = {
     'గమనిక: ప్రతి నెలా 2–3 పుస్తకాలు పంపబడతాయి, పుస్తకం పూర్తికి దగ్గరగా ఉన్న లేదా ప్రతి నెల చివరలో మీరు శివ కోటి పుస్తకాల కోసం మళ్లీ నమోదు చేసుకోవచ్చు.',
   tileGouMayaBhasma: 'పూజ భస్మం',
   tileGouMayaBhasmaSub: 'పూజ భస్మం అభ్యర్థన',
+  tileYantras: 'యంత్రాలు',
+  tileYantrasSub: 'పవిత్ర యంత్రాలు అభ్యర్థించండి',
+  yantras: 'యంత్రాలు',
+  yantrasDesc:
+    'మీ ఆధ్యాత్మిక సాధన మరియు ఇంటి పూజా స్థలం కోసం పవిత్ర యంత్రాలు ఉచితంగా అందుతాయి.',
+  yantrasRegisterNote:
+    'గమనిక: యంత్రాలు అందుబాటు ప్రకారం పంపబడతాయి. మునుపటి ఆర్డర్ డెలివరీ అయిన తర్వాత మళ్లీ అభ్యర్థించవచ్చు.',
+  yantrasPendingOrderTitle: 'ఆర్డర్ సమీక్షలో ఉంది',
+  yantrasPendingOrderMessage:
+    'మీకు ఇప్పటికే ఒక యంత్రాల ఆర్డర్ ప్రగతిలో ఉంది. డెలివరీ అయిన తర్వాత మళ్లీ అభ్యర్థించవచ్చు.',
   gouMayaBhasma: 'పూజ భస్మం',
   gouMayaBhasmaDesc:
     'పూజ, అభిషేకం మరియు అలంకారం కోసం భస్మం. ఈ భస్మం దేశి ఆవు పేడ నుండి తయారు చేయబడుతుంది.',
@@ -1348,8 +1374,9 @@ export const te: TranslationDict = {
   monthlyAutoPayLinkButton: 'చిన్న విరాళాల కోసం నెలవారీ ఆటో-పే లింక్',
   topChantersButton: 'టాప్ 10 జపకులు – {{date}}',
   topChantersTitle: 'టాప్ 10 జపకులు',
-  topChantersNote: 'ప్రతిరోజూ రాత్రి 9 గంటలకు ఎంపిక చేయబడుతుంది',
+  topChantersNote: 'ప్రతిరోజూ రాత్రి 9 గంటలకు ఎంపిక · ప్రచురణ తర్వాత కనిపిస్తుంది',
   topChantersEmpty: 'ఈ రోజు ఇంకా జపాలు నమోదు కాలేదు.',
+  topChantersNotYetUpdated: 'ఇంకా అప్‌డేట్ కాలేదు',
   topChantersChantsLabel: 'జపాలు',
   topChantersLoadError: 'జాబితా లోడ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.',
   homamNewNotifications: 'మీకు {{count}} కొత్త నోటిఫికేషన్(లు) ఉన్నాయి',
@@ -1375,7 +1402,7 @@ export const te: TranslationDict = {
   quickLoginExpired: 'ఈ ఫోన్‌లో వేలిముద్ర లాగిన్ ఇక చెల్లదు. దయచేసి ఒకసారి OTP తో లాగిన్ అవ్వండి.',
   quickLoginRetry: 'సర్వర్‌ను చేరలేకపోయాం. ఇంటర్నెట్ చూసి మళ్లీ ప్రయత్నించండి.',
   ourActivities: 'రోజువారీ కార్యక్రమాలు',
-  tileHomamActivity: 'హోమం',
+  tileHomamActivity: 'హోమం / అభిషేకం',
   tileAnnaSeva: 'అన్న సేవ',
   activityAnnaSub: 'నేటి అన్న సేవ వీడియోలు చూడటానికి క్లిక్ చేయండి',
   activityHomamSub: 'హోమం వీడియోలు మరియు అద్భుతాలు చూడటానికి క్లిక్ చేయండి',
@@ -1466,7 +1493,7 @@ export const te: TranslationDict = {
     'మీరు {{orderedOn}}న {{item}} ఆర్డర్ చేశారు. మీరు 30 రోజుల తర్వాత, {{availableOn}}న మళ్లీ ఆర్డర్ చేయవచ్చు.',
   tileAnnadanam: 'అన్న సంతర్పణ',
   tileAnnadanamSub: 'అన్న సేవ అర్పించండి',
-  tileNithyaHomam: 'నిత్య హోమం',
+  tileNithyaHomam: 'హోమం / అభిషేకం',
   tileNithyaHomamSub: 'నమోదు చేసుకోండి',
   tileOrders: 'ఆర్డర్లు & ట్రాకింగ్',
   tileOrdersSub: 'ఆర్డర్లు చూడండి',
@@ -1806,6 +1833,11 @@ export const te: TranslationDict = {
   autopayAlreadySubmittedMessage:
     'మీకు ఇప్పటికే ఒక ఆటోపే అభ్యర్థన కొనసాగుతోంది. మా బృందం త్వరలోనే సంప్రదిస్తుంది. ఇప్పుడు మరో అభ్యర్థన పంపలేరు.',
   autopayCustomAmount: 'ఇతర / ప్రత్యేక మొత్తం',
+  autopayUpiPhoneLabel: 'UPIకి లింక్ అయిన ఫోన్ (ఐచ్ఛికం)',
+  autopayUpiPhoneHint:
+    'పైన ఉన్న నంబర్ బ్యాంకు / PhonePe / GPay / Paytm / UPIకి లింక్ కాకపోతే, లింక్ అయిన ఫోన్ నంబర్ రాయండి.',
+  autopayUpiPhoneInvalid:
+    'సరైన UPI ఫోన్ నంబర్ ఇవ్వండి, లేదా ఖాళీగా ఉంచండి.',
   editSpiritualDetails: 'ఆధ్యాత్మిక వివరాలు సవరించండి',
   editPersonalDetails: 'వ్యక్తిగత వివరాలు సవరించండి',
   achievedMilestone: 'సాధించిన మైలురాయి',
@@ -2544,6 +2576,8 @@ export const TITLE_TO_KEY: Record<string, TranslationKey> = {
   'Gou Maya Bhasma': 'tileGouMayaBhasma',
   'Pooja Bhasmam': 'tileGouMayaBhasma',
   'Pooja Bhasma': 'tileGouMayaBhasma',
+  Yantras: 'tileYantras',
+  Yantra: 'tileYantras',
   'Bhirava Pendent': 'tileBirava',
   'Bhirava Pendant': 'tileBirava',
   'Birava Pendant': 'tileBirava',

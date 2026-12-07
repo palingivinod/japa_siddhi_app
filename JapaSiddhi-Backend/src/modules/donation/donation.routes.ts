@@ -83,6 +83,11 @@ router.post('/autopay/request', authenticate, async (req: any, res: any) => {
         req.body?.preferDate ||
         req.body?.preferredDay ||
         null,
+      upiMobile:
+        req.body?.upiMobile ||
+        req.body?.upiPhone ||
+        req.body?.upiNumber ||
+        null,
     });
     return res.json({
       success: true,

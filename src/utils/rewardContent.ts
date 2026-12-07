@@ -1037,30 +1037,25 @@ export const checkRewardEligibility = (
 };
 
 /**
- * Canonical display order:
- * 1. Rudraksha Mala / Rudrakshi Mala
- * 2. Tulasi Mala
- * 3. Pasupu Mala
- * 4. Narmada Baanalingam (absolute 5,000)
- * 5. Marakata Shivling (absolute 8,000)
- * 6. Sandalwood Mala (75k; admin can override)
- * 7. Karungali Mala (50k)
+ * Fallback display order by typical unlock japa count (ascending).
+ * Available Rewards prefers each item's real unlock target when known.
  */
 export const getRewardSortRank = (rewardName: string): number => {
   const lower = String(rewardName || '').toLowerCase();
   if (lower.includes('rudraksh')) return 1;
   if (lower.includes('tulasi') || lower.includes('tulsi')) return 2;
   if (lower.includes('pasupu') || lower.includes('turmeric') || lower.includes('haldi')) return 3;
-  if (isBaanalingamRewardName(rewardName)) return 4;
-  if (lower.includes('sandal') || lower.includes('chandan')) return 5;
+  if (isBaanalingamRewardName(rewardName)) return 4; // 5,000
+  if (isMarakataShivlingName(rewardName)) return 5; // 8,000
   if (
     lower.includes('karungali') ||
     lower.includes('ebony') ||
     lower.includes('black wood') ||
     lower.includes('sacred japa mala')
   ) {
-    return 6;
+    return 6; // 50,000
   }
+  if (lower.includes('sandal') || lower.includes('chandan')) return 7; // 75,000
   if (
     lower.includes('spatik') ||
     lower.includes('sphatik') ||
@@ -1069,21 +1064,18 @@ export const getRewardSortRank = (rewardName: string): number => {
     lower.includes('స్పటిక') ||
     lower.includes('स्फटिक')
   ) {
-    return 7;
+    return 8; // 1,00,000
   }
   if (
     lower.includes('green agate') ||
     (lower.includes('green') && (lower.includes('agate') || lower.includes('hakik')))
   ) {
-    return 8;
+    return 9;
   }
   if (
     lower.includes('yellow agate') ||
     (lower.includes('yellow') && (lower.includes('agate') || lower.includes('hakik')))
   ) {
-    return 9;
-  }
-  if (isMarakataShivlingName(rewardName)) {
     return 10;
   }
   if (
@@ -1120,8 +1112,24 @@ export const getRewardSortRank = (rewardName: string): number => {
 export const isCanonicalReward = (rewardName: string): boolean =>
   getRewardSortRank(rewardName) < 99;
 
-export const sortRewardsCanonical = <T extends {name?: string}>(list: T[]): T[] => {
+export const sortRewardsCanonical = <
+  T extends {name?: string; eligibilityCriteria?: number},
+>(
+  list: T[],
+): T[] => {
   return [...list].sort((a, b) => {
+    const japasA = Number(a.eligibilityCriteria || 0);
+    const japasB = Number(b.eligibilityCriteria || 0);
+    // Prefer real unlock japa counts when both have them (ascending).
+    if (japasA > 0 && japasB > 0 && japasA !== japasB) {
+      return japasA - japasB;
+    }
+    if (japasA > 0 && japasB <= 0) {
+      return -1;
+    }
+    if (japasB > 0 && japasA <= 0) {
+      return 1;
+    }
     const rankA = getRewardSortRank(a.name || '');
     const rankB = getRewardSortRank(b.name || '');
     if (rankA !== rankB) {

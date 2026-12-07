@@ -4,13 +4,15 @@ export type SevaRequestKey =
   | 'HomaBhasma'
   | 'BiravaPendant'
   | 'ShivakotiBooks'
-  | 'GouMayaBhasma';
+  | 'GouMayaBhasma'
+  | 'Yantras';
 
 export type SevaRequestKind =
   | 'HOMA_BHASMA'
   | 'BIRAVA_PENDANT'
   | 'SHIVAKOTI_BOOKS'
-  | 'GOU_MAYA_BHASMA';
+  | 'GOU_MAYA_BHASMA'
+  | 'YANTRAS';
 
 export type SevaRequestConfig = {
   kind: SevaRequestKind;
@@ -19,32 +21,38 @@ export type SevaRequestConfig = {
     | 'HomaBhasmaReview'
     | 'BiravaPendantReview'
     | 'ShivakotiBooksReview'
-    | 'GouMayaBhasmaReview';
+    | 'GouMayaBhasmaReview'
+    | 'YantrasReview';
   icon: AppIconName;
   titleKey:
     | 'homaBhasma'
     | 'biravaPendant'
     | 'shivakotiBooks'
-    | 'gouMayaBhasma';
+    | 'gouMayaBhasma'
+    | 'yantras';
   detailKey:
     | 'homaBhasmaDesc'
     | 'biravaPendantSub'
     | 'shivakotiBooksIntro'
-    | 'gouMayaBhasmaDesc';
+    | 'gouMayaBhasmaDesc'
+    | 'yantrasDesc';
   pendingTitleKey:
     | 'homaBhasmaPendingOrderTitle'
     | 'biravaPendingOrderTitle'
     | 'shivakotiPendingOrderTitle'
-    | 'gouMayaPendingOrderTitle';
+    | 'gouMayaPendingOrderTitle'
+    | 'yantrasPendingOrderTitle';
   pendingMessageKey:
     | 'homaBhasmaPendingOrderMessage'
     | 'biravaPendingOrderMessage'
     | 'shivakotiPendingOrderMessage'
-    | 'gouMayaPendingOrderMessage';
+    | 'gouMayaPendingOrderMessage'
+    | 'yantrasPendingOrderMessage';
   registerNoteKey?:
     | 'shivakotiRegisterNote'
     | 'homaBhasmaRegisterNote'
-    | 'gouMayaRegisterNote';
+    | 'gouMayaRegisterNote'
+    | 'yantrasRegisterNote';
   matchOrder: (type: string, name: string, num: string) => boolean;
   showPhotos?: boolean;
   /** Local bundled video preview (tap opens full-screen player). */
@@ -102,6 +110,12 @@ const matchGouMaya = (type: string, name: string, num: string) =>
   num.startsWith('GM') ||
   num.startsWith('#GM');
 
+const matchYantras = (type: string, name: string, num: string) =>
+  type === 'YANTRAS' ||
+  name.includes('yantra') ||
+  num.startsWith('YT') ||
+  num.startsWith('#YT');
+
 export const SEVA_REQUESTS: Record<SevaRequestKey, SevaRequestConfig> = {
   HomaBhasma: {
     kind: 'HOMA_BHASMA',
@@ -153,6 +167,18 @@ export const SEVA_REQUESTS: Record<SevaRequestKey, SevaRequestConfig> = {
     matchOrder: matchGouMaya,
     showVideo: true,
   },
+  Yantras: {
+    kind: 'YANTRAS',
+    formRoute: 'Yantras',
+    reviewRoute: 'YantrasReview',
+    icon: 'yantras',
+    titleKey: 'yantras',
+    detailKey: 'yantrasDesc',
+    pendingTitleKey: 'yantrasPendingOrderTitle',
+    pendingMessageKey: 'yantrasPendingOrderMessage',
+    registerNoteKey: 'yantrasRegisterNote',
+    matchOrder: matchYantras,
+  },
 };
 
 export const sevaRequestFromRoute = (name: string): SevaRequestConfig => {
@@ -164,6 +190,9 @@ export const sevaRequestFromRoute = (name: string): SevaRequestConfig => {
   }
   if (name.startsWith('GouMaya')) {
     return SEVA_REQUESTS.GouMayaBhasma;
+  }
+  if (name.startsWith('Yantra')) {
+    return SEVA_REQUESTS.Yantras;
   }
   return SEVA_REQUESTS.HomaBhasma;
 };

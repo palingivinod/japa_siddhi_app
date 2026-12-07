@@ -5,12 +5,13 @@ import {userScopedKey} from './session';
 
 export type ActivityKey = 'annasantharpana' | 'homam' | 'other';
 
-/** One post on the "Other Spiritual Activities" card: a single file + its text. */
+/** One post: text, link, and/or one file (photo, video or audio). */
 export type OtherPost = {
   id: string;
   description: string;
-  mediaType: 'image' | 'video' | 'audio';
+  mediaType: 'image' | 'video' | 'audio' | 'text';
   mediaUrl: string;
+  linkUrl: string;
   dateLabel: string;
 };
 
@@ -21,19 +22,29 @@ export const fetchOtherPosts = async (): Promise<OtherPost[]> => {
     ? response.data.data.posts
     : [];
   return rows
-    .filter(
-      row =>
-        row &&
+    .filter(row => {
+      if (!row) {
+        return false;
+      }
+      const type = String(row.mediaType || '');
+      const hasMedia =
         row.mediaUrl &&
-        (row.mediaType === 'image' ||
-          row.mediaType === 'video' ||
-          row.mediaType === 'audio'),
-    )
+        (type === 'image' || type === 'video' || type === 'audio');
+      const hasText = Boolean(String(row.description || '').trim());
+      const hasLink = Boolean(String(row.linkUrl || '').trim());
+      return hasMedia || hasText || hasLink || type === 'text';
+    })
     .map(row => ({
       id: String(row.id),
       description: String(row.description || ''),
-      mediaType: row.mediaType,
-      mediaUrl: String(row.mediaUrl),
+      mediaType:
+        row.mediaType === 'image' ||
+        row.mediaType === 'video' ||
+        row.mediaType === 'audio'
+          ? row.mediaType
+          : 'text',
+      mediaUrl: String(row.mediaUrl || ''),
+      linkUrl: String(row.linkUrl || ''),
       dateLabel: String(row.dateLabel || ''),
     }));
 };

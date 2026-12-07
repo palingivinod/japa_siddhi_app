@@ -3,13 +3,14 @@ import mysql from '../../database/mysql';
 /**
  * "Other Spiritual Activities" card on Home.
  *
- * Unlike Anna Santharpana / Homam (one live entry that is replaced), this card
- * is a short feed. Each post is ONE file (photo, video or audio) with its own
- * description. Members see only the latest MAX_OTHER_POSTS posts, newest on top.
- * Adding posts removes the oldest ones so the feed never holds more than that.
+ * Each post is text, a link, and/or one file (photo, video or audio).
+ * Members see only the latest MAX_OTHER_POSTS posts, newest on top.
+ * Admin may add more than that at once; older posts are trimmed after save.
  */
 export const MAX_OTHER_POSTS = 4;
-const MEDIA_TYPES = ['image', 'video', 'audio'] as const;
+/** Soft cap so one request cannot flood the table. */
+export const MAX_OTHER_POSTS_PER_REQUEST = 20;
+const MEDIA_TYPES = ['image', 'video', 'audio', 'text'] as const;
 export type OtherMediaType = (typeof MEDIA_TYPES)[number];
 
 export type OtherPost = {
@@ -17,6 +18,7 @@ export type OtherPost = {
   description: string;
   mediaType: OtherMediaType;
   mediaUrl: string;
+  linkUrl: string;
   createdAt: string;
   dateLabel: string;
 };
@@ -50,7 +52,8 @@ const ensureTable = async () => {
         id VARCHAR(40) PRIMARY KEY,
         description TEXT NULL,
         media_type VARCHAR(10) NOT NULL,
-        media_url TEXT NOT NULL,
+        media_url TEXT NULL,
+        link_url TEXT NULL,
         created_at VARCHAR(40) NOT NULL
       )
     `);
@@ -60,15 +63,39 @@ const ensureTable = async () => {
         id TEXT PRIMARY KEY,
         description TEXT,
         media_type TEXT NOT NULL,
-        media_url TEXT NOT NULL,
+        media_url TEXT,
+        link_url TEXT,
         created_at TEXT NOT NULL
       )
     `);
+  }
+  // Older deploys created the table without link_url.
+  try {
+    await mysql.query(
+      `ALTER TABLE other_spiritual_posts ADD COLUMN link_url TEXT`,
+    );
+  } catch {
+    // Column already exists.
   }
   tableReady = true;
 };
 
 const str = (value: unknown) => String(value ?? '').trim();
+
+/** "example.com" -> "https://example.com". Leaves full URLs and empty alone. */
+const normalizeLink = (raw: string): string => {
+  const link = str(raw).slice(0, 2000);
+  if (!link) {
+    return '';
+  }
+  if (/\s/.test(link)) {
+    return link;
+  }
+  if (/^https?:\/\//i.test(link)) {
+    return link;
+  }
+  return `https://${link}`;
+};
 
 /** "2026-11-29T12:05:00.000Z" -> "29 Nov 2026" (India date). */
 const dateLabelOf = (iso: string): string => {
@@ -80,14 +107,21 @@ const dateLabelOf = (iso: string): string => {
   return `${ist.getUTCDate()} ${MONTHS_SHORT[ist.getUTCMonth()]} ${ist.getUTCFullYear()}`;
 };
 
-const toPost = (row: any): OtherPost => ({
-  id: String(row.id),
-  description: str(row.description),
-  mediaType: String(row.mediaType) as OtherMediaType,
-  mediaUrl: str(row.mediaUrl),
-  createdAt: str(row.createdAt),
-  dateLabel: dateLabelOf(str(row.createdAt)),
-});
+const toPost = (row: any): OtherPost => {
+  const mediaTypeRaw = str(row.mediaType) || 'text';
+  const mediaType = (MEDIA_TYPES as readonly string[]).includes(mediaTypeRaw)
+    ? (mediaTypeRaw as OtherMediaType)
+    : 'text';
+  return {
+    id: String(row.id),
+    description: str(row.description),
+    mediaType,
+    mediaUrl: str(row.mediaUrl),
+    linkUrl: str(row.linkUrl),
+    createdAt: str(row.createdAt),
+    dateLabel: dateLabelOf(str(row.createdAt)),
+  };
+};
 
 /** The posts members see: newest first, at most MAX_OTHER_POSTS. */
 export const listOtherPosts = async (): Promise<OtherPost[]> => {
@@ -95,7 +129,7 @@ export const listOtherPosts = async (): Promise<OtherPost[]> => {
   const rows = await mysql.query<any[]>(
     `
     SELECT id, description, media_type AS mediaType, media_url AS mediaUrl,
-           created_at AS createdAt
+           link_url AS linkUrl, created_at AS createdAt
     FROM other_spiritual_posts
     ORDER BY created_at DESC
     LIMIT ${MAX_OTHER_POSTS}
@@ -135,41 +169,67 @@ type NewPostInput = {
   mediaType?: unknown;
   mediaUrl?: unknown;
   description?: unknown;
+  linkUrl?: unknown;
 };
 
 /**
- * Adds 1 to MAX_OTHER_POSTS posts at once. The first post in the list ends up on
- * top, so members see them in the order the admin arranged them. The oldest
- * existing posts are removed to keep only the latest MAX_OTHER_POSTS.
+ * Adds one or more posts. Admin may send more than MAX_OTHER_POSTS; the feed
+ * is trimmed afterward so members only see the latest MAX_OTHER_POSTS.
+ * A post may be text-only, link-only, media, or any mix.
+ * The first post in the list ends up on top.
  */
 export const addOtherPosts = async (items: unknown): Promise<OtherPost[]> => {
   await ensureTable();
   const list = Array.isArray(items) ? (items as NewPostInput[]) : [];
   if (list.length < 1) {
-    const error: any = new Error('Add at least one photo, video or audio file.');
+    const error: any = new Error(
+      'Add a description, a link, or at least one photo, video or audio file.',
+    );
     error.statusCode = 400;
     throw error;
   }
-  if (list.length > MAX_OTHER_POSTS) {
+  if (list.length > MAX_OTHER_POSTS_PER_REQUEST) {
     const error: any = new Error(
-      `You can add up to ${MAX_OTHER_POSTS} posts at a time.`,
+      `You can add up to ${MAX_OTHER_POSTS_PER_REQUEST} posts at a time.`,
     );
     error.statusCode = 400;
     throw error;
   }
 
   const clean = list.map(item => {
-    const mediaType = str(item?.mediaType);
     const mediaUrl = str(item?.mediaUrl).slice(0, 2000);
-    if (!(MEDIA_TYPES as readonly string[]).includes(mediaType) || !mediaUrl) {
-      const error: any = new Error('Each post needs a photo, video or audio file.');
+    let mediaType = str(item?.mediaType);
+    const description = str(item?.description).slice(0, 2000);
+    const linkUrl = normalizeLink(str(item?.linkUrl));
+
+    if (mediaUrl && (MEDIA_TYPES as readonly string[]).includes(mediaType)) {
+      // Keep image / video / audio.
+    } else if (description || linkUrl) {
+      mediaType = 'text';
+    } else {
+      const error: any = new Error(
+        'Each post needs a description, a link, or a photo, video or audio file.',
+      );
       error.statusCode = 400;
       throw error;
     }
+
+    if (
+      mediaType !== 'text' &&
+      (!(MEDIA_TYPES as readonly string[]).includes(mediaType) || !mediaUrl)
+    ) {
+      const error: any = new Error(
+        'Each media post needs a photo, video or audio file.',
+      );
+      error.statusCode = 400;
+      throw error;
+    }
+
     return {
-      mediaType,
-      mediaUrl,
-      description: str(item?.description).slice(0, 2000),
+      mediaType: mediaType as OtherMediaType,
+      mediaUrl: mediaType === 'text' ? '' : mediaUrl,
+      description,
+      linkUrl,
     };
   });
 
@@ -183,10 +243,17 @@ export const addOtherPosts = async (items: unknown): Promise<OtherPost[]> => {
     await mysql.query(
       `
       INSERT INTO other_spiritual_posts
-        (id, description, media_type, media_url, created_at)
-      VALUES (?, ?, ?, ?, ?)
+        (id, description, media_type, media_url, link_url, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
       `,
-      [id, post.description, post.mediaType, post.mediaUrl, createdAt],
+      [
+        id,
+        post.description,
+        post.mediaType,
+        post.mediaUrl,
+        post.linkUrl,
+        createdAt,
+      ],
     );
   }
 

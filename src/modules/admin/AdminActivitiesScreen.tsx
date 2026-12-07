@@ -928,7 +928,7 @@ const AdminActivitiesScreen = () => {
         Content for the Anna Santharpana, Homam and Other Spiritual Activities
         cards on Home. Anna Santharpana and Homam keep their content until you
         save new content, which replaces the old. Other Spiritual Activities
-        shows the latest 4 posts.
+        can post text, link and media; members see the latest 4 posts.
       </Text>
 
       <View style={styles.tabs}>

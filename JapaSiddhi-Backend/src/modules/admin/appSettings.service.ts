@@ -359,12 +359,18 @@ class AppSettingsService {
     'BiravaPendant',
     'ShivakotiBooks',
     'GouMayaBhasma',
+    'Yantras',
   ] as const;
+
+  /** Offerings that start Out of Stock until admin enables them. */
+  static readonly SEVA_OFFERING_DEFAULT_OOS = new Set<string>(['Yantras']);
 
   async getSevaOfferingsStock(): Promise<Record<string, {inStock: boolean}>> {
     const defaults: Record<string, {inStock: boolean}> = {};
     for (const key of AppSettingsService.SEVA_OFFERING_KEYS) {
-      defaults[key] = {inStock: true};
+      defaults[key] = {
+        inStock: !AppSettingsService.SEVA_OFFERING_DEFAULT_OOS.has(key),
+      };
     }
     const raw = await this.getSetting('seva_offerings_stock', '');
     if (!raw) {

@@ -57,6 +57,8 @@ export const or: TranslationDict = {
     'ନୋଟ୍: ପ୍ରତି ମାସରେ ବହି ସମାପ୍ତି ନିକଟରେ ୨–୩ଟି ବହି ପଠାଯିବ, କିମ୍ବା ପ୍ରତି ମାସ ଶେଷରେ ଆପଣ ଶିବ କୋଟି ବହି ପାଇଁ ପୁନର୍ବାର ପଞ୍ଜୀକରଣ କରିପାରିବେ।',
   tileGouMayaBhasma: 'ପୂଜା ଭସ୍ମ',
   tileGouMayaBhasmaSub: 'ପୂଜା ଭସ୍ମ ଅନୁରୋଧ',
+  tileYantras: 'ଯନ୍ତ୍ର',
+  tileYantrasSub: 'ପବିତ୍ର ଯନ୍ତ୍ର ଅନୁରୋଧ',
   gouMayaBhasma: 'ପୂଜା ଭସ୍ମ',
   gouMayaBhasmaDesc:
     'ପୂଜା, ଅଭିଷେକ ଓ ଅଲଙ୍କାର ପାଇଁ ଭସ୍ମ। ଏହି ଭସ୍ମ ଦେଶୀ ଗାଈ ଗୋବରରୁ ତିଆରି ହୁଏ।',
@@ -233,7 +235,8 @@ export const or: TranslationDict = {
     'ଆପଣ {{orderedOn}} ରେ {{item}} ଅର୍ଡର କରିଥିଲେ। ୩୦ ଦିନ ପରେ, {{availableOn}} ରେ ପୁଣି ଅର୍ଡର କରିପାରିବେ।',
   tileAnnadanam: 'ଅନ୍ନଦାନ',
   tileAnnadanamSub: 'ଅନ୍ନ ସେବା ଅର୍ପଣ କରନ୍ତୁ',
-  tileNithyaHomam: 'ନିତ୍ୟ ହୋମ',
+  tileNithyaHomam: 'ହୋମ / ଅଭିଷେକ',
+  tileHomamActivity: 'ହୋମ / ଅଭିଷେକ',
   tileNithyaHomamSub: 'ଏବେ ନାମ ଲେଖାନ୍ତୁ',
   tileOrders: 'ଅର୍ଡର ଓ ଟ୍ରାକିଂ',
   tileOrdersSub: 'ଅର୍ଡର ଦେଖନ୍ତୁ',
@@ -638,6 +641,11 @@ export const or: TranslationDict = {
   autopayAlreadySubmittedMessage:
     'ଆପଣଙ୍କର ଗୋଟିଏ ଅଟୋପେ ଅନୁରୋଧ ପୂର୍ବରୁ ଚାଲୁ ଅଛି। ଆମ ଦଳ ଶୀଘ୍ର ଯୋଗାଯୋଗ କରିବ। ବର୍ତ୍ତମାନ ଆଉ ଏକ ଅନୁରୋଧ ପଠାଇ ପାରିବେ ନାହିଁ।',
   autopayCustomAmount: 'ଅନ୍ୟ / ନିଜ ପସନ୍ଦର ରାଶି',
+  autopayUpiPhoneLabel: 'UPI ସହିତ ଲିଙ୍କ୍ ଥିବା ଫୋନ୍ (ବୈକଳ୍ପିକ)',
+  autopayUpiPhoneHint:
+    'ଉପର ନମ୍ବର ବ୍ୟାଙ୍କ / PhonePe / GPay / Paytm / UPI ସହିତ ଲିଙ୍କ୍ ନଥିଲେ, ଲିଙ୍କ୍ ଥିବା ଫୋନ୍ ନମ୍ବର ଲେଖନ୍ତୁ।',
+  autopayUpiPhoneInvalid:
+    'ସଠିକ୍ UPI ଫୋନ୍ ନମ୍ବର ଲେଖନ୍ତୁ, କିମ୍ବା ଖାଲି ଛାଡନ୍ତୁ।',
   editSpiritualDetails: 'ଆଧ୍ୟାତ୍ମିକ ବିବରଣୀ ସମ୍ପାଦନ',
   editPersonalDetails: 'ବ୍ୟକ୍ତିଗତ ବିବରଣୀ ସମ୍ପାଦନ',
   achievedMilestone: 'ଅର୍ଜିତ ମାଇଲଷ୍ଟୋନ୍',

@@ -57,6 +57,8 @@ export const ml: TranslationDict = {
     'കുറിപ്പ്: ഓരോ മാസവും പുസ്തകം പൂർത്തിയാകുന്നതിന് അടുത്ത് 2–3 പുസ്തകങ്ങൾ അയയ്ക്കും, അല്ലെങ്കിൽ ഓരോ മാസാവസാനവും നിങ്ങൾക്ക് ശിവ കോടി പുസ്തകങ്ങൾക്കായി വീണ്ടും രജിസ്റ്റർ ചെയ്യാം.',
   tileGouMayaBhasma: 'പൂജ ഭസ്മം',
   tileGouMayaBhasmaSub: 'പൂജ ഭസ്മം അഭ്യർത്ഥിക്കുക',
+  tileYantras: 'യന്ത്രങ്ങൾ',
+  tileYantrasSub: 'പവിത്ര യന്ത്രങ്ങൾ അഭ്യർത്ഥിക്കുക',
   gouMayaBhasma: 'പൂജ ഭസ്മം',
   gouMayaBhasmaDesc:
     'പൂജ, അഭിഷേകം, അലങ്കാരം എന്നിവയ്ക്കുള്ള ഭസ്മം. ഈ ഭസ്മം ദേശി പശുവിന്റെ ചാണകത്തിൽ നിന്ന് നിർമ്മിക്കുന്നു.',
@@ -233,7 +235,8 @@ export const ml: TranslationDict = {
     'നിങ്ങൾ {{orderedOn}}-ന് {{item}} ഓർഡർ ചെയ്തു. 30 ദിവസത്തിന് ശേഷം, {{availableOn}}-ന് വീണ്ടും ഓർഡർ ചെയ്യാം.',
   tileAnnadanam: 'അന്ന സന്തർപ്പണ',
   tileAnnadanamSub: 'ഭക്ഷണ സേവ നൽകുക',
-  tileNithyaHomam: 'നിത്യ Homam',
+  tileNithyaHomam: 'ഹോമം / അഭിഷേകം',
+  tileHomamActivity: 'ഹോമം / അഭിഷേകം',
   tileNithyaHomamSub: 'ഇപ്പോൾ രജിസ്റ്റർ ചെയ്യുക',
   tileOrders: 'ഓർഡർ & ട്രാക്കിംഗ്',
   tileOrdersSub: 'ഓർഡറുകൾ കാണുക',
@@ -634,6 +637,11 @@ export const ml: TranslationDict = {
   autopayAlreadySubmittedMessage:
     'നിങ്ങൾക്ക് ഇതിനകം ഒരു ഓട്ടോപേ അഭ്യർത്ഥന നടക്കുന്നുണ്ട്. ഞങ്ങളുടെ ടീം ഉടൻ ബന്ധപ്പെടും. ഇപ്പോൾ മറ്റൊരു അഭ്യർത്ഥന അയയ്ക്കാനാവില്ല.',
   autopayCustomAmount: 'മറ്റുള്ളവ / സ്വന്തം തുക',
+  autopayUpiPhoneLabel: 'UPIയുമായി ബന്ധപ്പെട്ട ഫോൺ (ഓപ്ഷണൽ)',
+  autopayUpiPhoneHint:
+    'മുകളിലുള്ള നമ്പർ ബാങ്ക് / PhonePe / GPay / Paytm / UPIയുമായി ബന്ധപ്പെട്ടതല്ലെങ്കിൽ, ബന്ധപ്പെട്ട ഫോൺ നമ്പർ നൽകുക.',
+  autopayUpiPhoneInvalid:
+    'ശരിയായ UPI ഫോൺ നമ്പർ നൽകുക, അല്ലെങ്കിൽ ശൂന്യമായി വിടുക.',
   editSpiritualDetails: 'ആത്മീയ വിവരങ്ങൾ തിരുത്തുക',
   editPersonalDetails: 'വ്യക്തിഗത വിവരങ്ങൾ തിരുത്തുക',
   achievedMilestone: 'കൈവരിച്ച മൈൽസ്റ്റോൺ',

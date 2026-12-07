@@ -258,8 +258,9 @@ const en = {
   monthlyAutoPayLinkButton: 'Monthly Auto-Pay Link for small offerings',
   topChantersButton: 'Top 10 Chanters of {{date}}',
   topChantersTitle: 'Top 10 Chanters',
-  topChantersNote: 'Picked every day at 9 PM',
+  topChantersNote: 'Picked every day at 9 PM · shown after admin publishes',
   topChantersEmpty: 'No chants recorded for this day yet.',
+  topChantersNotYetUpdated: 'Not yet updated',
   topChantersChantsLabel: 'chants',
   topChantersLoadError: 'Could not load the list. Please try again.',
   homamNewNotifications: 'You have {{count}} new notification(s)',
@@ -350,7 +351,7 @@ const en = {
     'The same slabs apply every month, based on the date you pay.',
   quickActions: 'Our Services',
   ourActivities: 'Daily Activities',
-  tileHomamActivity: 'Homam',
+  tileHomamActivity: 'Homam / Abhishekam',
   tileAnnaSeva: 'Anna Seva',
   activityAnnaSub: 'Click to see today Anna Seva videos',
   activityHomamSub: 'Click to see Homam videos and miracles',
@@ -387,7 +388,7 @@ const en = {
     'You ordered {{item}} on {{orderedOn}}. You can order again after 30 days, on {{availableOn}}.',
   tileAnnadanam: 'Anna Santharpana',
   tileAnnadanamSub: 'Offer Anna Santharpana',
-  tileNithyaHomam: 'Nithya Homam',
+  tileNithyaHomam: 'Homam / Abhishekam',
   tileNithyaHomamSub: 'Enroll now',
   tileRamakoti: 'Ramakoti Books',
   tileRamakotiSub: 'Request a book',
@@ -415,6 +416,16 @@ const en = {
     'Bhasma for doing pooja, abhishekam and alankaram. Bhasma is manufactured from desi cow dung.',
   gouMayaRegisterNote:
     'Note: Every month, only 150 grams will be sent.\nDevotees can reorder the same in the next month.',
+  tileYantras: 'Yantras',
+  tileYantrasSub: 'Request sacred yantras',
+  yantras: 'Yantras',
+  yantrasDesc:
+    'You will receive sacred yantras free of charge for your spiritual practice and home altar.',
+  yantrasRegisterNote:
+    'Note: Yantras are sent as available. Devotees can reorder after the previous order is delivered.',
+  yantrasPendingOrderTitle: 'Order In Review',
+  yantrasPendingOrderMessage:
+    'You already have a Yantras order in progress. You can request again after it is delivered.',
   tileBirava: 'Bhirava Pendent',
   tileBiravaSub: 'Request a Pendent',
   freeDistribution: '(Free Distribution)',
@@ -760,6 +771,11 @@ const en = {
   autopaySendRequest: 'SEND REQUEST',
   autopayCancel: 'Cancel',
   autopayPhoneLabel: 'Your mobile number',
+  autopayUpiPhoneLabel: 'UPI-linked phone (optional)',
+  autopayUpiPhoneHint:
+    'Enter the phone number linked to your bank / PhonePe / GPay / Paytm / UPI, if different from above.',
+  autopayUpiPhoneInvalid:
+    'Enter a valid UPI-linked phone number, or leave it empty.',
   autopayPhoneHint: 'Your profile has no mobile number. Please enter it to continue.',
   autopayPhoneInvalid: 'Please enter a valid mobile number.',
   autopayScreenTitle: 'Autopay request',

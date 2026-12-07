@@ -57,6 +57,8 @@ export const mr: TranslationDict = {
     'टीप: दर महिन्याला पुस्तक पूर्ण होण्याच्या जवळ २–३ पुस्तके पाठवली जातील, किंवा दर महिन्याच्या शेवटी तुम्ही शिव कोटी पुस्तकांसाठी पुन्हा नोंदणी करू शकता.',
   tileGouMayaBhasma: 'पूजा भस्म',
   tileGouMayaBhasmaSub: 'पूजा भस्माची विनंती',
+  tileYantras: 'यंत्र',
+  tileYantrasSub: 'पवित्र यंत्राची विनंती',
   gouMayaBhasma: 'पूजा भस्म',
   gouMayaBhasmaDesc:
     'पूजा, अभिषेक आणि अलंकारमसाठी भस्म. हे भस्म देशी गायीच्या शेणापासून बनवले जाते.',
@@ -233,7 +235,8 @@ export const mr: TranslationDict = {
     'तुम्ही {{orderedOn}} रोजी {{item}} ऑर्डर केले होते. ३० दिवसांनंतर, {{availableOn}} रोजी पुन्हा ऑर्डर करू शकता.',
   tileAnnadanam: 'अन्नदान',
   tileAnnadanamSub: 'अन्न सेवा अर्पण करा',
-  tileNithyaHomam: 'नित्य होम',
+  tileNithyaHomam: 'होम / अभिषेक',
+  tileHomamActivity: 'होम / अभिषेक',
   tileNithyaHomamSub: 'आता नोंदणी करा',
   tileOrders: 'ऑर्डर आणि ट्रॅकिंग',
   tileOrdersSub: 'ऑर्डर पहा',
@@ -636,6 +639,11 @@ export const mr: TranslationDict = {
   autopayAlreadySubmittedMessage:
     'तुमची एक ऑटोपे विनंती आधीच सुरू आहे. आमची टीम लवकरच संपर्क करेल. आता दुसरी विनंती पाठवता येणार नाही.',
   autopayCustomAmount: 'इतर / स्वतःची रक्कम',
+  autopayUpiPhoneLabel: 'UPIशी जोडलेला फोन (ऐच्छिक)',
+  autopayUpiPhoneHint:
+    'वरील क्रमांक बँक / PhonePe / GPay / Paytm / UPIशी जोडलेला नसेल, तर जोडलेला फोन क्रमांक लिहा.',
+  autopayUpiPhoneInvalid:
+    'योग्य UPI फोन क्रमांक लिहा, किंवा रिकामे सोडा.',
   editSpiritualDetails: 'आध्यात्मिक तपशील संपादित करा',
   editPersonalDetails: 'वैयक्तिक तपशील संपादित करा',
   achievedMilestone: 'साध्य केलेला टप्पा',

@@ -1,4 +1,5 @@
 import apiService from '../../services/apiService';
+import {filterVisibleSevaUpdates} from '../../services/sevaUpdateVisibility';
 
 /** Notification type the admin uses for Nithya Homam messages. */
 export const HOMAM_ACTION_TYPE = 'NITHYA_HOMAM_ANNOUNCEMENT';
@@ -15,33 +16,10 @@ export type HomamUpdate = {
   createdAt: string;
 };
 
-/**
- * How many Nithya Homam messages this devotee has not opened yet.
- * Devotees the admin never messaged always get 0, so nothing shows for them.
- */
-export const fetchHomamUnreadCount = async (): Promise<number> => {
-  try {
-    const response = await apiService.get('/notifications/unread-count', {
-      params: {actionType: HOMAM_ACTION_TYPE},
-    });
-    const count = Number(response.data?.data?.unreadCount ?? 0);
-    return Number.isFinite(count) && count > 0 ? count : 0;
-  } catch {
-    return 0;
-  }
-};
-
 const text = (value: unknown) => String(value ?? '').trim();
 
-/** Messages sent to this devotee, newest first. */
-export const fetchHomamUpdates = async (): Promise<HomamUpdate[]> => {
-  const response = await apiService.get('/notifications', {
-    params: {actionType: HOMAM_ACTION_TYPE, limit: 50},
-  });
-  const rows: any[] = Array.isArray(response.data?.data)
-    ? response.data.data
-    : [];
-  return rows.map(row => {
+const mapRows = (rows: any[]): HomamUpdate[] =>
+  rows.map(row => {
     const extra = row?.extraData || {};
     return {
       id: Number(row.id),
@@ -55,6 +33,33 @@ export const fetchHomamUpdates = async (): Promise<HomamUpdate[]> => {
       createdAt: text(row.sentAt || row.createdAt),
     };
   });
+
+/**
+ * Messages sent to this devotee, newest first.
+ * Only the latest admin update day is shown, and nothing older than 48 hours
+ * from that update time.
+ */
+export const fetchHomamUpdates = async (): Promise<HomamUpdate[]> => {
+  const response = await apiService.get('/notifications', {
+    params: {actionType: HOMAM_ACTION_TYPE, limit: 50},
+  });
+  const rows: any[] = Array.isArray(response.data?.data)
+    ? response.data.data
+    : [];
+  return filterVisibleSevaUpdates(mapRows(rows));
+};
+
+/**
+ * How many visible Nithya Homam messages this devotee has not opened yet.
+ * Hidden (older-day or expired) messages do not count toward the badge.
+ */
+export const fetchHomamUnreadCount = async (): Promise<number> => {
+  try {
+    const rows = await fetchHomamUpdates();
+    return rows.filter(row => !row.isRead).length;
+  } catch {
+    return 0;
+  }
 };
 
 /** Opening the updates screen clears the badge. */

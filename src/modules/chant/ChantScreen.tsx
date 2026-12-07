@@ -318,7 +318,7 @@ const ChantScreen = () => {
     setError('');
     setRawError(null);
 
-    const preferredId = Number(route.params?.mantraId || 0);
+        const preferredId = Number(route.params?.mantraId || 0);
     const isRecentOnly = Boolean(route.params?.recentOnly);
     const hasTargetedMantra =
       Boolean(ownMantra) ||
@@ -480,8 +480,8 @@ const ChantScreen = () => {
         earlyUnlocked: false,
       });
     } catch (err: any) {
-      setRawError(err);
-      setError(getApiError(err, 'Could not load mantras from the API.'));
+        setRawError(err);
+        setError(getApiError(err, 'Could not load mantras from the API.'));
       const allow = Boolean(selectedRef.current);
       chantReadyRef.current = allow;
       setChantReady(allow);
@@ -822,7 +822,7 @@ const ChantScreen = () => {
       mode,
       ...draftIds(chip),
       privateMantra: chip?.own ? chip.name : route.params?.privateMantra,
-      goal: goalRef.current,
+        goal: goalRef.current,
       count: nextCount,
       postedCount,
       japaGoalId: challengeId
@@ -1458,9 +1458,9 @@ const ChantScreen = () => {
           const delta = rawDelta;
           if (delta > 0) {
             const clientSaveId = makeClientSaveId(posted, delta);
-            const response = await apiService.post('/japa/session', {
+      const response = await apiService.post('/japa/session', {
               ...sessionMantraFields(),
-              chantMode: 'TAP',
+        chantMode: 'TAP',
               sessionCount: delta,
               durationSeconds: Math.max(delta * 2, 1),
               japaGoalId: challengeId
@@ -1492,14 +1492,14 @@ const ChantScreen = () => {
               0,
             );
           }
-        } catch (err: any) {
-          setMessage(
-            err?.response?.data?.message ??
-              'Could not save the session. Check your connection and try again.',
-          );
-        } finally {
-          setSaving(false);
-        }
+    } catch (err: any) {
+      setMessage(
+        err?.response?.data?.message ??
+          'Could not save the session. Check your connection and try again.',
+      );
+    } finally {
+      setSaving(false);
+    }
       });
   };
 
@@ -1558,7 +1558,7 @@ const ChantScreen = () => {
           </View>
         </View>
       </Modal>
-    </ScreenLayout>
+      </ScreenLayout>
     );
   }
 
@@ -1588,9 +1588,9 @@ const ChantScreen = () => {
                   : t('chooseMantra') || 'Choose Mantra'}
               </Text>
             </View>
-            <View style={styles.chipRow}>
-              {mantras.map(item => (
-                <TouchableOpacity
+      <View style={styles.chipRow}>
+        {mantras.map(item => (
+          <TouchableOpacity
                   key={item.key}
                   style={[
                     styles.chip,
@@ -1598,16 +1598,16 @@ const ChantScreen = () => {
                     selected?.key === item.key && styles.chipActive,
                   ]}
                   onPress={() => selectMantra(item)}>
-                  <Text
-                    style={[
-                      styles.chipText,
+            <Text
+              style={[
+                styles.chipText,
                       selected?.key === item.key && styles.chipTextActive,
-                    ]}>
+              ]}>
                     {mantraLabel(item)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
           </View>
         ) : (
           <View style={styles.selectedMantraContainer}>
@@ -1627,11 +1627,11 @@ const ChantScreen = () => {
                 numberOfLines={1}
                 ellipsizeMode="tail">
                 {mantraLabel(selected)}
-              </Text>
+      </Text>
             )}
             <View style={styles.mantraActions}>
               {selected.own ? (
-                <TouchableOpacity
+      <TouchableOpacity
                   style={styles.changeMantraButton}
                   activeOpacity={0.7}
                   onPress={editingMantra ? saveMantraName : beginEditMantra}>
@@ -1680,7 +1680,7 @@ const ChantScreen = () => {
             styles.ring,
             goalReached && styles.ringPaused,
           ]}>
-          <View style={styles.innerRing}>
+        <View style={styles.innerRing}>
             {!chantReady ? (
               <>
                 <ActivityIndicator size="large" color={Colors.templeGold} />
@@ -1707,9 +1707,9 @@ const ChantScreen = () => {
                 <Text style={styles.japas}>{t('japasLabel')}</Text>
               </>
             )}
-          </View>
         </View>
-        <Text style={styles.goal}>
+        </View>
+      <Text style={styles.goal}>
           {challengeId
             ? t('challengeGoalWithCount', {count: goal.toLocaleString()})
             : isSamuhikaCampaign
@@ -1718,7 +1718,7 @@ const ChantScreen = () => {
                   target: goal.toLocaleString(),
                 })
               : t('goalWithCount', {count: goal.toLocaleString()})}
-        </Text>
+      </Text>
         {isSamuhikaCampaign && route.params?.deadlineAt ? (
           <Text style={styles.dailyGoalLine}>
             {t('samuhikaDeadlineLine', {
@@ -1741,7 +1741,7 @@ const ChantScreen = () => {
                 }) ||
                   `You chanted extra ${extrasToday.toLocaleString()}`}
               </Text>
-            </View>
+        </View>
           ) : (
             <Text style={styles.dailyGoalLine}>
               {t('dailyGoalLabel') || 'Daily Goal'}:{' '}
@@ -1763,7 +1763,7 @@ const ChantScreen = () => {
               <Text style={styles.tapPromptText}>
                 {t('pleaseWait') || 'Please wait…'}
               </Text>
-            </View>
+      </View>
           ) : (
             <Text
               style={[
@@ -1775,21 +1775,21 @@ const ChantScreen = () => {
                   ? `✓ ${t('challengeCompleteLabel') || 'Challenge Complete'}`
                   : `✓ ${t('goalReachedLabel') || 'Goal Reached'}`
                 : t('tapAnywhereToChant') || 'Tap anywhere to chant'}
-            </Text>
+      </Text>
           )}
         </View>
       </Pressable>
 
       <View style={styles.bottomActions}>
-        <TouchableOpacity
-          style={styles.save}
-          onPress={saveSession}
-          disabled={saving}>
-          <Text style={styles.saveText}>
+      <TouchableOpacity
+        style={styles.save}
+        onPress={saveSession}
+        disabled={saving}>
+        <Text style={styles.saveText}>
             {saving ? t('savingLabel') : t('saveSession')}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity
           style={styles.progressBtn}
           onPress={() => {
             if (challengeId) {
@@ -1807,7 +1807,7 @@ const ChantScreen = () => {
             // Keep mid-session draft so Progress can show Resume.
             void persistDraft(countRef.current, postedCountRef.current).then(
               () => {
-                navigation.navigate('JapaProgress', {
+          navigation.navigate('JapaProgress', {
                   count: savedTotal + countRef.current,
                   goal: progressDaily,
                   dailyTarget: progressDaily,
@@ -1826,7 +1826,7 @@ const ChantScreen = () => {
           <Text style={styles.progressBtnText}>
             {challengeId ? t('viewChallengeProgress') : t('viewProgress')}
           </Text>
-        </TouchableOpacity>
+      </TouchableOpacity>
       </View>
       {message ? (
         <Text style={[styles.message, {color: formMessageColor(message)}]}>

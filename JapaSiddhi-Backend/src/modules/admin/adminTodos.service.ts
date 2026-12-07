@@ -1,0 +1,264 @@
+import mysql from '../../database/mysql';
+
+/**
+ * Admin-only todo list, grouped by area (Daily Activities, Seva Hub, Rewards…).
+ * Title / description / mobile are all optional.
+ */
+
+export const TODO_CATEGORIES = [
+  {key: 'all', label: 'All'},
+  {key: 'daily_activities', label: 'Daily Activities'},
+  {key: 'our_services', label: 'Our Services'},
+  {key: 'seva_hub', label: 'Seva Hub'},
+  {key: 'rewards', label: 'Rewards'},
+  {key: 'orders', label: 'Orders'},
+  {key: 'notifications', label: 'Notifications'},
+  {key: 'top10', label: 'Top 10'},
+  {key: 'support', label: 'Support'},
+  {key: 'meeting', label: 'Meeting'},
+  {key: 'japa', label: 'Japa'},
+  {key: 'users', label: 'Users'},
+  {key: 'banners', label: 'Banners'},
+  {key: 'challenges', label: 'Challenges'},
+  {key: 'payments', label: 'Payments'},
+  {key: 'feedback', label: 'Feedback'},
+  {key: 'other', label: 'Other'},
+] as const;
+
+export type TodoCategoryKey = (typeof TODO_CATEGORIES)[number]['key'];
+
+export type AdminTodo = {
+  id: string;
+  category: string;
+  categoryLabel: string;
+  title: string;
+  description: string;
+  mobile: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+let tableReady = false;
+
+const categoryLabel = (key: string) =>
+  TODO_CATEGORIES.find(item => item.key === key)?.label || key;
+
+const isCategoryKey = (key: string): key is TodoCategoryKey =>
+  TODO_CATEGORIES.some(item => item.key === key);
+
+const ensureTable = async () => {
+  if (tableReady) {
+    return;
+  }
+  const engine = mysql.getEngineName() || 'sqlite';
+  if (engine === 'mysql') {
+    await mysql.query(`
+      CREATE TABLE IF NOT EXISTS admin_todos (
+        id VARCHAR(40) PRIMARY KEY,
+        category VARCHAR(40) NOT NULL,
+        title TEXT NULL,
+        description TEXT NULL,
+        mobile VARCHAR(40) NULL,
+        created_at VARCHAR(40) NOT NULL,
+        updated_at VARCHAR(40) NOT NULL
+      )
+    `);
+  } else {
+    await mysql.query(`
+      CREATE TABLE IF NOT EXISTS admin_todos (
+        id TEXT PRIMARY KEY,
+        category TEXT NOT NULL,
+        title TEXT,
+        description TEXT,
+        mobile TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    `);
+  }
+  tableReady = true;
+};
+
+const nowIso = () => new Date().toISOString();
+
+const newId = () =>
+  `todo_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+const mapRow = (row: any): AdminTodo => {
+  const category = String(row.category || 'other');
+  return {
+    id: String(row.id),
+    category,
+    categoryLabel: categoryLabel(category),
+    title: String(row.title || '').trim(),
+    description: String(row.description || '').trim(),
+    mobile: String(row.mobile || '').trim(),
+    createdAt: String(row.created_at || row.createdAt || ''),
+    updatedAt: String(row.updated_at || row.updatedAt || ''),
+  };
+};
+
+export const listTodoCategories = () => TODO_CATEGORIES.map(item => ({...item}));
+
+export const listAdminTodos = async (category?: string): Promise<AdminTodo[]> => {
+  await ensureTable();
+  const cat = String(category || 'all').trim().toLowerCase();
+  const rows =
+    cat && cat !== 'all'
+      ? await mysql.query<any[]>(
+          `
+          SELECT id, category, title, description, mobile, created_at, updated_at
+          FROM admin_todos
+          WHERE category = ?
+          ORDER BY updated_at DESC, id DESC
+          `,
+          [cat],
+        )
+      : await mysql.query<any[]>(
+          `
+          SELECT id, category, title, description, mobile, created_at, updated_at
+          FROM admin_todos
+          ORDER BY updated_at DESC, id DESC
+          `,
+        );
+  return (rows || []).map(mapRow);
+};
+
+export const createAdminTodo = async (input: {
+  category?: string;
+  title?: string;
+  description?: string;
+  mobile?: string;
+}): Promise<AdminTodo> => {
+  await ensureTable();
+  let category = String(input.category || 'other').trim().toLowerCase();
+  if (!category || category === 'all' || !isCategoryKey(category)) {
+    category = 'other';
+  }
+  const id = newId();
+  const stamp = nowIso();
+  const title = String(input.title || '').trim();
+  const description = String(input.description || '').trim();
+  const mobile = String(input.mobile || '').trim();
+  await mysql.query(
+    `
+    INSERT INTO admin_todos (id, category, title, description, mobile, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    `,
+    [id, category, title, description, mobile, stamp, stamp],
+  );
+  return {
+    id,
+    category,
+    categoryLabel: categoryLabel(category),
+    title,
+    description,
+    mobile,
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+};
+
+export const updateAdminTodo = async (
+  idInput: string,
+  input: {
+    category?: string;
+    title?: string;
+    description?: string;
+    mobile?: string;
+  },
+): Promise<AdminTodo> => {
+  await ensureTable();
+  const id = String(idInput || '').trim();
+  if (!id) {
+    const err: any = new Error('Todo not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const existingRows = await mysql.query<any[]>(
+    `
+    SELECT id, category, title, description, mobile, created_at, updated_at
+    FROM admin_todos
+    WHERE id = ?
+    LIMIT 1
+    `,
+    [id],
+  );
+  const existing = existingRows?.[0];
+  if (!existing) {
+    const err: any = new Error('Todo not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  let category = String(
+    input.category !== undefined ? input.category : existing.category,
+  )
+    .trim()
+    .toLowerCase();
+  if (!category || category === 'all' || !isCategoryKey(category)) {
+    category = String(existing.category || 'other');
+  }
+  const title =
+    input.title !== undefined
+      ? String(input.title || '').trim()
+      : String(existing.title || '').trim();
+  const description =
+    input.description !== undefined
+      ? String(input.description || '').trim()
+      : String(existing.description || '').trim();
+  const mobile =
+    input.mobile !== undefined
+      ? String(input.mobile || '').trim()
+      : String(existing.mobile || '').trim();
+  const stamp = nowIso();
+
+  await mysql.query(
+    `
+    UPDATE admin_todos
+    SET category = ?, title = ?, description = ?, mobile = ?, updated_at = ?
+    WHERE id = ?
+    `,
+    [category, title, description, mobile, stamp, id],
+  );
+
+  return {
+    id,
+    category,
+    categoryLabel: categoryLabel(category),
+    title,
+    description,
+    mobile,
+    createdAt: String(existing.created_at || ''),
+    updatedAt: stamp,
+  };
+};
+
+export const deleteAdminTodo = async (idInput: string): Promise<void> => {
+  await ensureTable();
+  const id = String(idInput || '').trim();
+  if (!id) {
+    const err: any = new Error('Todo not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const result: any = await mysql.query(
+    `DELETE FROM admin_todos WHERE id = ?`,
+    [id],
+  );
+  const affected =
+    Number(result?.affectedRows ?? result?.rowCount ?? result?.changes ?? 0) ||
+    0;
+  if (!affected) {
+    // Some drivers don't return affectedRows — verify gone.
+    const left = await mysql.query<any[]>(
+      `SELECT id FROM admin_todos WHERE id = ? LIMIT 1`,
+      [id],
+    );
+    if (left?.[0]) {
+      const err: any = new Error('Todo not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+  }
+};

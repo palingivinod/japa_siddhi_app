@@ -20,7 +20,7 @@ import {
 import {pickAndCropPhotos} from '../../services/cropPhoto';
 import {resolveMediaUrl} from '../../services/profilePhoto';
 
-type MediaKind = 'image' | 'video' | 'audio';
+type MediaKind = 'image' | 'video' | 'audio' | 'text';
 
 /** A post that is live on the member app right now. */
 type LivePost = {
@@ -28,32 +28,40 @@ type LivePost = {
   description: string;
   mediaType: MediaKind;
   mediaUrl: string;
+  linkUrl: string;
   dateLabel: string;
 };
 
 /** A file picked and uploaded, waiting for the admin to press POST. */
 type Draft = {
   key: string;
-  mediaType: MediaKind;
+  mediaType: 'image' | 'video' | 'audio';
   mediaUrl: string;
   description: string;
+  linkUrl: string;
 };
 
-const DEFAULT_MAX = 4;
+const DEFAULT_MAX_VISIBLE = 4;
+/** Soft cap for one admin batch (users still see only the latest 4). */
+const MAX_PICK_AT_ONCE = 20;
 
 const KIND_LABEL: Record<MediaKind, string> = {
   image: 'Photo',
   video: 'Video',
   audio: 'Audio',
+  text: 'Text / link',
 };
 
-const UPLOAD_ENDPOINT: Record<MediaKind, string> = {
+const UPLOAD_ENDPOINT: Record<'image' | 'video' | 'audio', string> = {
   image: '/admin/notifications/upload-image',
   video: '/admin/notifications/upload-video',
   audio: '/admin/notifications/upload-audio',
 };
 
-const FALLBACK_FILE: Record<MediaKind, {type: string; name: string}> = {
+const FALLBACK_FILE: Record<
+  'image' | 'video' | 'audio',
+  {type: string; name: string}
+> = {
   image: {type: 'image/jpeg', name: 'activity.jpg'},
   video: {type: 'video/mp4', name: 'activity.mp4'},
   audio: {type: 'audio/mpeg', name: 'activity.mp3'},
@@ -64,56 +72,76 @@ type PickedFile = {uri: string; type?: string | null; fileName?: string | null};
 const toLivePosts = (raw: unknown): LivePost[] =>
   Array.isArray(raw)
     ? raw
-        .filter(
-          (row: any) =>
-            row &&
+        .filter((row: any) => {
+          if (!row) {
+            return false;
+          }
+          const type = String(row.mediaType || '');
+          const hasMedia =
             row.mediaUrl &&
-            (row.mediaType === 'image' ||
-              row.mediaType === 'video' ||
-              row.mediaType === 'audio'),
-        )
+            (type === 'image' || type === 'video' || type === 'audio');
+          const hasText = Boolean(String(row.description || '').trim());
+          const hasLink = Boolean(String(row.linkUrl || '').trim());
+          return hasMedia || hasText || hasLink || type === 'text';
+        })
         .map((row: any) => ({
           id: String(row.id),
           description: String(row.description || ''),
-          mediaType: row.mediaType as MediaKind,
-          mediaUrl: String(row.mediaUrl),
+          mediaType:
+            row.mediaType === 'image' ||
+            row.mediaType === 'video' ||
+            row.mediaType === 'audio'
+              ? (row.mediaType as MediaKind)
+              : 'text',
+          mediaUrl: String(row.mediaUrl || ''),
+          linkUrl: String(row.linkUrl || ''),
           dateLabel: String(row.dateLabel || ''),
         }))
     : [];
 
-const MediaThumb = ({kind, url}: {kind: MediaKind; url: string}) =>
-  kind === 'image' ? (
-    <Image
-      source={{uri: resolveMediaUrl(url) || undefined}}
-      style={styles.thumb}
-      resizeMode="cover"
-    />
-  ) : (
+const MediaThumb = ({kind, url}: {kind: MediaKind; url: string}) => {
+  if (kind === 'image' && url) {
+    return (
+      <Image
+        source={{uri: resolveMediaUrl(url) || undefined}}
+        style={styles.thumb}
+        resizeMode="cover"
+      />
+    );
+  }
+  return (
     <View style={styles.thumbIconBox}>
-      <Text style={styles.thumbIcon}>{kind === 'video' ? '▶' : '🔊'}</Text>
+      <Text style={styles.thumbIcon}>
+        {kind === 'video' ? '▶' : kind === 'audio' ? '🔊' : 'Aa'}
+      </Text>
     </View>
   );
+};
 
 /**
  * Admin: the "Other Spiritual Activities" Home card.
- * One post = one file with its own description. Up to 4 files can be added at
- * once. Members see only the latest 4, newest on top; adding new posts removes
- * the oldest ones.
+ * Standalone description + link (no media required). Media drafts each have
+ * their own description and link. Admin may add more than 4; members see only
+ * the latest 4, newest on top.
  */
 const AdminOtherActivitiesForm = () => {
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
-  const [uploadingKind, setUploadingKind] = useState<'' | MediaKind>('');
-  const [max, setMax] = useState(DEFAULT_MAX);
+  const [uploadingKind, setUploadingKind] = useState<'' | 'image' | 'video' | 'audio'>(
+    '',
+  );
+  const [maxVisible, setMaxVisible] = useState(DEFAULT_MAX_VISIBLE);
   const [live, setLive] = useState<LivePost[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [standaloneDescription, setStandaloneDescription] = useState('');
+  const [standaloneLink, setStandaloneLink] = useState('');
   const uploading = uploadingKind !== '';
 
   const applyServerData = useCallback((data: any) => {
     setLive(toLivePosts(data?.posts));
     const serverMax = Number(data?.max);
     if (Number.isFinite(serverMax) && serverMax > 0) {
-      setMax(serverMax);
+      setMaxVisible(serverMax);
     }
   }, []);
 
@@ -134,7 +162,7 @@ const AdminOtherActivitiesForm = () => {
   }, [load]);
 
   const uploadOne = async (
-    kind: MediaKind,
+    kind: 'image' | 'video' | 'audio',
     picked: PickedFile,
   ): Promise<string> => {
     const formData = new FormData();
@@ -159,7 +187,7 @@ const AdminOtherActivitiesForm = () => {
     return String(uploaded);
   };
 
-  const reportUploadError = (err: any, kind: MediaKind) => {
+  const reportUploadError = (err: any, kind: 'image' | 'video' | 'audio') => {
     const message = String(err?.message || '');
     if (message === 'native_module_missing') {
       Alert.alert(
@@ -186,12 +214,12 @@ const AdminOtherActivitiesForm = () => {
   };
 
   /** Picks files, uploads them, and adds each as its own draft post. */
-  const addFiles = async (kind: MediaKind) => {
-    const room = max - drafts.length;
+  const addFiles = async (kind: 'image' | 'video' | 'audio') => {
+    const room = MAX_PICK_AT_ONCE - drafts.length;
     if (room <= 0) {
       Alert.alert(
         'Limit reached',
-        `You can add up to ${max} posts at a time. Remove one or press POST first.`,
+        `You can prepare up to ${MAX_PICK_AT_ONCE} media posts at a time. Press POST first.`,
       );
       return;
     }
@@ -213,51 +241,82 @@ const AdminOtherActivitiesForm = () => {
     } catch (err: any) {
       reportUploadError(err, kind);
     } finally {
-      // Keep the files that did upload, even if a later one failed.
       if (uploaded.length) {
-        setDrafts(prev =>
-          [
-            ...prev,
-            ...uploaded.map((url, index) => ({
-              key: `${Date.now()}-${prev.length + index}-${url}`,
-              mediaType: kind,
-              mediaUrl: url,
-              description: '',
-            })),
-          ].slice(0, max),
-        );
+        setDrafts(prev => [
+          ...prev,
+          ...uploaded.map((url, index) => ({
+            key: `${Date.now()}-${prev.length + index}-${url}`,
+            mediaType: kind,
+            mediaUrl: url,
+            description: '',
+            linkUrl: '',
+          })),
+        ]);
       }
       setUploadingKind('');
     }
   };
 
-  const updateDescription = (key: string, value: string) =>
+  const updateDraft = (
+    key: string,
+    field: 'description' | 'linkUrl',
+    value: string,
+  ) =>
     setDrafts(prev =>
-      prev.map(item => (item.key === key ? {...item, description: value} : item)),
+      prev.map(item => (item.key === key ? {...item, [field]: value} : item)),
     );
 
   const removeDraft = (key: string) =>
     setDrafts(prev => prev.filter(item => item.key !== key));
 
+  const standaloneReady =
+    Boolean(standaloneDescription.trim()) || Boolean(standaloneLink.trim());
+  const postCount = drafts.length + (standaloneReady ? 1 : 0);
+
   const postNow = async () => {
-    if (!drafts.length) {
-      Alert.alert('Nothing to post', 'Add at least one photo, video or audio.');
+    if (!postCount) {
+      Alert.alert(
+        'Nothing to post',
+        'Add a description, a link, or at least one photo, video or audio.',
+      );
       return;
     }
+    const posts: Array<{
+      mediaType: string;
+      mediaUrl: string;
+      description: string;
+      linkUrl: string;
+    }> = [];
+    // Standalone text/link goes on top (newest) when posted with media.
+    if (standaloneReady) {
+      posts.push({
+        mediaType: 'text',
+        mediaUrl: '',
+        description: standaloneDescription.trim(),
+        linkUrl: standaloneLink.trim(),
+      });
+    }
+    drafts.forEach(item => {
+      posts.push({
+        mediaType: item.mediaType,
+        mediaUrl: item.mediaUrl,
+        description: item.description.trim(),
+        linkUrl: item.linkUrl.trim(),
+      });
+    });
+
     setPosting(true);
     try {
       const response = await apiService.post('/admin/other-activities', {
-        posts: drafts.map(item => ({
-          mediaType: item.mediaType,
-          mediaUrl: item.mediaUrl,
-          description: item.description.trim(),
-        })),
+        posts,
       });
       applyServerData(response.data?.data || {});
       setDrafts([]);
+      setStandaloneDescription('');
+      setStandaloneLink('');
       Alert.alert(
         'Posted',
-        `Members now see the latest ${max} posts, newest on top.`,
+        `Members now see the latest ${maxVisible} posts, newest on top.`,
       );
     } catch (err) {
       Alert.alert('Post failed', getApiError(err, 'Could not post.'));
@@ -267,30 +326,26 @@ const AdminOtherActivitiesForm = () => {
   };
 
   const confirmDelete = (post: LivePost) =>
-    Alert.alert(
-      'Delete post',
-      'Members will no longer see this post.',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            setPosting(true);
-            try {
-              const response = await apiService.delete(
-                `/admin/other-activities/${encodeURIComponent(post.id)}`,
-              );
-              applyServerData(response.data?.data || {});
-            } catch (err) {
-              Alert.alert('Failed', getApiError(err, 'Could not delete.'));
-            } finally {
-              setPosting(false);
-            }
-          },
+    Alert.alert('Delete post', 'Members will no longer see this post.', [
+      {text: 'Cancel', style: 'cancel'},
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          setPosting(true);
+          try {
+            const response = await apiService.delete(
+              `/admin/other-activities/${encodeURIComponent(post.id)}`,
+            );
+            applyServerData(response.data?.data || {});
+          } catch (err) {
+            Alert.alert('Failed', getApiError(err, 'Could not delete.'));
+          } finally {
+            setPosting(false);
+          }
         },
-      ],
-    );
+      },
+    ]);
 
   if (loading) {
     return (
@@ -300,11 +355,13 @@ const AdminOtherActivitiesForm = () => {
     );
   }
 
-  const overflow = Math.max(0, live.length + drafts.length - max);
+  const overflow = Math.max(0, live.length + postCount - maxVisible);
 
   return (
     <View>
-      <Text style={styles.title}>Live on Home now ({live.length}/{max})</Text>
+      <Text style={styles.title}>
+        Live on Home now ({live.length}/{maxVisible})
+      </Text>
       {live.length === 0 ? (
         <View style={styles.card}>
           <Text style={styles.hint}>
@@ -322,7 +379,8 @@ const AdminOtherActivitiesForm = () => {
                 {post.dateLabel ? ` · ${post.dateLabel}` : ''}
               </Text>
               <Text style={styles.liveDesc} numberOfLines={2}>
-                {post.description || 'No description'}
+                {post.description ||
+                  (post.linkUrl ? post.linkUrl : 'No description')}
               </Text>
             </View>
             <TouchableOpacity
@@ -335,12 +393,44 @@ const AdminOtherActivitiesForm = () => {
         ))
       )}
 
+      <Text style={styles.sectionTitle}>Description (optional)</Text>
+      <Text style={styles.hint}>
+        Outside media — use this alone to post text with no photo, video or
+        audio.
+      </Text>
+      <TextInput
+        style={[styles.input, styles.inputMultiline]}
+        value={standaloneDescription}
+        onChangeText={setStandaloneDescription}
+        multiline
+        textAlignVertical="top"
+        maxLength={2000}
+        placeholder="Description only (no media needed)"
+        placeholderTextColor={Colors.placeholder}
+      />
+
+      <Text style={styles.sectionTitle}>Link (optional)</Text>
+      <Text style={styles.hint}>
+        Outside media — use this alone to post only a link.
+      </Text>
+      <TextInput
+        style={styles.inputSingle}
+        value={standaloneLink}
+        onChangeText={setStandaloneLink}
+        autoCapitalize="none"
+        keyboardType="url"
+        maxLength={2000}
+        placeholder="https://example.com"
+        placeholderTextColor={Colors.placeholder}
+      />
+
       <Text style={styles.sectionTitle}>
-        New posts ({drafts.length}/{max})
+        Media posts ({drafts.length})
       </Text>
       <Text style={styles.hint}>
-        Pick up to {max} files at once. Each file becomes its own post with its
-        own description. The first one in this list shows on top.
+        Add as many files as you need. Each file becomes its own post with its
+        own description and link. Members still see only the latest{' '}
+        {maxVisible}, newest on top.
       </Text>
 
       {drafts.map((item, index) => (
@@ -358,13 +448,23 @@ const AdminOtherActivitiesForm = () => {
             </TouchableOpacity>
           </View>
           <TextInput
-            style={styles.input}
+            style={[styles.input, styles.inputMultiline]}
             value={item.description}
-            onChangeText={value => updateDescription(item.key, value)}
+            onChangeText={value => updateDraft(item.key, 'description', value)}
             multiline
             textAlignVertical="top"
             maxLength={2000}
             placeholder="Description for this post (optional)"
+            placeholderTextColor={Colors.placeholder}
+          />
+          <TextInput
+            style={styles.inputSingle}
+            value={item.linkUrl}
+            onChangeText={value => updateDraft(item.key, 'linkUrl', value)}
+            autoCapitalize="none"
+            keyboardType="url"
+            maxLength={2000}
+            placeholder="Link for this post (optional)"
             placeholderTextColor={Colors.placeholder}
           />
         </View>
@@ -397,10 +497,11 @@ const AdminOtherActivitiesForm = () => {
         </TouchableOpacity>
       </View>
 
-      {drafts.length > 0 && overflow > 0 ? (
+      {postCount > 0 && overflow > 0 ? (
         <Text style={styles.warn}>
-          Posting {drafts.length} will remove the {overflow} oldest live{' '}
-          {overflow === 1 ? 'post' : 'posts'}. Members will see the latest {max}.
+          Posting {postCount} will remove the {overflow} oldest live{' '}
+          {overflow === 1 ? 'post' : 'posts'}. Members will see the latest{' '}
+          {maxVisible}.
         </Text>
       ) : null}
 
@@ -408,7 +509,7 @@ const AdminOtherActivitiesForm = () => {
         <PrimaryButton
           title={posting ? 'POSTING...' : 'POST'}
           onPress={() => void postNow()}
-          disabled={posting || uploading || drafts.length === 0}
+          disabled={posting || uploading || postCount === 0}
         />
       </View>
     </View>
@@ -501,7 +602,18 @@ const styles = StyleSheet.create({
   },
   input: {
     marginTop: 10,
-    minHeight: 80,
+    backgroundColor: Colors.white,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 15,
+    color: Colors.textPrimary,
+  },
+  inputMultiline: {minHeight: 80},
+  inputSingle: {
+    marginTop: 10,
     backgroundColor: Colors.white,
     borderRadius: 12,
     borderWidth: 1,

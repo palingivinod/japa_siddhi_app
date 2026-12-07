@@ -99,12 +99,14 @@ const requiresCallSankalpFlow = (order: {
     type === 'RAMAKOTI_BOOKS' ||
     type === 'SHIVAKOTI_BOOKS' ||
     type === 'BIRAVA_PENDANT' ||
+    type === 'YANTRAS' ||
     number.startsWith('PB') ||
     number.startsWith('GM') ||
     number.startsWith('HB') ||
     number.startsWith('RK') ||
     number.startsWith('SK') ||
     number.startsWith('BP') ||
+    number.startsWith('YT') ||
     text.includes('pooja bhasmam') ||
     text.includes('pooja bhasma') ||
     text.includes('gou maya') ||
@@ -112,7 +114,8 @@ const requiresCallSankalpFlow = (order: {
     (text.includes('homa') && text.includes('bhasma')) ||
     text.includes('ramakoti') ||
     text.includes('shivakoti') ||
-    text.includes('siva koti')
+    text.includes('siva koti') ||
+    text.includes('yantra')
   ) {
     return false;
   }
@@ -125,7 +128,6 @@ const requiresCallSankalpFlow = (order: {
     text.includes('sree chakra') ||
     text.includes('sri chakra') ||
     text.includes('sri chakram') ||
-    text.includes('yantra') ||
     text.includes('maha meru');
   const isMarakataShivling =
     !isSreeChakra &&
@@ -174,7 +176,15 @@ const orderDateValue = (order: AdminOrder) => {
 const orderUserIdValue = (order: AdminOrder) =>
   order.userId != null ? Number(order.userId) : 999999999;
 
-export type ProductFilterType = 'ALL' | 'RK' | 'SK' | 'BP' | 'HB' | 'PB' | 'BL';
+export type ProductFilterType =
+  | 'ALL'
+  | 'RK'
+  | 'SK'
+  | 'BP'
+  | 'HB'
+  | 'PB'
+  | 'YT'
+  | 'BL';
 
 export const ITEM_FILTERS: Array<{
   id: ProductFilterType;
@@ -187,6 +197,7 @@ export const ITEM_FILTERS: Array<{
   {id: 'BP', code: 'BP', label: 'Bhirava Pendant'},
   {id: 'HB', code: 'HB', label: 'Homa Bhasmam'},
   {id: 'PB', code: 'PB', label: 'Pooja Bhasmam'},
+  {id: 'YT', code: 'YT', label: 'Yantras'},
   {id: 'BL', code: 'BL', label: 'Baanalingam'},
 ];
 
@@ -277,6 +288,16 @@ const matchesItemFilter = (order: AdminOrder, filterId: ProductFilterType): bool
       (remarks.includes('homa') && remarks.includes('bhasma'))
     );
   }
+  if (filterId === 'YT') {
+    return (
+      num.startsWith('#YT') ||
+      num.startsWith('YT') ||
+      type === 'YANTRAS' ||
+      type.includes('YANTRA') ||
+      prod.includes('yantra') ||
+      remarks.includes('yantra')
+    );
+  }
   if (filterId === 'BL') {
     if (
       type === 'GOU_MAYA_BHASMA' ||
@@ -284,8 +305,10 @@ const matchesItemFilter = (order: AdminOrder, filterId: ProductFilterType): bool
       type === 'RAMAKOTI_BOOKS' ||
       type === 'SHIVAKOTI_BOOKS' ||
       type === 'BIRAVA_PENDANT' ||
+      type === 'YANTRAS' ||
       prod.includes('pooja bhasmam') ||
       prod.includes('pooja bhasma') ||
+      prod.includes('yantra') ||
       (prod.includes('homa') && prod.includes('bhasma'))
     ) {
       return false;
@@ -352,6 +375,7 @@ const orderGroupOf = (row: {
     type === 'BIRAVA_PENDANT' ||
     type === 'SHIVAKOTI_BOOKS' ||
     type === 'GOU_MAYA_BHASMA' ||
+    type === 'YANTRAS' ||
     number.startsWith('BL-') ||
     number.startsWith('RK') ||
     number.startsWith('HB') ||
@@ -359,6 +383,7 @@ const orderGroupOf = (row: {
     number.startsWith('SK') ||
     number.startsWith('PB') ||
     number.startsWith('GM') ||
+    number.startsWith('YT') ||
     product.includes('baanalingam') ||
     product.includes('banalingam') ||
     product.includes('ramakoti') ||
@@ -369,7 +394,8 @@ const orderGroupOf = (row: {
     product.includes('sivakoti') ||
     product.includes('gou maya') ||
     product.includes('pooja bhasmam') ||
-    product.includes('pooja bhasma')
+    product.includes('pooja bhasma') ||
+    product.includes('yantra')
   ) {
     return 'normal';
   }
@@ -448,6 +474,7 @@ const AdminOrdersScreen = () => {
       const mapped: AdminOrder[] = rows.map((row: any) => ({
         id: String(row.id),
         orderNo: row.orderNo || `#${row.id}`,
+        itemSequence: Number(row.itemSequence || 0) || null,
         product: row.product || 'Item',
         customer: row.customer || 'Devotee',
         status: mapAdminOrderStatus(String(row.status || '')),
@@ -825,7 +852,9 @@ const AdminOrdersScreen = () => {
                       ? '🛡️ Bhirava Pendant'
                       : itemFilter === 'HB'
                         ? '🔥 Homa Bhasmam'
-                        : '🪨 Baanalingam'}
+                        : itemFilter === 'YT'
+                          ? '🕉️ Yantras'
+                          : '🪨 Baanalingam'}
             </Text>
           </View>
         </View>
@@ -975,6 +1004,9 @@ const AdminOrdersScreen = () => {
               <View style={styles.copy}>
                 <Text selectable={true} style={styles.name}>
                   {order.orderNo}
+                  {order.itemSequence
+                    ? ` • Item #${order.itemSequence}`
+                    : ''}
                   {order.userCode
                     ? ` • ${order.userCode}`
                     : order.userId

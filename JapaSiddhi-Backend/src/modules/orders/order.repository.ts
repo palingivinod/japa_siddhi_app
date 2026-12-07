@@ -9,10 +9,15 @@ import {
   OrderStatus,
   PaymentStatus,
 } from './order.types';
+import {
+  itemSequenceKey,
+  sequenceFromOrderNumber,
+} from './itemSequence';
 
 class OrderRepository {
   private statusEventsReady = false;
   private orderTypesReady = false;
+  private itemSequenceReady = false;
 
   /**
    * Free-seva types grow over time. Prefer VARCHAR so new kinds do not require
@@ -37,6 +42,7 @@ class OrderRepository {
             'BIRAVA_PENDANT',
             'SHIVAKOTI_BOOKS',
             'GOU_MAYA_BHASMA',
+            'YANTRAS',
             'SPIRITUAL_PRODUCT',
             'ANNADANAM',
             'NITHYA_HOMAM'
@@ -101,6 +107,89 @@ class OrderRepository {
       } catch {
         // Column already exists.
       }
+    }
+  }
+
+  /**
+   * Admin-only per-item sequence (Item #1, #2, …). Backfills old rows once.
+   * Devotee order numbers are not changed.
+   */
+  async ensureItemSequenceColumn(): Promise<void> {
+    if (this.itemSequenceReady) {
+      return;
+    }
+    for (const sql of [
+      'ALTER TABLE orders ADD COLUMN IF NOT EXISTS item_sequence INTEGER NULL',
+      'ALTER TABLE orders ADD COLUMN item_sequence INT NULL',
+      'ALTER TABLE orders ADD COLUMN item_sequence INTEGER NULL',
+    ]) {
+      try {
+        await mysql.query(sql);
+        break;
+      } catch {
+        // Column already exists / engine variant.
+      }
+    }
+    try {
+      await this.backfillItemSequences();
+    } catch (error) {
+      console.warn('[orders] item_sequence backfill skipped:', error);
+    }
+    this.itemSequenceReady = true;
+  }
+
+  private async backfillItemSequences(): Promise<void> {
+    const rows = await mysql.query<any[]>(
+      `
+      SELECT id, order_number AS orderNumber, order_type AS orderType,
+             item_name AS itemName, item_sequence AS itemSequence
+      FROM orders
+      ORDER BY id ASC
+      `,
+    );
+    const list = rows || [];
+    const needsWork = list.some(
+      row => !Number(row.itemSequence) || Number(row.itemSequence) <= 0,
+    );
+    if (!needsWork) {
+      return;
+    }
+
+    const maxByKey: Record<string, number> = {};
+    // First: copy sequence from existing order numbers where possible.
+    for (const row of list) {
+      const current = Number(row.itemSequence) || 0;
+      if (current > 0) {
+        const key = itemSequenceKey(row);
+        maxByKey[key] = Math.max(maxByKey[key] || 0, current);
+        continue;
+      }
+      const fromNumber = sequenceFromOrderNumber(row.orderNumber);
+      if (fromNumber > 0) {
+        await mysql.query(`UPDATE orders SET item_sequence = ? WHERE id = ?`, [
+          fromNumber,
+          row.id,
+        ]);
+        row.itemSequence = fromNumber;
+        const key = itemSequenceKey(row);
+        maxByKey[key] = Math.max(maxByKey[key] || 0, fromNumber);
+      }
+    }
+
+    // Second: assign remaining nulls in id order per item key.
+    for (const row of list) {
+      const current = Number(row.itemSequence) || 0;
+      if (current > 0) {
+        continue;
+      }
+      const key = itemSequenceKey(row);
+      const next = (maxByKey[key] || 0) + 1;
+      maxByKey[key] = next;
+      await mysql.query(`UPDATE orders SET item_sequence = ? WHERE id = ?`, [
+        next,
+        row.id,
+      ]);
+      row.itemSequence = next;
     }
   }
 
@@ -350,6 +439,40 @@ class OrderRepository {
 
     const initialStatus: OrderStatus = data.orderStatus || 'UNDER_REVIEW';
     await this.ensureOrderTypeEnum();
+    await this.ensureItemSequenceColumn();
+
+    let itemSequence = sequenceFromOrderNumber(orderNumber);
+    if (itemSequence <= 0) {
+      try {
+        const type = String(data.orderType || '')
+          .trim()
+          .toUpperCase();
+        const name = String(data.itemName || '')
+          .trim()
+          .toLowerCase();
+        const maxRows = type
+          ? await mysql.query<any[]>(
+              `
+              SELECT MAX(item_sequence) AS maxSeq FROM orders
+              WHERE UPPER(IFNULL(order_type, '')) = ?
+              `,
+              [type],
+            )
+          : await mysql.query<any[]>(
+              `
+              SELECT MAX(item_sequence) AS maxSeq FROM orders
+              WHERE lower(IFNULL(item_name, '')) = ?
+              `,
+              [name],
+            );
+        itemSequence = Number(maxRows?.[0]?.maxSeq || 0) + 1;
+        if (!Number.isFinite(itemSequence) || itemSequence < 1) {
+          itemSequence = 1;
+        }
+      } catch {
+        itemSequence = 1;
+      }
+    }
 
     const result =
       await mysql.query<ResultSetHeader>(
@@ -364,10 +487,12 @@ class OrderRepository {
           quantity,
           payment_id,
           order_status,
-          remarks
+          remarks,
+          item_sequence
         )
         VALUES
         (
+          ?,
           ?,
           ?,
           ?,
@@ -389,6 +514,7 @@ class OrderRepository {
           data.paymentId ?? null,
           initialStatus,
           data.remarks ?? null,
+          itemSequence,
         ],
       );
 
@@ -405,6 +531,7 @@ class OrderRepository {
   async getById(
     id: number,
   ) {
+    await this.ensureItemSequenceColumn();
 
     const rows =
       await mysql.query<any[]>(
@@ -432,6 +559,8 @@ class OrderRepository {
           order_status AS orderStatus,
 
           remarks,
+
+          item_sequence AS itemSequence,
 
           COALESCE(user_received, 0) AS userReceived,
 
@@ -910,7 +1039,7 @@ class OrderRepository {
     let whereClause = '';
 
     if (k === 'BANA_LINGAM' || k.includes('BANA')) {
-      whereClause = `((order_type = 'BANA_LINGAM' OR lower(item_name) LIKE '%baanalingam%' OR lower(item_name) LIKE '%banalingam%' OR order_number LIKE 'BL-%' OR order_number LIKE '#BL-%') AND upper(IFNULL(order_type,'')) NOT IN ('GOU_MAYA_BHASMA','HOMA_BHASMA','RAMAKOTI_BOOKS','SHIVAKOTI_BOOKS','BIRAVA_PENDANT') AND lower(IFNULL(item_name,'')) NOT LIKE '%pooja%bhasma%' AND lower(IFNULL(item_name,'')) NOT LIKE '%homa%bhasma%')`;
+      whereClause = `((order_type = 'BANA_LINGAM' OR lower(item_name) LIKE '%baanalingam%' OR lower(item_name) LIKE '%banalingam%' OR order_number LIKE 'BL-%' OR order_number LIKE '#BL-%') AND upper(IFNULL(order_type,'')) NOT IN ('GOU_MAYA_BHASMA','HOMA_BHASMA','RAMAKOTI_BOOKS','SHIVAKOTI_BOOKS','BIRAVA_PENDANT','YANTRAS') AND lower(IFNULL(item_name,'')) NOT LIKE '%pooja%bhasma%' AND lower(IFNULL(item_name,'')) NOT LIKE '%homa%bhasma%' AND lower(IFNULL(item_name,'')) NOT LIKE '%yantra%')`;
     } else if (k === 'RAMAKOTI_BOOKS' || k.includes('RAMAKOTI')) {
       whereClause = `(order_type = 'RAMAKOTI_BOOKS' OR lower(item_name) LIKE '%ramakoti%' OR order_number LIKE 'RK%' OR order_number LIKE '#RK%')`;
     } else if (
@@ -939,6 +1068,8 @@ class OrderRepository {
       k.includes('BHIRAVA')
     ) {
       whereClause = `(order_type = 'BIRAVA_PENDANT' OR lower(item_name) LIKE '%birava%' OR lower(item_name) LIKE '%bhirava%' OR lower(item_name) LIKE '%pendant%' OR lower(item_name) LIKE '%pendent%' OR order_number LIKE 'BP%' OR order_number LIKE '#BP%')`;
+    } else if (k === 'YANTRAS' || k.includes('YANTRA')) {
+      whereClause = `(order_type = 'YANTRAS' OR lower(item_name) LIKE '%yantra%' OR order_number LIKE 'YT%' OR order_number LIKE '#YT%')`;
     } else {
       return null;
     }

@@ -5,6 +5,7 @@ export type OrderType =
   | 'BIRAVA_PENDANT'
   | 'SHIVAKOTI_BOOKS'
   | 'GOU_MAYA_BHASMA'
+  | 'YANTRAS'
   | 'SPIRITUAL_PRODUCT'
   | 'ANNADANAM'
   | 'NITHYA_HOMAM';

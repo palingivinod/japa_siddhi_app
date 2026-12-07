@@ -60,6 +60,8 @@ const joinUniqueParts = (parts: Array<string | null | undefined>): string => {
 type OrderDetail = {
   id: string;
   orderNo: string;
+  /** Admin-only per-item running count. */
+  itemSequence?: number | null;
   product: string;
   customer: string;
   status: AdminOrderStatus;
@@ -305,6 +307,7 @@ const AdminOrderDetailsScreen = () => {
   const applyOrder = (data: any): OrderDetail => ({
     id: String(data.id),
     orderNo: data.orderNo || `#${data.id}`,
+    itemSequence: Number(data.itemSequence || 0) || null,
     product: data.product || 'Item',
     customer: data.customer || 'Devotee',
     status: adminStatus(String(data.status || '')),
@@ -478,19 +481,22 @@ const AdminOrderDetailsScreen = () => {
     orderTypeUpper === 'RAMAKOTI_BOOKS' ||
     orderTypeUpper === 'SHIVAKOTI_BOOKS' ||
     orderTypeUpper === 'BIRAVA_PENDANT' ||
+    orderTypeUpper === 'YANTRAS' ||
     orderNoUpper.startsWith('PB') ||
     orderNoUpper.startsWith('GM') ||
     orderNoUpper.startsWith('HB') ||
     orderNoUpper.startsWith('RK') ||
     orderNoUpper.startsWith('SK') ||
     orderNoUpper.startsWith('BP') ||
+    orderNoUpper.startsWith('YT') ||
     orderText.includes('pooja bhasmam') ||
     orderText.includes('pooja bhasma') ||
     orderText.includes('gou maya') ||
     (orderText.includes('homa') && orderText.includes('bhasma')) ||
     orderText.includes('ramakoti') ||
     orderText.includes('shivakoti') ||
-    orderText.includes('siva koti');
+    orderText.includes('siva koti') ||
+    orderText.includes('yantra');
   const isBaanalingam =
     !isBooksOrBhasmam &&
     (orderTypeUpper === 'BANA_LINGAM' ||
@@ -501,7 +507,6 @@ const AdminOrderDetailsScreen = () => {
     orderText.includes('sree chakra') ||
     orderText.includes('sri chakra') ||
     orderText.includes('sri chakram') ||
-    orderText.includes('yantra') ||
     orderText.includes('maha meru');
   const isMarakataShivling =
     !isBooksOrBhasmam &&
@@ -519,8 +524,10 @@ const AdminOrderDetailsScreen = () => {
     orderText.includes('homa bhasma') ||
     orderText.includes('homa_bhasma') ||
     orderText.includes('birava') ||
+    orderText.includes('yantra') ||
     orderText.includes('hb0') ||
-    orderText.includes('bp0');
+    orderText.includes('bp0') ||
+    orderText.includes('yt0');
 
   const nextAction = (() => {
     if (!order) {
@@ -668,12 +675,17 @@ const AdminOrderDetailsScreen = () => {
       {order ? (
         <>
           <Text selectable={true} style={styles.sub}>
-            Order {order.orderNo} • {order.product}
+            Order {order.orderNo}
+            {order.itemSequence ? ` • Item #${order.itemSequence}` : ''} •{' '}
+            {order.product}
           </Text>
 
           <View style={styles.card}>
             <Text style={styles.cardLabel}>Order</Text>
             <DetailRow label="Order number" value={order.orderNo} />
+            {order.itemSequence ? (
+              <DetailRow label="Item #" value={order.itemSequence} />
+            ) : null}
             <DetailRow label="Item" value={order.product} />
             <DetailRow label="Quantity" value={order.quantity} />
             <DetailRow label="Order type" value={order.orderType} />

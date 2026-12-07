@@ -2,7 +2,7 @@ import mysql from '../../database/mysql';
 
 let tableReady = false;
 
-const ensurePreferredDateColumn = async () => {
+const ensureExtraColumns = async () => {
   const add = async (sql: string) => {
     try {
       await mysql.query(sql);
@@ -13,6 +13,11 @@ const ensurePreferredDateColumn = async () => {
   await add(`ALTER TABLE autopay_requests ADD COLUMN preferred_date TEXT`);
   await add(
     `ALTER TABLE autopay_requests ADD COLUMN preferred_date VARCHAR(20) NULL`,
+  );
+  // Optional phone linked to PhonePe / GPay / Paytm / UPI (may differ from profile).
+  await add(`ALTER TABLE autopay_requests ADD COLUMN upi_mobile TEXT`);
+  await add(
+    `ALTER TABLE autopay_requests ADD COLUMN upi_mobile VARCHAR(30) NULL`,
   );
 };
 
@@ -31,6 +36,7 @@ export const ensureAutopayTable = async () => {
           status TEXT NOT NULL DEFAULT 'Pending',
           notes TEXT,
           preferred_date TEXT,
+          upi_mobile TEXT,
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP::TEXT,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP::TEXT
         )
@@ -46,6 +52,7 @@ export const ensureAutopayTable = async () => {
           status TEXT NOT NULL DEFAULT 'Pending',
           notes TEXT,
           preferred_date TEXT,
+          upi_mobile TEXT,
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
@@ -61,12 +68,13 @@ export const ensureAutopayTable = async () => {
           status VARCHAR(50) NOT NULL DEFAULT 'Pending',
           notes TEXT NULL,
           preferred_date VARCHAR(20) NULL,
+          upi_mobile VARCHAR(30) NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         )
       `);
     }
-    await ensurePreferredDateColumn();
+    await ensureExtraColumns();
     tableReady = true;
   } catch (error) {
     console.error('Could not ensure autopay_requests table:', error);
@@ -89,6 +97,8 @@ export interface CreateAutopayInput {
   amount?: number | null;
   notes?: string | null;
   preferredDate?: string | number | null;
+  /** Optional phone linked to UPI / PhonePe / GPay / Paytm. */
+  upiMobile?: string | null;
 }
 
 const normalizeMobile = (raw: string) =>
@@ -109,7 +119,7 @@ export const findActiveAutopayRequest = async (opts: {
     const byUser = await mysql.query<any[]>(
       `
       SELECT id, user_id AS userId, full_name AS fullName, mobile, amount, status, notes,
-             preferred_date AS preferredDate, created_at AS createdAt
+             preferred_date AS preferredDate, upi_mobile AS upiMobile, created_at AS createdAt
       FROM autopay_requests
       WHERE user_id = ?
         AND LOWER(TRIM(status)) IN ('pending', 'contacted')
@@ -127,7 +137,7 @@ export const findActiveAutopayRequest = async (opts: {
     const byMobile = await mysql.query<any[]>(
       `
       SELECT id, user_id AS userId, full_name AS fullName, mobile, amount, status, notes,
-             preferred_date AS preferredDate, created_at AS createdAt
+             preferred_date AS preferredDate, upi_mobile AS upiMobile, created_at AS createdAt
       FROM autopay_requests
       WHERE LOWER(TRIM(status)) IN ('pending', 'contacted')
       ORDER BY id DESC
@@ -173,6 +183,9 @@ export const createAutopayRequest = async (input: CreateAutopayInput) => {
     throw new Error('Please select your preferred date (day 1–30) for monthly support.');
   }
   const preferredDate = String(preferredDay);
+  const upiMobile = String(input.upiMobile || '')
+    .replace(/[^\d+]/g, '')
+    .slice(0, 30);
   const baseNotes = input.notes ? String(input.notes).slice(0, 400) : '';
   const notes = `${baseNotes}${baseNotes ? ' · ' : ''}Preferred date: Day ${preferredDay} every month`.slice(
     0,
@@ -192,14 +205,16 @@ export const createAutopayRequest = async (input: CreateAutopayInput) => {
       preferredDate: existing.preferredDate
         ? String(existing.preferredDate)
         : null,
+      upiMobile: existing.upiMobile ? String(existing.upiMobile) : '',
       alreadySubmitted: true as const,
     };
   }
 
   const result: any = await mysql.query(
-    `INSERT INTO autopay_requests (user_id, full_name, mobile, amount, status, notes, preferred_date)
-     VALUES (?, ?, ?, ?, 'Pending', ?, ?)`,
-    [userId, name, mobile, amount, notes, preferredDate],
+    `INSERT INTO autopay_requests
+       (user_id, full_name, mobile, amount, status, notes, preferred_date, upi_mobile)
+     VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?)`,
+    [userId, name, mobile, amount, notes, preferredDate, upiMobile || null],
   );
 
   return {
@@ -209,6 +224,7 @@ export const createAutopayRequest = async (input: CreateAutopayInput) => {
     amount,
     status: 'Pending',
     preferredDate,
+    upiMobile,
     alreadySubmitted: false as const,
   };
 };
@@ -217,7 +233,7 @@ export const getAutopayRequests = async () => {
   await ensureAutopayTable();
   const rows = await mysql.query<any[]>(
     `SELECT id, user_id AS userId, full_name AS fullName, mobile, amount, status, notes,
-            preferred_date AS preferredDate, created_at AS createdAt
+            preferred_date AS preferredDate, upi_mobile AS upiMobile, created_at AS createdAt
      FROM autopay_requests
      ORDER BY id DESC`,
   );
@@ -230,6 +246,7 @@ export const getAutopayRequests = async () => {
     status: String(r.status || 'Pending'),
     notes: r.notes ? String(r.notes) : '',
     preferredDate: r.preferredDate ? String(r.preferredDate) : '',
+    upiMobile: r.upiMobile ? String(r.upiMobile) : '',
     createdAt: String(r.createdAt || r.created_at || new Date().toISOString()),
   }));
 };

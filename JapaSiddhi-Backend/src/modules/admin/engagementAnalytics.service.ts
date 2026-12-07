@@ -26,6 +26,199 @@ const ALLOWED_SOURCES = new Set([
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOMAM_ACTION_TYPE = 'NITHYA_HOMAM_ANNOUNCEMENT';
+const ANNA_ACTION_TYPE = 'ANNADANAM_ANNOUNCEMENT';
+const READERS_PREVIEW_LIMIT = 40;
+
+type AnnouncementReader = {
+  userId: number;
+  userCode: string;
+  name: string;
+};
+
+/** Devotees who opened a broadcast, sorted A–Z by name. */
+const loadOpenedReadersForQueueIds = async (
+  queueIds: number[],
+): Promise<Map<number, {readers: AnnouncementReader[]; total: number}>> => {
+  const out = new Map<number, {readers: AnnouncementReader[]; total: number}>();
+  const ids = [...new Set(
+    (queueIds || [])
+      .map(id => Number(id))
+      .filter(id => Number.isFinite(id) && id > 0),
+  )];
+  if (!ids.length) {
+    return out;
+  }
+  const placeholders = ids.map(() => '?').join(',');
+  try {
+    const countRows = await mysql.query<any[]>(
+      `
+      SELECT
+        broadcast_id AS broadcastId,
+        COUNT(DISTINCT user_id) AS total
+      FROM notifications
+      WHERE broadcast_id IN (${placeholders})
+        AND IFNULL(user_opened, 0) = 1
+      GROUP BY broadcast_id
+      `,
+      ids,
+    );
+    for (const row of countRows || []) {
+      const broadcastId = Number(row.broadcastId || 0);
+      if (broadcastId) {
+        out.set(broadcastId, {
+          readers: [],
+          total: Math.max(0, Number(row.total || 0)),
+        });
+      }
+    }
+  } catch {
+    // Column may be missing on older DBs.
+  }
+
+  await Promise.all(
+    ids.map(async broadcastId => {
+      try {
+        const rows = await mysql.query<any[]>(
+          `
+          SELECT
+            n.user_id AS userId,
+            IFNULL(u.user_code, '') AS userCode,
+            IFNULL(NULLIF(TRIM(u.full_name), ''), 'Devotee') AS name
+          FROM notifications n
+          LEFT JOIN users u ON u.id = n.user_id
+          WHERE n.broadcast_id = ?
+            AND IFNULL(n.user_opened, 0) = 1
+          ORDER BY LOWER(IFNULL(NULLIF(TRIM(u.full_name), ''), 'Devotee')) ASC, n.user_id ASC
+          LIMIT ?
+          `,
+          [broadcastId, READERS_PREVIEW_LIMIT],
+        );
+        const readers: AnnouncementReader[] = [];
+        for (const row of rows || []) {
+          const userId = Number(row.userId || 0);
+          if (!userId || readers.some(r => r.userId === userId)) continue;
+          readers.push({
+            userId,
+            userCode: String(row.userCode || '').trim(),
+            name: String(row.name || 'Devotee').trim() || 'Devotee',
+          });
+        }
+        const prev = out.get(broadcastId);
+        out.set(broadcastId, {
+          readers,
+          total: Math.max(prev?.total || 0, readers.length),
+        });
+      } catch {
+        // Keep empty readers for this id.
+      }
+    }),
+  );
+
+  return out;
+};
+
+const getAnnouncementAnalytics = async (
+  actionType: string,
+  extras?: {
+    viaServicesKey?: string;
+    viaNotificationsKey?: string;
+  },
+) => {
+  await ensureTable();
+  const queue = await mysql.query<any[]>(
+    `
+    SELECT
+      id,
+      title,
+      message,
+      recipient_count AS recipientCount,
+      IFNULL(processed_at, IFNULL(send_at, created_at)) AS sentAt
+    FROM admin_notification_queue
+    WHERE action_type = ? AND status IN ('SENT', 'SENDING')
+    ORDER BY id DESC
+    LIMIT 30
+    `,
+    [actionType],
+  );
+
+  const ids = (queue || [])
+    .map(row => Number(row.id))
+    .filter(id => Number.isFinite(id) && id > 0);
+  let opened = new Map<number, number>();
+  let readerMap = new Map<number, {readers: AnnouncementReader[]; total: number}>();
+  if (ids.length) {
+    try {
+      for (let pass = 0; pass < 8; pass++) {
+        const filled = await notificationRepository
+          .backfillBroadcastIdsForQueueIds(ids)
+          .catch(() => 0);
+        if (!filled) {
+          break;
+        }
+      }
+      opened = await notificationRepository.countOpenedForQueueIds(ids);
+      readerMap = await loadOpenedReadersForQueueIds(ids);
+    } catch {
+      opened = new Map();
+      readerMap = new Map();
+    }
+  }
+
+  const messages = (queue || []).map(row => {
+    const id = Number(row.id);
+    const received = Math.max(0, Number(row.recipientCount || 0));
+    const openedCount = Math.min(received, Number(opened.get(id) || 0));
+    const readerInfo = readerMap.get(id);
+    return {
+      id,
+      title: String(row.title || ''),
+      message: String(row.message || ''),
+      sentAt: String(row.sentAt || ''),
+      received,
+      opened: openedCount,
+      openedRate:
+        received > 0 ? Math.round((openedCount / received) * 1000) / 10 : 0,
+      readers: readerInfo?.readers || [],
+      readerTotal: readerInfo?.total ?? openedCount,
+      readersTruncated:
+        (readerInfo?.total || 0) > (readerInfo?.readers || []).length,
+    };
+  });
+
+  let devoteesMessaged = 0;
+  let devoteesOpened = 0;
+  try {
+    const rows = await mysql.query<any[]>(
+      `
+      SELECT
+        COUNT(DISTINCT user_id) AS messaged,
+        COUNT(DISTINCT CASE WHEN IFNULL(user_opened, 0) = 1 THEN user_id END) AS opened
+      FROM notifications
+      WHERE action_type = ?
+      `,
+      [actionType],
+    );
+    devoteesMessaged = Number(rows?.[0]?.messaged || 0);
+    devoteesOpened = Number(rows?.[0]?.opened || 0);
+  } catch {
+    // Counters stay 0 if the column is not there yet.
+  }
+
+  return {
+    devoteesMessaged,
+    devoteesOpened,
+    viaServices: extras?.viaServicesKey
+      ? await totalsFor(extras.viaServicesKey as EngagementType, 'services')
+      : undefined,
+    viaNotifications: extras?.viaNotificationsKey
+      ? await totalsFor(
+          extras.viaNotificationsKey as EngagementType,
+          'notification',
+        )
+      : undefined,
+    messages,
+  };
+};
 
 let tableReady = false;
 
@@ -201,85 +394,34 @@ export const getBannerAnalytics = async () => {
 };
 
 export const getHomamAnalytics = async () => {
-  await ensureTable();
-  const queue = await mysql.query<any[]>(
-    `
-    SELECT
-      id,
-      title,
-      message,
-      recipient_count AS recipientCount,
-      IFNULL(processed_at, IFNULL(send_at, created_at)) AS sentAt
-    FROM admin_notification_queue
-    WHERE action_type = ? AND status IN ('SENT', 'SENDING')
-    ORDER BY id DESC
-    LIMIT 30
-    `,
-    [HOMAM_ACTION_TYPE],
-  );
-
-  const ids = (queue || [])
-    .map(row => Number(row.id))
-    .filter(id => Number.isFinite(id) && id > 0);
-  let opened = new Map<number, number>();
-  if (ids.length) {
-    try {
-      for (let pass = 0; pass < 8; pass++) {
-        const filled = await notificationRepository
-          .backfillBroadcastIdsForQueueIds(ids)
-          .catch(() => 0);
-        if (!filled) {
-          break;
-        }
-      }
-      opened = await notificationRepository.countOpenedForQueueIds(ids);
-    } catch {
-      opened = new Map();
-    }
-  }
-
-  const messages = (queue || []).map(row => {
-    const id = Number(row.id);
-    const received = Math.max(0, Number(row.recipientCount || 0));
-    const openedCount = Math.min(received, Number(opened.get(id) || 0));
-    return {
-      id,
-      title: String(row.title || ''),
-      message: String(row.message || ''),
-      sentAt: String(row.sentAt || ''),
-      received,
-      opened: openedCount,
-      openedRate:
-        received > 0 ? Math.round((openedCount / received) * 1000) / 10 : 0,
-    };
+  const data = await getAnnouncementAnalytics(HOMAM_ACTION_TYPE, {
+    viaServicesKey: 'HOMAM_UPDATES_OPEN',
+    viaNotificationsKey: 'HOMAM_UPDATES_OPEN',
   });
-
-  // Devotees who ever got a homam message, and how many have opened one.
-  let devoteesMessaged = 0;
-  let devoteesOpened = 0;
-  try {
-    const rows = await mysql.query<any[]>(
-      `
-      SELECT
-        COUNT(DISTINCT user_id) AS messaged,
-        COUNT(DISTINCT CASE WHEN IFNULL(user_opened, 0) = 1 THEN user_id END) AS opened
-      FROM notifications
-      WHERE action_type = ?
-      `,
-      [HOMAM_ACTION_TYPE],
-    );
-    devoteesMessaged = Number(rows?.[0]?.messaged || 0);
-    devoteesOpened = Number(rows?.[0]?.opened || 0);
-  } catch {
-    // Counters stay 0 if the column is not there yet.
-  }
-
   return {
-    devoteesMessaged,
-    devoteesOpened,
-    viaServices: await totalsFor('HOMAM_UPDATES_OPEN', 'services'),
-    viaNotifications: await totalsFor('HOMAM_UPDATES_OPEN', 'notification'),
-    messages,
+    devoteesMessaged: data.devoteesMessaged,
+    devoteesOpened: data.devoteesOpened,
+    viaServices: data.viaServices || {
+      today: {opens: 0, members: 0},
+      week: {opens: 0, members: 0},
+      all: {opens: 0, members: 0},
+    },
+    viaNotifications: data.viaNotifications || {
+      today: {opens: 0, members: 0},
+      week: {opens: 0, members: 0},
+      all: {opens: 0, members: 0},
+    },
+    messages: data.messages,
+  };
+};
+
+/** Anna Santharpana announcement opens + readers A–Z (same shape as Homam). */
+export const getAnnadanamAnalytics = async () => {
+  const data = await getAnnouncementAnalytics(ANNA_ACTION_TYPE);
+  return {
+    devoteesMessaged: data.devoteesMessaged,
+    devoteesOpened: data.devoteesOpened,
+    messages: data.messages,
   };
 };
 

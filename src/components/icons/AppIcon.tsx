@@ -51,7 +51,8 @@ export type AppIconName =
   | 'biravaPendant'
   | 'ramakoti'
   | 'shivakoti'
-  | 'gouMayaBhasma';
+  | 'gouMayaBhasma'
+  | 'yantras';
 
 interface Props {
   name: AppIconName;
@@ -101,6 +102,7 @@ const PHOTO: Partial<Record<AppIconName, any>> = {
   ramakoti: require('../../assets/images/ramakoti_icon.jpg'),
   shivakoti: require('../../assets/images/shivakoti_icon.png'),
   gouMayaBhasma: require('../../assets/images/gou_maya_bhasma_icon.jpg'),
+  yantras: require('../../assets/images/yantras_icon.png'),
   // person/profile/seva/japa/orders intentionally omitted — line icons for tabs
 };
 

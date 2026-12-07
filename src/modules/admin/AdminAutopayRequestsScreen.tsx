@@ -42,6 +42,8 @@ export type AutopayRequestItem = {
   status: 'Pending' | 'Contacted' | 'Completed' | string;
   notes?: string;
   preferredDate?: string | null;
+  /** Optional phone linked to PhonePe / GPay / Paytm / UPI. */
+  upiMobile?: string | null;
   createdAt: string;
 };
 
@@ -190,7 +192,7 @@ const AdminAutopayRequestsScreen = () => {
       return matchesAdminSearch(
         search,
         [item.fullName, item.status, item.notes, item.amount],
-        [item.mobile],
+        [item.mobile, item.upiMobile],
       );
     });
   }, [requests, selectedTab, search]);
@@ -451,6 +453,48 @@ const AdminAutopayRequestsScreen = () => {
                 </View>
               ) : null}
             </View>
+
+            {item.upiMobile ? (
+              <View style={styles.contactRow}>
+                <TouchableOpacity
+                  style={styles.phoneInfo}
+                  activeOpacity={0.85}
+                  onPress={() => copyDetail(item.upiMobile, 'UPI number')}
+                  onLongPress={() => copyDetail(item.upiMobile, 'UPI number')}
+                  delayLongPress={280}>
+                  <Text style={styles.phoneLabel}>UPI number:</Text>
+                  <Text style={styles.phoneNumber}>{item.upiMobile}</Text>
+                </TouchableOpacity>
+                <View style={styles.contactActions}>
+                  <TouchableOpacity
+                    style={[styles.contactBtn, styles.copyBtn]}
+                    onPress={() => copyDetail(item.upiMobile, 'UPI number')}
+                    activeOpacity={0.7}
+                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    <Text style={styles.contactBtnIcon}>📋</Text>
+                    <Text style={styles.contactBtnText}>Copy</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.contactBtn, styles.phoneBtn]}
+                    onPress={() => handleCall(item.upiMobile || undefined)}
+                    activeOpacity={0.7}
+                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    <Text style={styles.contactBtnIcon}>📞</Text>
+                    <Text style={styles.contactBtnText}>Call</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.contactBtn, styles.whatsappBtn]}
+                    onPress={() => handleWhatsApp(item.upiMobile || undefined)}
+                    activeOpacity={0.7}
+                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    <Text style={styles.contactBtnIcon}>💬</Text>
+                    <Text style={styles.contactBtnText}>Msg</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
 
             {/* Status Update Quick Buttons */}
             <View style={styles.cardActionRow}>

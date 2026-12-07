@@ -353,7 +353,8 @@ class DonationService {
       kind === 'HOMA_BHASMA' ||
       kind === 'BIRAVA_PENDANT' ||
       kind === 'SHIVAKOTI_BOOKS' ||
-      kind === 'GOU_MAYA_BHASMA';
+      kind === 'GOU_MAYA_BHASMA' ||
+      kind === 'YANTRAS';
 
     const addressText = String(data.address || '').trim();
     const parsedAddress = parseCityStateFromAddress(addressText);
@@ -422,6 +423,7 @@ class DonationService {
       | 'BIRAVA_PENDANT'
       | 'SHIVAKOTI_BOOKS'
       | 'GOU_MAYA_BHASMA'
+      | 'YANTRAS'
       | 'ANNADANAM'
       | 'NITHYA_HOMAM' = 'ANNADANAM';
     let donationType: 'ANNADANAM' | 'GENERAL' | 'NITHYA_HOMAM' = 'ANNADANAM';
@@ -495,6 +497,29 @@ class DonationService {
 
       itemName = 'Pooja Bhasmam';
       orderType = 'GOU_MAYA_BHASMA';
+    } else if (kind === 'YANTRAS') {
+      const stock = await (
+        await import('../admin/appSettings.service')
+      ).default.getSevaOfferingsStock();
+      if (stock.Yantras?.inStock === false) {
+        throw new AppError(
+          'Yantras are currently out of stock. Please check again later.',
+          400,
+        );
+      }
+      const activeYtOrder = await orderRepository.findActiveOrderForKind(
+        userId,
+        'YANTRAS',
+      );
+      if (activeYtOrder) {
+        throw new AppError(
+          `Already one Yantras order (${activeYtOrder.orderNumber}) is in progress. You can order another once your previous order is delivered.`,
+          400,
+        );
+      }
+
+      itemName = 'Yantras';
+      orderType = 'YANTRAS';
     } else if (kind === 'NITHYA_HOMAM') {
       itemName = 'Nithya Homam';
       orderType = 'NITHYA_HOMAM';
@@ -513,7 +538,8 @@ class DonationService {
       kind === 'HOMA_BHASMA' ||
       kind === 'BIRAVA_PENDANT' ||
       kind === 'SHIVAKOTI_BOOKS' ||
-      kind === 'GOU_MAYA_BHASMA';
+      kind === 'GOU_MAYA_BHASMA' ||
+      kind === 'YANTRAS';
 
     if (!isRequestOrder) {
       const donation = await this.create(userId, {
@@ -549,6 +575,7 @@ class DonationService {
       kind === 'BIRAVA_PENDANT' ||
       kind === 'SHIVAKOTI_BOOKS' ||
       kind === 'GOU_MAYA_BHASMA' ||
+      kind === 'YANTRAS' ||
       kind === 'BANA_LINGAM'
         ? deliveryLines
         : remarks || `Paid ₹${amount} via UPI QR`;
@@ -563,7 +590,9 @@ class DonationService {
               ? 'SK'
               : kind === 'GOU_MAYA_BHASMA'
                 ? 'PB'
-                : undefined;
+                : kind === 'YANTRAS'
+                  ? 'YT'
+                  : undefined;
     const order = await orderService.create({
       userId,
       orderType,
@@ -631,7 +660,8 @@ class DonationService {
         kind === 'HOMA_BHASMA' ||
         kind === 'BIRAVA_PENDANT' ||
         kind === 'SHIVAKOTI_BOOKS' ||
-        kind === 'GOU_MAYA_BHASMA') &&
+        kind === 'GOU_MAYA_BHASMA' ||
+        kind === 'YANTRAS') &&
       addressText
     ) {
       await profileRepository.saveAddress(userId, addressText, {

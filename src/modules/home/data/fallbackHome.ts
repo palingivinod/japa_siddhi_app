@@ -67,10 +67,10 @@ const fallbackHome: HomeResponse = {
     },
     {
       id: 8,
-      title: 'Orders & Tracking',
-      description: 'Track mala, gifts, and Baanalingam',
-      icon: 'store',
-      route: 'ORDERS',
+      title: 'Yantras',
+      description: 'Request sacred yantras',
+      icon: 'yantras',
+      route: 'YANTRAS',
     },
     {
       id: 9,

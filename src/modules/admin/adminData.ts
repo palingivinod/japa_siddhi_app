@@ -96,6 +96,7 @@ const ADMIN_CONTROL_ITEMS_RAW: Array<{
   {title: 'Japa Management', route: 'AdminJapa'},
   {title: 'Samuhika Japa Analytics', route: 'AdminSamuhikaAnalytics'},
   {title: 'Meeting Management', route: 'AdminMeeting'},
+  {title: 'Anna Santharpana Analytics', route: 'AdminAnnaAnalytics'},
   {title: 'Nithya Homam Analytics', route: 'AdminHomamAnalytics'},
   {title: 'Notification Analytics', route: 'AdminNotificationAnalytics'},
   {title: 'Notification Management', route: 'AdminNotifications'},
@@ -104,6 +105,7 @@ const ADMIN_CONTROL_ITEMS_RAW: Array<{
   {title: 'Payments', route: 'AdminPayments'},
   {title: 'Seva Hub Stock', route: 'AdminProducts'},
   {title: 'Support Tickets', route: 'AdminSupport'},
+  {title: 'Todo List', route: 'AdminTodos'},
   {title: 'Top 10 List', route: 'AdminTop10List'},
   {title: 'User Demographics', route: 'AdminUserDemographics'},
   {title: 'User Lookup', route: 'AdminUserLookup'},
@@ -167,6 +169,8 @@ export type AdminOrderGroup = 'normal' | 'reward' | 'other';
 export type AdminOrder = {
   id: string;
   orderNo: string;
+  /** Admin-only per-item running count (1, 2, 3…). Not shown to devotees. */
+  itemSequence?: number | null;
   product: string;
   customer: string;
   status: AdminOrderStatus;

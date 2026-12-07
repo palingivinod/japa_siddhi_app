@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {
   ActivityIndicator,
+  Alert,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -30,6 +31,8 @@ type Report = {
   date: string;
   latestDate: string;
   source: 'saved' | 'live';
+  isPublished: boolean;
+  publishedDate: string | null;
   members: Member[];
 };
 
@@ -65,11 +68,12 @@ const fullAddress = (m: Member) => {
   return joined || pin;
 };
 
-/** Top 10 chanters of any chosen date, with each member's details. */
+/** Top 10 chanters of any chosen date — review, then Publish for users. */
 const AdminTop10ListScreen = () => {
   const [date, setDate] = useState(topChantersReportIso());
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -85,6 +89,8 @@ const AdminTop10ListScreen = () => {
         date: d.date || isoDate,
         latestDate: d.latestDate || topChantersReportIso(),
         source: d.source === 'saved' ? 'saved' : 'live',
+        isPublished: Boolean(d.isPublished),
+        publishedDate: d.publishedDate ? String(d.publishedDate) : null,
         members: Array.isArray(d.members) ? d.members : [],
       });
     } catch (err) {
@@ -99,14 +105,56 @@ const AdminTop10ListScreen = () => {
     void load(date);
   }, [date, load]);
 
+  const onPublish = async () => {
+    if (!report || report.members.length === 0) {
+      Alert.alert('Top 10', 'There is no list to publish for this date.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiService.post('/admin/top-chanters/publish', {date: report.date});
+      await load(report.date);
+      Alert.alert('Published', 'Users can now see this Top 10 list.');
+    } catch (err) {
+      Alert.alert('Publish failed', getApiError(err, 'Could not publish.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onUnpublish = async () => {
+    if (!report) {
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiService.post('/admin/top-chanters/unpublish', {
+        date: report.date,
+      });
+      await load(report.date);
+      Alert.alert(
+        'Unpublished',
+        'Users will see “Not yet updated” until you publish again.',
+      );
+    } catch (err) {
+      Alert.alert(
+        'Unpublish failed',
+        getApiError(err, 'Could not unpublish.'),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const latest = report?.latestDate || topChantersReportIso();
+  const isPublished = Boolean(report?.isPublished);
 
   return (
     <AdminScreenLayout title="Top 10 List" tab="AdminDashboard" showBack>
       <Text style={styles.heading}>Top 10 List</Text>
       <Text style={styles.sub}>
-        The Top 10 chanters of the date you choose (chants from 12:00 AM to
-        9:00 PM India time, same as the list members see).
+        Picked every day at 9:00 PM IST for your review. Users see this list
+        only after you Publish. Until then they see “Not yet updated”.
       </Text>
 
       <TouchableOpacity
@@ -130,6 +178,65 @@ const AdminTop10ListScreen = () => {
           setDate(localDateToIso(picked));
         }}
       />
+
+      {!loading && report ? (
+        <View
+          style={[
+            styles.statusBox,
+            isPublished ? styles.statusPublished : styles.statusDraft,
+          ]}>
+          <Text style={styles.statusText}>
+            {isPublished
+              ? 'Published — visible to users'
+              : 'Not published — users see “Not yet updated”'}
+          </Text>
+          {report.publishedDate && !isPublished ? (
+            <Text style={styles.statusHint}>
+              Currently published date:{' '}
+              {formatIsoDateLabel(report.publishedDate)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {!loading && report ? (
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={[
+              styles.actionBtn,
+              styles.publishBtn,
+              (saving || report.members.length === 0) && styles.actionDisabled,
+            ]}
+            disabled={saving || report.members.length === 0 || isPublished}
+            onPress={() => void onPublish()}
+            activeOpacity={0.85}>
+            {saving && !isPublished ? (
+              <ActivityIndicator color={Colors.white} />
+            ) : (
+              <Text style={styles.actionBtnText}>
+                {isPublished ? 'Published' : 'Publish'}
+              </Text>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.actionBtn,
+              styles.unpublishBtn,
+              (saving || !isPublished) && styles.actionDisabled,
+            ]}
+            disabled={saving || !isPublished}
+            onPress={() => void onUnpublish()}
+            activeOpacity={0.85}>
+            {saving && isPublished ? (
+              <ActivityIndicator color={Colors.sacredBrown} />
+            ) : (
+              <Text style={[styles.actionBtnText, styles.unpublishBtnText]}>
+                Unpublish
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {loading ? (
         <View style={styles.center}>
@@ -184,7 +291,7 @@ const AdminTop10ListScreen = () => {
       {!loading && report && report.members.length > 0 ? (
         <Text style={styles.note}>
           {report.source === 'saved'
-            ? 'This is the saved list members saw for this date.'
+            ? 'Saved snapshot for this date (picked at 9 PM IST).'
             : 'Counted now from the japa records for this date.'}
         </Text>
       ) : null}
@@ -218,6 +325,50 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
   },
   dateChange: {fontSize: 14, fontWeight: '800', color: Colors.templeGold},
+  statusBox: {
+    marginTop: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  statusPublished: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#059669',
+  },
+  statusDraft: {
+    backgroundColor: '#FFF7ED',
+    borderColor: '#EA580C',
+  },
+  statusText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  statusHint: {
+    marginTop: 4,
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  actionRow: {flexDirection: 'row', gap: 10, marginTop: 12},
+  actionBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+  },
+  publishBtn: {backgroundColor: Colors.leafGreen},
+  unpublishBtn: {
+    backgroundColor: Colors.white,
+    borderWidth: 1.5,
+    borderColor: Colors.sacredBrown,
+  },
+  actionDisabled: {opacity: 0.45},
+  actionBtnText: {color: Colors.white, fontWeight: '800', fontSize: 15},
+  unpublishBtnText: {color: Colors.sacredBrown},
   center: {paddingVertical: 30, alignItems: 'center'},
   error: {color: '#B3261E', fontWeight: '700', marginTop: 16},
   empty: {
