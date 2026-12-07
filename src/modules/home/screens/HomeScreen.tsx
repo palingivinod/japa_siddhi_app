@@ -643,13 +643,14 @@ const HomeScreen = () => {
           phone.countryCode,
           phone.mobile,
         );
+        const phoneRequired = Platform.OS !== 'ios';
 
-        if (role !== 'ADMIN' && (!hasValidDob || !hasValidPhone)) {
+        if (role !== 'ADMIN' && (!hasValidDob || (phoneRequired && !hasValidPhone))) {
           const missing: string[] = [];
           if (!hasValidDob) {
             missing.push('Date of Birth');
           }
-          if (!hasValidPhone) {
+          if (phoneRequired && !hasValidPhone) {
             missing.push('Phone number');
           }
           const missingLabel =

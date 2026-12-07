@@ -2,6 +2,7 @@ import React, {useCallback, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -141,7 +142,12 @@ const PersonalDetailsScreen = () => {
       phone.countryCode,
       phone.mobile,
     );
-    if (route?.params?.startEditing || !isoDob || phoneMissing) {
+    const phoneRequired = Platform.OS !== 'ios';
+    if (
+      route?.params?.startEditing ||
+      !isoDob ||
+      (phoneRequired && phoneMissing)
+    ) {
       setEditing(true);
     }
     setGender(data.gender || '');
@@ -215,15 +221,21 @@ const PersonalDetailsScreen = () => {
       if (!parseDob(dobText)) {
         missing.push('Date of Birth');
       }
-      if (!isValidProfileMobile(countryCode, mobileNumber)) {
+      if (
+        Platform.OS !== 'ios' &&
+        !isValidProfileMobile(countryCode, mobileNumber)
+      ) {
         missing.push('Phone number');
       }
+      if (missing.length === 0) {
+        setEditing(false);
+        if (navigation.canGoBack()) {
+          navigation.goBack();
+        }
+        return;
+      }
       const missingLabel =
-        missing.length === 0
-          ? 'Date of Birth and Phone number'
-          : missing.length === 1
-            ? missing[0]
-            : `${missing.join(' and ')}`;
+        missing.length === 1 ? missing[0] : `${missing.join(' and ')}`;
       Alert.alert(
         t('required') || 'Required',
         `Please enter your ${missingLabel} to continue.`,
@@ -241,7 +253,8 @@ const PersonalDetailsScreen = () => {
       countryCode === '91'
         ? mobileNumber.replace(/\D/g, '').slice(-MOBILE_DIGITS)
         : mobileNumber.replace(/\D/g, '').slice(0, 15);
-    if (!isValidProfileMobile(countryCode, mobile)) {
+    const phoneOptional = Platform.OS === 'ios';
+    if ((mobile || !phoneOptional) && !isValidProfileMobile(countryCode, mobile)) {
       Alert.alert(
         t('required'),
         countryCode === '91'
@@ -276,8 +289,9 @@ const PersonalDetailsScreen = () => {
       }
 
       const updated = await ProfileApi.updateProfile({
-        mobileNumber: mobile,
-        mobileCountryCode: countryCode,
+        ...(mobile
+          ? {mobileNumber: mobile, mobileCountryCode: countryCode}
+          : {}),
         dateOfBirth: isoDob,
         gender: gender || undefined,
         countryId,
@@ -416,7 +430,9 @@ const PersonalDetailsScreen = () => {
       />
 
       <MobileWithCountryField
-        label={`${t('mobile')} *`}
+        label={
+          Platform.OS === 'ios' ? `${t('mobile')} (optional)` : `${t('mobile')} *`
+        }
         country={mobileCountry}
         mobile={mobileNumber}
         onCountryChange={item => {

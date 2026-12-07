@@ -2,6 +2,7 @@ import React, {useCallback, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {AppleButton} from '@invertase/react-native-apple-authentication';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
 
@@ -32,6 +34,7 @@ import {verifyAdminCredentials} from '../admin/adminCredentials';
 import {BODY_PAD} from '../../utils/layoutSpacing';
 import {resetToHomeAfterAuth} from '../../navigation/goHomeAfterAuth';
 import {signInWithGoogle, explainGoogleSignInError} from './services/googleAuthService';
+import {explainAppleSignInError, signInWithApple} from './services/appleAuthService';
 import ProfileApi from './services/profileApi';
 import {hasQuickLogin, loginWithQuickLogin} from '../../services/biometricLogin';
 import {getAppVersionName} from '../../utils/appVersion';
@@ -62,6 +65,7 @@ const LoginScreen = () => {
 
   // Google sign in post-step (phone + DOB + Mr/Mrs)
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
   const [showGoogleDetailsModal, setShowGoogleDetailsModal] = useState(false);
   const [googleUser, setGoogleUser] = useState<any>(null);
   const [googleSaving, setGoogleSaving] = useState(false);
@@ -281,7 +285,7 @@ const LoginScreen = () => {
 
 
   const handleGoogleLogin = async () => {
-    if (googleBusy || submitting) {
+    if (googleBusy || appleBusy || submitting) {
       return;
     }
     setGoogleBusy(true);
@@ -315,8 +319,12 @@ const LoginScreen = () => {
       const updated = await ProfileApi.updateProfile({
         dateOfBirth: payload.dateOfBirth,
         gender: payload.gender,
-        mobileCountryCode: payload.mobileCountryCode,
-        mobileNumber: payload.mobileNumber,
+        ...(payload.mobileNumber
+          ? {
+              mobileCountryCode: payload.mobileCountryCode,
+              mobileNumber: payload.mobileNumber,
+            }
+          : {}),
       });
       const session = await getValidSession();
       if (session.token) {
@@ -339,6 +347,35 @@ const LoginScreen = () => {
       );
     } finally {
       setGoogleSaving(false);
+    }
+  };
+
+  const handleAppleLogin = async () => {
+    if (appleBusy || googleBusy || submitting) {
+      return;
+    }
+    setAppleBusy(true);
+    await waitForLoadingPaint();
+    try {
+      const signedIn = await signInWithApple();
+      const user = signedIn.user || {};
+
+      if (!googleAccountNeedsDetails(user)) {
+        resetAuthGate();
+        await resetToHomeAfterAuth(navigation);
+        return;
+      }
+
+      setGoogleUser(user);
+      setShowGoogleDetailsModal(true);
+    } catch (error: any) {
+      const message = explainAppleSignInError(error);
+      if (String(error?.message || message).includes('CANCELLED')) {
+        return;
+      }
+      Alert.alert('Sign in with Apple', message);
+    } finally {
+      setAppleBusy(false);
     }
   };
 
@@ -526,10 +563,18 @@ const LoginScreen = () => {
               </TouchableOpacity>
             ) : null}
             <Text style={styles.quickLogin}>{t('forQuickLogin')}</Text>
+            {Platform.OS === 'ios' ? (
+              <AppleButton
+                buttonStyle={AppleButton.Style.BLACK}
+                buttonType={AppleButton.Type.SIGN_IN}
+                style={styles.appleButton}
+                onPress={handleAppleLogin}
+              />
+            ) : null}
             <TouchableOpacity
               style={styles.social}
               onPress={handleGoogleLogin}
-              disabled={googleBusy}>
+              disabled={googleBusy || appleBusy}>
               {googleBusy ? (
                 <ActivityIndicator color={Colors.templeGold} size="small" />
               ) : (
@@ -668,6 +713,14 @@ const LoginScreen = () => {
             ) : null}
 
             <Text style={styles.or}>{t('orContinueWith')}</Text>
+            {Platform.OS === 'ios' ? (
+              <AppleButton
+                buttonStyle={AppleButton.Style.BLACK}
+                buttonType={AppleButton.Type.CONTINUE}
+                style={styles.appleButton}
+                onPress={handleAppleLogin}
+              />
+            ) : null}
             <TouchableOpacity
               style={styles.social}
               onPress={() => socialContinue('Facebook')}>
@@ -690,16 +743,18 @@ const LoginScreen = () => {
         )}
       </ScrollView>
       <AuthLoadingOverlay
-        visible={googleBusy || submitting}
+        visible={googleBusy || appleBusy || submitting}
         title={
-          googleBusy
+          googleBusy || appleBusy
             ? t('loggingIn') || 'Signing in...'
             : loginMethod === 'otp'
               ? t('sendingOtp') || 'Sending OTP...'
               : t('loggingIn') || 'Signing in...'
         }
         subtitle={
-          googleBusy
+          appleBusy
+            ? 'Connecting your Apple ID'
+            : googleBusy
             ? 'Connecting your Google account'
             : loginMethod === 'otp'
               ? otpChannel === 'phone'
@@ -867,6 +922,11 @@ const styles = StyleSheet.create({
     color: Colors.leafGreen,
     fontWeight: '800',
     letterSpacing: 0.8,
+  },
+  appleButton: {
+    width: '100%',
+    height: 56,
+    marginBottom: 10,
   },
   social: {
     backgroundColor: Colors.templeGold,
