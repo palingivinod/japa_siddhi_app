@@ -19,6 +19,44 @@ type SevaOffering = {
   inStock: boolean;
 };
 
+/** Keep in sync with backend SEVA_OFFERING_KEYS (incl. Yantras). */
+const EXPECTED_SEVA_OFFERINGS: Array<{key: string; name: string; defaultInStock: boolean}> =
+  [
+    {key: 'BanaLingam', name: 'Baanalingam', defaultInStock: true},
+    {key: 'RamakotiBooks', name: 'Ramakoti Books', defaultInStock: true},
+    {key: 'HomaBhasma', name: 'Homa Bhasmam', defaultInStock: true},
+    {key: 'BiravaPendant', name: 'Bhirava Pendant', defaultInStock: true},
+    {key: 'ShivakotiBooks', name: 'Siva Koti Books', defaultInStock: true},
+    {key: 'GouMayaBhasma', name: 'Pooja Bhasmam', defaultInStock: true},
+    {key: 'Yantras', name: 'Yantras', defaultInStock: false},
+  ];
+
+const mergeSevaOfferings = (rows: any[]): SevaOffering[] => {
+  const byKey = new Map<string, SevaOffering>();
+  for (const row of rows) {
+    const key = String(row?.key || '').trim();
+    if (!key) {
+      continue;
+    }
+    byKey.set(key, {
+      key,
+      name: String(row?.name || key),
+      inStock: row?.inStock !== false,
+    });
+  }
+  return EXPECTED_SEVA_OFFERINGS.map(expected => {
+    const existing = byKey.get(expected.key);
+    if (existing) {
+      return {...existing, name: expected.name};
+    }
+    return {
+      key: expected.key,
+      name: expected.name,
+      inStock: expected.defaultInStock,
+    };
+  });
+};
+
 const AdminProductsScreen = () => {
   const [sevaOfferings, setSevaOfferings] = useState<SevaOffering[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,15 +69,9 @@ const AdminProductsScreen = () => {
       const sevaRows = Array.isArray(sevaRes?.data?.data)
         ? sevaRes.data.data
         : [];
-      setSevaOfferings(
-        sevaRows.map((row: any) => ({
-          key: String(row.key || ''),
-          name: String(row.name || row.key || ''),
-          inStock: row.inStock !== false,
-        })),
-      );
+      setSevaOfferings(mergeSevaOfferings(sevaRows));
     } catch (err) {
-      setSevaOfferings([]);
+      setSevaOfferings(mergeSevaOfferings([]));
       Alert.alert(
         'Seva Hub Stock',
         getApiError(err, 'Could not load seva offerings.'),
@@ -88,9 +120,9 @@ const AdminProductsScreen = () => {
       <Text style={styles.section}>Seva Hub offerings</Text>
       <Text style={styles.hint}>
         Mark Baanalingam, Ramakoti Books, Siva Koti Books, Homa Bhasmam, Pooja
-        Bhasmam, and Bhirava Pendant Out of Stock. Users still see the tab title
-        with “Out of Stock” under it; tap shows a popup and does not open the
-        form.
+        Bhasmam, Bhirava Pendant, and Yantras Out of Stock. Users still see the
+        tab title with “Out of Stock” under it; tap shows a popup and does not
+        open the form. Yantras starts Out of Stock until you enable it.
       </Text>
 
       {loading ? <ActivityIndicator color={Colors.templeGold} /> : null}

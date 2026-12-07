@@ -156,6 +156,50 @@ const environment = {
     process.env.SHOPIFY_SYNC_FROM_ORDER_ID || '',
   ).trim(),
 
+  // DTDC courier (server-side only). Use DTDC_ENV=test until go-live.
+  // Never put keys in code or chat — .env / Render env only.
+  DTDC_ENV: String(process.env.DTDC_ENV || 'test').trim(),
+  DTDC_API_KEY: String(process.env.DTDC_API_KEY || '').trim(),
+  DTDC_CUSTOMER_CODE: String(
+    process.env.DTDC_CUSTOMER_CODE || process.env.DTDC_CPDP_CODE || 'GL25631',
+  ).trim(),
+  DTDC_SERVICE_TYPE_ID: String(
+    process.env.DTDC_SERVICE_TYPE_ID || 'B2C PRIORITY',
+  ).trim(),
+  DTDC_COMMODITY_ID: String(process.env.DTDC_COMMODITY_ID || 'Others').trim(),
+  DTDC_TRACKING_TOKEN: String(process.env.DTDC_TRACKING_TOKEN || '').trim(),
+  DTDC_TRACKING_USERNAME: String(
+    process.env.DTDC_TRACKING_USERNAME || '',
+  ).trim(),
+  DTDC_TRACKING_PASSWORD: String(
+    process.env.DTDC_TRACKING_PASSWORD || '',
+  ).trim(),
+  DTDC_ORIGIN_NAME: String(
+    process.env.DTDC_ORIGIN_NAME || 'Bilva Patra Trust',
+  ).trim(),
+  DTDC_ORIGIN_PHONE: String(process.env.DTDC_ORIGIN_PHONE || '').trim(),
+  DTDC_ORIGIN_ALT_PHONE: String(process.env.DTDC_ORIGIN_ALT_PHONE || '').trim(),
+  DTDC_ORIGIN_ADDRESS1: String(process.env.DTDC_ORIGIN_ADDRESS1 || '').trim(),
+  DTDC_ORIGIN_ADDRESS2: String(process.env.DTDC_ORIGIN_ADDRESS2 || '').trim(),
+  DTDC_ORIGIN_PINCODE: String(process.env.DTDC_ORIGIN_PINCODE || '').trim(),
+  DTDC_ORIGIN_CITY: String(process.env.DTDC_ORIGIN_CITY || '').trim(),
+  DTDC_ORIGIN_STATE: String(process.env.DTDC_ORIGIN_STATE || '').trim(),
+  DTDC_ORIGIN_EMAIL: String(
+    process.env.DTDC_ORIGIN_EMAIL || 'bilvapatratrust@gmail.com',
+  ).trim(),
+  DTDC_DEFAULT_WEIGHT_KG: String(
+    process.env.DTDC_DEFAULT_WEIGHT_KG || '0.5',
+  ).trim(),
+  DTDC_DEFAULT_LENGTH_CM: String(
+    process.env.DTDC_DEFAULT_LENGTH_CM || '10',
+  ).trim(),
+  DTDC_DEFAULT_WIDTH_CM: String(
+    process.env.DTDC_DEFAULT_WIDTH_CM || '10',
+  ).trim(),
+  DTDC_DEFAULT_HEIGHT_CM: String(
+    process.env.DTDC_DEFAULT_HEIGHT_CM || '5',
+  ).trim(),
+
   DEV_LOGIN_EMAIL:
     process.env.DEV_LOGIN_EMAIL || 'test@japasiddhi.local',
 

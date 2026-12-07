@@ -14,7 +14,8 @@
     "clean": "rimraf dist",
     "lint": "eslint . --ext .ts",
     "format": "prettier --write .",
-    "db:reset": "node -e \"require('fs').rmSync('data/japa_siddhi.sqlite',{force:true}); console.log('SQLite database removed');\""
+    "db:reset": "node -e \"require('fs').rmSync('data/japa_siddhi.sqlite',{force:true}); console.log('SQLite database removed');\"",
+    "dtdc:test": "ts-node -T scripts/dtdc_test_env.ts"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

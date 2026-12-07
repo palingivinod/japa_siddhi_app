@@ -647,7 +647,23 @@ const AdminNotificationAnalyticsScreen = () => {
   };
 
   return (
-    <AdminScreenLayout title="Notification Analytics" tab="AdminMore" showBack>
+    <AdminScreenLayout
+      title="Notification Analytics"
+      tab="AdminMore"
+      showBack
+      enableScrollToTop
+      enableScrollBottom
+      enableFastScroll
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() =>
+            loadAnalytics({isRefresh: true, pageToLoad: 1, append: false})
+          }
+          tintColor={Colors.leafGreen}
+          colors={[Colors.leafGreen]}
+        />
+      }>
       {loading && !refreshing ? (
         <View style={styles.loaderWrap}>
           <ActivityIndicator size="large" color={Colors.leafGreen} />
@@ -669,6 +685,8 @@ const AdminNotificationAnalyticsScreen = () => {
           renderItem={renderItem}
           ListHeaderComponent={renderHeader}
           ListEmptyComponent={renderEmpty}
+          // Parent AdminScreenLayout owns scrolling (top/bottom arrows + fast scroll).
+          scrollEnabled={false}
           ListFooterComponent={
             hasMore ? (
               <TouchableOpacity
@@ -689,16 +707,6 @@ const AdminNotificationAnalyticsScreen = () => {
           }
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() =>
-                loadAnalytics({isRefresh: true, pageToLoad: 1, append: false})
-              }
-              tintColor={Colors.leafGreen}
-              colors={[Colors.leafGreen]}
-            />
-          }
         />
       )}
     </AdminScreenLayout>

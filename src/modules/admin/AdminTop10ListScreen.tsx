@@ -2,8 +2,12 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Clipboard,
+  Linking,
+  Platform,
   StyleSheet,
   Text,
+  ToastAndroid,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -66,6 +70,55 @@ const fullAddress = (m: Member) => {
     return `${joined} - ${pin}`;
   }
   return joined || pin;
+};
+
+const copyMobile = (mobile?: string) => {
+  const value = String(mobile || '').trim();
+  if (!value) {
+    return;
+  }
+  Clipboard.setString(value);
+  if (Platform.OS === 'android') {
+    ToastAndroid.show('Mobile number copied', ToastAndroid.SHORT);
+  } else {
+    Alert.alert('Copied', 'Mobile number copied');
+  }
+};
+
+const handleCall = (mobile?: string) => {
+  const value = String(mobile || '').trim();
+  if (!value) {
+    return;
+  }
+  const clean = value.replace(/[^\d+]/g, '');
+  Linking.openURL(`tel:${clean}`).catch(() => {
+    Alert.alert('Call Error', 'Unable to open phone dialer.');
+  });
+};
+
+const handleMessage = (mobile?: string) => {
+  const value = String(mobile || '').trim();
+  if (!value) {
+    return;
+  }
+  const clean = value.replace(/[^\d+]/g, '');
+  Linking.openURL(`sms:${clean}`).catch(() => {
+    Alert.alert('Message Error', 'Unable to open messages.');
+  });
+};
+
+const handleWhatsApp = (mobile?: string) => {
+  const value = String(mobile || '').trim();
+  if (!value) {
+    return;
+  }
+  let clean = value.replace(/\D/g, '');
+  if (clean.length === 10) {
+    clean = `91${clean}`;
+  }
+  Linking.openURL(`https://wa.me/${clean}`).catch(() => {
+    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+  });
 };
 
 /** Top 10 chanters of any chosen date — review, then Publish for users. */
@@ -150,7 +203,13 @@ const AdminTop10ListScreen = () => {
   const isPublished = Boolean(report?.isPublished);
 
   return (
-    <AdminScreenLayout title="Top 10 List" tab="AdminDashboard" showBack>
+    <AdminScreenLayout
+      title="Top 10 List"
+      tab="AdminDashboard"
+      showBack
+      enableScrollToTop
+      enableScrollBottom
+      enableFastScroll>
       <Text style={styles.heading}>Top 10 List</Text>
       <Text style={styles.sub}>
         Picked every day at 9:00 PM IST for your review. Users see this list
@@ -257,35 +316,66 @@ const AdminTop10ListScreen = () => {
       ) : null}
 
       {!loading && report
-        ? report.members.map(member => (
-            <View key={`${member.rank}-${member.userId}`} style={styles.card}>
-              <View style={styles.cardHead}>
-                <View style={styles.rankBadge}>
-                  <Text style={styles.rankText}>{member.rank}</Text>
-                </View>
-                <Text style={styles.name} numberOfLines={2}>
-                  {member.name}
-                </Text>
-                <View style={styles.countBox}>
-                  <Text style={styles.countValue}>
-                    {Number(member.japaCount).toLocaleString('en-IN')}
+        ? report.members.map(member => {
+            const mobile = String(member.mobile || '').trim();
+            return (
+              <View key={`${member.rank}-${member.userId}`} style={styles.card}>
+                <View style={styles.cardHead}>
+                  <View style={styles.rankBadge}>
+                    <Text style={styles.rankText}>{member.rank}</Text>
+                  </View>
+                  <Text style={styles.name} numberOfLines={2}>
+                    {member.name}
                   </Text>
-                  <Text style={styles.countLabel}>japa</Text>
+                  <View style={styles.countBox}>
+                    <Text style={styles.countValue}>
+                      {Number(member.japaCount).toLocaleString('en-IN')}
+                    </Text>
+                    <Text style={styles.countLabel}>japa</Text>
+                  </View>
                 </View>
+                <Line
+                  label="ID"
+                  value={
+                    member.userCode
+                      ? `${member.userCode} (#${member.userId})`
+                      : `#${member.userId}`
+                  }
+                />
+                <Line label="Phone" value={mobile || '—'} />
+                {mobile ? (
+                  <View style={styles.contactRow}>
+                    <TouchableOpacity
+                      style={styles.contactBtn}
+                      onPress={() => copyMobile(mobile)}
+                      activeOpacity={0.85}>
+                      <Text style={styles.contactBtnText}>Copy</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.contactBtn}
+                      onPress={() => handleCall(mobile)}
+                      activeOpacity={0.85}>
+                      <Text style={styles.contactBtnText}>Call</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.contactBtn}
+                      onPress={() => handleMessage(mobile)}
+                      activeOpacity={0.85}>
+                      <Text style={styles.contactBtnText}>Msg</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.contactBtn, styles.whatsappBtn]}
+                      onPress={() => handleWhatsApp(mobile)}
+                      activeOpacity={0.85}>
+                      <Text style={styles.contactBtnText}>WhatsApp</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+                <Line label="City" value={member.city} />
+                <Line label="Address" value={fullAddress(member)} />
               </View>
-              <Line
-                label="ID"
-                value={
-                  member.userCode
-                    ? `${member.userCode} (#${member.userId})`
-                    : `#${member.userId}`
-                }
-              />
-              <Line label="Phone" value={member.mobile} />
-              <Line label="City" value={member.city} />
-              <Line label="Address" value={fullAddress(member)} />
-            </View>
-          ))
+            );
+          })
         : null}
 
       {!loading && report && report.members.length > 0 ? (
@@ -402,6 +492,21 @@ const styles = StyleSheet.create({
   countLabel: {fontSize: 11, fontWeight: '700', color: Colors.textSecondary},
   line: {fontSize: 14, color: Colors.textPrimary, lineHeight: 21},
   lineLabel: {fontWeight: '700', color: Colors.sacredBrown},
+  contactRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  contactBtn: {
+    backgroundColor: Colors.sacredBrown,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  whatsappBtn: {backgroundColor: '#128C7E'},
+  contactBtnText: {color: Colors.white, fontWeight: '800', fontSize: 12},
   note: {
     marginTop: 14,
     color: Colors.textSecondary,

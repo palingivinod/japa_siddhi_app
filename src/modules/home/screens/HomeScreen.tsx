@@ -1115,7 +1115,9 @@ const HomeScreen = () => {
             </View>
           </Modal>
 
-          <Text style={styles.section}>{t('ourActivities')}</Text>
+          <Text style={[styles.section, styles.activitySection]}>
+            {t('ourActivities')}
+          </Text>
           <View style={[styles.grid, styles.activityGrid]}>
             {activityCards.map(card => {
               const info = activities[card.key];
@@ -1181,7 +1183,7 @@ const HomeScreen = () => {
             })}
           </View>
 
-          <View style={[styles.grid, styles.activityGrid, {marginTop: 10}]}>
+          <View style={[styles.grid, styles.activityGrid, styles.activityGridRow2]}>
             {(() => {
               const info = activities.other;
               const isNew =
@@ -1987,10 +1989,12 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
     paddingBottom: 1,
   },
-  // Our Activities: date sits next to the icon inside each card.
-  activityGrid: {paddingBottom: 6},
+  // Daily Activities: tighter title → cards and card-to-card spacing.
+  activitySection: {marginBottom: 4},
+  activityGrid: {paddingBottom: 0},
+  activityGridRow2: {marginTop: 4},
   // Both cards in the row stretch to the same height.
-  activityCol: {width: '48%'},
+  activityCol: {width: '48%', marginBottom: 0},
   activityTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2004,7 +2008,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.leafGreen,
   },
-  activityTile: {width: '100%', flex: 1},
+  activityTile: {width: '100%', flex: 1, marginBottom: 0},
   // Full-width card under the two activity cards.
   otherActivityTile: {width: '100%', marginBottom: 0},
   // New content the member has not opened yet.

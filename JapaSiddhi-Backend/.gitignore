@@ -8,6 +8,7 @@ data/backups/*
 
 logs/*
 uploads/*
+exports/
 
 !.gitkeep
 
