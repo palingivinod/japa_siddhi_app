@@ -687,13 +687,18 @@ export const syncOpenCourierShipments = async (limit = 40) => {
   if (!isDtdcTrackingConfigured()) {
     return {scanned: 0, updated: 0, delivered: 0, failed: 0};
   }
+  // Postgres: created_at is TEXT, courier_*_at is TIMESTAMP — COALESCE needs one type.
+  // CAST(... AS TEXT) works on Postgres and SQLite; ISO stamps still sort ASC.
   const rows = await mysql.query<any[]>(
     `
     SELECT id
     FROM orders
     WHERE UPPER(REPLACE(REPLACE(IFNULL(order_status, ''), '-', '_'), ' ', '_')) = 'SHIPPED'
       AND IFNULL(courier_awb, '') <> ''
-    ORDER BY COALESCE(courier_last_synced_at, created_at) ASC
+    ORDER BY COALESCE(
+      CAST(courier_last_synced_at AS TEXT),
+      CAST(created_at AS TEXT)
+    ) ASC
     LIMIT ${Math.min(100, Math.max(1, limit))}
     `,
   );
@@ -736,13 +741,18 @@ export const startDtdcTrackingScheduler = () => {
     return;
   }
   const tick = () => {
-    void syncOpenCourierShipments().then(summary => {
-      if (summary.scanned > 0) {
-        console.log(
-          `[dtdc] track sweep scanned=${summary.scanned} updated=${summary.updated} delivered=${summary.delivered} failed=${summary.failed}`,
-        );
-      }
-    });
+    void syncOpenCourierShipments()
+      .then(summary => {
+        if (summary.scanned > 0) {
+          console.log(
+            `[dtdc] track sweep scanned=${summary.scanned} updated=${summary.updated} delivered=${summary.delivered} failed=${summary.failed}`,
+          );
+        }
+      })
+      .catch(err => {
+        // Never let a sweep error take down the Render process.
+        console.warn('[dtdc] track sweep failed', err);
+      });
   };
   // First run shortly after boot so shipped orders catch up.
   setTimeout(tick, 45_000);
