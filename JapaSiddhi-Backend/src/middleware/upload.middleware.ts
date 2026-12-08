@@ -82,6 +82,7 @@ const feedbackDir = path.join(uploadsRoot, 'feedback');
 const supportDir = path.join(uploadsRoot, 'support');
 const rewardsDir = path.join(uploadsRoot, 'rewards');
 const notifyDir = path.join(uploadsRoot, 'notifications');
+const todosDir = path.join(uploadsRoot, 'todos');
 
 const ensureDir = (dir: string) => {
   fs.mkdirSync(dir, {recursive: true});
@@ -94,6 +95,7 @@ try {
   ensureDir(supportDir);
   ensureDir(rewardsDir);
   ensureDir(notifyDir);
+  ensureDir(todosDir);
 } catch (error) {
   console.warn('Could not pre-create upload subfolders:', error);
 }
@@ -317,6 +319,28 @@ export const handleNotifyAudioUpload = wrapUpload(
   'Notification audio must be 20 MB or smaller',
 );
 
+const todoAudioStorage = multer.diskStorage({
+  destination: diskDestination(todosDir),
+  filename: (_req, file, cb) => cb(null, makeFilename(file, '.m4a')),
+});
+
+const todoAudioUploader = multer({
+  storage: todoAudioStorage,
+  limits: {fileSize: 20 * 1024 * 1024},
+  fileFilter: (_req, file, cb) => {
+    if (AUDIO_TYPES.has(file.mimetype)) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error('Only MP3/M4A/AAC/WAV audio is allowed'));
+  },
+});
+
+export const handleTodoAudioUpload = wrapUpload(
+  todoAudioUploader.single('audio'),
+  'Todo audio must be 20 MB or smaller',
+);
+
 export const publicPhotoPath = (filename: string) =>
   `/uploads/profiles/${filename}`;
 
@@ -331,3 +355,6 @@ export const publicRewardPath = (filename: string) =>
 
 export const publicNotifyPath = (filename: string) =>
   `/uploads/notifications/${filename}`;
+
+export const publicTodoAudioPath = (filename: string) =>
+  `/uploads/todos/${filename}`;

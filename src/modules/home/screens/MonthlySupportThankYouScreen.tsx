@@ -58,7 +58,9 @@ const MonthlySupportThankYouScreen = () => {
       route.params?.orderNumber ||
       '',
   ).trim();
-  const seva = String(route.params?.seva || 'Monthly Support').trim();
+  const seva = String(
+    route.params?.seva || t('sevaMonthlySupportLabel') || t('monthlyTempleSupport'),
+  ).trim();
   const purpose = String(route.params?.purpose || '').trim();
   const phone = String(route.params?.phone || '').trim();
 

@@ -23,6 +23,12 @@ const SevaRequestReviewScreen = () => {
   const params = route.params || {};
   const address = String(params.address || '').trim();
   const hasAddress = address.length > 0;
+  const yantraId = String(params.yantraId || '').trim();
+  const yantraTitle = String(params.yantraTitle || '').trim();
+  const reviewTitle =
+    request.kind === 'YANTRAS' && yantraTitle
+      ? yantraTitle
+      : t(request.titleKey);
 
   const blockOpenOrder = (msg?: string) => {
     Alert.alert(
@@ -124,7 +130,11 @@ const SevaRequestReviewScreen = () => {
         state: params.state || undefined,
         pinCode: params.pinCode || undefined,
         comments: params.comments?.trim() || undefined,
-        remarks: params.comments?.trim() || `${t(request.titleKey)} request`,
+        remarks:
+          params.comments?.trim() ||
+          `${yantraTitle || t(request.titleKey)} request`,
+        yantraId: yantraId || undefined,
+        yantraTitle: yantraTitle || undefined,
       });
       const orderNumber = String(response.data?.data?.orderNumber || '');
       Alert.alert(
@@ -201,7 +211,7 @@ const SevaRequestReviewScreen = () => {
     <ScreenLayout title={t('applicationOverview')} showBack tab="SevaHub">
       <MenuCard
         icon={request.icon}
-        title={t(request.titleKey)}
+        title={reviewTitle}
         subtitle={t('reviewBeforeSubmit')}
       />
       <View style={styles.overviewCard}>

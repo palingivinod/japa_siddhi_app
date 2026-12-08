@@ -2,11 +2,14 @@ import React, {useCallback, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Clipboard,
   Linking,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  ToastAndroid,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -21,6 +24,32 @@ import {AdminOrder} from './adminData';
 import {compactText, phoneSearchCandidates} from './adminSearch';
 
 const digitsOnly = (value?: string) => String(value || '').replace(/\D/g, '');
+
+const parseRemarkLine = (remarks: string, label: string) => {
+  const match = String(remarks || '')
+    .split(/\r?\n|\s*\|\s*/)
+    .map(line => line.trim())
+    .find(line => line.toLowerCase().startsWith(`${label.toLowerCase()}:`));
+  if (!match) {
+    return '';
+  }
+  return match.slice(label.length + 1).trim();
+};
+
+const alternateMobileFromOrder = (order: AdminOrder) =>
+  parseRemarkLine(order.remarks || '', 'Alternate Mobile') ||
+  parseRemarkLine(order.remarks || '', 'Alternative Number') ||
+  parseRemarkLine(order.remarks || '', 'Alternative Mobile') ||
+  parseRemarkLine(order.remarks || '', 'Alternate Number');
+
+const copyPhone = (mobile: string, label: string) => {
+  Clipboard.setString(mobile);
+  if (Platform.OS === 'android') {
+    ToastAndroid.show(`${label} copied`, ToastAndroid.SHORT);
+  } else {
+    Alert.alert('Copied', `${label} copied.`);
+  }
+};
 
 /** Show +91 98765… once — never “91 +91 …” when customerMobile already has country code. */
 const formatOrderPhoneDisplay = (order: AdminOrder) => {
@@ -798,6 +827,11 @@ const AdminOrderHistoryScreen = () => {
                 <Text style={styles.phoneText}>📞 {mobile}</Text>
                 <View style={styles.contactActions}>
                   <TouchableOpacity
+                    style={[styles.contactBtn, styles.copyBtn]}
+                    onPress={() => copyPhone(mobile, 'Mobile')}>
+                    <Text style={styles.contactBtnText}>Copy</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
                     style={[styles.contactBtn, styles.phoneBtn]}
                     onPress={() => handleCall(mobile)}>
                     <Text style={styles.contactBtnText}>Call</Text>
@@ -810,6 +844,34 @@ const AdminOrderHistoryScreen = () => {
                 </View>
               </View>
             ) : null}
+            {(() => {
+              const alt = alternateMobileFromOrder(order);
+              if (!alt) {
+                return null;
+              }
+              return (
+                <View style={styles.contactRow}>
+                  <Text style={styles.phoneText}>📞 Alt: {alt}</Text>
+                  <View style={styles.contactActions}>
+                    <TouchableOpacity
+                      style={[styles.contactBtn, styles.copyBtn]}
+                      onPress={() => copyPhone(alt, 'Alternative mobile')}>
+                      <Text style={styles.contactBtnText}>Copy</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.contactBtn, styles.phoneBtn]}
+                      onPress={() => handleCall(alt)}>
+                      <Text style={styles.contactBtnText}>Call</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.contactBtn, styles.whatsappBtn]}
+                      onPress={() => handleWhatsApp(alt)}>
+                      <Text style={styles.contactBtnText}>WhatsApp</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })()}
 
             {/* Permanent Delete Action */}
             <View style={styles.historyActionRow}>
@@ -1160,6 +1222,10 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
+  },
+  copyBtn: {
+    backgroundColor: '#F3F4F6',
+    borderColor: '#D1D5DB',
   },
   phoneBtn: {
     backgroundColor: '#EFF6FF',

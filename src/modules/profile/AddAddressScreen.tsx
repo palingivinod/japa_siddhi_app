@@ -28,7 +28,7 @@ import {parseDeliveryAddress} from '../../utils/deliveryAddress';
 import AlternatePhoneField from '../common/AlternatePhoneField';
 import {
   emptyAlternatePhone,
-  isAlternatePhoneValid,
+  isAlternatePhoneOptionalValid,
   saveAlternatePhoneForAddress,
   useAlternatePhonePrefill,
 } from '../../utils/alternatePhone';
@@ -38,6 +38,10 @@ const AddAddressScreen = () => {
   const route = useRoute<any>();
   const {t} = useLanguage();
   const returnTo = route.params?.returnTo;
+  const returnParams =
+    route.params?.returnParams && typeof route.params.returnParams === 'object'
+      ? route.params.returnParams
+      : {};
   const routeEditAddress = String(route.params?.editAddress || '').trim();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -160,7 +164,7 @@ const AddAddressScreen = () => {
       return;
     }
 
-    if (!isAlternatePhoneValid(alternate)) {
+    if (!isAlternatePhoneOptionalValid(alternate)) {
       Alert.alert(
         t('addNewAddress') || 'Add New Address',
         t('alternatePhoneInvalid'),
@@ -210,7 +214,10 @@ const AddAddressScreen = () => {
         setSavedList(nextList);
         await setLatestSelectedAddress(fullAddress);
         if (returnTo) {
-          navigation.navigate(returnTo, {selectedAddress: fullAddress});
+          navigation.navigate(returnTo, {
+            ...returnParams,
+            selectedAddress: fullAddress,
+          });
         } else {
           Alert.alert(
             t('addressSavedSuccess') || 'Address saved successfully',
@@ -224,7 +231,10 @@ const AddAddressScreen = () => {
         await setLatestSelectedAddress(fullAddress);
 
         if (returnTo) {
-          navigation.navigate(returnTo, {selectedAddress: fullAddress});
+          navigation.navigate(returnTo, {
+            ...returnParams,
+            selectedAddress: fullAddress,
+          });
         } else {
           Alert.alert(
             t('addressSavedSuccess') || 'Address saved successfully',
@@ -344,7 +354,11 @@ const AddAddressScreen = () => {
               placeholderTextColor={Colors.placeholder}
             />
 
-            <AlternatePhoneField value={alternate} onChange={setAlternate} />
+            <AlternatePhoneField
+              value={alternate}
+              onChange={setAlternate}
+              required={false}
+            />
 
             <View style={styles.btnWrap}>
               <PrimaryButton

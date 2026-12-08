@@ -1,7 +1,9 @@
 import mysql from '../../database/mysql';
 
 /**
- * "Other Spiritual Activities" card on Home.
+ * Multi-post feeds for Daily Activities cards:
+ * - other  → "Other Spiritual Activities" (other_spiritual_posts)
+ * - homam  → "Homam" (homam_activity_posts)
  *
  * Each post is text, a link, and/or one file (photo, video or audio).
  * Members see only the latest MAX_OTHER_POSTS posts, newest on top.
@@ -12,6 +14,17 @@ export const MAX_OTHER_POSTS = 4;
 export const MAX_OTHER_POSTS_PER_REQUEST = 20;
 const MEDIA_TYPES = ['image', 'video', 'audio', 'text'] as const;
 export type OtherMediaType = (typeof MEDIA_TYPES)[number];
+
+export const ACTIVITY_FEED_KEYS = ['other', 'homam'] as const;
+export type ActivityFeedKey = (typeof ACTIVITY_FEED_KEYS)[number];
+
+export const isActivityFeedKey = (value: unknown): value is ActivityFeedKey =>
+  (ACTIVITY_FEED_KEYS as readonly string[]).includes(String(value || ''));
+
+const TABLE_BY_FEED: Record<ActivityFeedKey, string> = {
+  other: 'other_spiritual_posts',
+  homam: 'homam_activity_posts',
+};
 
 export type OtherPost = {
   id: string;
@@ -39,16 +52,20 @@ const MONTHS_SHORT = [
 ];
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
-let tableReady = false;
+const tableReady: Record<ActivityFeedKey, boolean> = {
+  other: false,
+  homam: false,
+};
 
-const ensureTable = async () => {
-  if (tableReady) {
+const ensureTable = async (feed: ActivityFeedKey) => {
+  if (tableReady[feed]) {
     return;
   }
+  const table = TABLE_BY_FEED[feed];
   const engine = mysql.getEngineName() || 'sqlite';
   if (engine === 'mysql') {
     await mysql.query(`
-      CREATE TABLE IF NOT EXISTS other_spiritual_posts (
+      CREATE TABLE IF NOT EXISTS ${table} (
         id VARCHAR(40) PRIMARY KEY,
         description TEXT NULL,
         media_type VARCHAR(10) NOT NULL,
@@ -59,7 +76,7 @@ const ensureTable = async () => {
     `);
   } else {
     await mysql.query(`
-      CREATE TABLE IF NOT EXISTS other_spiritual_posts (
+      CREATE TABLE IF NOT EXISTS ${table} (
         id TEXT PRIMARY KEY,
         description TEXT,
         media_type TEXT NOT NULL,
@@ -69,15 +86,13 @@ const ensureTable = async () => {
       )
     `);
   }
-  // Older deploys created the table without link_url.
+  // Older deploys of "other" may lack link_url; homam is created with it.
   try {
-    await mysql.query(
-      `ALTER TABLE other_spiritual_posts ADD COLUMN link_url TEXT`,
-    );
+    await mysql.query(`ALTER TABLE ${table} ADD COLUMN link_url TEXT`);
   } catch {
     // Column already exists.
   }
-  tableReady = true;
+  tableReady[feed] = true;
 };
 
 const str = (value: unknown) => String(value ?? '').trim();
@@ -124,13 +139,16 @@ const toPost = (row: any): OtherPost => {
 };
 
 /** The posts members see: newest first, at most MAX_OTHER_POSTS. */
-export const listOtherPosts = async (): Promise<OtherPost[]> => {
-  await ensureTable();
+export const listFeedPosts = async (
+  feed: ActivityFeedKey,
+): Promise<OtherPost[]> => {
+  await ensureTable(feed);
+  const table = TABLE_BY_FEED[feed];
   const rows = await mysql.query<any[]>(
     `
     SELECT id, description, media_type AS mediaType, media_url AS mediaUrl,
            link_url AS linkUrl, created_at AS createdAt
-    FROM other_spiritual_posts
+    FROM ${table}
     ORDER BY created_at DESC
     LIMIT ${MAX_OTHER_POSTS}
     `,
@@ -139,11 +157,11 @@ export const listOtherPosts = async (): Promise<OtherPost[]> => {
 };
 
 /** For the Home card: whether there is anything, the latest date, and a version. */
-export const getOtherSummary = async () => {
-  const posts = await listOtherPosts();
+export const getFeedSummary = async (feed: ActivityFeedKey) => {
+  const posts = await listFeedPosts(feed);
   const latest = posts[0];
   return {
-    key: 'other',
+    key: feed,
     hasData: posts.length > 0,
     title: '',
     dateLabel: latest ? latest.dateLabel : '',
@@ -153,15 +171,14 @@ export const getOtherSummary = async () => {
 };
 
 /** Deletes everything older than the newest MAX_OTHER_POSTS posts. */
-const trimToLimit = async () => {
+const trimToLimit = async (feed: ActivityFeedKey) => {
+  const table = TABLE_BY_FEED[feed];
   const rows = await mysql.query<any[]>(
-    `SELECT id FROM other_spiritual_posts ORDER BY created_at DESC`,
+    `SELECT id FROM ${table} ORDER BY created_at DESC`,
   );
   const extra = (rows || []).slice(MAX_OTHER_POSTS);
   for (const row of extra) {
-    await mysql.query(`DELETE FROM other_spiritual_posts WHERE id = ?`, [
-      String(row.id),
-    ]);
+    await mysql.query(`DELETE FROM ${table} WHERE id = ?`, [String(row.id)]);
   }
 };
 
@@ -178,8 +195,12 @@ type NewPostInput = {
  * A post may be text-only, link-only, media, or any mix.
  * The first post in the list ends up on top.
  */
-export const addOtherPosts = async (items: unknown): Promise<OtherPost[]> => {
-  await ensureTable();
+export const addFeedPosts = async (
+  feed: ActivityFeedKey,
+  items: unknown,
+): Promise<OtherPost[]> => {
+  await ensureTable(feed);
+  const table = TABLE_BY_FEED[feed];
   const list = Array.isArray(items) ? (items as NewPostInput[]) : [];
   if (list.length < 1) {
     const error: any = new Error(
@@ -242,7 +263,7 @@ export const addOtherPosts = async (items: unknown): Promise<OtherPost[]> => {
     const createdAt = new Date(base + (count - 1 - index)).toISOString();
     await mysql.query(
       `
-      INSERT INTO other_spiritual_posts
+      INSERT INTO ${table}
         (id, description, media_type, media_url, link_url, created_at)
       VALUES (?, ?, ?, ?, ?, ?)
       `,
@@ -257,14 +278,28 @@ export const addOtherPosts = async (items: unknown): Promise<OtherPost[]> => {
     );
   }
 
-  await trimToLimit();
-  return listOtherPosts();
+  await trimToLimit(feed);
+  return listFeedPosts(feed);
 };
 
-export const deleteOtherPost = async (id: string): Promise<OtherPost[]> => {
-  await ensureTable();
-  await mysql.query(`DELETE FROM other_spiritual_posts WHERE id = ?`, [
-    str(id),
-  ]);
-  return listOtherPosts();
+export const deleteFeedPost = async (
+  feed: ActivityFeedKey,
+  id: string,
+): Promise<OtherPost[]> => {
+  await ensureTable(feed);
+  const table = TABLE_BY_FEED[feed];
+  await mysql.query(`DELETE FROM ${table} WHERE id = ?`, [str(id)]);
+  return listFeedPosts(feed);
 };
+
+// ---- Backward-compatible aliases for the "other" feed ----
+
+export const listOtherPosts = () => listFeedPosts('other');
+export const getOtherSummary = () => getFeedSummary('other');
+export const addOtherPosts = (items: unknown) => addFeedPosts('other', items);
+export const deleteOtherPost = (id: string) => deleteFeedPost('other', id);
+
+export const listHomamPosts = () => listFeedPosts('homam');
+export const getHomamSummary = () => getFeedSummary('homam');
+export const addHomamPosts = (items: unknown) => addFeedPosts('homam', items);
+export const deleteHomamPost = (id: string) => deleteFeedPost('homam', id);

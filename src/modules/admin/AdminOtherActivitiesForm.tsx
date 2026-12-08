@@ -118,13 +118,25 @@ const MediaThumb = ({kind, url}: {kind: MediaKind; url: string}) => {
   );
 };
 
+export type ActivityFeedKey = 'other' | 'homam';
+
+const FEED_API: Record<ActivityFeedKey, string> = {
+  other: '/admin/other-activities',
+  homam: '/admin/homam-activities',
+};
+
 /**
- * Admin: the "Other Spiritual Activities" Home card.
+ * Admin multi-post form for Homam or Other Spiritual Activities.
  * Standalone description + link (no media required). Media drafts each have
  * their own description and link. Admin may add more than 4; members see only
  * the latest 4, newest on top.
  */
-const AdminOtherActivitiesForm = () => {
+const AdminOtherActivitiesForm = ({
+  feed = 'other',
+}: {
+  feed?: ActivityFeedKey;
+}) => {
+  const apiBase = FEED_API[feed] || FEED_API.other;
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
   const [uploadingKind, setUploadingKind] = useState<'' | 'image' | 'video' | 'audio'>(
@@ -148,14 +160,14 @@ const AdminOtherActivitiesForm = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await apiService.get('/admin/other-activities');
+      const response = await apiService.get(apiBase);
       applyServerData(response.data?.data || {});
     } catch (err) {
       Alert.alert('Error', getApiError(err, 'Could not load these posts.'));
     } finally {
       setLoading(false);
     }
-  }, [applyServerData]);
+  }, [apiBase, applyServerData]);
 
   useEffect(() => {
     void load();
@@ -307,7 +319,7 @@ const AdminOtherActivitiesForm = () => {
 
     setPosting(true);
     try {
-      const response = await apiService.post('/admin/other-activities', {
+      const response = await apiService.post(apiBase, {
         posts,
       });
       applyServerData(response.data?.data || {});
@@ -335,7 +347,7 @@ const AdminOtherActivitiesForm = () => {
           setPosting(true);
           try {
             const response = await apiService.delete(
-              `/admin/other-activities/${encodeURIComponent(post.id)}`,
+              `${apiBase}/${encodeURIComponent(post.id)}`,
             );
             applyServerData(response.data?.data || {});
           } catch (err) {

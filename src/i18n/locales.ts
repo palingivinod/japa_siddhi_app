@@ -8,6 +8,7 @@ import {or} from './langOr';
 import {authLangPack} from './authLangPack';
 import {aboutLangPack} from './aboutLangPack';
 import {uiLangPack} from './uiLangPack';
+import {userFlowLangPack} from './userFlowLangPack';
 
 
 /** Hindi */
@@ -2369,14 +2370,62 @@ export {kn, ta, ml, mr, bn, or};
 
 export const dictionaries: Record<string, TranslationDict> = {
   en,
-  hi: {...hi, ...authLangPack.hi, ...aboutLangPack.hi, ...uiLangPack.hi} as TranslationDict,
-  te: {...te, ...authLangPack.te, ...aboutLangPack.te, ...uiLangPack.te} as TranslationDict,
-  kn: {...kn, ...authLangPack.kn, ...aboutLangPack.kn, ...uiLangPack.kn} as TranslationDict,
-  ta: {...ta, ...authLangPack.ta, ...aboutLangPack.ta, ...uiLangPack.ta} as TranslationDict,
-  ml: {...ml, ...authLangPack.ml, ...aboutLangPack.ml, ...uiLangPack.ml} as TranslationDict,
-  mr: {...mr, ...authLangPack.mr, ...aboutLangPack.mr, ...uiLangPack.mr} as TranslationDict,
-  bn: {...bn, ...authLangPack.bn, ...aboutLangPack.bn, ...uiLangPack.bn} as TranslationDict,
-  or: {...or, ...authLangPack.or, ...aboutLangPack.or, ...uiLangPack.or} as TranslationDict,
+  hi: {
+    ...hi,
+    ...authLangPack.hi,
+    ...aboutLangPack.hi,
+    ...uiLangPack.hi,
+    ...userFlowLangPack.hi,
+  } as TranslationDict,
+  te: {
+    ...te,
+    ...authLangPack.te,
+    ...aboutLangPack.te,
+    ...uiLangPack.te,
+    ...userFlowLangPack.te,
+  } as TranslationDict,
+  kn: {
+    ...kn,
+    ...authLangPack.kn,
+    ...aboutLangPack.kn,
+    ...uiLangPack.kn,
+    ...userFlowLangPack.kn,
+  } as TranslationDict,
+  ta: {
+    ...ta,
+    ...authLangPack.ta,
+    ...aboutLangPack.ta,
+    ...uiLangPack.ta,
+    ...userFlowLangPack.ta,
+  } as TranslationDict,
+  ml: {
+    ...ml,
+    ...authLangPack.ml,
+    ...aboutLangPack.ml,
+    ...uiLangPack.ml,
+    ...userFlowLangPack.ml,
+  } as TranslationDict,
+  mr: {
+    ...mr,
+    ...authLangPack.mr,
+    ...aboutLangPack.mr,
+    ...uiLangPack.mr,
+    ...userFlowLangPack.mr,
+  } as TranslationDict,
+  bn: {
+    ...bn,
+    ...authLangPack.bn,
+    ...aboutLangPack.bn,
+    ...uiLangPack.bn,
+    ...userFlowLangPack.bn,
+  } as TranslationDict,
+  or: {
+    ...or,
+    ...authLangPack.or,
+    ...aboutLangPack.or,
+    ...uiLangPack.or,
+    ...userFlowLangPack.or,
+  } as TranslationDict,
 };
 
 export const TITLE_TO_KEY: Record<string, TranslationKey> = {
@@ -2714,4 +2763,17 @@ export const TITLE_TO_KEY: Record<string, TranslationKey> = {
   'For Temple Pratistha': 'purposeTemplePratistha',
   'Lalitha Sahasram Class': 'lalithaSahasramClass',
   'Lalitha Sahasranamam Class': 'lalithaSahasramClass',
+  'Monthly Temple Support': 'monthlyTempleSupport',
+  'Monthly Support': 'monthlyTempleSupport',
+  'Login with Email': 'loginWithEmail',
+  'Login with Phone number': 'loginWithPhoneNumber',
+  'Sign in with Google': 'signInWithGoogle',
+  'Login with Facebook': 'loginWithFacebook',
+  'Choose how to sign in': 'chooseHowToSignIn',
+  'For smooth and seamless delivery': 'alternatePhoneDeliveryNote',
+  'Alternative phone number': 'alternatePhoneLabel',
+  'Track on DTDC': 'trackOnDtdc',
+  'AWB number': 'awbNumberLabel',
+  Dispatched: 'courierStatusDispatched',
+  'Out for delivery': 'courierStatusOutForDelivery',
 };

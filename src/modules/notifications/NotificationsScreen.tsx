@@ -415,7 +415,7 @@ const NotificationsScreen = () => {
       hasItemsRef.current = true;
       setLoading(false);
     } else if (!hasItemsRef.current) {
-      setLoading(true);
+    setLoading(true);
     }
     setError('');
     setRawError(null);

@@ -14,6 +14,8 @@ export const ensureAddressHasPinOrEdit = (
     t: (key: string, params?: any) => string;
     navigate: NavigateFn;
     returnTo: string;
+    /** Merged back when AddAddress returns to the form (e.g. yantra selection). */
+    returnParams?: Record<string, any>;
   },
 ): boolean => {
   const clean = String(address || '').trim();
@@ -31,6 +33,7 @@ export const ensureAddressHasPinOrEdit = (
         onPress: () => {
           options.navigate('AddAddress', {
             returnTo: options.returnTo,
+            returnParams: options.returnParams,
             editAddress: clean || undefined,
           });
         },

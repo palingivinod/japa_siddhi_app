@@ -528,10 +528,22 @@ class OrderRepository {
 
   }
 
+  async ensureCourierColumns(): Promise<void> {
+    try {
+      const {ensureOrderCourierColumns} = await import(
+        './orderShipping.service'
+      );
+      await ensureOrderCourierColumns();
+    } catch {
+      // Schema best-effort.
+    }
+  }
+
   async getById(
     id: number,
   ) {
     await this.ensureItemSequenceColumn();
+    await this.ensureCourierColumns();
 
     const rows =
       await mysql.query<any[]>(
@@ -566,6 +578,22 @@ class OrderRepository {
 
           user_received_at AS userReceivedAt,
 
+          courier_awb AS courierAwb,
+
+          courier_name AS courierName,
+
+          courier_status AS courierStatus,
+
+          courier_tracking_url AS courierTrackingUrl,
+
+          courier_booked_at AS courierBookedAt,
+
+          courier_last_synced_at AS courierLastSyncedAt,
+
+          courier_error AS courierError,
+
+          courier_raw_status AS courierRawStatus,
+
           created_at AS createdAt,
 
           updated_at AS updatedAt
@@ -592,6 +620,7 @@ class OrderRepository {
     await this.ensureCancelColumns();
     await this.ensureUserDeletedColumn();
     await this.ensureUserReceivedColumn();
+    await this.ensureCourierColumns();
     const engine = mysql.getEngineName();
     // Soft-deleted bhasmam within 30 days stay in the payload (deletedByUser=1)
     // so the app can still show the reorder cooldown after hide-from-list.
@@ -642,6 +671,16 @@ class OrderRepository {
         user_received_at AS userReceivedAt,
 
         COALESCE(deleted_by_user, 0) AS deletedByUser,
+
+        courier_awb AS courierAwb,
+
+        courier_name AS courierName,
+
+        courier_status AS courierStatus,
+
+        courier_tracking_url AS courierTrackingUrl,
+
+        courier_raw_status AS courierRawStatus,
 
         created_at AS createdAt
 

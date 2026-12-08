@@ -596,3 +596,124 @@ export const getDtdcRuntimeInfo = () => ({
   serviceTypeId:
     clean(environment.DTDC_SERVICE_TYPE_ID) || 'B2C PRIORITY',
 });
+
+/** Public DTDC track page for a specific AWB (one unique link per order). */
+export const buildDtdcPublicTrackUrl = (awb: string): string => {
+  const cn = clean(awb);
+  if (!cn) {
+    return '';
+  }
+  // Deep-links the consignment into DTDC's public results page.
+  return (
+    'https://www.dtdc.in/tracking/tracking_results.asp' +
+    `?Ttype=awb_no&strCnno=${encodeURIComponent(cn)}`
+  );
+};
+
+export type DtdcCourierStatus =
+  | 'BOOKED'
+  | 'SHIPPED'
+  | 'DISPATCHED'
+  | 'IN_TRANSIT'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+  | 'RTO'
+  | 'CANCELLED'
+  | 'UNKNOWN';
+
+/**
+ * Map DTDC track header / detail text → app courier status.
+ */
+export const mapDtdcTrackToCourierStatus = (
+  tracked: DtdcTrackResult,
+): {courierStatus: DtdcCourierStatus; rawStatus: string; label: string} => {
+  const header = tracked.header || {};
+  const rawStatus = clean(
+    header?.strStatus ||
+      header?.Status ||
+      header?.status ||
+      tracked.status ||
+      '',
+  );
+  const latestDetail = Array.isArray(tracked.details)
+    ? tracked.details[0]
+    : null;
+  const detailText = clean(
+    latestDetail?.strAction ||
+      latestDetail?.strRemarks ||
+      latestDetail?.Status ||
+      latestDetail?.status ||
+      '',
+  );
+  const blob = `${rawStatus} ${detailText}`.toLowerCase();
+
+  let courierStatus: DtdcCourierStatus = 'UNKNOWN';
+  if (
+    blob.includes('deliver') &&
+    !blob.includes('undeliver') &&
+    !blob.includes('out for delivery')
+  ) {
+    courierStatus = 'DELIVERED';
+  } else if (
+    blob.includes('out for delivery') ||
+    blob.includes('out_for_delivery') ||
+    /\bofd\b/.test(blob)
+  ) {
+    courierStatus = 'OUT_FOR_DELIVERY';
+  } else if (
+    blob.includes('rto') ||
+    blob.includes('return to origin') ||
+    blob.includes('returned')
+  ) {
+    courierStatus = 'RTO';
+  } else if (blob.includes('cancel')) {
+    courierStatus = 'CANCELLED';
+  } else if (
+    blob.includes('in transit') ||
+    blob.includes('intransit') ||
+    blob.includes('transit') ||
+    blob.includes('reached at') ||
+    blob.includes('arrived') ||
+    blob.includes('processed at') ||
+    blob.includes('connected to')
+  ) {
+    courierStatus = 'IN_TRANSIT';
+  } else if (
+    blob.includes('dispatch') ||
+    blob.includes('shipped') ||
+    blob.includes('picked') ||
+    blob.includes('pickup') ||
+    blob.includes('manifest')
+  ) {
+    courierStatus = 'DISPATCHED';
+  } else if (
+    blob.includes('book') ||
+    blob.includes('softdata') ||
+    blob.includes('uploaded') ||
+    blob.includes('created')
+  ) {
+    courierStatus = 'BOOKED';
+  } else if (rawStatus) {
+    courierStatus = 'IN_TRANSIT';
+  } else {
+    courierStatus = 'SHIPPED';
+  }
+
+  const labelMap: Record<DtdcCourierStatus, string> = {
+    BOOKED: 'Shipped',
+    SHIPPED: 'Shipped',
+    DISPATCHED: 'Dispatched',
+    IN_TRANSIT: 'Dispatched',
+    OUT_FOR_DELIVERY: 'Out for delivery',
+    DELIVERED: 'Delivered',
+    RTO: 'Return to origin',
+    CANCELLED: 'Cancelled',
+    UNKNOWN: rawStatus || 'In transit',
+  };
+
+  return {
+    courierStatus,
+    rawStatus: rawStatus || detailText || courierStatus,
+    label: labelMap[courierStatus],
+  };
+};

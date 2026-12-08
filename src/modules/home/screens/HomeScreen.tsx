@@ -788,8 +788,8 @@ const HomeScreen = () => {
     // Back to the normal border once the member has opened it.
     setSeenVersions(prev => ({...prev, [key]: info.version}));
     void markActivitySeen(key, info.version);
-    if (key === 'other') {
-      navigation.navigate('OtherActivities');
+    if (key === 'other' || key === 'homam') {
+      navigation.navigate('OtherActivities', {feed: key});
       return;
     }
     navigation.navigate('ActivityDetail', {activityKey: key});

@@ -445,23 +445,23 @@ const JapaProgressScreen = () => {
               {mantraLabel}
             </Text>
           ) : null}
-          <View style={styles.stats}>
-            <View style={styles.stat}>
+      <View style={styles.stats}>
+        <View style={styles.stat}>
               <Text style={styles.label}>{t('today')}</Text>
-              <Text style={styles.value}>{today.toLocaleString()}</Text>
-            </View>
-            <View style={styles.stat}>
+          <Text style={styles.value}>{today.toLocaleString()}</Text>
+        </View>
+        <View style={styles.stat}>
               <Text style={styles.label}>{t('goalLabel')}</Text>
-              <Text style={styles.value}>{goal.toLocaleString()}</Text>
-            </View>
-          </View>
+          <Text style={styles.value}>{goal.toLocaleString()}</Text>
+        </View>
+      </View>
           <Text style={styles.section}>{t('dailyGoal')}</Text>
-          <View style={styles.barRow}>
-            <View style={styles.track}>
-              <View style={[styles.fill, {width: `${percent}%`}]} />
-            </View>
-            <Text style={styles.percent}>{percent}%</Text>
-          </View>
+      <View style={styles.barRow}>
+        <View style={styles.track}>
+          <View style={[styles.fill, {width: `${percent}%`}]} />
+        </View>
+        <Text style={styles.percent}>{percent}%</Text>
+      </View>
           {canResume || lifetime >= 5000 ? (
             <View style={styles.resumeRow}>
               {canResume ? (
@@ -481,7 +481,7 @@ const JapaProgressScreen = () => {
               ) : null}
             </View>
           ) : null}
-          <View style={styles.card}>
+      <View style={styles.card}>
             <Text style={styles.cardTitle}>{t('thisWeek')}</Text>
             {weekPending ? (
               <View style={styles.sectionLoading}>
@@ -492,15 +492,15 @@ const JapaProgressScreen = () => {
               </View>
             ) : !weekHasChants ? (
               <Text style={styles.meta}>{t('noChantsThisWeek')}</Text>
-            ) : (
-              weekly.map(item => (
-                <Text key={item.day} style={styles.meta}>
+        ) : (
+          weekly.map(item => (
+            <Text key={item.day} style={styles.meta}>
                   {shortWeekday(t, item.day)} •{' '}
                   {Number(item.count).toLocaleString()}
-                </Text>
-              ))
-            )}
-          </View>
+            </Text>
+          ))
+        )}
+      </View>
           <Text style={styles.section}>{t('goalCompletion')}</Text>
           <View style={styles.chartCard}>
             {weekPending ? (
@@ -530,7 +530,7 @@ const JapaProgressScreen = () => {
                   );
 
                   return (
-                    <View key={`bar-${item.day}`} style={styles.col}>
+          <View key={`bar-${item.day}`} style={styles.col}>
                       <View
                         style={[
                           styles.statusBadge,
@@ -560,9 +560,9 @@ const JapaProgressScreen = () => {
                         ]}>
                         {itemCount.toLocaleString()}
                       </Text>
-                      <View
-                        style={[
-                          styles.bar,
+            <View
+              style={[
+                styles.bar,
                           {
                             height: barHeight,
                             backgroundColor: isCompleted
@@ -579,12 +579,12 @@ const JapaProgressScreen = () => {
                 })}
               </View>
             )}
-          </View>
-          <View style={styles.gap} />
+      </View>
+      <View style={styles.gap} />
           <OutlineButton
             title={t('japaAnalytics').toUpperCase()}
-            onPress={() => navigation.navigate('AnalyticsHub')}
-          />
+        onPress={() => navigation.navigate('AnalyticsHub')}
+      />
         </>
       )}
     </ScreenLayout>

@@ -3661,6 +3661,8 @@ const notifyUserOrderStatus = async (input: {
   orderType?: string | null;
   remarks?: string | null;
   dbStatus: string;
+  courierAwb?: string | null;
+  courierTrackingUrl?: string | null;
 }) => {
   const userId = Number(input.userId || 0);
   if (!userId) {
@@ -3671,6 +3673,8 @@ const notifyUserOrderStatus = async (input: {
   const product = String(input.product || 'your order').trim() || 'your order';
   const dbStatus = String(input.dbStatus || '').toUpperCase();
   const label = userFacingOrderStatusLabel(dbStatus);
+  const awb = String(input.courierAwb || '').trim();
+  const trackingUrl = String(input.courierTrackingUrl || '').trim();
 
   let title = `Order ${orderNo} update`;
   let message = `Your order ${orderNo} (${product}) is now: ${label}.`;
@@ -3688,6 +3692,11 @@ const notifyUserOrderStatus = async (input: {
     });
     title = shipped.title;
     message = shipped.message;
+    if (awb) {
+      message = `${message}\n\nAWB: ${awb}${
+        trackingUrl ? `\nTrack: ${trackingUrl}` : ''
+      }`;
+    }
     imageUrl = String(shipped.imageUrl || '').trim() || undefined;
     videoUrl = String(shipped.videoUrl || '').trim() || undefined;
     shippedKind = shipped.kind;
@@ -3724,6 +3733,8 @@ const notifyUserOrderStatus = async (input: {
         screen: 'OrderDetails',
         orderId: orderId > 0 ? orderId : undefined,
         orderStatus: dbStatus,
+        ...(awb ? {courierAwb: awb, awbNumber: awb} : {}),
+        ...(trackingUrl ? {courierTrackingUrl: trackingUrl, trackingUrl} : {}),
         ...(shippedKind ? {shippedKind} : {}),
         ...(imageUrl ? {imageUrl} : {}),
         ...(videoUrl ? {videoUrl} : {}),
@@ -4012,6 +4023,21 @@ const mapOrderRow = (row: any) => {
     ),
     userReceived: Boolean(row.userReceived || row.user_received),
     userReceivedAt: cleanTimestamp(row.userReceivedAt || row.user_received_at) || '',
+    courierAwb: String(row.courierAwb || row.courier_awb || '').trim(),
+    courierName: String(row.courierName || row.courier_name || '').trim(),
+    courierStatus: String(row.courierStatus || row.courier_status || '').trim(),
+    courierTrackingUrl: String(
+      row.courierTrackingUrl || row.courier_tracking_url || '',
+    ).trim(),
+    courierBookedAt:
+      cleanTimestamp(row.courierBookedAt || row.courier_booked_at) || '',
+    courierLastSyncedAt:
+      cleanTimestamp(row.courierLastSyncedAt || row.courier_last_synced_at) ||
+      '',
+    courierError: String(row.courierError || row.courier_error || '').trim(),
+    courierRawStatus: String(
+      row.courierRawStatus || row.courier_raw_status || '',
+    ).trim(),
     orderGroup: isRewardOrder(row)
       ? 'reward'
       : isNormalBaanalingamOrder(row)
@@ -4122,7 +4148,11 @@ export const mapOrderDetail = (row: any) => {
     delivery: {
       fullName: deliveryName,
       mobile: deliveryMobile || mobile,
-      alternateMobile: parseRemarkLine(remarks, 'Alternate Mobile'),
+      alternateMobile:
+        parseRemarkLine(remarks, 'Alternate Mobile') ||
+        parseRemarkLine(remarks, 'Alternative Number') ||
+        parseRemarkLine(remarks, 'Alternative Mobile') ||
+        parseRemarkLine(remarks, 'Alternate Number'),
       email,
       address: deliveryAddress,
       city: deliveryCity,
@@ -4155,6 +4185,14 @@ export const orderDetailSelect = `
     o.cancelled_by AS cancelledBy,
     COALESCE(o.user_received, 0) AS userReceived,
     o.user_received_at AS userReceivedAt,
+    o.courier_awb AS courierAwb,
+    o.courier_name AS courierName,
+    o.courier_status AS courierStatus,
+    o.courier_tracking_url AS courierTrackingUrl,
+    o.courier_booked_at AS courierBookedAt,
+    o.courier_last_synced_at AS courierLastSyncedAt,
+    o.courier_error AS courierError,
+    o.courier_raw_status AS courierRawStatus,
     o.created_at AS createdAt,
     o.updated_at AS updatedAt,
     IFNULL(u.full_name, 'Devotee') AS customerName,
@@ -4462,6 +4500,14 @@ export const ensureOrderDetailJoins = async () => {
       // Column already exists.
     }
   }
+  try {
+    const {ensureOrderCourierColumns} = await import(
+      '../orders/orderShipping.service'
+    );
+    await ensureOrderCourierColumns();
+  } catch {
+    // Courier columns best-effort.
+  }
 };
 
 router.get('/orders/:id', async (req: Request, res: Response) => {
@@ -4661,12 +4707,23 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
       String(req.body?.status || req.body?.orderStatus || ''),
     );
     const isUndo = Boolean(req.body?.isUndo);
+    try {
+      const {ensureOrderCourierColumns} = await import(
+        '../orders/orderShipping.service'
+      );
+      await ensureOrderCourierColumns();
+    } catch {
+      // Best-effort schema.
+    }
     const existing = await mysql.query<any[]>(`
       SELECT id, order_status AS orderStatus FROM orders WHERE id = ? LIMIT 1
     `, [id]);
     if (!existing?.length) {
       return res.status(404).json({success: false, message: 'Order not found.'});
     }
+    const prevStatus = String(existing[0].orderStatus || '')
+      .trim()
+      .toUpperCase();
 
     await mysql.query(
       `
@@ -4689,7 +4746,56 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
       console.warn('Order status timeline record failed:', id, nextStatus, err);
     }
 
+    let dtdcBook: any = null;
+    // Packing → Shipped: create DTDC consignment automatically.
+    if (nextStatus === 'SHIPPED' && prevStatus !== 'SHIPPED' && !isUndo) {
+      try {
+        const {bookOrderShipment} = await import(
+          '../orders/orderShipping.service'
+        );
+        dtdcBook = await bookOrderShipment(id);
+        if (!dtdcBook?.ok) {
+          console.warn(
+            '[dtdc] book on SHIPPED failed',
+            id,
+            dtdcBook?.error,
+          );
+        }
+      } catch (err) {
+        console.warn('[dtdc] book on SHIPPED threw', id, err);
+        dtdcBook = {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+
+    // Undo away from Shipped (or leave Shipped): cancel open AWB when leaving shipped lane.
+    if (
+      isUndo &&
+      prevStatus === 'SHIPPED' &&
+      nextStatus !== 'SHIPPED' &&
+      nextStatus !== 'DELIVERED'
+    ) {
+      try {
+        const {cancelOrderShipment} = await import(
+          '../orders/orderShipping.service'
+        );
+        await cancelOrderShipment(id);
+      } catch (err) {
+        console.warn('[dtdc] cancel on undo failed', id, err);
+      }
+    }
+
     await ensureOrderDetailJoins();
+    try {
+      const {ensureOrderCourierColumns} = await import(
+        '../orders/orderShipping.service'
+      );
+      await ensureOrderCourierColumns();
+    } catch {
+      // Columns best-effort.
+    }
     const rows = await mysql.query<any[]>(
       `
       ${orderDetailSelect}
@@ -4708,17 +4814,141 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
       orderType: detail.orderType,
       remarks: detail.remarks,
       dbStatus: nextStatus,
+      courierAwb: dtdcBook?.awb || detail.courierAwb || '',
+      courierTrackingUrl:
+        dtdcBook?.trackingUrl || detail.courierTrackingUrl || '',
     });
+
+    const bookedOk = nextStatus === 'SHIPPED' ? Boolean(dtdcBook?.ok) : undefined;
+    const message =
+      nextStatus === 'SHIPPED' && dtdcBook
+        ? dtdcBook.ok
+          ? dtdcBook.skipped
+            ? 'Order status updated. DTDC AWB already exists.'
+            : `Order shipped and booked with DTDC. AWB ${dtdcBook.awb}.`
+          : `Order marked Shipped, but DTDC booking failed: ${
+              dtdcBook.error || 'unknown error'
+            }`
+        : 'Order status updated.';
 
     return res.json({
       success: true,
-      message: 'Order status updated.',
-      data: {...detail, statusHistory},
+      message,
+      data: {
+        ...detail,
+        statusHistory,
+        dtdc: dtdcBook
+          ? {
+              booked: bookedOk,
+              awb: dtdcBook.awb || detail.courierAwb || '',
+              trackingUrl:
+                dtdcBook.trackingUrl || detail.courierTrackingUrl || '',
+              error: dtdcBook.error || '',
+              skipped: Boolean(dtdcBook.skipped),
+            }
+          : undefined,
+      },
     });
   } catch (error: any) {
     return res.status(500).json({
       success: false,
       message: error?.message || 'Unable to update order status.',
+    });
+  }
+});
+
+/** Retry DTDC booking for an already-SHIPPED order missing an AWB. */
+router.post('/orders/:id/dtdc-book', async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) {
+      return res.status(400).json({success: false, message: 'Invalid order id.'});
+    }
+    const existing = await mysql.query<any[]>(
+      `SELECT id, order_status AS orderStatus FROM orders WHERE id = ? LIMIT 1`,
+      [id],
+    );
+    if (!existing?.length) {
+      return res.status(404).json({success: false, message: 'Order not found.'});
+    }
+    const status = String(existing[0].orderStatus || '')
+      .trim()
+      .toUpperCase();
+    if (status !== 'SHIPPED' && status !== 'DELIVERED') {
+      return res.status(400).json({
+        success: false,
+        message: 'Book DTDC only after the order is marked Shipped.',
+      });
+    }
+    const {bookOrderShipment, ensureOrderCourierColumns} = await import(
+      '../orders/orderShipping.service'
+    );
+    await ensureOrderCourierColumns();
+    const booked = await bookOrderShipment(id);
+    await ensureOrderDetailJoins();
+    const rows = await mysql.query<any[]>(
+      `${orderDetailSelect} WHERE o.id = ? LIMIT 1`,
+      [id],
+    );
+    const detail = mapOrderDetail(rows[0]);
+    return res.status(booked.ok ? 200 : 502).json({
+      success: booked.ok,
+      message: booked.ok
+        ? booked.skipped
+          ? 'DTDC AWB already present.'
+          : `DTDC booked. AWB ${booked.awb}.`
+        : booked.error || 'DTDC booking failed.',
+      data: {
+        ...detail,
+        dtdc: {
+          booked: booked.ok,
+          awb: booked.awb,
+          trackingUrl: booked.trackingUrl,
+          error: booked.error || '',
+          skipped: Boolean(booked.skipped),
+        },
+      },
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to book DTDC consignment.',
+    });
+  }
+});
+
+/** Refresh DTDC tracking for one order (admin). */
+router.post('/orders/:id/dtdc-sync', async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) {
+      return res.status(400).json({success: false, message: 'Invalid order id.'});
+    }
+    const {
+      syncOrderCourierTracking,
+      ensureOrderCourierColumns,
+    } = await import('../orders/orderShipping.service');
+    await ensureOrderCourierColumns();
+    const synced = await syncOrderCourierTracking(id);
+    await ensureOrderDetailJoins();
+    const rows = await mysql.query<any[]>(
+      `${orderDetailSelect} WHERE o.id = ? LIMIT 1`,
+      [id],
+    );
+    const detail = mapOrderDetail(rows[0]);
+    return res.status(synced.ok ? 200 : 502).json({
+      success: synced.ok,
+      message: synced.ok
+        ? synced.statusChanged
+          ? `Tracking updated → ${synced.orderStatus || synced.courierStatus}`
+          : `Tracking refreshed (${synced.courierStatus}).`
+        : synced.error || 'Tracking sync failed.',
+      data: {...detail, dtdcSync: synced},
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to sync DTDC tracking.',
     });
   }
 });
@@ -4906,6 +5136,14 @@ router.put('/orders/:id/cancel', async (req: Request, res: Response) => {
       await orderRepository.recordStatusEvent(id, 'CANCELLED');
     } catch {
       // Timeline recording is best-effort.
+    }
+    try {
+      const {cancelOrderShipment} = await import(
+        '../orders/orderShipping.service'
+      );
+      await cancelOrderShipment(id);
+    } catch (err) {
+      console.warn('[dtdc] cancel on admin cancel failed', id, err);
     }
     try {
       const claimRows = await mysql.query<any[]>(
@@ -8455,6 +8693,70 @@ router.put('/seva-offerings-stock/:key', async (req: Request, res: Response) => 
   }
 });
 
+// ---- Yantras subcategories (image, title, desc, In/Out stock) ----
+router.get('/yantra-products', async (_req: Request, res: Response) => {
+  try {
+    const {listYantraProducts} = await import('./yantraProducts.service');
+    return res.json({success: true, data: await listYantraProducts()});
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load yantra items.',
+    });
+  }
+});
+
+router.post('/yantra-products', async (req: Request, res: Response) => {
+  try {
+    const {createYantraProduct} = await import('./yantraProducts.service');
+    const data = await createYantraProduct({
+      title: req.body?.title,
+      description: req.body?.description,
+      imageUrl: req.body?.imageUrl,
+      inStock: req.body?.inStock,
+      displayOrder: req.body?.displayOrder,
+    });
+    return res.status(201).json({success: true, message: 'Created.', data});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to create yantra item.',
+    });
+  }
+});
+
+router.put('/yantra-products/:id', async (req: Request, res: Response) => {
+  try {
+    const {updateYantraProduct} = await import('./yantraProducts.service');
+    const data = await updateYantraProduct(String(req.params.id || ''), {
+      title: req.body?.title,
+      description: req.body?.description,
+      imageUrl: req.body?.imageUrl,
+      inStock: req.body?.inStock,
+      displayOrder: req.body?.displayOrder,
+    });
+    return res.json({success: true, message: 'Saved.', data});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to update yantra item.',
+    });
+  }
+});
+
+router.delete('/yantra-products/:id', async (req: Request, res: Response) => {
+  try {
+    const {deleteYantraProduct} = await import('./yantraProducts.service');
+    await deleteYantraProduct(String(req.params.id || ''));
+    return res.json({success: true, message: 'Deleted.'});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to delete yantra item.',
+    });
+  }
+});
+
 router.get('/feedback', async (req: Request, res: Response) => {
   try {
     const feedbackService = (await import('../feedback/feedback.service'))
@@ -10135,11 +10437,16 @@ router.get('/todos/categories', async (_req: Request, res: Response) => {
 router.get('/todos', async (req: Request, res: Response) => {
   try {
     const {listAdminTodos} = await import('./adminTodos.service');
+    const {absoluteMediaUrl} = await import('../../utils/mediaUrl');
     const category =
       typeof req.query?.category === 'string' ? req.query.category : 'all';
+    const rows = await listAdminTodos(category);
     return res.json({
       success: true,
-      data: await listAdminTodos(category),
+      data: rows.map(row => ({
+        ...row,
+        audioUrl: absoluteMediaUrl(req, row.audioUrl) || row.audioUrl || '',
+      })),
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -10190,6 +10497,97 @@ router.delete('/todos/:id', async (req: Request, res: Response) => {
     return res.status(Number(error?.statusCode) || 500).json({
       success: false,
       message: error?.message || 'Could not delete task.',
+    });
+  }
+});
+
+router.post(
+  '/todos/:id/audio',
+  async (req: Request, res: Response, next) => {
+    const {handleTodoAudioUpload, publicTodoAudioPath} = await import(
+      '../../middleware/upload.middleware'
+    );
+    handleTodoAudioUpload(req, res, async err => {
+      if (err) {
+        next(err);
+        return;
+      }
+      try {
+        const id = String(req.params.id || '').trim();
+        const file = (req as any).file as Express.Multer.File | undefined;
+        if (!id) {
+          return res.status(400).json({
+            success: false,
+            message: 'Task id is required.',
+          });
+        }
+        if (!file?.filename) {
+          return res.status(400).json({
+            success: false,
+            message: 'Choose an MP3/M4A/AAC/WAV audio file to upload.',
+          });
+        }
+
+        const {absoluteMediaUrl} = await import('../../utils/mediaUrl');
+        const relativePath = publicTodoAudioPath(file.filename);
+        const audioUrl = absoluteMediaUrl(req, relativePath) || relativePath;
+
+        const {setAdminTodoAudio, getAdminTodo} = await import(
+          './adminTodos.service'
+        );
+        const existing = await getAdminTodo(id);
+        if (!existing) {
+          try {
+            const fs = await import('fs');
+            if (file.path && fs.existsSync(file.path)) {
+              fs.unlinkSync(file.path);
+            }
+          } catch {
+            // ignore
+          }
+          return res.status(404).json({
+            success: false,
+            message: 'Todo not found.',
+          });
+        }
+
+        const updated = await setAdminTodoAudio(id, audioUrl);
+        return res.json({
+          success: true,
+          message: 'Todo audio saved.',
+          data: {
+            ...updated,
+            audioUrl: absoluteMediaUrl(req, updated.audioUrl) || updated.audioUrl,
+            path: relativePath,
+          },
+        });
+      } catch (error: any) {
+        return res.status(Number(error?.statusCode) || 500).json({
+          success: false,
+          message: error?.message || 'Unable to upload todo audio.',
+        });
+      }
+    });
+  },
+);
+
+router.delete('/todos/:id/audio', async (req: Request, res: Response) => {
+  try {
+    const {clearAdminTodoAudio} = await import('./adminTodos.service');
+    const {absoluteMediaUrl} = await import('../../utils/mediaUrl');
+    const updated = await clearAdminTodoAudio(String(req.params.id || ''));
+    return res.json({
+      success: true,
+      message: 'Todo audio removed.',
+      data: {
+        ...updated,
+        audioUrl: absoluteMediaUrl(req, updated.audioUrl) || updated.audioUrl,
+      },
+    });
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Could not remove todo audio.',
     });
   }
 });
@@ -10262,7 +10660,7 @@ router.delete('/activities/:key', async (req: Request, res: Response) => {
   }
 });
 
-// ---- Other Spiritual Activities (third Home card: latest 4 posts) ----
+// ---- Other Spiritual Activities (Home card: latest 4 posts) ----
 router.get('/other-activities', async (_req: Request, res: Response) => {
   try {
     const {listOtherPosts, MAX_OTHER_POSTS} = await import(
@@ -10305,6 +10703,62 @@ router.delete('/other-activities/:id', async (req: Request, res: Response) => {
       './otherActivities.service'
     );
     const posts = await deleteOtherPost(String(req.params.id || ''));
+    return res.json({
+      success: true,
+      message: 'Deleted.',
+      data: {posts, max: MAX_OTHER_POSTS},
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to delete this post.',
+    });
+  }
+});
+
+// ---- Homam Daily Activities (Home card: latest 4 posts, same as Other) ----
+router.get('/homam-activities', async (_req: Request, res: Response) => {
+  try {
+    const {listHomamPosts, MAX_OTHER_POSTS} = await import(
+      './otherActivities.service'
+    );
+    return res.json({
+      success: true,
+      data: {posts: await listHomamPosts(), max: MAX_OTHER_POSTS},
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load these activities.',
+    });
+  }
+});
+
+router.post('/homam-activities', async (req: Request, res: Response) => {
+  try {
+    const {addHomamPosts, MAX_OTHER_POSTS} = await import(
+      './otherActivities.service'
+    );
+    const posts = await addHomamPosts(req.body?.posts);
+    return res.json({
+      success: true,
+      message: 'Posted.',
+      data: {posts, max: MAX_OTHER_POSTS},
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to save these posts.',
+    });
+  }
+});
+
+router.delete('/homam-activities/:id', async (req: Request, res: Response) => {
+  try {
+    const {deleteHomamPost, MAX_OTHER_POSTS} = await import(
+      './otherActivities.service'
+    );
+    const posts = await deleteHomamPost(String(req.params.id || ''));
     return res.json({
       success: true,
       message: 'Deleted.',

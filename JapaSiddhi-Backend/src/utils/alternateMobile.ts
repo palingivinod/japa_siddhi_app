@@ -4,8 +4,9 @@ import AppError from './appError';
 export const ALTERNATE_MOBILE_LABEL = 'Alternate Mobile';
 
 /**
- * Optional "Alternative phone number" from order forms.
+ * "Alternative phone number" from order forms.
  * Returns '' when the field is left empty, otherwise "+CC digits".
+ * Delivery checkouts require a non-empty value before calling this.
  * India (91) must be a 10-digit number starting 6-9, like the main mobile.
  */
 export const normalizeAlternateMobile = (

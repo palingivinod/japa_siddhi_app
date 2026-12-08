@@ -73,6 +73,8 @@
 	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Japa Siddhi uses the camera so you can take a profile photo.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Japa Siddhi uses the microphone so admins can record todo audio notes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Japa Siddhi uses your photo library so you can choose a profile photo.</string>
 	<key>RCTNewArchEnabled</key>

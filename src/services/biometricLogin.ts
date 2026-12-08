@@ -12,6 +12,8 @@ import apiService from './apiService';
 const KEYCHAIN_SERVICE = 'japa_siddhi_quick_login';
 const DEVICE_KEY = 'biometric_device_id_v1';
 const ENABLED_KEY = 'biometric_login_on_v1';
+/** Set from the Login screen when fingerprint is not on yet; consumed after next successful sign-in. */
+const PENDING_ENABLE_KEY = 'biometric_enable_pending_v1';
 
 const PROMPT = {
   title: 'Japa Siddhi',

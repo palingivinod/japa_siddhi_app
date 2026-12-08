@@ -338,11 +338,11 @@ const PrivateJapaScreen = () => {
         keyboardDismissMode="on-drag"
         removeClippedSubviews={false}
         overScrollMode="never">
-        <View style={styles.card}>
+      <View style={styles.card}>
           <View style={styles.dot}>
             <Text style={styles.emoji}>🕉️</Text>
           </View>
-          <View style={styles.copy}>
+        <View style={styles.copy}>
             <Text style={styles.title}>{t('privateMantra')}</Text>
             <Text style={styles.meta} numberOfLines={1}>
               {t('mantraHiddenSecure')}
@@ -362,7 +362,7 @@ const PrivateJapaScreen = () => {
           <View style={styles.rule} />
           <Text style={styles.orText}>{(t('or') || 'OR').toUpperCase()}</Text>
           <View style={styles.rule} />
-        </View>
+      </View>
 
         {/* 1. Mantra Name Input */}
         <Text style={styles.label}>{t('enterYourMantra')}</Text>
@@ -486,9 +486,9 @@ const PrivateJapaScreen = () => {
           <>
             {/* 2. Total Count Goal — unchanged */}
             <Text style={styles.label}>{t('setGoal')}</Text>
-            <TextInput
-              style={styles.input}
-              value={goal}
+      <TextInput
+        style={styles.input}
+        value={goal}
               onChangeText={val => {
                 setGoal(val);
                 setMessage('');
@@ -670,7 +670,7 @@ const PrivateJapaScreen = () => {
               }}
               placeholder={t('enterDailyGoalCount') || 'Enter daily japa count'}
               placeholderTextColor={Colors.placeholder}
-              keyboardType="numeric"
+        keyboardType="numeric"
               underlineColorAndroid="transparent"
               blurOnSubmit
               textAlignVertical="center"
@@ -783,7 +783,7 @@ const PrivateJapaScreen = () => {
       </ScrollView>
 
       <View style={styles.startBar}>
-        <PrimaryButton
+      <PrimaryButton
           title={saving ? t('loading') : t('startPrivateJapa')}
           onPress={start}
           disabled={saving}

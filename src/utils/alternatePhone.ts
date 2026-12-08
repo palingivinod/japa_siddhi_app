@@ -7,7 +7,7 @@ import {userScopedKey} from '../services/session';
 import {isValidProfileMobile, resolveCallingCountry} from './profilePhone';
 import {digitsOnly} from './validators';
 
-/** Optional "Alternative phone number" value used by the order forms. */
+/** "Alternative phone number" value used by the order forms. */
 export type AlternatePhoneValue = {
   country: CountryItem;
   mobile: string;
@@ -18,8 +18,22 @@ export const emptyAlternatePhone = (): AlternatePhoneValue => ({
   mobile: '',
 });
 
-/** Empty is always fine (the field is optional). Otherwise it must be valid. */
+/**
+ * Order / delivery forms: alternative number is mandatory and must be valid.
+ */
 export const isAlternatePhoneValid = (value: AlternatePhoneValue): boolean => {
+  const digits = digitsOnly(value.mobile);
+  if (!digits) {
+    return false;
+  }
+  const code = value.country.callingCode.replace(/\D/g, '') || '91';
+  return isValidProfileMobile(code, digits);
+};
+
+/** Autopay / Add Address: empty is allowed; otherwise must be valid. */
+export const isAlternatePhoneOptionalValid = (
+  value: AlternatePhoneValue,
+): boolean => {
   const digits = digitsOnly(value.mobile);
   if (!digits) {
     return true;

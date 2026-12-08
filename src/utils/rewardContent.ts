@@ -1112,15 +1112,27 @@ export const getRewardSortRank = (rewardName: string): number => {
 export const isCanonicalReward = (rewardName: string): boolean =>
   getRewardSortRank(rewardName) < 99;
 
+/** Effective unlock japas for sort: DB value, else known name-based requirement. */
+const unlockJapasForSort = (item: {
+  name?: string;
+  eligibilityCriteria?: number;
+}): number => {
+  const fromDb = Number(item.eligibilityCriteria || 0);
+  if (fromDb > 0) {
+    return fromDb;
+  }
+  return Number(getRewardRequirement(String(item.name || '')).count || 0);
+};
+
 export const sortRewardsCanonical = <
   T extends {name?: string; eligibilityCriteria?: number},
 >(
   list: T[],
 ): T[] => {
   return [...list].sort((a, b) => {
-    const japasA = Number(a.eligibilityCriteria || 0);
-    const japasB = Number(b.eligibilityCriteria || 0);
-    // Prefer real unlock japa counts when both have them (ascending).
+    const japasA = unlockJapasForSort(a);
+    const japasB = unlockJapasForSort(b);
+    // Unlock japa ascending (5k → 8k → 50k …).
     if (japasA > 0 && japasB > 0 && japasA !== japasB) {
       return japasA - japasB;
     }
@@ -1130,11 +1142,9 @@ export const sortRewardsCanonical = <
     if (japasB > 0 && japasA <= 0) {
       return 1;
     }
-    const rankA = getRewardSortRank(a.name || '');
-    const rankB = getRewardSortRank(b.name || '');
-    if (rankA !== rankB) {
-      return rankA - rankB;
-    }
-    return String(a.name || '').localeCompare(String(b.name || ''));
+    // Same japa count (incl. all 5k rewards) → A–Z by name.
+    return String(a.name || '').localeCompare(String(b.name || ''), undefined, {
+      sensitivity: 'base',
+    });
   });
 };

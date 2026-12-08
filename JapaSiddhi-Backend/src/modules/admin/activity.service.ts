@@ -1,11 +1,11 @@
 import mysql from '../../database/mysql';
 
 /**
- * "Our Activities" cards on Home (Anna Santharpana and Homam). Each activity
- * has exactly ONE live entry: saving new content replaces the old one, and it
- * stays until the admin saves again.
+ * Single-entry Daily Activities card (Anna Santharpana). Homam is a multi-post
+ * feed in otherActivities.service (homam_activity_posts), same as Other Spiritual.
+ * Saving new Anna content replaces the previous entry and stays until the next save.
  */
-export const ACTIVITY_KEYS = ['annasantharpana', 'homam'] as const;
+export const ACTIVITY_KEYS = ['annasantharpana'] as const;
 export type ActivityKey = (typeof ACTIVITY_KEYS)[number];
 
 export const isActivityKey = (value: unknown): value is ActivityKey =>
@@ -350,20 +350,14 @@ export const saveActivity = async (
     throw error;
   }
 
-  let eventDate: string;
-  if (key === 'homam') {
-    // Homam shows the day the admin uploaded the content.
-    eventDate = istToday();
-  } else {
-    eventDate = str(input.eventDate).slice(0, 10);
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(eventDate) ||
-      !formatDateLabel(eventDate)
-    ) {
-      const error: any = new Error('Choose the date to show on the card.');
-      error.statusCode = 400;
-      throw error;
-    }
+  const eventDate = str(input.eventDate).slice(0, 10);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(eventDate) ||
+    !formatDateLabel(eventDate)
+  ) {
+    const error: any = new Error('Choose the date to show on the card.');
+    error.statusCode = 400;
+    throw error;
   }
 
   const media = Array.isArray(input.media)

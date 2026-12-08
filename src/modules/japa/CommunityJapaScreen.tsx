@@ -226,10 +226,10 @@ const CommunityJapaScreen = () => {
       }
 
       const refreshCatalog = () => {
-        apiService
-          .get('/japa/community')
-          .then(response => {
-            const data = response.data.data ?? {};
+    apiService
+      .get('/japa/community')
+      .then(response => {
+        const data = response.data.data ?? {};
             setReadCache(COMMUNITY_MEM_KEY, data, COMMUNITY_CATALOG_TTL_MS);
             void writeCommunityDisk(data);
             applyCommunity(data);
@@ -293,8 +293,8 @@ const CommunityJapaScreen = () => {
         .get('/japa-goals')
         .then(res => {
           setActiveGoals(res.data?.data ?? []);
-        })
-        .catch(() => {
+      })
+      .catch(() => {
           setActiveGoals([]);
         });
     }, [route.params?.mantraId, route.params?.categoryCode]),
@@ -650,14 +650,14 @@ const CommunityJapaScreen = () => {
       tab="JapaHub"
       scroll={false}>
       <View style={styles.topFixedSection}>
-        <View style={styles.stats}>
-          <View style={styles.stat}>
+      <View style={styles.stats}>
+        <View style={styles.stat}>
             <Text style={styles.label}>{t('totalChants')}</Text>
-            <Text style={styles.value}>{total.toLocaleString()}</Text>
-          </View>
-          <View style={styles.stat}>
+          <Text style={styles.value}>{total.toLocaleString()}</Text>
+        </View>
+        <View style={styles.stat}>
             <Text style={styles.label}>{t('devoteesLabel')}</Text>
-            <Text style={styles.value}>{devotees.toLocaleString()}</Text>
+          <Text style={styles.value}>{devotees.toLocaleString()}</Text>
           </View>
         </View>
 

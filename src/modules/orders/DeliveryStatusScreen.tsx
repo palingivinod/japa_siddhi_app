@@ -11,6 +11,7 @@ import PlayStoreFeedbackModal from '../common/PlayStoreFeedbackModal';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import StatCards from '../common/StatCards';
+import OrderCourierTrackingCard from './OrderCourierTrackingCard';
 
 const DeliveryStatusScreen = () => {
   const route = useRoute<any>();
@@ -88,13 +89,16 @@ const DeliveryStatusScreen = () => {
           {
             label: t('statusLabel'),
             value:
-              item?.orderStatus ||
               item?.currentStatus ||
+              item?.orderStatus ||
               t('shipped'),
           },
           {label: t('etaLabel'), value: item?.eta || '—'},
         ]}
       />
+      <View style={styles.courierWrap}>
+        <OrderCourierTrackingCard order={item} />
+      </View>
       {canMarkReceived ? (
         <View style={styles.actions}>
           <PrimaryButton
@@ -132,5 +136,8 @@ export default DeliveryStatusScreen;
 const styles = StyleSheet.create({
   actions: {
     marginTop: 16,
+  },
+  courierWrap: {
+    marginTop: 12,
   },
 });

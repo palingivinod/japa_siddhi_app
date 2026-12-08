@@ -1,0 +1,237 @@
+import React, {useCallback, useState} from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {useFocusEffect, useNavigation} from '@react-navigation/native';
+
+import Colors from '../../theme/colors';
+import apiService, {getApiError} from '../../services/apiService';
+import {resolveMediaUrl} from '../../services/profilePhoto';
+import PrimaryButton from '../common/PrimaryButton';
+import AdminScreenLayout from './AdminScreenLayout';
+
+type YantraItem = {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl: string;
+  inStock: boolean;
+};
+
+const AdminYantrasScreen = () => {
+  const navigation = useNavigation<any>();
+  const [items, setItems] = useState<YantraItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await apiService.get('/admin/yantra-products');
+      const rows = Array.isArray(response.data?.data) ? response.data.data : [];
+      setItems(
+        rows.map((row: any) => ({
+          id: String(row.id),
+          title: String(row.title || ''),
+          description: String(row.description || ''),
+          imageUrl: String(row.imageUrl || ''),
+          inStock: row.inStock !== false,
+        })),
+      );
+    } catch (err) {
+      setItems([]);
+      Alert.alert('Yantras', getApiError(err, 'Could not load yantra items.'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const toggleStock = async (item: YantraItem) => {
+    const next = !item.inStock;
+    setBusyId(item.id);
+    try {
+      await apiService.put(`/admin/yantra-products/${encodeURIComponent(item.id)}`, {
+        inStock: next,
+      });
+      setItems(current =>
+        current.map(row =>
+          row.id === item.id ? {...row, inStock: next} : row,
+        ),
+      );
+    } catch (err) {
+      Alert.alert('Stock', getApiError(err, 'Could not update stock.'));
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const confirmDelete = (item: YantraItem) => {
+    Alert.alert('Delete yantra', `Remove "${item.title}" for devotees?`, [
+      {text: 'Cancel', style: 'cancel'},
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          setBusyId(item.id);
+          try {
+            await apiService.delete(
+              `/admin/yantra-products/${encodeURIComponent(item.id)}`,
+            );
+            setItems(current => current.filter(row => row.id !== item.id));
+          } catch (err) {
+            Alert.alert('Delete', getApiError(err, 'Could not delete.'));
+          } finally {
+            setBusyId('');
+          }
+        },
+      },
+    ]);
+  };
+
+  return (
+    <AdminScreenLayout title="Yantra items" tab="AdminDashboard" showBack>
+      <Text style={styles.heading}>Yantra subcategories</Text>
+      <Text style={styles.sub}>
+        Add items with picture, title and description. Each has its own In/Out
+        of stock. Devotees pick one, then fill the normal delivery form (not
+        Baanalingam).
+      </Text>
+
+      <PrimaryButton
+        title="ADD YANTRA ITEM"
+        onPress={() => navigation.navigate('AdminYantraEdit', {})}
+      />
+
+      {loading ? (
+        <ActivityIndicator color={Colors.templeGold} style={{marginTop: 20}} />
+      ) : null}
+
+      {!loading && items.length === 0 ? (
+        <Text style={styles.empty}>No yantra items yet. Add the first one.</Text>
+      ) : null}
+
+      {items.map(item => (
+        <View key={item.id} style={styles.card}>
+          {item.imageUrl ? (
+            <Image
+              source={{uri: resolveMediaUrl(item.imageUrl) || undefined}}
+              style={styles.thumb}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={[styles.thumb, styles.thumbEmpty]}>
+              <Text style={styles.thumbEmptyText}>No photo</Text>
+            </View>
+          )}
+          <View style={styles.copy}>
+            <Text style={styles.name}>{item.title}</Text>
+            {item.description ? (
+              <Text style={styles.desc} numberOfLines={2}>
+                {item.description}
+              </Text>
+            ) : null}
+            <Text
+              style={[styles.meta, item.inStock ? styles.metaOn : styles.metaOff]}>
+              {item.inStock ? 'In Stock' : 'Out of Stock'}
+            </Text>
+            <View style={styles.actions}>
+              <TouchableOpacity
+                style={styles.linkBtn}
+                onPress={() =>
+                  navigation.navigate('AdminYantraEdit', {
+                    id: item.id,
+                    title: item.title,
+                    description: item.description,
+                    imageUrl: item.imageUrl,
+                    inStock: item.inStock,
+                  })
+                }>
+                <Text style={styles.linkText}>Edit</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.linkBtn}
+                disabled={busyId === item.id}
+                onPress={() => void toggleStock(item)}>
+                <Text style={styles.linkText}>
+                  {busyId === item.id
+                    ? '…'
+                    : item.inStock
+                      ? 'Mark OOS'
+                      : 'Mark In Stock'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.linkBtn}
+                disabled={busyId === item.id}
+                onPress={() => confirmDelete(item)}>
+                <Text style={[styles.linkText, styles.deleteText]}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      ))}
+    </AdminScreenLayout>
+  );
+};
+
+export default AdminYantrasScreen;
+
+const styles = StyleSheet.create({
+  heading: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+    marginBottom: 6,
+  },
+  sub: {
+    color: Colors.textSecondary,
+    marginBottom: 14,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  empty: {
+    marginTop: 16,
+    color: Colors.textSecondary,
+    fontSize: 13,
+  },
+  card: {
+    marginTop: 12,
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 12,
+    flexDirection: 'row',
+    gap: 12,
+  },
+  thumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 12,
+    backgroundColor: Colors.cream,
+  },
+  thumbEmpty: {alignItems: 'center', justifyContent: 'center'},
+  thumbEmptyText: {fontSize: 10, color: Colors.textSecondary},
+  copy: {flex: 1},
+  name: {color: Colors.sacredBrown, fontWeight: '800', fontSize: 15},
+  desc: {marginTop: 4, color: Colors.textSecondary, fontSize: 12, lineHeight: 16},
+  meta: {marginTop: 6, fontSize: 12, fontWeight: '700'},
+  metaOn: {color: Colors.leafGreen},
+  metaOff: {color: '#B45309'},
+  actions: {flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8},
+  linkBtn: {paddingVertical: 2},
+  linkText: {color: Colors.leafGreen, fontWeight: '800', fontSize: 13},
+  deleteText: {color: '#BE185D'},
+});

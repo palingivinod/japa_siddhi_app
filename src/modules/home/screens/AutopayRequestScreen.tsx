@@ -25,7 +25,7 @@ import {
 } from '../../../utils/profilePhone';
 import {
   emptyAlternatePhone,
-  isAlternatePhoneValid,
+  isAlternatePhoneOptionalValid,
 } from '../../../utils/alternatePhone';
 import {digitsOnly} from '../../../utils/validators';
 
@@ -151,7 +151,7 @@ const AutopayRequestScreen = () => {
       );
       return;
     }
-    if (!isAlternatePhoneValid(upiPhone)) {
+    if (!isAlternatePhoneOptionalValid(upiPhone)) {
       Alert.alert(
         t('validationTitle') || 'Required',
         t('autopayUpiPhoneInvalid') ||
@@ -302,19 +302,18 @@ const AutopayRequestScreen = () => {
           onMobileChange={setMobile}
           editable={!profileHasPhone && !submitting}
         />
-        {profileHasPhone ? (
-          <Text style={styles.hint}>
-            {t('autopayPhoneLocked') ||
-              'Using the mobile number from your profile.'}
-          </Text>
-        ) : null}
       </View>
 
       <View style={styles.block}>
+        <Text style={styles.label}>
+          {t('autopayUpiPhoneLabel') || 'UPI linked phone number'}
+        </Text>
+        <Text style={styles.hint}>
+          {t('autopayUpiPhoneHint') ||
+            'If your above phone number is different from your phonepay/GPay/paytm/upi number please enter upi linked number below'}
+        </Text>
         <MobileWithCountryField
-          label={
-            t('autopayUpiPhoneLabel') || 'UPI-linked phone (optional)'
-          }
+          label=""
           country={upiPhone.country}
           mobile={upiPhone.mobile}
           onCountryChange={next =>
@@ -325,10 +324,6 @@ const AutopayRequestScreen = () => {
           }
           editable={!submitting}
         />
-        <Text style={styles.hint}>
-          {t('autopayUpiPhoneHint') ||
-            'Enter the phone number linked to your bank / PhonePe / GPay / Paytm / UPI, if different from above.'}
-        </Text>
       </View>
 
       <View style={styles.block}>
@@ -386,15 +381,15 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: Colors.sacredBrown,
-    marginTop: 6,
-    marginBottom: 12,
+    marginTop: 2,
+    marginBottom: 8,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    marginBottom: 14,
-    gap: 10,
+    marginBottom: 8,
+    gap: 8,
   },
   amountBtn: {
     width: '48%',
@@ -402,7 +397,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.cardBorder,
     borderRadius: 14,
-    paddingVertical: 16,
+    paddingVertical: 12,
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -431,8 +426,8 @@ const styles = StyleSheet.create({
   },
   othersBtn: {
     width: '100%',
-    paddingVertical: 14,
-    marginTop: 2,
+    paddingVertical: 11,
+    marginTop: 0,
   },
   othersText: {
     fontSize: 16,
@@ -444,27 +439,27 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: Colors.cardBorder,
-    padding: 14,
-    marginBottom: 14,
+    padding: 10,
+    marginBottom: 8,
   },
   block: {
-    marginBottom: 14,
+    marginBottom: 8,
   },
   label: {
     color: Colors.leafGreen,
     fontWeight: '700',
-    marginBottom: 6,
-    marginTop: 4,
+    marginBottom: 4,
+    marginTop: 0,
   },
   hint: {
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 12.5,
+    lineHeight: 17,
     fontWeight: '600',
     color: Colors.textSecondary,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   input: {
-    height: 52,
+    height: 48,
     borderWidth: 1,
     borderColor: Colors.inputBorder,
     borderRadius: 14,
@@ -477,12 +472,12 @@ const styles = StyleSheet.create({
   dayGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 8,
+    gap: 6,
+    marginBottom: 4,
   },
   dayChip: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: Colors.cardBorder,

@@ -2,15 +2,18 @@ import React, {useEffect, useState} from 'react';
 import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
 
+import {useLanguage} from '../../i18n/LanguageContext';
 import apiService, {getApiError} from '../../services/apiService';
 import Colors from '../../theme/colors';
 import ApiErrorPanel from '../common/ApiErrorPanel';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
+import OrderCourierTrackingCard from './OrderCourierTrackingCard';
 
 const OrderTrackingScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
+  const {t} = useLanguage();
   const [item, setItem] = useState<any>(route.params?.order || null);
   const [error, setError] = useState('');
   const [rawError, setRawError] = useState<any>(null);
@@ -52,6 +55,12 @@ const OrderTrackingScreen = () => {
               : `Order #${item.orderNumber}`
           : `Order #${id || 'BL-0001'}`}
       </Text>
+      {item?.currentStatus ? (
+        <Text style={styles.current}>
+          {t('currentStatusPrefix', {status: item.currentStatus})}
+        </Text>
+      ) : null}
+      <OrderCourierTrackingCard order={item} />
       {(item?.steps || []).map((step: any) => {
         const dateLabel = String(step?.date || '').trim() || 'Update soon';
         return (
@@ -85,7 +94,13 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '800',
     color: Colors.sacredBrown,
-    marginBottom: 20,
+    marginBottom: 10,
+  },
+  current: {
+    color: Colors.leafGreen,
+    fontWeight: '800',
+    fontSize: 14,
+    marginBottom: 14,
   },
   step: {flexDirection: 'row', alignItems: 'flex-start', marginBottom: 22},
   stepCopy: {flex: 1, paddingRight: 8},

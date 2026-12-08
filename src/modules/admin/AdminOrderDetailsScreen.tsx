@@ -93,6 +93,14 @@ type OrderDetail = {
   };
   userReceived?: boolean;
   userReceivedAt?: string;
+  courierAwb?: string;
+  courierName?: string;
+  courierStatus?: string;
+  courierTrackingUrl?: string;
+  courierBookedAt?: string;
+  courierLastSyncedAt?: string;
+  courierError?: string;
+  courierRawStatus?: string;
   /** Present only when Shopify sync is switched on in the backend. */
   shopify?: {
     enabled?: boolean;
@@ -223,39 +231,39 @@ const MobileDetailRow = ({
   return (
     <View style={styles.detailRow}>
       <Text style={styles.detailLabel}>{label}</Text>
-      <View style={styles.mobileValueRow}>
-        <Text selectable={true} style={styles.detailValue}>{text}</Text>
-        {hasNumber ? (
-          <View style={styles.contactActions}>
-            <TouchableOpacity
-              style={[styles.contactBtn, styles.copyBtn]}
-              onPress={() => copyToClipboard(value!, label || 'Mobile number')}
-              activeOpacity={0.7}
-              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-              <Text style={styles.contactBtnIcon}>📋</Text>
-              <Text style={styles.contactBtnText}>Copy</Text>
-            </TouchableOpacity>
+      <Text selectable={true} style={styles.detailValue}>
+        {text}
+      </Text>
+      {hasNumber ? (
+        <View style={styles.contactActions}>
+          <TouchableOpacity
+            style={[styles.contactBtn, styles.copyBtn]}
+            onPress={() => copyToClipboard(value!, label || 'Mobile number')}
+            activeOpacity={0.7}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <Text style={styles.contactBtnIcon}>📋</Text>
+            <Text style={styles.contactBtnText}>Copy</Text>
+          </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.contactBtn, styles.phoneBtn]}
-              onPress={() => handleCall(value!)}
-              activeOpacity={0.7}
-              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-              <Text style={styles.contactBtnIcon}>📞</Text>
-              <Text style={styles.contactBtnText}>Call</Text>
-            </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.contactBtn, styles.phoneBtn]}
+            onPress={() => handleCall(value!)}
+            activeOpacity={0.7}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <Text style={styles.contactBtnIcon}>📞</Text>
+            <Text style={styles.contactBtnText}>Call</Text>
+          </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.contactBtn, styles.whatsappBtn]}
-              onPress={() => handleWhatsApp(value!)}
-              activeOpacity={0.7}
-              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-              <Text style={styles.contactBtnIcon}>💬</Text>
-              <Text style={styles.contactBtnText}>WhatsApp</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
-      </View>
+          <TouchableOpacity
+            style={[styles.contactBtn, styles.whatsappBtn]}
+            onPress={() => handleWhatsApp(value!)}
+            activeOpacity={0.7}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <Text style={styles.contactBtnIcon}>💬</Text>
+            <Text style={styles.contactBtnText}>WhatsApp</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
     </View>
   );
 };
@@ -326,6 +334,16 @@ const AdminOrderDetailsScreen = () => {
     rewardName: data.rewardName || null,
     userReceived: Boolean(data.userReceived ?? data.user_received),
     userReceivedAt: data.userReceivedAt || data.user_received_at || '',
+    courierAwb: String(data.courierAwb || data.dtdc?.awb || '').trim(),
+    courierName: String(data.courierName || '').trim(),
+    courierStatus: String(data.courierStatus || '').trim(),
+    courierTrackingUrl: String(
+      data.courierTrackingUrl || data.dtdc?.trackingUrl || '',
+    ).trim(),
+    courierBookedAt: data.courierBookedAt || '',
+    courierLastSyncedAt: data.courierLastSyncedAt || '',
+    courierError: String(data.courierError || data.dtdc?.error || '').trim(),
+    courierRawStatus: String(data.courierRawStatus || '').trim(),
     delivery: data.delivery || {},
     shopify: data.shopify || null,
     statusHistory: Array.isArray(data.statusHistory)
@@ -412,17 +430,79 @@ const AdminOrderDetailsScreen = () => {
       const response = await apiService.put(`/admin/orders/${order.id}/status`, {
         status: next,
       });
-      setOrder(applyOrder(response.data?.data || {}));
-      Alert.alert(
-        'Status updated',
-        next === 'Shipped'
-          ? `Order ${order.orderNo} is now Shipped and moved to Order History.`
-          : `Order is now ${next}.`,
-      );
+      const payload = response.data?.data || {};
+      setOrder(applyOrder(payload));
+      if (next === 'Shipped') {
+        const awb = String(
+          payload?.dtdc?.awb || payload?.courierAwb || '',
+        ).trim();
+        const dtdcError = String(payload?.dtdc?.error || '').trim();
+        const booked = payload?.dtdc?.booked;
+        Alert.alert(
+          'Status updated',
+          booked === false || dtdcError
+            ? `Order ${order.orderNo} marked Shipped, but DTDC booking failed${
+                dtdcError ? `: ${dtdcError}` : '.'
+              } Use Retry DTDC book below.`
+            : awb
+              ? `Order ${order.orderNo} shipped to DTDC.\nAWB: ${awb}`
+              : `Order ${order.orderNo} is now Shipped.`,
+        );
+      } else {
+        Alert.alert('Status updated', `Order is now ${next}.`);
+      }
     } catch (err) {
       Alert.alert(
         'Update failed',
         getApiError(err, 'Could not update order status.'),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const retryDtdcBook = async () => {
+    if (!order) {
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await apiService.post(
+        `/admin/orders/${order.id}/dtdc-book`,
+      );
+      setOrder(applyOrder(response.data?.data || {}));
+      Alert.alert(
+        response.data?.success ? 'DTDC booked' : 'DTDC booking failed',
+        String(response.data?.message || ''),
+      );
+    } catch (err) {
+      Alert.alert(
+        'DTDC booking failed',
+        getApiError(err, 'Could not book DTDC consignment.'),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const syncDtdcTracking = async () => {
+    if (!order) {
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await apiService.post(
+        `/admin/orders/${order.id}/dtdc-sync`,
+      );
+      setOrder(applyOrder(response.data?.data || {}));
+      Alert.alert(
+        response.data?.success ? 'Tracking synced' : 'Tracking sync failed',
+        String(response.data?.message || ''),
+      );
+    } catch (err) {
+      Alert.alert(
+        'Tracking sync failed',
+        getApiError(err, 'Could not sync DTDC tracking.'),
       );
     } finally {
       setSaving(false);
@@ -830,6 +910,76 @@ const AdminOrderDetailsScreen = () => {
             ) : null}
           </View>
 
+          {order.status === 'Shipped' ||
+          order.status === 'Delivered' ||
+          order.courierAwb ||
+          order.courierError ? (
+            <View style={styles.card}>
+              <Text style={styles.cardLabel}>DTDC consignment</Text>
+              <DetailRow
+                label="Courier"
+                value={order.courierName || (order.courierAwb ? 'DTDC' : '—')}
+              />
+              <DetailRow label="AWB number" value={order.courierAwb || '—'} />
+              <DetailRow
+                label="Courier status"
+                value={
+                  order.courierRawStatus || order.courierStatus || '—'
+                }
+              />
+              <DetailRow
+                label="Booked at"
+                value={formatWhen(order.courierBookedAt)}
+              />
+              <DetailRow
+                label="Last synced"
+                value={formatWhen(order.courierLastSyncedAt)}
+              />
+              {order.courierError ? (
+                <DetailRow label="DTDC error" value={order.courierError} />
+              ) : null}
+              {order.courierTrackingUrl ? (
+                <TouchableOpacity
+                  style={styles.trackLinkBtn}
+                  activeOpacity={0.8}
+                  onPress={() =>
+                    Linking.openURL(order.courierTrackingUrl!).catch(() => {
+                      Alert.alert('Link error', 'Unable to open DTDC tracking.');
+                    })
+                  }>
+                  <Text style={styles.trackLinkText}>Open DTDC tracking link</Text>
+                </TouchableOpacity>
+              ) : null}
+              {(order.status === 'Shipped' || order.status === 'Delivered') &&
+              !order.courierAwb ? (
+                <TouchableOpacity
+                  style={[
+                    styles.undoBtn,
+                    styles.shopifyResendBtn,
+                    saving && styles.btnDisabled,
+                  ]}
+                  disabled={saving}
+                  activeOpacity={0.8}
+                  onPress={retryDtdcBook}>
+                  <Text style={styles.undoBtnText}>Retry DTDC book</Text>
+                </TouchableOpacity>
+              ) : null}
+              {order.courierAwb ? (
+                <TouchableOpacity
+                  style={[
+                    styles.undoBtn,
+                    styles.shopifyResendBtn,
+                    saving && styles.btnDisabled,
+                  ]}
+                  disabled={saving}
+                  activeOpacity={0.8}
+                  onPress={syncDtdcTracking}>
+                  <Text style={styles.undoBtnText}>Refresh DTDC tracking</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : null}
+
           {order.shopify?.enabled ? (
             <View style={styles.card}>
               <Text style={styles.cardLabel}>Shopify</Text>
@@ -1042,7 +1192,9 @@ const styles = StyleSheet.create({
   contactActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
+    marginTop: 8,
   },
   contactBtn: {
     flexDirection: 'row',
@@ -1072,6 +1224,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: Colors.sacredBrown,
+  },
+  trackLinkBtn: {
+    marginTop: 8,
+    marginBottom: 4,
+    backgroundColor: '#FEF3C7',
+    borderColor: Colors.templeGold,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  trackLinkText: {
+    color: Colors.sacredBrown,
+    fontWeight: '800',
+    fontSize: 13,
   },
   undoBtn: {
     marginTop: 12,

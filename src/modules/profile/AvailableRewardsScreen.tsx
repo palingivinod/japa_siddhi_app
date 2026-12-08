@@ -29,6 +29,7 @@ import {
   isCanonicalReward,
   isMarakataShivlingName,
   MARAKATA_SHIVLING_JAPAS,
+  getRewardRequirement,
   sortRewardsCanonical,
 } from '../../utils/rewardContent';
 import {resolveMarakataUnlockTarget} from '../../utils/marakataShivling';
@@ -279,6 +280,10 @@ const AvailableRewardsScreen = () => {
             let eligibilityCriteria = Number(
               row.eligibilityCriteria ?? row.eligibility_criteria ?? 0,
             );
+            if (eligibilityCriteria <= 0) {
+              eligibilityCriteria =
+                Number(getRewardRequirement(name).count || 0) || 0;
+            }
             if (isBaanalingamRewardName(name) && eligibilityCriteria <= 0) {
               eligibilityCriteria = BAANALINGAM_JAPAS;
             }
@@ -393,7 +398,10 @@ const AvailableRewardsScreen = () => {
       if (diff !== 0) {
         return diff;
       }
-      return String(a.name || '').localeCompare(String(b.name || ''));
+      // Same unlock japa (e.g. all 5k) → alphabetical.
+      return String(a.name || '').localeCompare(String(b.name || ''), undefined, {
+        sensitivity: 'base',
+      });
     });
   }, [rewards, relativeTargets, userTotalJapas, marakataTarget]);
 

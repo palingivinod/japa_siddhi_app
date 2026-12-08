@@ -46,6 +46,7 @@ import {
   saveAlternatePhoneForAddress,
   useAlternatePhonePrefill,
 } from '../../utils/alternatePhone';
+import {resolveMediaUrl} from '../../services/profilePhoto';
 
 const BIRAVA_PHOTOS = [
   require('../../assets/images/birava_pendant.jpg'),
@@ -68,6 +69,27 @@ const SevaRequestScreen = () => {
   const route = useRoute<any>();
   const {t} = useLanguage();
   const request = sevaRequestFromRoute(String(route.name || ''));
+  const yantraId = String(route.params?.yantraId || '').trim();
+  const yantraTitle = String(route.params?.yantraTitle || '').trim();
+  const yantraDescription = String(route.params?.yantraDescription || '').trim();
+  const yantraImageUrl = String(route.params?.yantraImageUrl || '').trim();
+  const screenTitle =
+    request.kind === 'YANTRAS' && yantraTitle
+      ? yantraTitle
+      : t(request.titleKey);
+  const formReturnRoute =
+    String(route.name || '') === 'YantrasForm'
+      ? 'YantrasForm'
+      : request.formRoute;
+  const formReturnParams =
+    formReturnRoute === 'YantrasForm'
+      ? {
+          yantraId,
+          yantraTitle,
+          yantraDescription,
+          yantraImageUrl,
+        }
+      : undefined;
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
   const [alternate, setAlternate] = useState(emptyAlternatePhone);
@@ -313,25 +335,26 @@ const SevaRequestScreen = () => {
       return;
     }
     if (!fullName.trim() || !mobile.trim() || !address.trim()) {
-      Alert.alert(t(request.titleKey), t('baanalingamFieldsRequired'));
+      Alert.alert(screenTitle, t('baanalingamFieldsRequired'));
       return;
     }
     if (!isMobile(mobile)) {
       Alert.alert(
-        t(request.titleKey),
+        screenTitle,
         t('enterValidMobileDigits', {digits: String(MOBILE_DIGITS)}),
       );
       return;
     }
     if (!isAlternatePhoneValid(alternate)) {
-      Alert.alert(t(request.titleKey), t('alternatePhoneInvalid'));
+      Alert.alert(screenTitle, t('alternatePhoneInvalid'));
       return;
     }
     if (
       !ensureAddressHasPinOrEdit(address, {
         t,
         navigate: navigation.navigate,
-        returnTo: request.formRoute,
+        returnTo: formReturnRoute,
+        returnParams: formReturnParams,
       })
     ) {
       return;
@@ -350,6 +373,10 @@ const SevaRequestScreen = () => {
       state: parsed.state,
       pinCode: parsed.pinCode,
       comments: comments.trim(),
+      yantraId: yantraId || undefined,
+      yantraTitle: yantraTitle || undefined,
+      yantraDescription: yantraDescription || undefined,
+      yantraImageUrl: yantraImageUrl || undefined,
     });
   };
 
@@ -364,9 +391,28 @@ const SevaRequestScreen = () => {
   );
 
   return (
-    <ScreenLayout title={t(request.titleKey)} showBack tab="SevaHub">
-      <Text style={styles.heading}>{t(request.titleKey)}</Text>
-      <MenuCard icon={request.icon} title={t('sacredService')} subtitle={t(request.detailKey)} />
+    <ScreenLayout title={screenTitle} showBack tab="SevaHub">
+      <Text style={styles.heading}>{screenTitle}</Text>
+      {request.kind === 'YANTRAS' && (yantraImageUrl || yantraDescription) ? (
+        <View style={styles.yantraCard}>
+          {yantraImageUrl ? (
+            <Image
+              source={{uri: resolveMediaUrl(yantraImageUrl) || undefined}}
+              style={styles.yantraImage}
+              resizeMode="cover"
+            />
+          ) : null}
+          {yantraDescription ? (
+            <Text style={styles.yantraDesc}>{yantraDescription}</Text>
+          ) : null}
+        </View>
+      ) : (
+        <MenuCard
+          icon={request.icon}
+          title={t('sacredService')}
+          subtitle={t(request.detailKey)}
+        />
+      )}
       {hasActiveOrder ? (
         <View style={styles.pendingOrderBanner}>
           <Text style={styles.pendingOrderIcon}>⏳</Text>
@@ -480,7 +526,10 @@ const SevaRequestScreen = () => {
             style={styles.addNewAddrBtn}
             activeOpacity={0.8}
             onPress={() =>
-              navigation.navigate('AddAddress', {returnTo: request.formRoute})
+              navigation.navigate('AddAddress', {
+                returnTo: formReturnRoute,
+                returnParams: formReturnParams,
+              })
             }>
             <Text
               style={styles.addNewAddrBtnText}
@@ -549,7 +598,8 @@ const SevaRequestScreen = () => {
             !ensureAddressHasPinOrEdit(addr, {
               t,
               navigate: navigation.navigate,
-              returnTo: request.formRoute,
+              returnTo: formReturnRoute,
+              returnParams: formReturnParams,
             })
           ) {
             return;
@@ -559,12 +609,16 @@ const SevaRequestScreen = () => {
         }}
         onEdit={addr => {
           navigation.navigate('AddAddress', {
-            returnTo: request.formRoute,
+            returnTo: formReturnRoute,
+            returnParams: formReturnParams,
             editAddress: addr,
           });
         }}
         onAddNew={() => {
-          navigation.navigate('AddAddress', {returnTo: request.formRoute});
+          navigation.navigate('AddAddress', {
+            returnTo: formReturnRoute,
+            returnParams: formReturnParams,
+          });
         }}
         onClose={() => setSavedModalVisible(false)}
       />
@@ -580,6 +634,26 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.sacredBrown,
     marginBottom: 14,
+  },
+  yantraCard: {
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 12,
+    marginBottom: 14,
+  },
+  yantraImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: 12,
+    backgroundColor: Colors.cream,
+    marginBottom: 10,
+  },
+  yantraDesc: {
+    color: Colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
   },
   label: {
     color: Colors.leafGreen,

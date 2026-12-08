@@ -114,11 +114,45 @@ class OrderService {
   async getUserOrders(
     userId: number,
   ) {
-
-    return orderRepository.getUserOrders(
-      userId,
+    const rows = await orderRepository.getUserOrders(userId);
+    const {
+      mapCourierRow,
+      userFacingCourierLabel,
+      blankCourierFields,
+    } = await import('./orderShipping.service');
+    const {buildDtdcPublicTrackUrl} = await import(
+      '../../services/dtdc.service'
     );
 
+    return (rows || []).map((row: any) => {
+      const courier = mapCourierRow(row || blankCourierFields());
+      const awb = courier.courierAwb;
+      const trackingUrl =
+        courier.courierTrackingUrl ||
+        (awb ? buildDtdcPublicTrackUrl(awb) : '');
+      const status = String(row.orderStatus || '')
+        .trim()
+        .toUpperCase();
+      const courierLabel = userFacingCourierLabel(
+        status,
+        courier.courierStatus,
+      );
+      return {
+        ...row,
+        awbNumber: awb,
+        trackingNumber: awb,
+        courierAwb: awb,
+        courierName: courier.courierName || (awb ? 'DTDC' : ''),
+        courierStatus: courier.courierStatus,
+        courierRawStatus: courier.courierRawStatus,
+        trackingUrl,
+        courierTrackingUrl: trackingUrl,
+        currentStatus:
+          status === 'SHIPPED' || status === 'DELIVERED'
+            ? courierLabel || undefined
+            : undefined,
+      };
+    });
   }
 
   async updateOrderStatus(
@@ -140,6 +174,25 @@ class OrderService {
   }
 
   async getTracking(id: number) {
+    // Refresh DTDC status for shipped consignments (best-effort, non-blocking on failure).
+    try {
+      const {
+        syncOrderCourierTracking,
+        ensureOrderCourierColumns,
+      } = await import('./orderShipping.service');
+      await ensureOrderCourierColumns();
+      const latest = await orderRepository.getById(id);
+      const awb = String(latest?.courierAwb || '').trim();
+      const status = String(latest?.orderStatus || '')
+        .trim()
+        .toUpperCase();
+      if (awb && status === 'SHIPPED') {
+        await syncOrderCourierTracking(id, {notifyOnDelivered: true});
+      }
+    } catch (err) {
+      console.warn('[dtdc] getTracking sync skipped', id, err);
+    }
+
     const order = await this.getById(id);
     const created = new Date(order.createdAt || Date.now());
     const PENDING_LABEL = 'Update soon';
@@ -315,9 +368,17 @@ class OrderService {
                   : rank >= 2
                     ? 'Called and talked with devotee'
                     : 'Under Review';
+      const courier = await this.withCourierTrackingFields(order, status, {
+        defaultShippedLabel: currentStatus,
+      });
+      const shippedStep = steps.find(step => step.key === 'shipped');
+      if (shippedStep && rank >= 6 && rank < 7 && courier.currentStatus) {
+        shippedStep.label = courier.currentStatus;
+      }
       return {
         ...order,
-        currentStatus,
+        ...courier,
+        currentStatus: courier.currentStatus || currentStatus,
         eta:
           rank >= 7
             ? phaseDate(true, ['DELIVERED']) === PENDING_LABEL
@@ -377,18 +438,27 @@ class OrderService {
         done: rank >= 5,
       },
     ];
+    const defaultStatus =
+      rank >= 5
+        ? 'Delivered'
+        : rank >= 4
+          ? 'Out for delivery'
+          : rank >= 3
+            ? 'Packing'
+            : rank >= 2
+              ? 'Order Confirmed'
+              : 'Under Review';
+    const courier = await this.withCourierTrackingFields(order, status, {
+      defaultShippedLabel: defaultStatus,
+    });
+    const shippedStep = steps.find(step => step.key === 'shipped');
+    if (shippedStep && rank >= 4 && rank < 5 && courier.currentStatus) {
+      shippedStep.label = courier.currentStatus;
+    }
     return {
       ...order,
-      currentStatus:
-        rank >= 5
-          ? 'Delivered'
-          : rank >= 4
-            ? 'Out for delivery'
-            : rank >= 3
-              ? 'Packing'
-              : rank >= 2
-                ? 'Order Confirmed'
-                : 'Under Review',
+      ...courier,
+      currentStatus: courier.currentStatus || defaultStatus,
       eta:
         rank >= 5
           ? phaseDate(true, ['DELIVERED']) === PENDING_LABEL
@@ -400,6 +470,39 @@ class OrderService {
         (status === 'SHIPPED' || status === 'DELIVERED') && !order.userReceived,
       userReceived: Boolean(order.userReceived),
       userReceivedAt: order.userReceivedAt || null,
+    };
+  }
+
+  private async withCourierTrackingFields(
+    order: any,
+    status: string,
+    opts: {defaultShippedLabel: string},
+  ) {
+    const {
+      mapCourierRow,
+      userFacingCourierLabel,
+      blankCourierFields,
+    } = await import('./orderShipping.service');
+    const {buildDtdcPublicTrackUrl} = await import('../../services/dtdc.service');
+    const courier = mapCourierRow(order || blankCourierFields());
+    const awb = courier.courierAwb;
+    const trackingUrl =
+      courier.courierTrackingUrl || (awb ? buildDtdcPublicTrackUrl(awb) : '');
+    const courierLabel = userFacingCourierLabel(status, courier.courierStatus);
+    const currentStatus =
+      status === 'SHIPPED' || status === 'DELIVERED'
+        ? courierLabel || opts.defaultShippedLabel
+        : opts.defaultShippedLabel;
+    return {
+      awbNumber: awb,
+      trackingNumber: awb,
+      courierAwb: awb,
+      courierName: courier.courierName || (awb ? 'DTDC' : ''),
+      courierStatus: courier.courierStatus,
+      courierRawStatus: courier.courierRawStatus,
+      trackingUrl,
+      courierTrackingUrl: trackingUrl,
+      currentStatus,
     };
   }
 

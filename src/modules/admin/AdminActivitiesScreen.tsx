@@ -29,7 +29,8 @@ import AdminLanguageTabs, {
   AdminSupportedLang,
 } from './components/AdminLanguageTabs';
 
-type ActivityKey = 'annasantharpana' | 'homam';
+/** Single-replace Daily Activities card (Anna only). Homam uses the multi-post form. */
+type ActivityKey = 'annasantharpana';
 type MediaKind = 'image' | 'video' | 'audio';
 
 /** One file on the card (photo, video or audio). A card holds up to MAX_MEDIA. */
@@ -180,10 +181,9 @@ const parseIsoDate = (raw?: string) => {
 /** Name on the devotee's link button when the admin does not type one. */
 const DEFAULT_LINK_LABEL: Record<ActivityKey, string> = {
   annasantharpana: 'Support Anna Seva',
-  homam: 'Enroll here',
 };
 
-type TabKey = ActivityKey | 'other';
+type TabKey = ActivityKey | 'homam' | 'other';
 
 const TABS: Array<{key: TabKey; label: string}> = [
   {key: 'annasantharpana', label: 'Anna Santharpana'},
@@ -926,9 +926,9 @@ const AdminActivitiesScreen = () => {
       <Text style={styles.heading}>Daily Activities</Text>
       <Text style={styles.sub}>
         Content for the Anna Santharpana, Homam and Other Spiritual Activities
-        cards on Home. Anna Santharpana and Homam keep their content until you
-        save new content, which replaces the old. Other Spiritual Activities
-        can post text, link and media; members see the latest 4 posts.
+        cards on Home. Anna keeps one live entry until you replace it. Homam
+        and Other Spiritual post text, link and media; members see the latest 4
+        posts, newest on top.
       </Text>
 
       <View style={styles.tabs}>
@@ -946,8 +946,8 @@ const AdminActivitiesScreen = () => {
         ))}
       </View>
 
-      {tab === 'other' ? (
-        <AdminOtherActivitiesForm key="other" />
+      {tab === 'homam' || tab === 'other' ? (
+        <AdminOtherActivitiesForm key={tab} feed={tab} />
       ) : (
         <ActivityForm key={tab} activityKey={tab} />
       )}

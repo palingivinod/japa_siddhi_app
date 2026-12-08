@@ -20,6 +20,7 @@ import Colors from '../../theme/colors';
 import ApiErrorPanel from '../common/ApiErrorPanel';
 import PlayStoreFeedbackModal from '../common/PlayStoreFeedbackModal';
 import ScreenLayout from '../common/ScreenLayout';
+import OrderCourierTrackingCard from './OrderCourierTrackingCard';
 import ShippedOrderConfirmPanel from './ShippedOrderConfirmPanel';
 
 const TABS: Array<{id: string; key: TranslationKey}> = [
@@ -43,7 +44,8 @@ const isShippedStatus = (raw: string) => {
   return (
     s.includes('ship') ||
     s.includes('out for delivery') ||
-    s.includes('transit')
+    s.includes('transit') ||
+    s.includes('dispatch')
   );
 };
 
@@ -63,12 +65,37 @@ const isPendingStatus = (raw: string) => {
   return true;
 };
 
-const formatStatus = (raw: string, t: any) => {
-  const value = String(raw || '').toLowerCase().trim();
-  if (value.includes('deliver') && !value.includes('out for delivery')) {
+const formatStatus = (item: any, t: any) => {
+  const courier = String(
+    item?.courierStatus || item?.courier_status || item?.currentStatus || '',
+  )
+    .toLowerCase()
+    .trim();
+  const value = String(item?.orderStatus || item?.status || '')
+    .toLowerCase()
+    .trim();
+  if (
+    (value.includes('deliver') || courier.includes('deliver')) &&
+    !value.includes('out for delivery') &&
+    !courier.includes('out for delivery') &&
+    !courier.includes('out_for_delivery')
+  ) {
     return t('orderTabDelivered');
   }
-  if (value.includes('ship') || value.includes('out for delivery')) {
+  if (
+    courier.includes('out_for_delivery') ||
+    courier.includes('out for delivery')
+  ) {
+    return t('courierStatusOutForDelivery');
+  }
+  if (
+    courier.includes('dispatch') ||
+    courier.includes('in_transit') ||
+    courier.includes('transit')
+  ) {
+    return t('courierStatusDispatched');
+  }
+  if (value.includes('ship') || value.includes('out for delivery') || courier.includes('ship')) {
     return t('orderTabShipped');
   }
   if (value.includes('pack')) {
@@ -329,7 +356,7 @@ const OrdersScreen = () => {
                         t('seva'),
                     ),
                   )}{' '}
-                  • {formatStatus(String(item.orderStatus || item.status || ''), t)}
+                  • {formatStatus(item, t)}
                 </Text>
               </View>
               <View style={styles.actions}>
@@ -371,6 +398,10 @@ const OrdersScreen = () => {
                 </TouchableOpacity>
               </View>
             </View>
+            {(isShipped || isDelivered) &&
+            (item.awbNumber || item.courierAwb || item.trackingNumber) ? (
+              <OrderCourierTrackingCard order={item} compact />
+            ) : null}
             {isShipped ? (
               <ShippedOrderConfirmPanel
                 orderId={item.id}

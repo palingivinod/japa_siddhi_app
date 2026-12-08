@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const TOKEN_KEY = 'auth_token';
 const USER_KEY = 'auth_user';
+/** Survives logout: this phone has signed in at least once (show fingerprint on Login). */
+const DEVICE_SIGNED_IN_KEY = 'device_has_signed_in_v1';
 
 let memoryToken: string | null = null;
 let memoryUser: any = null;
@@ -89,6 +91,21 @@ export const saveSession = async (token: string, user?: unknown) => {
   if (user) {
     await AsyncStorage.setItem(USER_KEY, JSON.stringify(user));
   }
+  // Remember returning users on this device (fingerprint button after logout).
+  try {
+    await AsyncStorage.setItem(DEVICE_SIGNED_IN_KEY, '1');
+  } catch {
+    // Non-fatal.
+  }
+};
+
+/** True when this install has completed a devotee login at least once. */
+export const hasDeviceSignedInBefore = async (): Promise<boolean> => {
+  try {
+    return (await AsyncStorage.getItem(DEVICE_SIGNED_IN_KEY)) === '1';
+  } catch {
+    return false;
+  }
 };
 
 export const getToken = async () => {
@@ -136,6 +153,14 @@ export const hydrateSession = async () => {
   const raw = await AsyncStorage.getItem(USER_KEY);
   memoryUser = raw ? JSON.parse(raw) : null;
   notify(memoryToken);
+  // Older installs: treat a restored session as proof this device has signed in.
+  if (memoryToken) {
+    try {
+      await AsyncStorage.setItem(DEVICE_SIGNED_IN_KEY, '1');
+    } catch {
+      // Non-fatal.
+    }
+  }
   return {token: memoryToken, user: memoryUser};
 };
 

@@ -28,45 +28,45 @@ const PRESET_AMOUNTS = [58, 116, 200, 216];
 const PLAYSTORE_URL = 'https://play.google.com/store/apps/details?id=com.japasiddhi';
 const MS_BASE = 'https://japasiddhi.onrender.com/ms';
 
-const buildMonthlySupportShareText = (_t?: (k: any) => string) => {
+const buildMonthlySupportShareText = (t: (k: any) => string) => {
   return [
-    '🙏 Japa Siddhi – Bilva Patra Trust — Monthly Spiritual Support 🙏',
+    `🙏 Japa Siddhi – Bilva Patra Trust — ${t('monthlyTempleSupport')} 🙏`,
     '',
-    'Support temple seva every month with auto-pay.',
-    'Choose your monthly offering:',
+    t('monthlySupportShareIntro'),
+    t('monthlySupportShareChoose'),
     '',
-    '₹58 / month',
+    `₹58 ${t('perMonth')}`,
     `${MS_BASE}/58`,
     '',
-    '₹116 / month',
+    `₹116 ${t('perMonth')}`,
     `${MS_BASE}/116`,
     '',
-    '₹200 / month',
+    `₹200 ${t('perMonth')}`,
     `${MS_BASE}/200`,
     '',
-    '₹216 / month',
+    `₹216 ${t('perMonth')}`,
     `${MS_BASE}/216`,
     '',
-    'Custom amount',
+    t('monthlySupportShareCustom'),
     `${MS_BASE}/custom`,
     '',
-    'Set Autopay',
+    t('monthlySupportShareSetAutopay'),
     `${MS_BASE}/autopay`,
     '',
-    'Tap your amount → opens Japa Siddhi app with that plan ready for Razorpay / Auto-pay.',
+    t('monthlySupportShareTap'),
     '',
-    '📲 If the app is not installed:',
+    `📲 ${t('monthlySupportShareIfNotInstalled')}`,
     PLAYSTORE_URL,
   ].join('\n');
 };
 
 /** Short caption for Android logo share — long multi-link text makes WhatsApp drop the image. */
-const buildMonthlySupportShareCaption = () =>
+const buildMonthlySupportShareCaption = (t: (k: any) => string) =>
   [
-    '🙏 Japa Siddhi – Bilva Patra Trust — Monthly Spiritual Support 🙏',
+    `🙏 Japa Siddhi – Bilva Patra Trust — ${t('monthlyTempleSupport')} 🙏`,
     '',
-    'Support temple seva every month with auto-pay.',
-    'Full amount links are copied — paste them in the chat.',
+    t('monthlySupportShareIntro'),
+    t('monthlySupportShareCaptionPaste'),
     '',
     `📲 ${PLAYSTORE_URL}`,
   ].join('\n');
@@ -87,6 +87,8 @@ const MonthlySupportScreen = () => {
   const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
   const [isCustom, setIsCustom] = useState(false);
   const [customAmountText, setCustomAmountText] = useState('');
+  const [comments, setComments] = useState('');
+  const [showPayStep, setShowPayStep] = useState(false);
   const profileReadyRef = useRef(false);
   const pendingDeepLinkRef = useRef<RouteParams | null>(null);
 
@@ -102,21 +104,47 @@ const MonthlySupportScreen = () => {
     }
   }, [navigation]);
 
+  const resolvePayAmount = useCallback((): number | null => {
+    if (isCustom) {
+      const amt = Number(customAmountText);
+      return Number.isFinite(amt) && amt >= 1 ? Math.round(amt) : null;
+    }
+    if (selectedAmount && selectedAmount >= 1) {
+      return selectedAmount;
+    }
+    return null;
+  }, [customAmountText, isCustom, selectedAmount]);
+
+  const selectPresetAmount = useCallback((amt: number) => {
+    setSelectedAmount(amt);
+    setIsCustom(false);
+    setCustomAmountText('');
+    setShowPayStep(true);
+  }, []);
+
+  const selectCustomAmount = useCallback(() => {
+    setIsCustom(true);
+    setSelectedAmount(null);
+    setShowPayStep(true);
+  }, []);
+
   const handlePayAmount = useCallback(
     async (amount: number) => {
       if (!Number.isFinite(amount) || amount < 1) {
         Alert.alert(t('validationTitle'), t('validContributionAmount'));
         return;
       }
+      const note = String(comments || '').trim();
       await startAppPayment({
         amount,
         purpose: `Monthly Support: ₹${amount}`,
-        seva: 'Monthly Support',
+        seva: t('sevaMonthlySupportLabel') || t('monthlyTempleSupport'),
         name: devoteeName,
         phone: devoteeMobile,
+        comments: note,
       });
     },
-    [devoteeMobile, devoteeName, t],
+    [comments, devoteeMobile, devoteeName, t],
   );
 
   const applyDeepLink = useCallback(
@@ -126,24 +154,22 @@ const MonthlySupportScreen = () => {
         return;
       }
       if (params.openCustom) {
-        setIsCustom(true);
-        setSelectedAmount(null);
+        selectCustomAmount();
         return;
       }
       if (params.amount && Number.isFinite(params.amount) && params.amount > 0) {
         const amt = Math.round(params.amount);
         if (PRESET_AMOUNTS.includes(amt)) {
-          setSelectedAmount(amt);
-          setIsCustom(false);
+          selectPresetAmount(amt);
         } else {
           setIsCustom(true);
           setSelectedAmount(null);
           setCustomAmountText(String(amt));
+          setShowPayStep(true);
         }
-        void handlePayAmount(amt);
       }
     },
-    [handlePayAmount, navigation],
+    [navigation, selectCustomAmount, selectPresetAmount],
   );
 
   const consumeDeepLinkIfReady = useCallback(() => {
@@ -208,7 +234,8 @@ const MonthlySupportScreen = () => {
 
   const handleShareDetails = async () => {
     const message = buildMonthlySupportShareText(t);
-    const caption = buildMonthlySupportShareCaption();
+    const caption = buildMonthlySupportShareCaption(t);
+    const shareTitle = t('monthlySupportShareTitle');
     try {
       (Clipboard as {setString?: (value: string) => void}).setString?.(message);
       if (Platform.OS === 'android') {
@@ -230,7 +257,7 @@ const MonthlySupportScreen = () => {
           return;
         } catch {
           await NativeModules.AppShare.shareLogo(
-            '🙏 Japa Siddhi – Monthly Spiritual Support 🙏',
+            `🙏 Japa Siddhi – ${t('monthlyTempleSupport')} 🙏`,
           );
           return;
         }
@@ -238,12 +265,12 @@ const MonthlySupportScreen = () => {
       await Share.share(
         Platform.OS === 'ios'
           ? {url: PLAYSTORE_URL, message}
-          : {title: 'Japa Siddhi - Monthly Spiritual Support', message},
+          : {title: shareTitle, message},
       );
     } catch (err: any) {
       try {
         await Share.share({
-          title: 'Japa Siddhi - Monthly Spiritual Support',
+          title: shareTitle,
           message,
         });
       } catch (fallbackErr: any) {
@@ -265,14 +292,16 @@ const MonthlySupportScreen = () => {
     const message = [
       '🙏 Japa Siddhi – Bilva Patra Trust 🙏',
       '',
-      'Set up your monthly temple seva with auto-pay.',
-      'Tap the link, choose your date and confirm:',
+      t('monthlySupportAutopayShareBody'),
+      t('monthlySupportAutopayShareTap'),
       `${MS_BASE}/autopay`,
       '',
-      `📲 If the app is not installed: ${PLAYSTORE_URL}`,
+      `📲 ${t('monthlySupportShareIfNotInstalled')} ${PLAYSTORE_URL}`,
     ].join('\n');
     try {
-      await shareWithLogo(message, {title: 'Japa Siddhi - Monthly Auto-Pay'});
+      await shareWithLogo(message, {
+        title: t('monthlySupportAutopayShareTitle'),
+      });
     } catch {
       // Share cancelled or failed; nothing to do.
     }
@@ -294,119 +323,151 @@ const MonthlySupportScreen = () => {
           </Text>
         </TouchableOpacity>
       </View>
-      <Text style={styles.sectionTitle}>
-        {t('chooseMonthlyContribution')}
-      </Text>
+      <View style={styles.sectionBox}>
+        <Text style={styles.boxHeading}>
+          {t('normalMonthlySupportHeading') || 'Normal monthly support'}
+        </Text>
+        <Text style={styles.sectionTitle}>
+          {t('chooseMonthlyContribution')}
+        </Text>
 
-      <View style={styles.grid}>
-        {PRESET_AMOUNTS.map(amt => (
+        <View style={styles.grid}>
+          {PRESET_AMOUNTS.map(amt => (
+            <TouchableOpacity
+              key={amt}
+              style={[
+                styles.amountBtn,
+                selectedAmount === amt && !isCustom && styles.amountBtnActive,
+              ]}
+              activeOpacity={0.85}
+              onPress={() => selectPresetAmount(amt)}>
+              <Text
+                style={[
+                  styles.amountText,
+                  selectedAmount === amt &&
+                    !isCustom &&
+                    styles.amountTextActive,
+                ]}>
+                ₹{amt}
+              </Text>
+              <Text
+                style={[
+                  styles.perMonthText,
+                  selectedAmount === amt &&
+                    !isCustom &&
+                    styles.perMonthTextActive,
+                ]}>
+                {t('perMonth')}
+              </Text>
+            </TouchableOpacity>
+          ))}
+
           <TouchableOpacity
-            key={amt}
             style={[
               styles.amountBtn,
-              selectedAmount === amt && !isCustom && styles.amountBtnActive,
+              styles.othersBtn,
+              isCustom && styles.amountBtnActive,
             ]}
             activeOpacity={0.85}
-            onPress={() => {
-              setSelectedAmount(amt);
-              setIsCustom(false);
-              handlePayAmount(amt);
-            }}>
+            onPress={selectCustomAmount}>
             <Text
-              style={[
-                styles.amountText,
-                selectedAmount === amt && !isCustom && styles.amountTextActive,
-              ]}>
-              ₹{amt}
-            </Text>
-            <Text
-              style={[
-                styles.perMonthText,
-                selectedAmount === amt && !isCustom && styles.perMonthTextActive,
-              ]}>
-              {t('perMonth')}
+              style={[styles.othersText, isCustom && styles.amountTextActive]}>
+              {t('customAmount')}
             </Text>
           </TouchableOpacity>
-        ))}
+        </View>
 
-        <TouchableOpacity
-          style={[
-            styles.amountBtn,
-            styles.othersBtn,
-            isCustom && styles.amountBtnActive,
-          ]}
-          activeOpacity={0.85}
-          onPress={() => {
-            setIsCustom(true);
-            setSelectedAmount(null);
-          }}>
-          <Text
-            style={[
-              styles.othersText,
-              isCustom && styles.amountTextActive,
-            ]}>
-            {t('customAmount')}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {isCustom ? (
-        <View style={styles.customBox}>
-          <Text style={styles.customLabel}>{t('enterAmountLabel')}</Text>
-          <View style={styles.customInputRow}>
+        {isCustom ? (
+          <View style={styles.customBox}>
+            <Text style={styles.customLabel}>{t('enterAmountLabel')}</Text>
             <TextInput
               style={styles.customInput}
               keyboardType="numeric"
               placeholder={t('amountExamplePlaceholder')}
               placeholderTextColor={Colors.placeholder}
               value={customAmountText}
-              onChangeText={text => setCustomAmountText(text.replace(/\D/g, ''))}
+              onChangeText={text => {
+                setCustomAmountText(text.replace(/\D/g, ''));
+                setShowPayStep(true);
+              }}
+            />
+          </View>
+        ) : null}
+
+        {showPayStep ? (
+          <View style={styles.commentsBox}>
+            <Text style={styles.customLabel}>
+              {t('monthlySupportCommentsLabel') || 'Comments (optional)'}
+            </Text>
+            <TextInput
+              style={styles.commentsInput}
+              multiline
+              textAlignVertical="top"
+              placeholder={
+                t('monthlySupportCommentsPlaceholder') ||
+                'monthly support / normal donation'
+              }
+              placeholderTextColor={Colors.placeholder}
+              value={comments}
+              onChangeText={setComments}
             />
             <TouchableOpacity
               style={[
                 styles.customPayBtn,
-                !Number(customAmountText) && styles.customPayBtnDisabled,
+                styles.payFullBtn,
+                !resolvePayAmount() && styles.customPayBtnDisabled,
               ]}
-              disabled={!Number(customAmountText)}
-              onPress={() => handlePayAmount(Number(customAmountText))}>
+              disabled={!resolvePayAmount()}
+              onPress={() => {
+                const amt = resolvePayAmount();
+                if (amt) {
+                  void handlePayAmount(amt);
+                }
+              }}>
               <Text style={styles.customPayBtnText}>{t('payNow')}</Text>
             </TouchableOpacity>
           </View>
-        </View>
-      ) : null}
-
-      <View style={styles.noteCard}>
-        <Text style={styles.noteIcon}>ℹ️</Text>
-        <View style={styles.noteTextCol}>
-          <Text style={styles.noteText}>{t('monthlySupportNote')}</Text>
-          <Text style={[styles.noteText, styles.noteFormLine]}>
-            {t('autopayFormNotice') ||
-              'Please fill the below form, we will get back to you.'}
-          </Text>
-        </View>
+        ) : null}
       </View>
 
-      <PrimaryButton
-        title={t('setAutopay')}
-        onPress={() => navigation.navigate('AutopayRequest')}
-      />
+      <View style={styles.sectionBox}>
+        <Text style={styles.boxHeading}>
+          {t('monthlyAutoPayRequestHeading') || 'Monthly auto pay request'}
+        </Text>
+        <View style={styles.noteCard}>
+          <Text style={styles.noteIcon}>ℹ️</Text>
+          <View style={styles.noteTextCol}>
+            <Text style={styles.noteText}>{t('monthlySupportNote')}</Text>
+            <Text style={[styles.noteText, styles.noteFormLine]}>
+              {t('autopayFormNotice') ||
+                'Please fill the below form, we will get back to you.'}
+            </Text>
+          </View>
+        </View>
 
-      <TouchableOpacity
-        style={styles.shareCard}
-        onPress={handleShareAutopay}
-        activeOpacity={0.85}>
-        <View style={styles.shareIconWrap}>
-          <Text style={styles.shareBigIcon}>🔁</Text>
-        </View>
-        <View style={styles.shareTextCol}>
-          <Text style={styles.shareCardTitle}>
-            {t('shareAutopayTitle') || 'Share Autopay link'}
-          </Text>
-          <Text style={styles.shareCardSubtitle}>
-            {t('shareAutopaySub') || 'Send only the auto-pay link to devotees.'}
-          </Text>
-        </View>
-      </TouchableOpacity>
+        <PrimaryButton
+          title={t('setAutopay')}
+          onPress={() => navigation.navigate('AutopayRequest')}
+        />
+
+        <TouchableOpacity
+          style={styles.shareCard}
+          onPress={handleShareAutopay}
+          activeOpacity={0.85}>
+          <View style={styles.shareIconWrap}>
+            <Text style={styles.shareBigIcon}>🔁</Text>
+          </View>
+          <View style={styles.shareTextCol}>
+            <Text style={styles.shareCardTitle}>
+              {t('shareAutopayTitle') || 'Share Autopay link'}
+            </Text>
+            <Text style={styles.shareCardSubtitle}>
+              {t('shareAutopaySub') ||
+                'Send only the auto-pay link to devotees.'}
+            </Text>
+          </View>
+        </TouchableOpacity>
+      </View>
 
       <TouchableOpacity
         style={styles.shareCard}
@@ -424,7 +485,6 @@ const MonthlySupportScreen = () => {
           </Text>
         </View>
       </TouchableOpacity>
-
     </ScreenLayout>
   );
 };
@@ -468,18 +528,31 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.sacredBrown,
   },
+  sectionBox: {
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 14,
+    marginBottom: 14,
+  },
+  boxHeading: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.leafGreen,
+    marginBottom: 8,
+  },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: Colors.sacredBrown,
-    marginTop: 14,
     marginBottom: 12,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: 8,
     gap: 10,
   },
   amountBtn: {
@@ -529,12 +602,8 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
   },
   customBox: {
-    backgroundColor: Colors.white,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    padding: 14,
-    marginBottom: 16,
+    marginTop: 6,
+    marginBottom: 8,
   },
   customLabel: {
     fontSize: 14,
@@ -542,13 +611,7 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
     marginBottom: 8,
   },
-  customInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
   customInput: {
-    flex: 1,
     borderWidth: 1,
     borderColor: Colors.inputBorder,
     borderRadius: 12,
@@ -559,6 +622,25 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
     backgroundColor: '#FAF8F5',
   },
+  commentsBox: {
+    marginTop: 10,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#F2EBE0',
+  },
+  commentsInput: {
+    minHeight: 84,
+    borderWidth: 1,
+    borderColor: Colors.inputBorder,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 14,
+    lineHeight: 20,
+    color: Colors.sacredBrown,
+    backgroundColor: '#FAF8F5',
+    marginBottom: 12,
+  },
   customPayBtn: {
     backgroundColor: Colors.leafGreen,
     borderRadius: 12,
@@ -566,6 +648,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  payFullBtn: {
+    width: '100%',
   },
   customPayBtnDisabled: {
     opacity: 0.5,
@@ -582,7 +667,6 @@ const styles = StyleSheet.create({
     borderLeftColor: Colors.templeGold,
     borderRadius: 12,
     padding: 14,
-    marginTop: 8,
     marginBottom: 14,
     alignItems: 'flex-start',
   },
@@ -613,8 +697,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.cardBorder,
     borderRadius: 16,
     padding: 16,
-    marginTop: 14,
-    marginBottom: 18,
+    marginTop: 10,
+    marginBottom: 4,
     shadowColor: '#000',
     shadowOpacity: 0.04,
     shadowRadius: 6,

@@ -1,10 +1,11 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
   Clipboard,
   Linking,
   Modal,
+  PermissionsAndroid,
   Platform,
   ScrollView,
   StyleSheet,
@@ -15,6 +16,13 @@ import {
   View,
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
+import AudioRecorderPlayer, {
+  AudioEncoderAndroidType,
+  AudioSourceAndroidType,
+  AVEncoderAudioQualityIOSType,
+  AVEncodingOption,
+  OutputFormatAndroidType,
+} from 'react-native-audio-recorder-player';
 
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
@@ -29,6 +37,7 @@ type TodoItem = {
   title: string;
   description: string;
   mobile: string;
+  audioUrl: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -95,7 +104,23 @@ const emptyForm = () => ({
   mobile: '',
 });
 
-/** Admin todo list by area — title / description / mobile all optional. */
+const ensureMicPermission = async (): Promise<boolean> => {
+  if (Platform.OS !== 'android') {
+    return true;
+  }
+  const result = await PermissionsAndroid.request(
+    PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+    {
+      title: 'Microphone permission',
+      message: 'Japa Siddhi needs the microphone to record todo audio notes.',
+      buttonPositive: 'Allow',
+      buttonNegative: 'Deny',
+    },
+  );
+  return result === PermissionsAndroid.RESULTS.GRANTED;
+};
+
+/** Admin todo list by area — title / description / mobile / audio optional. */
 const AdminTodosScreen = () => {
   const [categories, setCategories] = useState<Category[]>(FALLBACK_CATEGORIES);
   const [category, setCategory] = useState('all');
@@ -109,6 +134,15 @@ const AdminTodosScreen = () => {
   const [formCategory, setFormCategory] = useState('other');
   const [saving, setSaving] = useState(false);
 
+  const [recordingTodoId, setRecordingTodoId] = useState<string | null>(null);
+  const [playingTodoId, setPlayingTodoId] = useState<string | null>(null);
+  const [audioBusyId, setAudioBusyId] = useState<string | null>(null);
+  const [recordSecs, setRecordSecs] = useState(0);
+
+  const recorderRef = useRef(new AudioRecorderPlayer());
+  const recordingTodoIdRef = useRef<string | null>(null);
+  const playingTodoIdRef = useRef<string | null>(null);
+
   const selectableCategories = useMemo(
     () => categories.filter(item => item.key !== 'all'),
     [categories],
@@ -116,6 +150,36 @@ const AdminTodosScreen = () => {
 
   const selectedLabel =
     categories.find(item => item.key === category)?.label || 'All';
+
+  const stopPlaybackQuietly = useCallback(async () => {
+    try {
+      await recorderRef.current.stopPlayer();
+      recorderRef.current.removePlayBackListener();
+    } catch {
+      // ignore
+    }
+    playingTodoIdRef.current = null;
+    setPlayingTodoId(null);
+  }, []);
+
+  const stopRecordingQuietly = useCallback(async () => {
+    try {
+      await recorderRef.current.stopRecorder();
+      recorderRef.current.removeRecordBackListener();
+    } catch {
+      // ignore
+    }
+    recordingTodoIdRef.current = null;
+    setRecordingTodoId(null);
+    setRecordSecs(0);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      void stopPlaybackQuietly();
+      void stopRecordingQuietly();
+    };
+  }, [stopPlaybackQuietly, stopRecordingQuietly]);
 
   const load = useCallback(
     async (opts?: {cat?: string}) => {
@@ -142,6 +206,7 @@ const AdminTodosScreen = () => {
             title: String(row.title || ''),
             description: String(row.description || ''),
             mobile: String(row.mobile || ''),
+            audioUrl: String(row.audioUrl || ''),
             createdAt: String(row.createdAt || ''),
             updatedAt: String(row.updatedAt || ''),
           })),
@@ -159,7 +224,11 @@ const AdminTodosScreen = () => {
   useFocusEffect(
     useCallback(() => {
       void load();
-    }, [load]),
+      return () => {
+        void stopPlaybackQuietly();
+        void stopRecordingQuietly();
+      };
+    }, [load, stopPlaybackQuietly, stopRecordingQuietly]),
   );
 
   const openAdd = () => {
@@ -211,8 +280,8 @@ const AdminTodosScreen = () => {
     Alert.alert(
       'Delete task?',
       item.title?.trim()
-        ? `Delete “${item.title.trim()}”?`
-        : 'Delete this task?',
+        ? `Delete “${item.title.trim()}”? Audio note will also be deleted.`
+        : 'Delete this task? Audio note will also be deleted.',
       [
         {text: 'Cancel', style: 'cancel'},
         {
@@ -221,6 +290,12 @@ const AdminTodosScreen = () => {
           onPress: () => {
             void (async () => {
               try {
+                if (recordingTodoIdRef.current === item.id) {
+                  await stopRecordingQuietly();
+                }
+                if (playingTodoIdRef.current === item.id) {
+                  await stopPlaybackQuietly();
+                }
                 await apiService.delete(`/admin/todos/${item.id}`);
                 await load({cat: category});
               } catch (err) {
@@ -236,12 +311,185 @@ const AdminTodosScreen = () => {
     );
   };
 
+  const uploadTodoAudio = async (todoId: string, localPath: string) => {
+    const uri = localPath.startsWith('file://')
+      ? localPath
+      : `file://${localPath}`;
+    const formData = new FormData();
+    formData.append('audio', {
+      uri,
+      type: Platform.OS === 'ios' ? 'audio/m4a' : 'audio/mp4',
+      name: `todo-${todoId}.${Platform.OS === 'ios' ? 'm4a' : 'mp4'}`,
+    } as any);
+    const response = await apiService.post(
+      `/admin/todos/${todoId}/audio`,
+      formData,
+    );
+    const uploaded = String(
+      response.data?.data?.audioUrl || response.data?.data?.path || '',
+    ).trim();
+    if (!uploaded) {
+      throw new Error('No audio URL returned');
+    }
+    setItems(current =>
+      current.map(row =>
+        row.id === todoId ? {...row, audioUrl: uploaded} : row,
+      ),
+    );
+  };
+
+  const startRecording = async (todoId: string) => {
+    const allowed = await ensureMicPermission();
+    if (!allowed) {
+      Alert.alert(
+        'Microphone needed',
+        'Allow microphone access to record todo audio.',
+      );
+      return;
+    }
+    try {
+      await stopPlaybackQuietly();
+      if (recordingTodoIdRef.current) {
+        await stopRecordingQuietly();
+      }
+      setAudioBusyId(todoId);
+      const path = await recorderRef.current.startRecorder(undefined, {
+        AudioEncoderAndroid: AudioEncoderAndroidType.AAC,
+        AudioSourceAndroid: AudioSourceAndroidType.MIC,
+        OutputFormatAndroid: OutputFormatAndroidType.MPEG_4,
+        AVEncoderAudioQualityKeyIOS: AVEncoderAudioQualityIOSType.high,
+        AVNumberOfChannelsKeyIOS: 1,
+        AVFormatIDKeyIOS: AVEncodingOption.aac,
+      });
+      if (!path) {
+        throw new Error('Recorder did not start');
+      }
+      recordingTodoIdRef.current = todoId;
+      setRecordingTodoId(todoId);
+      setRecordSecs(0);
+      recorderRef.current.addRecordBackListener(meta => {
+        setRecordSecs(Math.floor(Number(meta.currentPosition || 0) / 1000));
+      });
+    } catch (err: any) {
+      recordingTodoIdRef.current = null;
+      setRecordingTodoId(null);
+      Alert.alert(
+        'Record failed',
+        err?.message || 'Could not start recording.',
+      );
+    } finally {
+      setAudioBusyId(null);
+    }
+  };
+
+  const stopAndSaveRecording = async (todoId: string) => {
+    setAudioBusyId(todoId);
+    try {
+      const localPath = await recorderRef.current.stopRecorder();
+      recorderRef.current.removeRecordBackListener();
+      recordingTodoIdRef.current = null;
+      setRecordingTodoId(null);
+      setRecordSecs(0);
+      if (!localPath) {
+        throw new Error('No recording file');
+      }
+      await uploadTodoAudio(todoId, localPath);
+      if (Platform.OS === 'android') {
+        ToastAndroid.show('Audio saved', ToastAndroid.SHORT);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Save audio failed',
+        getApiError(err, 'Could not save this recording.'),
+      );
+    } finally {
+      setAudioBusyId(null);
+    }
+  };
+
+  const playAudio = async (item: TodoItem) => {
+    const url = String(item.audioUrl || '').trim();
+    if (!url) {
+      return;
+    }
+    try {
+      if (recordingTodoIdRef.current) {
+        await stopRecordingQuietly();
+      }
+      if (playingTodoIdRef.current === item.id) {
+        await stopPlaybackQuietly();
+        return;
+      }
+      await stopPlaybackQuietly();
+      setAudioBusyId(item.id);
+      await recorderRef.current.startPlayer(url);
+      playingTodoIdRef.current = item.id;
+      setPlayingTodoId(item.id);
+      recorderRef.current.addPlayBackListener(meta => {
+        const current = Number(meta.currentPosition || 0);
+        const duration = Number(meta.duration || 0);
+        if (duration > 0 && current >= duration - 80) {
+          void stopPlaybackQuietly();
+        }
+      });
+    } catch (err: any) {
+      playingTodoIdRef.current = null;
+      setPlayingTodoId(null);
+      Alert.alert('Play failed', err?.message || 'Could not play audio.');
+    } finally {
+      setAudioBusyId(null);
+    }
+  };
+
+  const removeAudio = (item: TodoItem) => {
+    if (!item.audioUrl) {
+      return;
+    }
+    Alert.alert('Remove audio?', 'Delete the recorded note for this task?', [
+      {text: 'Cancel', style: 'cancel'},
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            setAudioBusyId(item.id);
+            try {
+              if (playingTodoIdRef.current === item.id) {
+                await stopPlaybackQuietly();
+              }
+              await apiService.delete(`/admin/todos/${item.id}/audio`);
+              setItems(current =>
+                current.map(row =>
+                  row.id === item.id ? {...row, audioUrl: ''} : row,
+                ),
+              );
+            } catch (err) {
+              Alert.alert(
+                'Remove failed',
+                getApiError(err, 'Could not remove audio.'),
+              );
+            } finally {
+              setAudioBusyId(null);
+            }
+          })();
+        },
+      },
+    ]);
+  };
+
+  const formatSecs = (secs: number) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
   return (
     <AdminScreenLayout title="Todo List" tab="AdminDashboard" showBack>
       <Text style={styles.heading}>Todo List</Text>
       <Text style={styles.sub}>
         Pick an area, add tasks (title, description, mobile — all optional).
-        Choose All to see every task.
+        Record an audio note on any task. Deleting a task also deletes its
+        audio.
       </Text>
 
       <Text style={styles.fieldLabel}>Area</Text>
@@ -280,6 +528,10 @@ const AdminTodosScreen = () => {
         ? items.map(item => {
             const mobile = item.mobile.trim();
             const title = item.title.trim() || 'Untitled task';
+            const isRecording = recordingTodoId === item.id;
+            const isPlaying = playingTodoId === item.id;
+            const busy = audioBusyId === item.id;
+            const hasAudio = Boolean(item.audioUrl);
             return (
               <View key={item.id} style={styles.card}>
                 {category === 'all' ? (
@@ -314,6 +566,64 @@ const AdminTodosScreen = () => {
                     </View>
                   </View>
                 ) : null}
+
+                <View style={styles.audioBlock}>
+                  <Text style={styles.audioLabel}>
+                    Audio note
+                    {isRecording ? ` · Recording ${formatSecs(recordSecs)}` : ''}
+                    {hasAudio && !isRecording ? ' · Saved' : ''}
+                  </Text>
+                  <View style={styles.audioRow}>
+                    {isRecording ? (
+                      <TouchableOpacity
+                        style={[styles.audioBtn, styles.audioStopBtn]}
+                        disabled={busy}
+                        onPress={() => void stopAndSaveRecording(item.id)}
+                        activeOpacity={0.85}>
+                        {busy ? (
+                          <ActivityIndicator color={Colors.white} />
+                        ) : (
+                          <Text style={styles.audioBtnText}>Stop & Save</Text>
+                        )}
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity
+                        style={[styles.audioBtn, styles.audioRecordBtn]}
+                        disabled={busy || Boolean(recordingTodoId)}
+                        onPress={() => void startRecording(item.id)}
+                        activeOpacity={0.85}>
+                        {busy && !hasAudio ? (
+                          <ActivityIndicator color={Colors.white} />
+                        ) : (
+                          <Text style={styles.audioBtnText}>
+                            {hasAudio ? 'Re-record' : 'Record'}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                    {hasAudio && !isRecording ? (
+                      <TouchableOpacity
+                        style={[styles.audioBtn, styles.audioPlayBtn]}
+                        disabled={busy}
+                        onPress={() => void playAudio(item)}
+                        activeOpacity={0.85}>
+                        <Text style={styles.audioBtnText}>
+                          {isPlaying ? 'Stop' : 'Play'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    {hasAudio && !isRecording ? (
+                      <TouchableOpacity
+                        style={[styles.audioBtn, styles.audioRemoveBtn]}
+                        disabled={busy}
+                        onPress={() => removeAudio(item)}
+                        activeOpacity={0.85}>
+                        <Text style={styles.audioRemoveText}>Remove</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </View>
+
                 <View style={styles.cardActions}>
                   <TouchableOpacity
                     style={styles.editBtn}
@@ -381,7 +691,10 @@ const AdminTodosScreen = () => {
             <Text style={styles.sheetTitle}>
               {editing ? 'Edit task' : 'Add task'}
             </Text>
-            <Text style={styles.hint}>All fields are optional.</Text>
+            <Text style={styles.hint}>
+              All fields are optional. Record audio from the task card after
+              saving.
+            </Text>
 
             <Text style={styles.fieldLabel}>Area</Text>
             <ScrollView
@@ -558,6 +871,38 @@ const styles = StyleSheet.create({
   },
   whatsappBtn: {backgroundColor: '#128C7E'},
   contactBtnText: {color: Colors.white, fontWeight: '800', fontSize: 12},
+  audioBlock: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F2EBE0',
+  },
+  audioLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+    marginBottom: 8,
+  },
+  audioRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  audioBtn: {
+    minWidth: 92,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+    minHeight: 38,
+  },
+  audioRecordBtn: {backgroundColor: '#B45309'},
+  audioStopBtn: {backgroundColor: '#DC2626'},
+  audioPlayBtn: {backgroundColor: Colors.leafGreen},
+  audioRemoveBtn: {
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: '#DC2626',
+  },
+  audioBtnText: {color: Colors.white, fontWeight: '800', fontSize: 12},
+  audioRemoveText: {color: '#B91C1C', fontWeight: '800', fontSize: 12},
   cardActions: {flexDirection: 'row', gap: 8, marginTop: 12},
   editBtn: {
     flex: 1,

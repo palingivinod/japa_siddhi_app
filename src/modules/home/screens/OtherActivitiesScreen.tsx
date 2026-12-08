@@ -10,9 +10,14 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import {useRoute} from '@react-navigation/native';
 
 import {useLanguage} from '../../../i18n/LanguageContext';
-import {fetchOtherPosts, OtherPost} from '../../../services/activities';
+import {
+  ActivityFeedKey,
+  fetchFeedPosts,
+  OtherPost,
+} from '../../../services/activities';
 import {getApiError} from '../../../services/apiService';
 import {playIntroVideo} from '../../../services/introVideos';
 import {resolveMediaUrl} from '../../../services/profilePhoto';
@@ -21,12 +26,17 @@ import FullScreenImage from '../../common/FullScreenImage';
 import ScreenLayout from '../../common/ScreenLayout';
 
 /**
- * Opens from the Home "Other Spiritual Activities" card.
+ * Opens from the Home Homam or Other Spiritual Activities card.
  * Shows the latest posts (up to 4), newest on top. A post may be text, a link,
  * and/or one photo, video or audio file.
  */
 const OtherActivitiesScreen = () => {
   const {t} = useLanguage();
+  const route = useRoute();
+  const params = (route.params || {}) as {feed?: ActivityFeedKey};
+  const feed: ActivityFeedKey = params.feed === 'homam' ? 'homam' : 'other';
+  const title =
+    feed === 'homam' ? t('tileHomamActivity') : t('tileOtherActivities');
   const {width: screenWidth} = useWindowDimensions();
   const [posts, setPosts] = useState<OtherPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,14 +48,14 @@ const OtherActivitiesScreen = () => {
     setLoading(true);
     setError('');
     try {
-      setPosts(await fetchOtherPosts());
+      setPosts(await fetchFeedPosts(feed));
     } catch (err) {
       setPosts([]);
       setError(getApiError(err, 'Could not load this page.'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [feed]);
 
   useEffect(() => {
     void load();
@@ -125,7 +135,7 @@ const OtherActivitiesScreen = () => {
 
   return (
     <ScreenLayout title="Japa Siddhi" showBack>
-      <Text style={styles.cardName}>{t('tileOtherActivities')}</Text>
+      <Text style={styles.cardName}>{title}</Text>
 
       {loading ? (
         <View style={styles.center}>

@@ -15,9 +15,18 @@ export type OtherPost = {
   dateLabel: string;
 };
 
-/** The latest posts (newest first) for the "Other Spiritual Activities" screen. */
-export const fetchOtherPosts = async (): Promise<OtherPost[]> => {
-  const response = await apiService.get('/activities/other');
+export type ActivityFeedKey = 'other' | 'homam';
+
+const FEED_PATH: Record<ActivityFeedKey, string> = {
+  other: '/activities/other',
+  homam: '/activities/homam',
+};
+
+/** Latest posts (newest first) for Homam or Other Spiritual Activities. */
+export const fetchFeedPosts = async (
+  feed: ActivityFeedKey = 'other',
+): Promise<OtherPost[]> => {
+  const response = await apiService.get(FEED_PATH[feed] || FEED_PATH.other);
   const rows: any[] = Array.isArray(response.data?.data?.posts)
     ? response.data.data.posts
     : [];
@@ -48,6 +57,9 @@ export const fetchOtherPosts = async (): Promise<OtherPost[]> => {
       dateLabel: String(row.dateLabel || ''),
     }));
 };
+
+/** @deprecated Prefer fetchFeedPosts('other'). */
+export const fetchOtherPosts = () => fetchFeedPosts('other');
 
 export type ActivitySummary = {
   key: ActivityKey;

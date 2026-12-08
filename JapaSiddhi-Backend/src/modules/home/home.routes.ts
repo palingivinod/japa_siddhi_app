@@ -38,4 +38,22 @@ router.get('/seva-offerings-stock', async (_req: Request, res: Response) => {
   }
 });
 
+/** Yantras subcategories for Seva Hub (image, title, desc, stock). */
+router.get('/yantra-products', async (_req: Request, res: Response) => {
+  try {
+    const {listYantraProductsForMembers} = await import(
+      '../admin/yantraProducts.service'
+    );
+    return res.json({
+      success: true,
+      data: await listYantraProductsForMembers(),
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load yantras.',
+    });
+  }
+});
+
 export default router;

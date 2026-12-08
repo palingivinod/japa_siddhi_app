@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
+import {useFocusEffect, useNavigation} from '@react-navigation/native';
 
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
@@ -58,6 +58,7 @@ const mergeSevaOfferings = (rows: any[]): SevaOffering[] => {
 };
 
 const AdminProductsScreen = () => {
+  const navigation = useNavigation<any>();
   const [sevaOfferings, setSevaOfferings] = useState<SevaOffering[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -122,7 +123,9 @@ const AdminProductsScreen = () => {
         Mark Baanalingam, Ramakoti Books, Siva Koti Books, Homa Bhasmam, Pooja
         Bhasmam, Bhirava Pendant, and Yantras Out of Stock. Users still see the
         tab title with “Out of Stock” under it; tap shows a popup and does not
-        open the form. Yantras starts Out of Stock until you enable it.
+        open the form. Yantras starts Out of Stock until you enable it. Use
+        Manage items under Yantras to add subcategories (picture, title,
+        description, stock).
       </Text>
 
       {loading ? <ActivityIndicator color={Colors.templeGold} /> : null}
@@ -133,6 +136,7 @@ const AdminProductsScreen = () => {
 
       {sevaOfferings.map(item => {
         const inStock = item.inStock;
+        const isYantras = item.key === 'Yantras';
         return (
           <View key={item.key} style={styles.card}>
             <View style={styles.copy}>
@@ -144,6 +148,13 @@ const AdminProductsScreen = () => {
                 ]}>
                 {inStock ? 'In Stock' : 'Out of Stock'}
               </Text>
+              {isYantras ? (
+                <TouchableOpacity
+                  style={styles.manageBtn}
+                  onPress={() => navigation.navigate('AdminYantras')}>
+                  <Text style={styles.manageText}>Manage yantra items →</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
             <TouchableOpacity
               style={[styles.pill, inStock ? styles.pillOn : styles.pillOff]}
@@ -237,6 +248,8 @@ const styles = StyleSheet.create({
   pillText: {fontWeight: '700', fontSize: 12},
   pillTextOn: {color: Colors.leafGreen},
   pillTextOff: {color: '#BE185D'},
+  manageBtn: {marginTop: 8},
+  manageText: {color: Colors.leafGreen, fontWeight: '800', fontSize: 13},
   empty: {
     color: Colors.textSecondary,
     marginBottom: 12,

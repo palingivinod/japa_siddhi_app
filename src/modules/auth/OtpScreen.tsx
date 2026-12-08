@@ -14,6 +14,7 @@ import Colors from '../../theme/colors';
 import {useBottomNavPad} from '../../utils/safeArea';
 import {BODY_PAD} from '../../utils/layoutSpacing';
 import firebaseAuthService from './services/firebaseAuthService';
+import {consumePendingQuickLoginEnable} from '../../services/biometricLogin';
 import AuthLoadingOverlay, {
   waitForLoadingPaint,
 } from './components/AuthLoadingOverlay';
@@ -38,6 +39,21 @@ const OtpScreen = ({route, navigation}: any) => {
   );
   const isLogin = mode === 'login';
   const otpChannel = channel === 'phone' ? 'phone' : 'email';
+
+  const finishPendingFingerprint = async () => {
+    try {
+      const result = await consumePendingQuickLoginEnable();
+      if (result === 'ok') {
+        Alert.alert(t('quickLoginTitle'), t('quickLoginOn'));
+      } else if (result === 'unavailable') {
+        Alert.alert(t('quickLoginTitle'), t('quickLoginNotAvailable'));
+      } else if (result === 'failed') {
+        Alert.alert(t('quickLoginTitle'), t('quickLoginFailed'));
+      }
+    } catch {
+      // Do not block navigation home.
+    }
+  };
   // Firebase SMS codes are 6 digits; email OTP from our backend is 4.
   const otpLength = otpChannel === 'phone' ? 6 : 4;
 
@@ -89,6 +105,7 @@ const OtpScreen = ({route, navigation}: any) => {
             // Token + user from verify is enough if profile refresh fails.
           }
           resetAuthGate();
+          await finishPendingFingerprint();
           const {resetToHomeAfterAuth} = await import(
             '../../navigation/goHomeAfterAuth'
           );
@@ -178,6 +195,7 @@ const OtpScreen = ({route, navigation}: any) => {
           // Token + user from verify is enough if profile refresh fails.
         }
         resetAuthGate();
+        await finishPendingFingerprint();
         const {resetToHomeAfterAuth} = await import(
           '../../navigation/goHomeAfterAuth'
         );

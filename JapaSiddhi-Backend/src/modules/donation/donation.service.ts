@@ -342,11 +342,6 @@ class DonationService {
     if (rawMobile && mobile.length !== 10) {
       throw new AppError('Enter a valid 10-digit mobile number.', 400);
     }
-    // Optional "Alternative phone number" (empty = not given).
-    const alternateMobileLine = alternateMobileRemarkLine(
-      normalizeAlternateMobile(data.alternateMobile, data.alternateMobileCountryCode),
-    );
-
     const needsDeliveryAddress =
       kind === 'BANA_LINGAM' ||
       kind === 'RAMAKOTI_BOOKS' ||
@@ -355,6 +350,31 @@ class DonationService {
       kind === 'SHIVAKOTI_BOOKS' ||
       kind === 'GOU_MAYA_BHASMA' ||
       kind === 'YANTRAS';
+
+    // Delivery orders: alternative phone is mandatory for smooth delivery.
+    let alternateMobileLine = '';
+    if (needsDeliveryAddress) {
+      const altDigits = String(data.alternateMobile ?? '').replace(/\D/g, '');
+      if (!altDigits) {
+        throw new AppError(
+          'Alternative phone number is required for delivery.',
+          400,
+        );
+      }
+      alternateMobileLine = alternateMobileRemarkLine(
+        normalizeAlternateMobile(
+          data.alternateMobile,
+          data.alternateMobileCountryCode,
+        ),
+      );
+    } else {
+      alternateMobileLine = alternateMobileRemarkLine(
+        normalizeAlternateMobile(
+          data.alternateMobile,
+          data.alternateMobileCountryCode,
+        ),
+      );
+    }
 
     const addressText = String(data.address || '').trim();
     const parsedAddress = parseCityStateFromAddress(addressText);
@@ -408,6 +428,9 @@ class DonationService {
       deliveryPin ? `PIN: ${deliveryPin}` : '',
       purpose ? `Purpose: ${purpose}` : '',
       comments ? `Comments: ${comments}` : '',
+      String((data as any).yantraId || '').trim()
+        ? `YantraId: ${String((data as any).yantraId).trim()}`
+        : '',
       utr ? `UTR: ${utr}` : '',
     ]
       .filter(Boolean)
@@ -518,7 +541,27 @@ class DonationService {
         );
       }
 
-      itemName = 'Yantras';
+      // Prefer a selected subcategory (image/title/desc item from admin).
+      const yantraId = String((data as any).yantraId || '').trim();
+      if (yantraId) {
+        const {getYantraProduct} = await import(
+          '../admin/yantraProducts.service'
+        );
+        const yantra = await getYantraProduct(yantraId);
+        if (!yantra) {
+          throw new AppError('That yantra is no longer available.', 400);
+        }
+        if (!yantra.inStock) {
+          throw new AppError(
+            `${yantra.title} is currently out of stock. Please choose another or check again later.`,
+            400,
+          );
+        }
+        itemName = yantra.title || 'Yantras';
+      } else {
+        const requestedName = String((data as any).yantraTitle || '').trim();
+        itemName = requestedName || 'Yantras';
+      }
       orderType = 'YANTRAS';
     } else if (kind === 'NITHYA_HOMAM') {
       itemName = 'Nithya Homam';

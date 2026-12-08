@@ -13,6 +13,7 @@ import { startFestivalCalendarSync } from './modules/festival/festivalCalendar';
 import { startTopChantersScheduler } from './modules/japa/topChanters.service';
 import { startShopifySyncScheduler } from './modules/shopify/shopify.service';
 import { syncRecentRazorpayDonations, startRazorpayCatchUpScheduler } from './modules/payments/razorpay.service';
+import { startDtdcTrackingScheduler } from './modules/orders/orderShipping.service';
 
 // ✅ Initialize Firebase Admin BEFORE starting the server
 initializeFirebase();
@@ -41,6 +42,11 @@ server.listen(PORT, '0.0.0.0', async () => {
     } catch (error) {
         console.warn('[shopify] Could not start:', error);
     }
+    try {
+        startDtdcTrackingScheduler();
+    } catch (error) {
+        console.warn('[dtdc] Could not start tracking scheduler:', error);
+    }
     console.log('========================================');
     console.log(`🚀 Japa Siddhi Backend Started`);
     console.log(`🌐 Port : ${PORT}`);
@@ -48,6 +54,7 @@ server.listen(PORT, '0.0.0.0', async () => {
     console.log('🔌 Socket.IO Started');
     console.log('🔔 Notification reminders scheduled');
     console.log('🕉️  Panchangam daily cache scheduled (IST midnight)');
+    console.log('🚚 DTDC tracking scheduler started');
     console.log('========================================');
 });
 

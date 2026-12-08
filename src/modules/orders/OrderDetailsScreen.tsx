@@ -17,6 +17,7 @@ import MenuCard from '../common/MenuCard';
 import PlayStoreFeedbackModal from '../common/PlayStoreFeedbackModal';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
+import OrderCourierTrackingCard from './OrderCourierTrackingCard';
 import ShippedOrderConfirmPanel from './ShippedOrderConfirmPanel';
 
 const OrderDetailsScreen = () => {
@@ -53,14 +54,28 @@ const OrderDetailsScreen = () => {
     load();
   }, [id]);
 
-  const rawStatus = String(item?.orderStatus || item?.status || '').toLowerCase();
+  const rawStatus = String(
+    item?.orderStatus || item?.status || item?.currentStatus || '',
+  ).toLowerCase();
+  const courierStatus = String(
+    item?.courierStatus || item?.courier_status || '',
+  ).toLowerCase();
   const isDelivered =
-    rawStatus.includes('deliver') && !rawStatus.includes('out for delivery');
+    (rawStatus.includes('deliver') || courierStatus.includes('deliver')) &&
+    !rawStatus.includes('out for delivery') &&
+    !courierStatus.includes('out_for_delivery') &&
+    !courierStatus.includes('out for delivery');
   const isShipped =
     !isDelivered &&
     (rawStatus.includes('ship') ||
       rawStatus.includes('out for delivery') ||
-      rawStatus.includes('transit'));
+      rawStatus.includes('transit') ||
+      rawStatus.includes('dispatch') ||
+      courierStatus.includes('ship') ||
+      courierStatus.includes('dispatch') ||
+      courierStatus.includes('transit') ||
+      courierStatus.includes('out_for_delivery') ||
+      Boolean(item?.awbNumber || item?.courierAwb));
   const userReceived = Boolean(item?.userReceived || item?.user_received);
   const canDelete = rawStatus.includes('deliver') || rawStatus.includes('cancel');
 
@@ -154,6 +169,7 @@ const OrderDetailsScreen = () => {
           />
         );
       })()}
+      <OrderCourierTrackingCard order={item} />
       <Text style={styles.section}>Status</Text>
       {(item?.steps || []).map((step: any) => {
         const dateLabel = String(step?.date || '').trim() || 'Update soon';

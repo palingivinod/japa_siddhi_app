@@ -348,13 +348,13 @@ class NotificationRepository {
   }
 
   async create(data: {
-    userId: number;
-    title: string;
-    message: string;
-    notificationType: string;
-    actionType?: string | null;
-    actionId?: number | null;
-    extraData?: Record<string, any> | null;
+      userId: number;
+      title: string;
+      message: string;
+      notificationType: string;
+      actionType?: string | null;
+      actionId?: number | null;
+      extraData?: Record<string, any> | null;
     expiresAt?: string | null;
   }): Promise<number> {
     await this.ensureExpiresColumn();
@@ -363,44 +363,44 @@ class NotificationRepository {
     const broadcastId = this.parseBroadcastId(data.extraData);
 
     const result = await mysql.query<ResultSetHeader>(
-      `
-      INSERT INTO notifications
-      (
-        user_id,
-        title,
-        message,
-        notification_type,
-        action_type,
-        action_id,
+        `
+        INSERT INTO notifications
+        (
+          user_id,
+          title,
+          message,
+          notification_type,
+          action_type,
+          action_id,
         extra_data,
         expires_at,
         broadcast_id
-      )
-      VALUES
-      (
+        )
+        VALUES
+        (
         ?,
         ?,
-        ?,
-        ?,
-        ?,
-        ?,
-        ?,
-        ?,
-        ?
-      )
-      `,
-      [
-        data.userId,
-        data.title,
-        data.message,
-        data.notificationType,
-        data.actionType ?? null,
-        data.actionId ?? null,
+          ?,
+          ?,
+          ?,
+          ?,
+          ?,
+          ?,
+          ?
+        )
+        `,
+        [
+          data.userId,
+          data.title,
+          data.message,
+          data.notificationType,
+          data.actionType ?? null,
+          data.actionId ?? null,
         data.extraData ? JSON.stringify(data.extraData) : null,
         data.expiresAt ?? null,
         broadcastId || null,
-      ],
-    );
+        ],
+      );
 
     return result.insertId;
   }
@@ -416,23 +416,23 @@ class NotificationRepository {
     const listParams: any[] = actionType ? [userId, actionType] : [userId];
 
     const rows = await mysql.query<any[]>(
-      `
-      SELECT
-        id,
-        user_id AS userId,
-        title,
-        message,
-        notification_type AS notificationType,
-        action_type AS actionType,
-        action_id AS actionId,
-        extra_data AS extraData,
-        is_read AS isRead,
+        `
+        SELECT
+          id,
+          user_id AS userId,
+          title,
+          message,
+          notification_type AS notificationType,
+          action_type AS actionType,
+          action_id AS actionId,
+          extra_data AS extraData,
+          is_read AS isRead,
         created_at AS createdAt,
         COALESCE(sent_at, created_at) AS sentAt,
         read_at AS readAt,
         expires_at AS expiresAt
-      FROM notifications
-      WHERE user_id = ?
+        FROM notifications
+        WHERE user_id = ?
         ${actionFilter}
         AND (
           expires_at IS NULL
@@ -443,7 +443,7 @@ class NotificationRepository {
               : `datetime('now', 'localtime')`
           }
         )
-      ORDER BY created_at DESC
+        ORDER BY created_at DESC
       LIMIT ${take}
       `,
       listParams,
@@ -692,7 +692,7 @@ class NotificationRepository {
       UPDATE notifications
       SET extra_data = ?
       WHERE id = ?
-        AND user_id = ?
+      AND user_id = ?
       `,
       [JSON.stringify(next), id, userId],
     );
@@ -983,7 +983,7 @@ class NotificationRepository {
           read_at = CURRENT_TIMESTAMP
         WHERE user_id = ?
           AND action_type = ?
-          AND is_read = 0
+        AND is_read = 0
         `,
         [userId, actionType],
       );

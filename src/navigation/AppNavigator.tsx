@@ -8,6 +8,7 @@ import {withAdminAuth} from '../modules/admin/AdminAuthGate';
 import SplashScreen from '../modules/auth/SplashScreen';
 import LanguageSelectScreen from '../modules/auth/LanguageSelectScreen';
 import LoginScreen from '../modules/auth/LoginScreen';
+import LoginCredentialScreen from '../modules/auth/LoginCredentialScreen';
 import CreateAccountScreen from '../modules/auth/CreateAccountScreen';
 import ForgotPasswordScreen from '../modules/auth/ForgotPasswordScreen';
 import OtpScreen from '../modules/auth/OtpScreen';
@@ -137,6 +138,9 @@ import AdminCancelledOrdersScreen from '../modules/admin/AdminCancelledOrdersScr
 import AdminOrderHistoryScreen from '../modules/admin/AdminOrderHistoryScreen';
 import AdminOrderDetailsScreen from '../modules/admin/AdminOrderDetailsScreen';
 import AdminProductsScreen from '../modules/admin/AdminProductsScreen';
+import AdminYantrasScreen from '../modules/admin/AdminYantrasScreen';
+import AdminYantraEditScreen from '../modules/admin/AdminYantraEditScreen';
+import YantrasCatalogScreen from '../modules/seva/YantrasCatalogScreen';
 import AdminBannersScreen from '../modules/admin/AdminBannersScreen';
 import AdminBannerAnalyticsScreen from '../modules/admin/AdminBannerAnalyticsScreen';
 import AdminHomamAnalyticsScreen from '../modules/admin/AdminHomamAnalyticsScreen';
@@ -176,6 +180,7 @@ export type RootStackParamList = {
   Splash: undefined;
   LanguageSelect: {fromSettings?: boolean} | undefined;
   Login: {forceLoginForm?: boolean} | undefined;
+  LoginCredential: {channel: 'email' | 'phone'};
   CreateAccount: undefined;
   ForgotPassword: {identifier?: string; email?: string} | undefined;
   SocialAuth: {provider?: string} | undefined;
@@ -358,7 +363,7 @@ export type RootStackParamList = {
   IntroVideos: undefined;
   BannerDetail: {bannerId: number | string};
   ActivityDetail: {activityKey: 'annasantharpana' | 'homam'};
-  OtherActivities: undefined;
+  OtherActivities: {feed?: 'other' | 'homam'} | undefined;
   TopChanters: {source?: 'home' | 'notification'} | undefined;
   IntroVideoPlayer:
     | {videoId?: string; fromAuth?: boolean}
@@ -422,6 +427,15 @@ export type RootStackParamList = {
   GouMayaBhasma: undefined;
   GouMayaBhasmaReview: any;
   Yantras: undefined;
+  YantrasForm:
+    | {
+        yantraId?: string;
+        yantraTitle?: string;
+        yantraDescription?: string;
+        yantraImageUrl?: string;
+        selectedAddress?: string;
+      }
+    | undefined;
   YantrasReview: any;
   DonationConfirmation: any;
   AdminHub: undefined;
@@ -506,6 +520,16 @@ export type RootStackParamList = {
   AdminMeeting: undefined;
   AdminOrderDetails: {orderId?: string} | undefined;
   AdminProducts: undefined;
+  AdminYantras: undefined;
+  AdminYantraEdit:
+    | {
+        id?: string;
+        title?: string;
+        description?: string;
+        imageUrl?: string;
+        inStock?: boolean;
+      }
+    | undefined;
   AdminBanners: undefined;
   AdminBannerAnalytics: undefined;
   AdminHomamAnalytics: undefined;
@@ -681,6 +705,9 @@ const ProtectedAdminOutOfApp = withAdminAuth(AdminOutOfAppScreen);
 const ProtectedAdminMeeting = withAdminAuth(AdminMeetingScreen);
 const ProtectedAdminOrderDetails = withAdminAuth(AdminOrderDetailsScreen);
 const ProtectedAdminProducts = withAdminAuth(AdminProductsScreen);
+const ProtectedAdminYantras = withAdminAuth(AdminYantrasScreen);
+const ProtectedAdminYantraEdit = withAdminAuth(AdminYantraEditScreen);
+const ProtectedYantrasCatalog = withAuth(YantrasCatalogScreen);
 const ProtectedAdminBanners = withAdminAuth(AdminBannersScreen);
 const ProtectedAdminBannerAnalytics = withAdminAuth(AdminBannerAnalyticsScreen);
 const ProtectedAdminHomamAnalytics = withAdminAuth(AdminHomamAnalyticsScreen);
@@ -753,6 +780,10 @@ const AppNavigator = () => {
         <Stack.Screen name="Splash" component={SplashScreen} />
         <Stack.Screen name="LanguageSelect" component={LanguageSelectScreen} />
         <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen
+          name="LoginCredential"
+          component={LoginCredentialScreen}
+        />
         <Stack.Screen name="CreateAccount" component={CreateAccountScreen} />
         <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
         <Stack.Screen name="SocialAuth" component={SocialAuthScreen} />
@@ -938,7 +969,8 @@ const AppNavigator = () => {
         <Stack.Screen name="ShivakotiBooksReview" component={ProtectedSevaRequestReview} />
         <Stack.Screen name="GouMayaBhasma" component={ProtectedSevaRequest} />
         <Stack.Screen name="GouMayaBhasmaReview" component={ProtectedSevaRequestReview} />
-        <Stack.Screen name="Yantras" component={ProtectedSevaRequest} />
+        <Stack.Screen name="Yantras" component={ProtectedYantrasCatalog} />
+        <Stack.Screen name="YantrasForm" component={ProtectedSevaRequest} />
         <Stack.Screen name="YantrasReview" component={ProtectedSevaRequestReview} />
         <Stack.Screen name="BanaLingamPayment" component={ProtectedCheckout} />
         <Stack.Screen
@@ -1064,6 +1096,11 @@ const AppNavigator = () => {
           component={ProtectedAdminOrderDetails}
         />
         <Stack.Screen name="AdminProducts" component={ProtectedAdminProducts} />
+        <Stack.Screen name="AdminYantras" component={ProtectedAdminYantras} />
+        <Stack.Screen
+          name="AdminYantraEdit"
+          component={ProtectedAdminYantraEdit}
+        />
         <Stack.Screen name="AdminBanners" component={ProtectedAdminBanners} />
         <Stack.Screen
           name="AdminActivities"

@@ -717,6 +717,9 @@ class ChallengeService {
       throw new Error('Could not find that PIN code. Enter a valid 6-digit PIN.');
     }
 
+    if (!String(delivery.alternateMobile ?? '').replace(/\D/g, '')) {
+      throw new Error('Alternative phone number is required for delivery.');
+    }
     const alternateLine = alternateMobileRemarkLine(
       normalizeAlternateMobile(delivery.alternateMobile, delivery.alternateMobileCountryCode),
     );
