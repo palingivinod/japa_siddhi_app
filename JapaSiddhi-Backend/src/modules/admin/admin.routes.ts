@@ -3681,25 +3681,30 @@ const notifyUserOrderStatus = async (input: {
   let imageUrl: string | undefined;
   let videoUrl: string | undefined;
   let shippedKind: string | undefined;
+  let translations: Record<string, {title: string; message: string}> | undefined;
 
   if (dbStatus === 'SHIPPED') {
-    const {getShippedNotifyContent} = await import('./shippedNotifyContent');
-    const shipped = getShippedNotifyContent({
-      orderType: input.orderType,
-      orderNo,
-      product,
-      remarks: input.remarks,
-    });
+    const {getShippedNotifyContent, appendShippedTracking} = await import(
+      './shippedNotifyContent'
+    );
+    const shipped = appendShippedTracking(
+      getShippedNotifyContent({
+        orderType: input.orderType,
+        orderNo,
+        product,
+        remarks: input.remarks,
+      }),
+      awb,
+      trackingUrl,
+    );
     title = shipped.title;
     message = shipped.message;
-    if (awb) {
-      message = `${message}\n\nAWB: ${awb}${
-        trackingUrl ? `\nTrack: ${trackingUrl}` : ''
-      }`;
-    }
     imageUrl = String(shipped.imageUrl || '').trim() || undefined;
     videoUrl = String(shipped.videoUrl || '').trim() || undefined;
     shippedKind = shipped.kind;
+    if (shipped.translations && Object.keys(shipped.translations).length) {
+      translations = shipped.translations;
+    }
   }
 
   try {
@@ -3729,6 +3734,7 @@ const notifyUserOrderStatus = async (input: {
       actionId: orderId > 0 ? orderId : null,
       imageUrl,
       videoUrl,
+      ...(translations ? {translations} : {}),
       extraData: {
         screen: 'OrderDetails',
         orderId: orderId > 0 ? orderId : undefined,
@@ -10597,6 +10603,78 @@ router.post('/top-chanters/unpublish', async (req: Request, res: Response) => {
 });
 
 // ---- Admin Todo List (per area: Daily Activities, Seva Hub, Rewards…) ----
+router.get('/order-blocked-users', async (_req: Request, res: Response) => {
+  try {
+    const {listOrderBlockedUsers} = await import('./orderBlockedUsers.service');
+    const rows = await listOrderBlockedUsers();
+    return res.json({success: true, data: rows});
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Unable to load order blocked users.',
+    });
+  }
+});
+
+router.post('/order-blocked-users', async (req: Request, res: Response) => {
+  try {
+    const {createOrderBlockedUser} = await import('./orderBlockedUsers.service');
+    const created = await createOrderBlockedUser({
+      userId: Number(req.body?.userId || 0),
+      orderName: req.body?.orderName,
+      orderId: req.body?.orderId,
+      blocked: req.body?.blocked !== false && req.body?.blocked !== 0,
+    });
+    return res.json({
+      success: true,
+      message: 'User added to Order Blocked Users.',
+      data: created,
+    });
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Unable to add blocked user.',
+    });
+  }
+});
+
+router.put('/order-blocked-users/:id', async (req: Request, res: Response) => {
+  try {
+    const {updateOrderBlockedUser} = await import('./orderBlockedUsers.service');
+    const updated = await updateOrderBlockedUser(String(req.params.id || ''), {
+      orderName: req.body?.orderName,
+      orderId: req.body?.orderId,
+      blocked:
+        req.body?.blocked === undefined
+          ? undefined
+          : Boolean(req.body?.blocked),
+    });
+    return res.json({
+      success: true,
+      message: 'Blocked user card updated.',
+      data: updated,
+    });
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Unable to update blocked user.',
+    });
+  }
+});
+
+router.delete('/order-blocked-users/:id', async (req: Request, res: Response) => {
+  try {
+    const {deleteOrderBlockedUser} = await import('./orderBlockedUsers.service');
+    await deleteOrderBlockedUser(String(req.params.id || ''));
+    return res.json({success: true, message: 'Blocked user card deleted.'});
+  } catch (error: any) {
+    return res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Unable to delete blocked user.',
+    });
+  }
+});
+
 router.get('/todos/categories', async (_req: Request, res: Response) => {
   try {
     const {listTodoCategories} = await import('./adminTodos.service');

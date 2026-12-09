@@ -221,6 +221,9 @@ export const bn: TranslationDict = {
   openOrderBlockTitle: 'অর্ডার পর্যালোচনাধীন রয়েছে',
   openOrderBlockMessage:
     'ইতিমধ্যে একটি অর্ডার পর্যালোচনাধীন রয়েছে। আপনার আগের অর্ডার বিতরণ হওয়ার পরে আপনি অন্যটি অর্ডার করতে পারেন।',
+  adminOrderBlockTitle: 'অর্ডার করা যাবে না',
+  adminOrderBlockMessage:
+    'ডেলিভারি থেকে আপনি {{orderName}} ({{orderId}}) অর্ডার পাননি। এটি Trust-এ ফিরে এসেছে, তাই আপনি আর অর্ডার করতে পারবেন না। আরও অ্যাক্সেসের জন্য অ্যাডমিনের সাথে যোগাযোগ করুন।',
   banaLingamPendingOrderTitle: 'অর্ডার পর্যালোচনাধীন রয়েছে',
   banaLingamPendingOrderMessage:
     'ইতিমধ্যে একটি অর্ডার পর্যালোচনাধীন রয়েছে। আপনার আগের অর্ডার বিতরণ হওয়ার পরে আপনি অন্যটি অর্ডার করতে পারেন।',

@@ -87,6 +87,10 @@ const SevaRequestReviewScreen = () => {
 
   const preflightGates = async (): Promise<boolean> => {
     try {
+      const {guardAdminOrderBlock} = await import('../../utils/adminOrderBlock');
+      if (await guardAdminOrderBlock(t)) {
+        return false;
+      }
       const ordersRes = await apiService.get('/orders');
       const {ordersFromApiResponse, findOpenProductOrder} = await import(
         '../../utils/openProductOrderGate'
@@ -178,6 +182,21 @@ const SevaRequestReviewScreen = () => {
       const msg = getApiError(error, t('couldNotSubmitApplication'));
       const lower = msg.toLowerCase();
       if (
+        lower.includes('returned to trust') ||
+        lower.includes('connect with admin')
+      ) {
+        const {fetchAdminOrderBlock, showAdminOrderBlockAlert} = await import(
+          '../../utils/adminOrderBlock'
+        );
+        const block = await fetchAdminOrderBlock();
+        if (block?.blocked) {
+          showAdminOrderBlockAlert(t, block);
+        } else {
+          Alert.alert(t('adminOrderBlockTitle') || 'Unable to place order', msg, [
+            {text: t('ok') || 'OK'},
+          ]);
+        }
+      } else if (
         lower.includes('already one') ||
         lower.includes('in progress') ||
         lower.includes('in review')

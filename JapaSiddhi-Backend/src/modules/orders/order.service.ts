@@ -26,6 +26,24 @@ class OrderService {
     const isSevaRow =
       orderType === 'NITHYA_HOMAM' || orderType === 'ANNADANAM';
     if (order.userId && order.orderType && !isSevaRow) {
+      // Admin Order Blocked Users — hard block until unblocked.
+      try {
+        const {
+          getActiveOrderBlockForUser,
+          adminOrderBlockMessage,
+        } = await import('../admin/orderBlockedUsers.service');
+        const adminBlock = await getActiveOrderBlockForUser(order.userId);
+        if (adminBlock) {
+          throw new AppError(adminOrderBlockMessage(adminBlock), 403);
+        }
+      } catch (err) {
+        if (err instanceof AppError) {
+          throw err;
+        }
+        // Table/query issues should not hard-crash order create; log and continue.
+        console.warn('Order blocked-users check failed:', err);
+      }
+
       const activeOrder = await orderRepository.findAnyActiveProductOrder(
         order.userId,
       );

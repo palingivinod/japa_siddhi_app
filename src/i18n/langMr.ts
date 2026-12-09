@@ -221,6 +221,9 @@ export const mr: TranslationDict = {
   openOrderBlockTitle: 'ऑर्डर पुनरावलोकनात आहे',
   openOrderBlockMessage:
     'आधीच एक ऑर्डर पुनरावलोकनात आहे. तुमची मागील ऑर्डर डिलिव्हर झाल्यानंतर तुम्ही दुसरी ऑर्डर करू शकता.',
+  adminOrderBlockTitle: 'ऑर्डर करता येणार नाही',
+  adminOrderBlockMessage:
+    'डिलिव्हरीतून तुम्हाला ऑर्डर {{orderName}} ({{orderId}}) मिळालेला नाही. तो Trust कडे परत आला, म्हणून तुम्ही पुन्हा ऑर्डर करू शकणार नाही. पुढील प्रवेशासाठी अॅडमिनशी संपर्क करा.',
   banaLingamPendingOrderTitle: 'ऑर्डर पुनरावलोकनात आहे',
   banaLingamPendingOrderMessage:
     'आधीच एक ऑर्डर पुनरावलोकनात आहे. तुमची मागील ऑर्डर डिलिव्हर झाल्यानंतर तुम्ही दुसरी ऑर्डर करू शकता.',

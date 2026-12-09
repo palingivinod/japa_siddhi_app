@@ -27,6 +27,11 @@ const RamakotiBooksReviewScreen = () => {
     setDisclaimerAccepted(true);
     setSaving(true);
     try {
+      const {guardAdminOrderBlock} = await import('../../utils/adminOrderBlock');
+      if (await guardAdminOrderBlock(t)) {
+        setSaving(false);
+        return;
+      }
       const response = await apiService.post('/donations/checkout', {
         kind: 'RAMAKOTI_BOOKS',
         fullName: params.fullName,

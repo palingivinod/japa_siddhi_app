@@ -37,6 +37,11 @@ const BanaLingamReviewScreen = () => {
     setDisclaimerAccepted(true);
     setSaving(true);
     try {
+      const {guardAdminOrderBlock} = await import('../../utils/adminOrderBlock');
+      if (await guardAdminOrderBlock(t)) {
+        setSaving(false);
+        return;
+      }
       await saveDeliveryAddress(address);
       await apiService.post('/donations/checkout', {
         kind: 'BANA_LINGAM',

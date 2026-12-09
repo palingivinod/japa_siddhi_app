@@ -221,6 +221,9 @@ export const or: TranslationDict = {
   openOrderBlockTitle: 'ଅର୍ଡର ସମୀକ୍ଷାଧୀନ ଅଛି',
   openOrderBlockMessage:
     'ପୂର୍ବରୁ ଗୋଟିଏ ଅର୍ଡର ସମୀକ୍ଷାଧୀନ ଅଛି। ପୂର୍ବ ଅର୍ଡର ବିତରଣ ହେବା ପରେ ଆପଣ ଅନ୍ୟଟି ଅର୍ଡର କରିପାରିବେ।',
+  adminOrderBlockTitle: 'ଅର୍ଡର କରିପାରିବେ ନାହିଁ',
+  adminOrderBlockMessage:
+    'ଡେଲିଭରୀରୁ ଆପଣ ଅର୍ଡର {{orderName}} ({{orderId}}) ପାଇନାହାନ୍ତି। ଏହା Trustକୁ ଫେରିଆସିଛି, ତେଣୁ ଆପଣ ପୁଣି ଅର୍ଡର କରିପାରିବେ ନାହିଁ। ଅଧିକ ଆକ୍ସେସ୍ ପାଇଁ ଆଡମିନ୍ ସହ ଯୋଗାଯୋଗ କରନ୍ତୁ।',
   banaLingamPendingOrderTitle: 'ଅର୍ଡର ସମୀକ୍ଷାଧୀନ ଅଛି',
   banaLingamPendingOrderMessage:
     'ପୂର୍ବରୁ ଗୋଟିଏ ଅର୍ଡର ସମୀକ୍ଷାଧୀନ ଅଛି। ପୂର୍ବ ଅର୍ଡର ବିତରଣ ହେବା ପରେ ଆପଣ ଅନ୍ୟଟି ଅର୍ଡର କରିପାରିବେ।',

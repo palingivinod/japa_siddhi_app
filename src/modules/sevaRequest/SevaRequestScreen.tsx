@@ -132,6 +132,10 @@ const SevaRequestScreen = () => {
   const [videoOpening, setVideoOpening] = useState(false);
   const [hasActiveOrder, setHasActiveOrder] = useState(false);
   const [activeOrder, setActiveOrder] = useState<any>(null);
+  const [adminBlock, setAdminBlock] = useState<{
+    orderName: string;
+    orderId: string;
+  } | null>(null);
   const [reorderCooldown, setReorderCooldown] = useState<{
     orderedOnIso: string;
     availableOnIso: string;
@@ -140,23 +144,30 @@ const SevaRequestScreen = () => {
   const [gatesError, setGatesError] = useState(false);
   const [gatesReloadKey, setGatesReloadKey] = useState(0);
   const photos = photosForRequest(request.kind);
-  const pendingTitle =
-    t('openOrderBlockTitle') ||
-    t(request.pendingTitleKey) ||
-    'Order In Review';
+  const pendingTitle = adminBlock
+    ? t('adminOrderBlockTitle') || 'Unable to place order'
+    : t('openOrderBlockTitle') ||
+      t(request.pendingTitleKey) ||
+      'Order In Review';
   const openOrderDesc = activeOrder
     ? describeOpenProductOrder(activeOrder)
     : {product: '', orderNumber: ''};
   // Never use screen-specific "yantras pending" copy — the open order may be
   // a different product (e.g. HB313 / Homa Bhasmam while viewing Yantras).
-  const pendingMessage = activeOrder
-    ? openOrderDesc.orderNumber
-      ? t('openOrderBlockMessageNamed', {
-          product: openOrderDesc.product,
-          orderNumber: openOrderDesc.orderNumber,
-        }) || openOrderBlockFallbackMessage(activeOrder)
-      : t('openOrderBlockMessage') || openOrderBlockFallbackMessage(activeOrder)
-    : t('openOrderBlockMessage') || pendingTitle;
+  const pendingMessage = adminBlock
+    ? t('adminOrderBlockMessage', {
+        orderName: adminBlock.orderName,
+        orderId: adminBlock.orderId,
+      }) ||
+      `You haven't received the order ${adminBlock.orderName} (${adminBlock.orderId}) from delivery. It returned to Trust, so you won't be able to order again. For further access, connect with admin.`
+    : activeOrder
+      ? openOrderDesc.orderNumber
+        ? t('openOrderBlockMessageNamed', {
+            product: openOrderDesc.product,
+            orderNumber: openOrderDesc.orderNumber,
+          }) || openOrderBlockFallbackMessage(activeOrder)
+        : t('openOrderBlockMessage') || openOrderBlockFallbackMessage(activeOrder)
+      : t('openOrderBlockMessage') || pendingTitle;
   const itemLabel = t(request.titleKey) || 'this item';
   const cooldownTitle =
     t('bhasmamReorderCooldownTitle') || 'Please wait 30 days';
@@ -232,6 +243,24 @@ const SevaRequestScreen = () => {
             [{text: t('ok') || 'OK'}],
           );
         } else {
+          const {fetchAdminOrderBlock, showAdminOrderBlockAlert} = await import(
+            '../../utils/adminOrderBlock'
+          );
+          const blocked = await fetchAdminOrderBlock();
+          if (blocked?.blocked) {
+            setAdminBlock({
+              orderName: blocked.orderName,
+              orderId: blocked.orderId,
+            });
+            setHasActiveOrder(true);
+            setActiveOrder(null);
+            setReorderCooldown(null);
+            setGatesReady(true);
+            showAdminOrderBlockAlert(t, blocked);
+            return;
+          }
+          setAdminBlock(null);
+
           const {ordersFromApiResponse, findOpenProductOrder} = await import(
             '../../utils/openProductOrderGate'
           );
@@ -359,6 +388,17 @@ const SevaRequestScreen = () => {
       return;
     }
     if (!gatesReady) {
+      return;
+    }
+    if (adminBlock) {
+      const {showAdminOrderBlockAlert} = await import(
+        '../../utils/adminOrderBlock'
+      );
+      showAdminOrderBlockAlert(t, adminBlock);
+      return;
+    }
+    const {guardAdminOrderBlock} = await import('../../utils/adminOrderBlock');
+    if (await guardAdminOrderBlock(t)) {
       return;
     }
     if (hasActiveOrder) {

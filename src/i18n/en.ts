@@ -384,6 +384,9 @@ const en = {
     'Already one order is in review. You can order another once your previous order is delivered.',
   openOrderBlockMessageNamed:
     'You already have {{product}} ({{orderNumber}}) in progress. You can request again after it is delivered.',
+  adminOrderBlockTitle: 'Unable to place order',
+  adminOrderBlockMessage:
+    "You haven't received the order {{orderName}} ({{orderId}}) from delivery. It returned to Trust, so you won't be able to order again. For further access, connect with admin.",
   banaLingamPendingOrderTitle: 'Order In Review',
   banaLingamPendingOrderMessage:
     'Already one order is in review. You can order another once your previous order is delivered.',

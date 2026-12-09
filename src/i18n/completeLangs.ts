@@ -257,6 +257,9 @@ export const kn: TranslationDict = {
   openOrderBlockTitle: 'ಆರ್ಡರ್ ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ',
   openOrderBlockMessage:
     'ಈಗಾಗಲೇ ಒಂದು ಆರ್ಡರ್ ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ. ನಿಮ್ಮ ಹಿಂದಿನ ಆರ್ಡರ್ ತಲುಪಿದ ನಂತರ ನೀವು ಇನ್ನೊಂದನ್ನು ಆರ್ಡರ್ ಮಾಡಬಹುದು.',
+  adminOrderBlockTitle: 'ಆರ್ಡರ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ',
+  adminOrderBlockMessage:
+    'ಡೆಲಿವರಿಯಿಂದ {{orderName}} ({{orderId}}) ಆರ್ಡರ್ ನಿಮಗೆ ಸಿಗಲಿಲ್ಲ. ಅದು Trustಗೆ ಹಿಂತಿರುಗಿದೆ, ಆದ್ದರಿಂದ ನೀವು ಮತ್ತೆ ಆರ್ಡರ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ. ಹೆಚ್ಚಿನ ಪ್ರವೇಶಕ್ಕಾಗಿ ಅಡ್ಮಿನ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಿ.',
   banaLingamPendingOrderTitle: 'ಆರ್ಡರ್ ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ',
   banaLingamPendingOrderMessage:
     'ಈಗಾಗಲೇ ಒಂದು ಆರ್ಡರ್ ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ. ನಿಮ್ಮ ಹಿಂದಿನ ಆರ್ಡರ್ ತಲುಪಿದ ನಂತರ ನೀವು ಇನ್ನೊಂದನ್ನು ಆರ್ಡರ್ ಮಾಡಬಹುದು.',

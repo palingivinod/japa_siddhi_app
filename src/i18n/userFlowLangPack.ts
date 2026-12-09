@@ -97,6 +97,9 @@ export const userFlowLangPack: Record<string, Pack> = {
     courierStatusRto: 'मूल स्थान पर वापसी',
     openOrderBlockMessageNamed:
       'आपके पास पहले से {{product}} ({{orderNumber}}) प्रगति में है। डिलीवर होने के बाद फिर से अनुरोध कर सकते हैं।',
+    adminOrderBlockTitle: 'ऑर्डर नहीं कर सकते',
+    adminOrderBlockMessage:
+      'आपको डिलीवरी से ऑर्डर {{orderName}} ({{orderId}}) नहीं मिला। वह Trust को वापस आ गया, इसलिए आप दोबारा ऑर्डर नहीं कर सकेंगे। आगे की पहुँच के लिए एडमिन से संपर्क करें।',
     yantraUnlockTitle: 'अनलॉक करने के लिए और जप पूरे करें',
     yantraUnlockMessage:
       '{{title}} अनलॉक करने के लिए {{required}} जप पूरे करें। आपने अभी तक {{current}} जप पूरे किए हैं (और {{remaining}} चाहिए)।',
@@ -193,6 +196,9 @@ export const userFlowLangPack: Record<string, Pack> = {
     courierStatusRto: 'మూలానికి తిరిగి పంపుతున్నారు',
     openOrderBlockMessageNamed:
       'మీకు ఇప్పటికే {{product}} ({{orderNumber}}) ప్రగతిలో ఉంది. డెలివరీ అయిన తర్వాత మళ్లీ అభ్యర్థించవచ్చు.',
+    adminOrderBlockTitle: 'ఆర్డర్ చేయలేరు',
+    adminOrderBlockMessage:
+      'డెలివరీ నుండి మీకు ఆర్డర్ {{orderName}} ({{orderId}}) అందలేదు. అది Trustకు తిరిగి వచ్చింది, కాబట్టి మీరు మళ్లీ ఆర్డర్ చేయలేరు. మరింత యాక్సెస్ కోసం అడ్మిన్‌ను సంప్రదించండి.',
     yantraUnlockTitle: 'అన్‌లాక్ చేయడానికి మరిన్ని జపాలు పూర్తి చేయండి',
     yantraUnlockMessage:
       '{{title}} అన్‌లాక్ చేయడానికి {{required}} జపాలు పూర్తి చేయండి. మీరు ఇప్పటివరకు {{current}} జపాలు పూర్తి చేశారు (ఇంకా {{remaining}} అవసరం).',
@@ -287,6 +293,9 @@ export const userFlowLangPack: Record<string, Pack> = {
     courierStatusRto: 'ಮೂಲಕ್ಕೆ ಹಿಂತಿರುಗಿಸಲಾಗುತ್ತಿದೆ',
     openOrderBlockMessageNamed:
       'ನೀವು ಈಗಾಗಲೇ {{product}} ({{orderNumber}}) ಪ್ರಗತಿಯಲ್ಲಿದ್ದೀರಿ. ತಲುಪಿದ ನಂತರ ಮತ್ತೆ ವಿನಂತಿಸಬಹುದು.',
+    adminOrderBlockTitle: 'ಆರ್ಡರ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ',
+    adminOrderBlockMessage:
+      'ಡೆಲಿವರಿಯಿಂದ {{orderName}} ({{orderId}}) ಆರ್ಡರ್ ನಿಮಗೆ ಸಿಗಲಿಲ್ಲ. ಅದು Trustಗೆ ಹಿಂತಿರುಗಿದೆ, ಆದ್ದರಿಂದ ನೀವು ಮತ್ತೆ ಆರ್ಡರ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ. ಹೆಚ್ಚಿನ ಪ್ರವೇಶಕ್ಕಾಗಿ ಅಡ್ಮಿನ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಿ.',
     yantraUnlockTitle: 'ಅನ್‌ಲಾಕ್ ಮಾಡಲು ಹೆಚ್ಚು ಜಪ ಪೂರೈಸಿ',
     yantraUnlockMessage:
       '{{title}} ಅನ್‌ಲಾಕ್ ಮಾಡಲು {{required}} ಜಪ ಪೂರೈಸಿ. ನೀವು ಇಲ್ಲಿಯವರೆಗೆ {{current}} ಜಪ ಪೂರೈಸಿದ್ದೀರಿ (ಇನ್ನೂ {{remaining}} ಬೇಕು).',
@@ -381,6 +390,9 @@ export const userFlowLangPack: Record<string, Pack> = {
     courierStatusRto: 'மூலத்திற்கு திரும்ப அனுப்பப்படுகிறது',
     openOrderBlockMessageNamed:
       'உங்களிடம் ஏற்கனவே {{product}} ({{orderNumber}}) முன்னேற்றத்தில் உள்ளது. வழங்கப்பட்ட பிறகு மீண்டும் கோரலாம்.',
+    adminOrderBlockTitle: 'ஆர்டர் செய்ய முடியாது',
+    adminOrderBlockMessage:
+      'டெலிவரியிலிருந்து {{orderName}} ({{orderId}}) ஆர்டரை நீங்கள் பெறவில்லை. அது Trust-க்கு திரும்பியதால் மீண்டும் ஆர்டர் செய்ய முடியாது. மேலும் அணுகலுக்கு நிர்வாகியைத் தொடர்பு கொள்ளுங்கள்.',
     yantraUnlockTitle: 'திறக்க மேலும் ஜபம் முடிக்கவும்',
     yantraUnlockMessage:
       '{{title}} திறக்க {{required}} ஜபம் முடிக்கவும். நீங்கள் இதுவரை {{current}} ஜபம் முடித்துள்ளீர்கள் (இன்னும் {{remaining}} தேவை).',
@@ -475,6 +487,9 @@ export const userFlowLangPack: Record<string, Pack> = {
     courierStatusRto: 'ഉറവിടത്തിലേക്ക് തിരികെ',
     openOrderBlockMessageNamed:
       'നിങ്ങൾക്ക് ഇപ്പോൾ തന്നെ {{product}} ({{orderNumber}}) പുരോഗതിയിലുണ്ട്. ഡെലിവറി കഴിഞ്ഞ് വീണ്ടും അഭ്യർത്ഥിക്കാം.',
+    adminOrderBlockTitle: 'ഓർഡർ ചെയ്യാനാകില്ല',
+    adminOrderBlockMessage:
+      'ഡെലിവറിയിൽ നിന്ന് {{orderName}} ({{orderId}}) ഓർഡർ നിങ്ങൾക്ക് ലഭിച്ചില്ല. അത് Trust-ലേക്ക് തിരിച്ചെത്തി, അതിനാൽ നിങ്ങൾക്ക് വീണ്ടും ഓർഡർ ചെയ്യാനാകില്ല. കൂടുതൽ ആക്‌സസ്സിന് അഡ്മിനുമായി ബന്ധപ്പെടുക.',
     yantraUnlockTitle: 'അൺലോക്ക് ചെയ്യാൻ കൂടുതൽ ജപം പൂർത്തിയാക്കുക',
     yantraUnlockMessage:
       '{{title}} അൺലോക്ക് ചെയ്യാൻ {{required}} ജപം പൂർത്തിയാക്കുക. നിങ്ങൾ ഇതുവരെ {{current}} ജപം പൂർത്തിയാക്കി (ഇനിയും {{remaining}} വേണം).',
@@ -569,6 +584,9 @@ export const userFlowLangPack: Record<string, Pack> = {
     courierStatusRto: 'मूळ ठिकाणी परत',
     openOrderBlockMessageNamed:
       'तुमच्याकडे आधीच {{product}} ({{orderNumber}}) प्रगतीपथावर आहे. डिलिव्हर झाल्यानंतर पुन्हा विनंती करू शकता.',
+    adminOrderBlockTitle: 'ऑर्डर करता येणार नाही',
+    adminOrderBlockMessage:
+      'डिलिव्हरीतून तुम्हाला ऑर्डर {{orderName}} ({{orderId}}) मिळालेला नाही. तो Trust कडे परत आला, म्हणून तुम्ही पुन्हा ऑर्डर करू शकणार नाही. पुढील प्रवेशासाठी अॅडमिनशी संपर्क करा.',
     yantraUnlockTitle: 'अनलॉक करण्यासाठी अधिक जप पूर्ण करा',
     yantraUnlockMessage:
       '{{title}} अनलॉक करण्यासाठी {{required}} जप पूर्ण करा. तुम्ही आतापर्यंत {{current}} जप पूर्ण केले आहेत (आणखी {{remaining}} हवे).',
@@ -663,6 +681,9 @@ export const userFlowLangPack: Record<string, Pack> = {
     courierStatusRto: 'মূলে ফেরত',
     openOrderBlockMessageNamed:
       'আপনার ইতিমধ্যে {{product}} ({{orderNumber}}) চলমান আছে। ডেলিভারি হওয়ার পর আবার অনুরোধ করতে পারবেন।',
+    adminOrderBlockTitle: 'অর্ডার করা যাবে না',
+    adminOrderBlockMessage:
+      'ডেলিভারি থেকে আপনি {{orderName}} ({{orderId}}) অর্ডার পাননি। এটি Trust-এ ফিরে এসেছে, তাই আপনি আর অর্ডার করতে পারবেন না। আরও অ্যাক্সেসের জন্য অ্যাডমিনের সাথে যোগাযোগ করুন।',
     yantraUnlockTitle: 'আনলক করতে আরও জপ সম্পন্ন করুন',
     yantraUnlockMessage:
       '{{title}} আনলক করতে {{required}} জপ সম্পন্ন করুন। আপনি এখন পর্যন্ত {{current}} জপ সম্পন্ন করেছেন (আরও {{remaining}} দরকার)।',
@@ -757,6 +778,9 @@ export const userFlowLangPack: Record<string, Pack> = {
     courierStatusRto: 'ମୂଳକୁ ଫେରସ୍ତ',
     openOrderBlockMessageNamed:
       'ଆପଣଙ୍କର ପୂର୍ବରୁ {{product}} ({{orderNumber}}) ଚାଲୁ ଅଛି। ଡେଲିଭରୀ ପରେ ପୁଣି ଅନୁରୋଧ କରିପାରିବେ।',
+    adminOrderBlockTitle: 'ଅର୍ଡର କରିପାରିବେ ନାହିଁ',
+    adminOrderBlockMessage:
+      'ଡେଲିଭରୀରୁ ଆପଣ ଅର୍ଡର {{orderName}} ({{orderId}}) ପାଇନାହାନ୍ତି। ଏହା Trustକୁ ଫେରିଆସିଛି, ତେଣୁ ଆପଣ ପୁଣି ଅର୍ଡର କରିପାରିବେ ନାହିଁ। ଅଧିକ ଆକ୍ସେସ୍ ପାଇଁ ଆଡମିନ୍ ସହ ଯୋଗାଯୋଗ କରନ୍ତୁ।',
     yantraUnlockTitle: 'ଅନଲକ୍ ପାଇଁ ଅଧିକ ଜପ ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ',
     yantraUnlockMessage:
       '{{title}} ଅନଲକ୍ କରିବାକୁ {{required}} ଜପ ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ। ଆପଣ ଏପର୍ଯ୍ୟନ୍ତ {{current}} ଜପ ସମ୍ପୂର୍ଣ୍ଣ କରିଛନ୍ତି (ଆହୁରି {{remaining}} ଦରକାର)।',

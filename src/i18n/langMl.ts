@@ -221,6 +221,9 @@ export const ml: TranslationDict = {
   openOrderBlockTitle: 'ഓർഡർ അവലോകനത്തിലാണ്',
   openOrderBlockMessage:
     'ഇതിനകം ഒരു ഓർഡർ അവലോകനത്തിലാണ്. മുമ്പത്തെ ഓർഡർ ഡെലിവർ ചെയ്ത ശേഷം നിങ്ങൾക്ക് മറ്റൊന്ന് ഓർഡർ ചെയ്യാം.',
+  adminOrderBlockTitle: 'ഓർഡർ ചെയ്യാനാകില്ല',
+  adminOrderBlockMessage:
+    'ഡെലിവറിയിൽ നിന്ന് {{orderName}} ({{orderId}}) ഓർഡർ നിങ്ങൾക്ക് ലഭിച്ചില്ല. അത് Trust-ലേക്ക് തിരിച്ചെത്തി, അതിനാൽ നിങ്ങൾക്ക് വീണ്ടും ഓർഡർ ചെയ്യാനാകില്ല. കൂടുതൽ ആക്‌സസ്സിന് അഡ്മിനുമായി ബന്ധപ്പെടുക.',
   banaLingamPendingOrderTitle: 'ഓർഡർ അവലോകനത്തിലാണ്',
   banaLingamPendingOrderMessage:
     'ഇതിനകം ഒരു ഓർഡർ അവലോകനത്തിലാണ്. നിങ്ങളുടെ മുൻ ഓർഡർ ഡെലിവറി ചെയ്ത ശേഷം നിങ്ങൾക്ക് മറ്റൊന്ന് ഓർഡർ ചെയ്യാം.',

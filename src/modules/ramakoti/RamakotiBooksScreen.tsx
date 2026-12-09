@@ -63,6 +63,10 @@ const RamakotiBooksScreen = () => {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [hasActiveOrder, setHasActiveOrder] = useState(false);
   const [activeOrder, setActiveOrder] = useState<any>(null);
+  const [adminBlock, setAdminBlock] = useState<{
+    orderName: string;
+    orderId: string;
+  } | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -77,6 +81,22 @@ const RamakotiBooksScreen = () => {
         if (!active) {
           return;
         }
+
+        const {fetchAdminOrderBlock, showAdminOrderBlockAlert} = await import(
+          '../../utils/adminOrderBlock'
+        );
+        const blocked = await fetchAdminOrderBlock();
+        if (blocked?.blocked) {
+          setAdminBlock({
+            orderName: blocked.orderName,
+            orderId: blocked.orderId,
+          });
+          setHasActiveOrder(true);
+          setActiveOrder(null);
+          showAdminOrderBlockAlert(t, blocked);
+          return;
+        }
+        setAdminBlock(null);
 
         const allOrders = ordersRes?.data?.data || [];
         const {findOpenProductOrder} = await import(
@@ -158,6 +178,15 @@ const RamakotiBooksScreen = () => {
   );
 
   const openOrderBannerMessage = () => {
+    if (adminBlock) {
+      return (
+        t('adminOrderBlockMessage', {
+          orderName: adminBlock.orderName,
+          orderId: adminBlock.orderId,
+        }) ||
+        `You haven't received the order ${adminBlock.orderName} (${adminBlock.orderId}) from delivery. It returned to Trust, so you won't be able to order again. For further access, connect with admin.`
+      );
+    }
     if (!activeOrder) {
       return (
         t('openOrderBlockMessage') ||
@@ -182,6 +211,10 @@ const RamakotiBooksScreen = () => {
   };
 
   const submit = async () => {
+    const {guardAdminOrderBlock} = await import('../../utils/adminOrderBlock');
+    if (await guardAdminOrderBlock(t)) {
+      return;
+    }
     if (hasActiveOrder) {
       Alert.alert(
         t('openOrderBlockTitle') ||
@@ -252,7 +285,11 @@ const RamakotiBooksScreen = () => {
           <Text style={styles.pendingOrderIcon}>⏳</Text>
           <View style={styles.pendingOrderTextCol}>
             <Text style={styles.pendingOrderTitle}>
-              {t('ramakotiPendingOrderTitle') || t('banaLingamPendingOrderTitle') || 'Order In Review'}
+              {adminBlock
+                ? t('adminOrderBlockTitle') || 'Unable to place order'
+                : t('ramakotiPendingOrderTitle') ||
+                  t('banaLingamPendingOrderTitle') ||
+                  'Order In Review'}
             </Text>
             <Text style={styles.pendingOrderDesc}>
               {openOrderBannerMessage()}

@@ -303,6 +303,9 @@ export const hi: TranslationDict = {
     'पहले से एक ऑर्डर समीक्षाधीन है। पिछला ऑर्डर डिलीवर होने के बाद आप दूसरा ऑर्डर कर सकते हैं।',
   openOrderBlockMessageNamed:
     'आपके पास पहले से {{product}} ({{orderNumber}}) प्रगति में है। डिलीवर होने के बाद फिर से अनुरोध कर सकते हैं।',
+  adminOrderBlockTitle: 'ऑर्डर नहीं कर सकते',
+  adminOrderBlockMessage:
+    'आपको डिलीवरी से ऑर्डर {{orderName}} ({{orderId}}) नहीं मिला। वह Trust को वापस आ गया, इसलिए आप दोबारा ऑर्डर नहीं कर सकेंगे। आगे की पहुँच के लिए एडमिन से संपर्क करें।',
   banaLingamPendingOrderTitle: 'ऑर्डर समीक्षाधीन है',
   banaLingamPendingOrderMessage:
     'पहले से एक ऑर्डर समीक्षाधीन है। पिछला ऑर्डर डिलीवर होने के बाद आप दूसरा ऑर्डर कर सकते हैं।',
@@ -1475,6 +1478,9 @@ export const te: TranslationDict = {
     'ఇప్పటికే ఒక ఆర్డర్ పరిశీలనలో ఉంది. మునుపటి ఆర్డర్ డెలివరీ అయిన తర్వాత మీరు మరొకటి ఆర్డర్ చేయవచ్చు.',
   openOrderBlockMessageNamed:
     'మీకు ఇప్పటికే {{product}} ({{orderNumber}}) ప్రగతిలో ఉంది. డెలివరీ అయిన తర్వాత మళ్లీ అభ్యర్థించవచ్చు.',
+  adminOrderBlockTitle: 'ఆర్డర్ చేయలేరు',
+  adminOrderBlockMessage:
+    'డెలివరీ నుండి మీకు ఆర్డర్ {{orderName}} ({{orderId}}) అందలేదు. అది Trustకు తిరిగి వచ్చింది, కాబట్టి మీరు మళ్లీ ఆర్డర్ చేయలేరు. మరింత యాక్సెస్ కోసం అడ్మిన్‌ను సంప్రదించండి.',
   banaLingamPendingOrderTitle: 'ఆర్డర్ పరిశీలనలో ఉంది',
   banaLingamPendingOrderMessage:
     'ఇప్పటికే ఒక ఆర్డర్ పరిశీలనలో ఉంది. మునుపటి ఆర్డర్ డెలివరీ అయిన తర్వాత మీరు మరొకటి ఆర్డర్ చేయవచ్చు.',

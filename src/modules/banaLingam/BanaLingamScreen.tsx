@@ -60,6 +60,10 @@ const BanaLingamScreen = () => {
   const [comments, setComments] = useState('');
   const [hasActiveOrder, setHasActiveOrder] = useState(false);
   const [activeOrder, setActiveOrder] = useState<any>(null);
+  const [adminBlock, setAdminBlock] = useState<{
+    orderName: string;
+    orderId: string;
+  } | null>(null);
   const [sankalpChecks, setSankalpChecks] = useState([
     false,
     false,
@@ -127,6 +131,22 @@ const BanaLingamScreen = () => {
           String(ord.orderStatus || ord.status || '')
             .toUpperCase()
             .replace(/[-\s]/g, '_');
+
+        const {fetchAdminOrderBlock, showAdminOrderBlockAlert} = await import(
+          '../../utils/adminOrderBlock'
+        );
+        const blocked = await fetchAdminOrderBlock();
+        if (blocked?.blocked) {
+          setAdminBlock({
+            orderName: blocked.orderName,
+            orderId: blocked.orderId,
+          });
+          setHasActiveOrder(true);
+          setActiveOrder(null);
+          showAdminOrderBlockAlert(t, blocked);
+          return;
+        }
+        setAdminBlock(null);
 
         const {findOpenProductOrder} = await import(
           '../../utils/openProductOrderGate'
@@ -250,6 +270,10 @@ const BanaLingamScreen = () => {
   );
 
   const submit = async () => {
+    const {guardAdminOrderBlock} = await import('../../utils/adminOrderBlock');
+    if (await guardAdminOrderBlock(t)) {
+      return;
+    }
     if (hasActiveOrder) {
       Alert.alert(
         t('openOrderBlockTitle') || t('banaLingamPendingOrderTitle'),
@@ -336,22 +360,30 @@ const BanaLingamScreen = () => {
           <Text style={styles.pendingOrderIcon}>⏳</Text>
           <View style={styles.pendingOrderTextCol}>
             <Text style={styles.pendingOrderTitle}>
-              {t('openOrderBlockTitle') || t('banaLingamPendingOrderTitle')}
+              {adminBlock
+                ? t('adminOrderBlockTitle') || 'Unable to place order'
+                : t('openOrderBlockTitle') || t('banaLingamPendingOrderTitle')}
             </Text>
             <Text style={styles.pendingOrderDesc}>
-              {activeOrder
-                ? (() => {
-                    const desc = describeOpenProductOrder(activeOrder);
-                    return desc.orderNumber
-                      ? t('openOrderBlockMessageNamed', {
-                          product: desc.product,
-                          orderNumber: desc.orderNumber,
-                        }) || openOrderBlockFallbackMessage(activeOrder)
-                      : t('openOrderBlockMessage') ||
-                        t('banaLingamPendingOrderMessage');
-                  })()
-                : t('openOrderBlockMessage') ||
-                  t('banaLingamPendingOrderMessage')}
+              {adminBlock
+                ? t('adminOrderBlockMessage', {
+                    orderName: adminBlock.orderName,
+                    orderId: adminBlock.orderId,
+                  }) ||
+                  `You haven't received the order ${adminBlock.orderName} (${adminBlock.orderId}) from delivery. It returned to Trust, so you won't be able to order again. For further access, connect with admin.`
+                : activeOrder
+                  ? (() => {
+                      const desc = describeOpenProductOrder(activeOrder);
+                      return desc.orderNumber
+                        ? t('openOrderBlockMessageNamed', {
+                            product: desc.product,
+                            orderNumber: desc.orderNumber,
+                          }) || openOrderBlockFallbackMessage(activeOrder)
+                        : t('openOrderBlockMessage') ||
+                          t('banaLingamPendingOrderMessage');
+                    })()
+                  : t('openOrderBlockMessage') ||
+                    t('banaLingamPendingOrderMessage')}
             </Text>
             {activeOrder?.orderNumber ? (
               <Text style={styles.pendingOrderNum}>

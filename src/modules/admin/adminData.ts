@@ -100,6 +100,7 @@ const ADMIN_CONTROL_ITEMS_RAW: Array<{
   {title: 'Nithya Homam Analytics', route: 'AdminHomamAnalytics'},
   {title: 'Notification Analytics', route: 'AdminNotificationAnalytics'},
   {title: 'Notification Management', route: 'AdminNotifications'},
+  {title: 'Order Blocked Users', route: 'AdminOrderBlockedUsers'},
   {title: 'Order History', route: 'AdminOrderHistory'},
   {title: 'Orders', route: 'AdminOrders'},
   {title: 'Payments', route: 'AdminPayments'},
