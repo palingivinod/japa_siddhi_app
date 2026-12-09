@@ -301,6 +301,8 @@ export const hi: TranslationDict = {
   openOrderBlockTitle: 'ऑर्डर समीक्षाधीन है',
   openOrderBlockMessage:
     'पहले से एक ऑर्डर समीक्षाधीन है। पिछला ऑर्डर डिलीवर होने के बाद आप दूसरा ऑर्डर कर सकते हैं।',
+  openOrderBlockMessageNamed:
+    'आपके पास पहले से {{product}} ({{orderNumber}}) प्रगति में है। डिलीवर होने के बाद फिर से अनुरोध कर सकते हैं।',
   banaLingamPendingOrderTitle: 'ऑर्डर समीक्षाधीन है',
   banaLingamPendingOrderMessage:
     'पहले से एक ऑर्डर समीक्षाधीन है। पिछला ऑर्डर डिलीवर होने के बाद आप दूसरा ऑर्डर कर सकते हैं।',
@@ -1471,6 +1473,8 @@ export const te: TranslationDict = {
   openOrderBlockTitle: 'ఆర్డర్ పరిశీలనలో ఉంది',
   openOrderBlockMessage:
     'ఇప్పటికే ఒక ఆర్డర్ పరిశీలనలో ఉంది. మునుపటి ఆర్డర్ డెలివరీ అయిన తర్వాత మీరు మరొకటి ఆర్డర్ చేయవచ్చు.',
+  openOrderBlockMessageNamed:
+    'మీకు ఇప్పటికే {{product}} ({{orderNumber}}) ప్రగతిలో ఉంది. డెలివరీ అయిన తర్వాత మళ్లీ అభ్యర్థించవచ్చు.',
   banaLingamPendingOrderTitle: 'ఆర్డర్ పరిశీలనలో ఉంది',
   banaLingamPendingOrderMessage:
     'ఇప్పటికే ఒక ఆర్డర్ పరిశీలనలో ఉంది. మునుపటి ఆర్డర్ డెలివరీ అయిన తర్వాత మీరు మరొకటి ఆర్డర్ చేయవచ్చు.',
@@ -2776,4 +2780,9 @@ export const TITLE_TO_KEY: Record<string, TranslationKey> = {
   'AWB number': 'awbNumberLabel',
   Dispatched: 'courierStatusDispatched',
   'Out for delivery': 'courierStatusOutForDelivery',
+  'In transit': 'courierStatusInTransit',
+  'Pickup scheduled': 'courierStatusPickupScheduled',
+  'Picked up': 'courierStatusPickedUp',
+  'Booked with courier': 'courierStatusBooked',
+  'Return to origin': 'courierStatusRto',
 };

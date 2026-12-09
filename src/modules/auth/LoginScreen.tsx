@@ -21,7 +21,6 @@ import apiService from '../../services/apiService';
 import {
   clearSession,
   getValidSession,
-  hasDeviceSignedInBefore,
   saveSession,
 } from '../../services/session';
 import {resetAuthGate} from '../common/AuthGate';
@@ -38,12 +37,9 @@ import {
 } from './services/appleAuthService';
 import ProfileApi from './services/profileApi';
 import {
-  consumePendingQuickLoginEnable,
-  enableQuickLogin,
-  getBiometryType,
+  ensureQuickLoginAfterSignIn,
   hasQuickLogin,
   loginWithQuickLogin,
-  markQuickLoginEnablePending,
 } from '../../services/biometricLogin';
 import AuthLoadingOverlay, {
   waitForLoadingPaint,
@@ -79,19 +75,18 @@ const LoginScreen = () => {
       const forceForm = Boolean(route.params?.forceLoginForm);
 
       setCheckingSession(true);
-      Promise.all([
-        getValidSession(),
-        hasDeviceSignedInBefore(),
-        hasQuickLogin(),
-      ]).then(([session, signedBefore, quickReady]) => {
-        if (!alive) {
-          return;
-        }
-        const valid = Boolean(session.token) && !forceForm;
-        setHasValidSession(valid);
-        setShowFingerprint(signedBefore || quickReady);
-        setCheckingSession(false);
-      });
+      Promise.all([getValidSession(), hasQuickLogin()]).then(
+        ([session, quickReady]) => {
+          if (!alive) {
+            return;
+          }
+          const valid = Boolean(session.token) && !forceForm;
+          setHasValidSession(valid);
+          // Only show when fingerprint login is already enrolled and ready.
+          setShowFingerprint(quickReady);
+          setCheckingSession(false);
+        },
+      );
 
       return () => {
         alive = false;
@@ -110,16 +105,13 @@ const LoginScreen = () => {
     await resetToHomeAfterAuth(navigation);
   };
 
-  const finishPendingFingerprint = async () => {
+  const finishFingerprintSetup = async () => {
     try {
-      const result = await consumePendingQuickLoginEnable();
+      const result = await ensureQuickLoginAfterSignIn();
       if (result === 'ok') {
         Alert.alert(t('quickLoginTitle'), t('quickLoginOn'));
-      } else if (result === 'unavailable') {
-        Alert.alert(t('quickLoginTitle'), t('quickLoginNotAvailable'));
-      } else if (result === 'failed') {
-        Alert.alert(t('quickLoginTitle'), t('quickLoginFailed'));
       }
+      // unavailable / cancelled / failed / skipped: do not block home.
     } catch {
       // Non-blocking.
     }
@@ -129,64 +121,29 @@ const LoginScreen = () => {
     if (submitting || googleBusy || appleBusy) {
       return;
     }
-    if (await hasQuickLogin()) {
-      setSubmitting(true);
-      await waitForLoadingPaint();
-      try {
-        const result = await loginWithQuickLogin();
-        if (result.status === 'ok') {
-          await saveSession(result.token, result.user);
-          resetAuthGate();
-          await resetToHomeAfterAuth(navigation);
-          return;
-        }
-        if (result.status === 'expired') {
-          Alert.alert(t('quickLoginTitle'), t('quickLoginExpired'));
-        } else if (result.status === 'retry') {
-          Alert.alert(t('quickLoginTitle'), t('quickLoginRetry'));
-        }
-      } finally {
-        setSubmitting(false);
+    if (!(await hasQuickLogin())) {
+      setShowFingerprint(false);
+      return;
+    }
+    setSubmitting(true);
+    await waitForLoadingPaint();
+    try {
+      const result = await loginWithQuickLogin();
+      if (result.status === 'ok') {
+        await saveSession(result.token, result.user);
+        resetAuthGate();
+        await resetToHomeAfterAuth(navigation);
+        return;
       }
-      return;
+      if (result.status === 'expired') {
+        setShowFingerprint(false);
+        Alert.alert(t('quickLoginTitle'), t('quickLoginExpired'));
+      } else if (result.status === 'retry') {
+        Alert.alert(t('quickLoginTitle'), t('quickLoginRetry'));
+      }
+    } finally {
+      setSubmitting(false);
     }
-
-    const biometry = await getBiometryType();
-    if (!biometry) {
-      Alert.alert(t('quickLoginTitle'), t('quickLoginNotAvailable'));
-      return;
-    }
-
-    Alert.alert(t('quickLoginTitle'), t('quickLoginEnableAsk'), [
-      {text: t('cancel') || 'Cancel', style: 'cancel'},
-      {
-        text: t('quickLoginEnableConfirm') || 'Turn on',
-        onPress: async () => {
-          await markQuickLoginEnablePending();
-          const session = await getValidSession();
-          if (session.token) {
-            setSubmitting(true);
-            try {
-              const result = await enableQuickLogin();
-              if (result === 'ok') {
-                Alert.alert(t('quickLoginTitle'), t('quickLoginOn'));
-              } else if (result === 'unavailable') {
-                Alert.alert(t('quickLoginTitle'), t('quickLoginNotAvailable'));
-              } else if (result === 'failed') {
-                Alert.alert(t('quickLoginTitle'), t('quickLoginFailed'));
-              }
-            } finally {
-              setSubmitting(false);
-            }
-            return;
-          }
-          Alert.alert(
-            t('quickLoginEnableNowTitle'),
-            t('quickLoginEnableAfterLogin'),
-          );
-        },
-      },
-    ]);
   };
 
   const handleTestLogin = async () => {
@@ -202,7 +159,7 @@ const LoginScreen = () => {
       }
       await saveSession(data.token, data.user);
       resetAuthGate();
-      await finishPendingFingerprint();
+      await finishFingerprintSetup();
       await resetToHomeAfterAuth(navigation);
     } catch (error: any) {
       const message =
@@ -242,7 +199,7 @@ const LoginScreen = () => {
 
       if (!googleAccountNeedsDetails(user)) {
         resetAuthGate();
-        await finishPendingFingerprint();
+        await finishFingerprintSetup();
         await resetToHomeAfterAuth(navigation);
         return;
       }
@@ -286,7 +243,7 @@ const LoginScreen = () => {
       }
       setShowGoogleDetailsModal(false);
       resetAuthGate();
-      await finishPendingFingerprint();
+      await finishFingerprintSetup();
       await resetToHomeAfterAuth(navigation);
     } catch (error: any) {
       Alert.alert(
@@ -310,7 +267,7 @@ const LoginScreen = () => {
 
       if (!googleAccountNeedsDetails(user)) {
         resetAuthGate();
-        await finishPendingFingerprint();
+        await finishFingerprintSetup();
         await resetToHomeAfterAuth(navigation);
         return;
       }
@@ -333,14 +290,17 @@ const LoginScreen = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ScrollView
+        style={styles.scroll}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
-          {paddingHorizontal: BODY_PAD, paddingBottom: 30 + bottomPad},
+          {paddingHorizontal: BODY_PAD, paddingBottom: 24 + bottomPad},
           hasValidSession && styles.contentSession,
         ]}>
-        <AppHeader title={t('welcomeToJapaSiddhi')} showBack={false} />
-        <Text style={styles.heading}>{t('beginSpiritualJourney')}</Text>
+        <View style={styles.topBlock}>
+          <AppHeader title={t('welcomeToJapaSiddhi')} showBack={false} />
+          <Text style={styles.heading}>{t('beginSpiritualJourney')}</Text>
+        </View>
 
         {checkingSession ? (
           <Text style={styles.helper}>{t('checkingSession')}</Text>
@@ -352,7 +312,7 @@ const LoginScreen = () => {
             </TouchableOpacity>
           </View>
         ) : (
-          <>
+          <View style={styles.formFill}>
             <Text style={styles.subhead}>
               {t('chooseHowToSignIn') || 'Choose how to sign in'}
             </Text>
@@ -463,7 +423,7 @@ const LoginScreen = () => {
                 <Text style={styles.privacy}>{t('termsPrivacy')}</Text>
               </TouchableOpacity>
             </View>
-          </>
+          </View>
         )}
       </ScrollView>
 
@@ -495,11 +455,23 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
+  scroll: {
+    flex: 1,
+  },
   content: {
     flexGrow: 1,
   },
   contentSession: {
     flexGrow: 1,
+  },
+  topBlock: {
+    marginBottom: 8,
+  },
+  formFill: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   sessionCenter: {
     flexGrow: 1,
@@ -516,39 +488,43 @@ const styles = StyleSheet.create({
     color: Colors.leafGreen,
     fontWeight: '800',
     letterSpacing: 0.4,
+    fontSize: 15,
   },
   heading: {
     textAlign: 'center',
     color: Colors.leafGreen,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   subhead: {
     textAlign: 'center',
     color: Colors.textSecondary,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
-    marginBottom: 18,
+    marginBottom: 12,
   },
   helper: {
     color: Colors.textSecondary,
     marginBottom: 16,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
   },
   btnStack: {
+    flexGrow: 1,
+    width: '100%',
     alignItems: 'center',
-    gap: 10,
-    marginTop: 4,
+    justifyContent: 'center',
+    gap: 18,
+    paddingVertical: 16,
   },
   methodBtn: {
-    width: '78%',
-    maxWidth: 280,
-    minHeight: 46,
-    borderRadius: 12,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
+    width: '92%',
+    maxWidth: 360,
+    minHeight: 54,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -560,7 +536,7 @@ const styles = StyleSheet.create({
   methodOutlineText: {
     color: Colors.templeGold,
     fontWeight: '800',
-    fontSize: 14,
+    fontSize: 16,
   },
   methodSolid: {
     backgroundColor: Colors.templeGold,
@@ -570,15 +546,15 @@ const styles = StyleSheet.create({
   methodSolidText: {
     color: Colors.white,
     fontWeight: '800',
-    fontSize: 14,
+    fontSize: 16,
   },
   appleButton: {
-    width: '78%',
-    maxWidth: 280,
-    height: 46,
+    width: '92%',
+    maxWidth: 360,
+    height: 54,
   },
   testBox: {
-    marginTop: 18,
+    marginTop: 12,
     padding: 14,
     borderRadius: 14,
     borderWidth: 1,
@@ -589,6 +565,7 @@ const styles = StyleSheet.create({
     color: Colors.leafGreen,
     fontWeight: '800',
     textAlign: 'center',
+    fontSize: 15,
   },
   testHint: {
     marginTop: 6,
@@ -610,22 +587,24 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   footer: {
-    marginTop: 22,
+    marginTop: 20,
     alignItems: 'center',
+    paddingBottom: 8,
   },
   footerText: {
-    fontSize: 14,
+    fontSize: 15,
     color: Colors.sacredBrown,
   },
   linkText: {
-    marginTop: 6,
-    fontSize: 16,
+    marginTop: 8,
+    fontSize: 17,
     fontWeight: '800',
     color: Colors.templeGold,
   },
   privacy: {
-    marginTop: 16,
+    marginTop: 18,
     color: Colors.primary,
     fontWeight: '600',
+    fontSize: 14,
   },
 });

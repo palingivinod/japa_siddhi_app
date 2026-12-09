@@ -20,6 +20,7 @@ import Colors from '../../theme/colors';
 import ApiErrorPanel from '../common/ApiErrorPanel';
 import PlayStoreFeedbackModal from '../common/PlayStoreFeedbackModal';
 import ScreenLayout from '../common/ScreenLayout';
+import {formatCourierStatusLabel} from '../../utils/courierStatusLabel';
 import OrderCourierTrackingCard from './OrderCourierTrackingCard';
 import ShippedOrderConfirmPanel from './ShippedOrderConfirmPanel';
 
@@ -66,38 +67,13 @@ const isPendingStatus = (raw: string) => {
 };
 
 const formatStatus = (item: any, t: any) => {
-  const courier = String(
-    item?.courierStatus || item?.courier_status || item?.currentStatus || '',
-  )
-    .toLowerCase()
-    .trim();
+  const courierLabel = formatCourierStatusLabel(item, t);
+  if (courierLabel) {
+    return courierLabel;
+  }
   const value = String(item?.orderStatus || item?.status || '')
     .toLowerCase()
     .trim();
-  if (
-    (value.includes('deliver') || courier.includes('deliver')) &&
-    !value.includes('out for delivery') &&
-    !courier.includes('out for delivery') &&
-    !courier.includes('out_for_delivery')
-  ) {
-    return t('orderTabDelivered');
-  }
-  if (
-    courier.includes('out_for_delivery') ||
-    courier.includes('out for delivery')
-  ) {
-    return t('courierStatusOutForDelivery');
-  }
-  if (
-    courier.includes('dispatch') ||
-    courier.includes('in_transit') ||
-    courier.includes('transit')
-  ) {
-    return t('courierStatusDispatched');
-  }
-  if (value.includes('ship') || value.includes('out for delivery') || courier.includes('ship')) {
-    return t('orderTabShipped');
-  }
   if (value.includes('pack')) {
     return t('orderTabPacking');
   }

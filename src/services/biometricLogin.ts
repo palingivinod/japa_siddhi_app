@@ -12,7 +12,7 @@ import apiService from './apiService';
 const KEYCHAIN_SERVICE = 'japa_siddhi_quick_login';
 const DEVICE_KEY = 'biometric_device_id_v1';
 const ENABLED_KEY = 'biometric_login_on_v1';
-/** Set from the Login screen when fingerprint is not on yet; consumed after next successful sign-in. */
+/** Legacy flag from older “Turn on after sign-in” flow; still cleared after login. */
 const PENDING_ENABLE_KEY = 'biometric_enable_pending_v1';
 
 const PROMPT = {
@@ -196,4 +196,49 @@ export const loginWithQuickLogin = async (): Promise<QuickLoginResult> => {
     }
     return {status: 'retry'};
   }
+};
+
+/** Kept for older builds that marked enable-before-login; no longer required. */
+export const markQuickLoginEnablePending = async () => {
+  await AsyncStorage.setItem(PENDING_ENABLE_KEY, '1');
+};
+
+/**
+ * After a successful password / OTP / Google / Apple sign-in:
+ * enroll fingerprint login when the phone supports it and it is not on yet.
+ * Next login screen visit can show the fingerprint button and log in directly.
+ */
+export const ensureQuickLoginAfterSignIn = async (): Promise<EnableResult | 'skipped'> => {
+  try {
+    await AsyncStorage.removeItem(PENDING_ENABLE_KEY);
+  } catch {
+    // ignore
+  }
+  if (await hasQuickLogin()) {
+    return 'skipped';
+  }
+  if (!(await getBiometryType())) {
+    return 'unavailable';
+  }
+  return enableQuickLogin();
+};
+
+/** @deprecated Prefer ensureQuickLoginAfterSignIn — still clears pending + enrolls. */
+export const consumePendingQuickLoginEnable = async (): Promise<
+  EnableResult | 'skipped' | null
+> => {
+  const pending = (await AsyncStorage.getItem(PENDING_ENABLE_KEY)) === '1';
+  try {
+    await AsyncStorage.removeItem(PENDING_ENABLE_KEY);
+  } catch {
+    // ignore
+  }
+  if (await hasQuickLogin()) {
+    return pending ? 'skipped' : null;
+  }
+  if (!(await getBiometryType())) {
+    return pending ? 'unavailable' : null;
+  }
+  // Always try after sign-in (new + existing users), not only when pending.
+  return enableQuickLogin();
 };

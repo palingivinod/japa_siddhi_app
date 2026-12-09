@@ -29,6 +29,18 @@ const digitsPhone = (value: unknown) => {
   return digits.slice(-10);
 };
 
+/** Real Indian mobile only — rejects placeholders like 0000000000 / 9999999999. */
+const usableMobile = (value: unknown) => {
+  const digits = digitsPhone(value);
+  if (!/^[6-9]\d{9}$/.test(digits)) {
+    return '';
+  }
+  if (/^(\d)\1{9}$/.test(digits)) {
+    return '';
+  }
+  return digits;
+};
+
 const parseRemarkLine = (remarks: string, label: string) => {
   const match = String(remarks || '')
     .split(/\r?\n|\s*\|\s*/)
@@ -65,15 +77,20 @@ const parseAlternateMobile = (remarks: string) =>
   parseRemarkLine(remarks, 'Alternative Mobile') ||
   parseRemarkLine(remarks, 'Alternate Number');
 
-const customerRefFromOrderNumber = (orderNumber: string, orderId: number) => {
+/**
+ * DTDC "Customer Ref No" (max 12 chars) must be the numeric order id so
+ * warehouse/courier can look up the app order. Order number (e.g. HB313)
+ * goes on invoice_number separately — it is not a user code.
+ */
+const customerRefFromOrderId = (orderId: number) =>
+  `ORD${orderId}`.slice(0, 12);
+
+const invoiceFromOrderNumber = (orderNumber: string, orderId: number) => {
   const compact = clean(orderNumber)
     .replace(/^#/, '')
-    .replace(/[^A-Za-z0-9]/g, '')
+    .replace(/[^A-Za-z0-9-]/g, '')
     .toUpperCase();
-  if (compact) {
-    return compact.slice(0, 12);
-  }
-  return `JS${String(orderId).padStart(10, '0')}`.slice(0, 12);
+  return (compact || `ORD${orderId}`).slice(0, 30);
 };
 
 let courierColumnsReady = false;
@@ -162,6 +179,7 @@ const loadOrderForShipping = async (orderId: number) => {
       o.quantity,
       o.order_status AS orderStatus,
       o.remarks,
+      COALESCE(o.user_received, 0) AS userReceived,
       o.courier_awb AS courierAwb,
       o.courier_name AS courierName,
       o.courier_status AS courierStatus,
@@ -219,14 +237,18 @@ const resolveDestination = (row: any) => {
     parseRemarkLine(remarks, 'Name') ||
     clean(row.customerName) ||
     'Devotee';
-  const phone =
-    digitsPhone(row.claimMobile) ||
-    digitsPhone(row.banaMobile) ||
-    digitsPhone(parseRemarkLine(remarks, 'Mobile')) ||
-    digitsPhone(
+  const alternatePhone = usableMobile(parseAlternateMobile(remarks));
+  // Skip placeholder profile mobiles (0000000000) so DTDC Phone is never zeros.
+  const phoneCandidates = [
+    usableMobile(row.claimMobile),
+    usableMobile(row.banaMobile),
+    usableMobile(parseRemarkLine(remarks, 'Mobile')),
+    usableMobile(
       `${clean(row.customerMobileCode)}${clean(row.customerMobile)}`,
-    );
-  const alternatePhone = digitsPhone(parseAlternateMobile(remarks));
+    ),
+    alternatePhone,
+  ];
+  const phone = phoneCandidates.find(Boolean) || '';
   const addressLine1 =
     parseRemarkLine(remarks, 'Address') ||
     clean(row.claimAddress) ||
@@ -237,9 +259,10 @@ const resolveDestination = (row: any) => {
     parseRemarkLine(remarks, 'Area') ||
     parseRemarkLine(remarks, 'Region');
   // Printed on the courier label with this exact wording.
-  const altLabelLine = alternatePhone
-    ? `Alternative number: ${alternatePhone}`
-    : '';
+  const altLabelLine =
+    alternatePhone && alternatePhone !== phone
+      ? `Alternative number: ${alternatePhone}`
+      : '';
   const addressLine2 = [landmark, altLabelLine].filter(Boolean).join(' | ');
   const banaPin = clean(row.banaPostalCode).replace(/\D/g, '').slice(0, 6);
   const profilePin = clean(row.profilePostalCode)
@@ -358,10 +381,9 @@ export const bookOrderShipment = async (
   }
 
   const booked = await bookConsignment({
-    customerReferenceNumber: customerRefFromOrderNumber(
-      row.orderNumber,
-      orderId,
-    ),
+    // Label "Customer Ref No" = numeric order id (not user code / not HB* alone).
+    customerReferenceNumber: customerRefFromOrderId(orderId),
+    invoiceNumber: invoiceFromOrderNumber(row.orderNumber, orderId),
     description: clean(row.itemName) || 'Japa Siddhi order',
     declaredValue: 1,
     destination: {
@@ -498,11 +520,14 @@ export const syncOrderCourierTracking = async (
     prevOrderStatus !== 'CANCELED'
   ) {
     nextOrderStatus = 'DELIVERED';
+    // Auto-confirm receipt so devotees can reorder even if they forget to tap Received.
     await mysql.query(
       `
       UPDATE orders
       SET
         order_status = 'DELIVERED',
+        user_received = 1,
+        user_received_at = COALESCE(user_received_at, CURRENT_TIMESTAMP),
         courier_status = ?,
         courier_raw_status = ?,
         courier_tracking_url = ?,
@@ -537,6 +562,33 @@ export const syncOrderCourierTracking = async (
         console.warn('[dtdc] deliver notify failed', orderId, err);
       }
     }
+  } else if (
+    mapped.courierStatus === 'DELIVERED' &&
+    prevOrderStatus === 'DELIVERED' &&
+    !Number(row.userReceived || row.user_received || 0)
+  ) {
+    // Already Delivered from DTDC earlier, but devotee never tapped Received.
+    await mysql.query(
+      `
+      UPDATE orders
+      SET
+        user_received = 1,
+        user_received_at = COALESCE(user_received_at, CURRENT_TIMESTAMP),
+        courier_status = ?,
+        courier_raw_status = ?,
+        courier_tracking_url = ?,
+        courier_last_synced_at = CURRENT_TIMESTAMP,
+        courier_error = NULL,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+      `,
+      [
+        mapped.courierStatus,
+        mapped.rawStatus.slice(0, 250),
+        buildDtdcPublicTrackUrl(awb),
+        orderId,
+      ],
+    );
   } else {
     await mysql.query(
       `
@@ -661,19 +713,37 @@ const notifyDeliveredFromCourier = async (input: {
 export const userFacingCourierLabel = (
   orderStatus: string,
   courierStatus?: string,
+  courierRawStatus?: string,
 ): string => {
-  const order = clean(orderStatus).toUpperCase();
-  const courier = clean(courierStatus).toUpperCase();
+  const order = clean(orderStatus).toUpperCase().replace(/[-\s]+/g, '_');
+  const courier = clean(courierStatus).toUpperCase().replace(/[-\s]+/g, '_');
   if (order === 'DELIVERED' || courier === 'DELIVERED') {
     return 'Delivered';
   }
   if (courier === 'OUT_FOR_DELIVERY') {
     return 'Out for delivery';
   }
-  if (courier === 'IN_TRANSIT' || courier === 'DISPATCHED') {
+  if (courier === 'IN_TRANSIT') {
+    return 'In transit';
+  }
+  if (courier === 'PICKUP_SCHEDULED') {
+    return 'Pickup scheduled';
+  }
+  if (courier === 'PICKED_UP') {
+    return 'Picked up';
+  }
+  if (courier === 'DISPATCHED') {
     return 'Dispatched';
   }
-  if (order === 'SHIPPED' || courier === 'SHIPPED' || courier === 'BOOKED') {
+  if (courier === 'BOOKED') {
+    return 'Booked with courier';
+  }
+  if (order === 'SHIPPED' || courier === 'SHIPPED') {
+    // Prefer DTDC raw text when we have not classified finer yet.
+    const raw = clean(courierRawStatus);
+    if (raw) {
+      return raw;
+    }
     return 'Shipped';
   }
   return '';
@@ -693,8 +763,14 @@ export const syncOpenCourierShipments = async (limit = 40) => {
     `
     SELECT id
     FROM orders
-    WHERE UPPER(REPLACE(REPLACE(IFNULL(order_status, ''), '-', '_'), ' ', '_')) = 'SHIPPED'
-      AND IFNULL(courier_awb, '') <> ''
+    WHERE IFNULL(courier_awb, '') <> ''
+      AND (
+        UPPER(REPLACE(REPLACE(IFNULL(order_status, ''), '-', '_'), ' ', '_')) = 'SHIPPED'
+        OR (
+          UPPER(REPLACE(REPLACE(IFNULL(order_status, ''), '-', '_'), ' ', '_')) = 'DELIVERED'
+          AND COALESCE(user_received, 0) = 0
+        )
+      )
     ORDER BY COALESCE(
       CAST(courier_last_synced_at AS TEXT),
       CAST(created_at AS TEXT)

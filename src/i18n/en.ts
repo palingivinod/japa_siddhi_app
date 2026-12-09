@@ -382,6 +382,8 @@ const en = {
   openOrderBlockTitle: 'Order In Review',
   openOrderBlockMessage:
     'Already one order is in review. You can order another once your previous order is delivered.',
+  openOrderBlockMessageNamed:
+    'You already have {{product}} ({{orderNumber}}) in progress. You can request again after it is delivered.',
   banaLingamPendingOrderTitle: 'Order In Review',
   banaLingamPendingOrderMessage:
     'Already one order is in review. You can order another once your previous order is delivered.',
@@ -443,7 +445,14 @@ const en = {
     'Note: Yantras are sent as available. Devotees can reorder after the previous order is delivered.',
   yantrasPendingOrderTitle: 'Order In Review',
   yantrasPendingOrderMessage:
-    'You already have a Yantras order in progress. You can request again after it is delivered.',
+    'Already one order is in review. You can order another once your previous order is delivered.',
+  yantraUnlockTitle: 'Complete more Japas to unlock',
+  yantraUnlockMessage:
+    'Complete {{required}} Japas to unlock {{title}}. You have completed {{current}} Japas so far ({{remaining}} more needed).',
+  yantraUnlockAt: 'Unlocks at {{count}} Japas',
+  japaUnlockCountLabel: 'Japa unlock count',
+  japaUnlockCountHint:
+    'Leave empty for everyone to order. Example: 100000 for 1 lakh, 200000 for 2 lakhs.',
   inStock: 'In Stock',
   outOfStock: 'Out of Stock',
   outOfStockMessage:
@@ -1705,6 +1714,11 @@ const en = {
   currentStatusPrefix: 'Current status: {{status}}',
   courierStatusDispatched: 'Dispatched',
   courierStatusOutForDelivery: 'Out for delivery',
+  courierStatusInTransit: 'In transit',
+  courierStatusPickupScheduled: 'Pickup scheduled',
+  courierStatusPickedUp: 'Picked up',
+  courierStatusBooked: 'Booked with courier',
+  courierStatusRto: 'Return to origin',
   exportExcel: 'Export to Excel',
   upcomingTab: 'Upcoming',
   pastTab: 'Past',

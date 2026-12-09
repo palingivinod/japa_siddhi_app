@@ -940,6 +940,29 @@ class MantraRepository {
       );
     }
 
+    // Samuhika goal labels store the mantra name in goal_name; refresh after rename.
+    // Antharanga / catalog lists already join mantras.mantra_name for display.
+    try {
+      await mysql.query(
+        `
+        UPDATE japa_goals
+        SET
+          goal_name = ?,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE mantra_id = ?
+          AND personal_mantra_id IS NULL
+          AND lower(IFNULL(goal_name, '')) LIKE '%samuhika%'
+          AND status IN ('ACTIVE', 'COMPLETED')
+        `,
+        [
+          `Samuhika Japa · ${String(name || 'Mantra')}`.slice(0, 120),
+          id,
+        ],
+      );
+    } catch (err) {
+      console.warn('Mantra name → goal_name sync skipped:', err);
+    }
+
     return this.getById(id);
   }
 

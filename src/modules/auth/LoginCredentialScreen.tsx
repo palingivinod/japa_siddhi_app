@@ -25,7 +25,7 @@ import {resetAdminAuthGate} from '../admin/AdminAuthGate';
 import {verifyAdminCredentials} from '../admin/adminCredentials';
 import {BODY_PAD} from '../../utils/layoutSpacing';
 import {resetToHomeAfterAuth} from '../../navigation/goHomeAfterAuth';
-import {consumePendingQuickLoginEnable} from '../../services/biometricLogin';
+import {ensureQuickLoginAfterSignIn} from '../../services/biometricLogin';
 import {getAppVersionName} from '../../utils/appVersion';
 import AuthLoadingOverlay, {
   waitForLoadingPaint,
@@ -59,15 +59,11 @@ const LoginCredentialScreen = () => {
       ? t('loginWithPhoneNumber') || 'Login with Phone number'
       : t('loginWithEmail') || 'Login with Email';
 
-  const finishPendingFingerprint = async () => {
+  const finishFingerprintSetup = async () => {
     try {
-      const result = await consumePendingQuickLoginEnable();
+      const result = await ensureQuickLoginAfterSignIn();
       if (result === 'ok') {
         Alert.alert(t('quickLoginTitle'), t('quickLoginOn'));
-      } else if (result === 'unavailable') {
-        Alert.alert(t('quickLoginTitle'), t('quickLoginNotAvailable'));
-      } else if (result === 'failed') {
-        Alert.alert(t('quickLoginTitle'), t('quickLoginFailed'));
       }
     } catch {
       // Do not block home.
@@ -153,7 +149,7 @@ const LoginCredentialScreen = () => {
         // Session from login is enough.
       }
       resetAuthGate();
-      await finishPendingFingerprint();
+      await finishFingerprintSetup();
       await resetToHomeAfterAuth(navigation);
     } catch (error: any) {
       const status = error?.response?.status;

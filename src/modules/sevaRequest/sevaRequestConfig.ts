@@ -5,14 +5,16 @@ export type SevaRequestKey =
   | 'BiravaPendant'
   | 'ShivakotiBooks'
   | 'GouMayaBhasma'
-  | 'Yantras';
+  | 'Yantras'
+  | 'SevaHub';
 
 export type SevaRequestKind =
   | 'HOMA_BHASMA'
   | 'BIRAVA_PENDANT'
   | 'SHIVAKOTI_BOOKS'
   | 'GOU_MAYA_BHASMA'
-  | 'YANTRAS';
+  | 'YANTRAS'
+  | 'SEVA_HUB';
 
 export type SevaRequestConfig = {
   kind: SevaRequestKind;
@@ -22,7 +24,8 @@ export type SevaRequestConfig = {
     | 'BiravaPendantReview'
     | 'ShivakotiBooksReview'
     | 'GouMayaBhasmaReview'
-    | 'YantrasReview';
+    | 'YantrasReview'
+    | 'SevaHubReview';
   icon: AppIconName;
   titleKey:
     | 'homaBhasma'
@@ -116,6 +119,13 @@ const matchYantras = (type: string, name: string, num: string) =>
   num.startsWith('YT') ||
   num.startsWith('#YT');
 
+const matchSevaHub = (type: string, _name: string, num: string) =>
+  type === 'SEVA_HUB' ||
+  type.startsWith('Hub_') ||
+  type.startsWith('HUB_') ||
+  num.startsWith('SV') ||
+  num.startsWith('#SV');
+
 export const SEVA_REQUESTS: Record<SevaRequestKey, SevaRequestConfig> = {
   HomaBhasma: {
     kind: 'HOMA_BHASMA',
@@ -179,6 +189,18 @@ export const SEVA_REQUESTS: Record<SevaRequestKey, SevaRequestConfig> = {
     registerNoteKey: 'yantrasRegisterNote',
     matchOrder: matchYantras,
   },
+  SevaHub: {
+    kind: 'SEVA_HUB',
+    formRoute: 'SevaHub',
+    reviewRoute: 'SevaHubReview',
+    icon: 'yantras',
+    titleKey: 'yantras',
+    detailKey: 'yantrasDesc',
+    pendingTitleKey: 'yantrasPendingOrderTitle',
+    pendingMessageKey: 'yantrasPendingOrderMessage',
+    registerNoteKey: 'yantrasRegisterNote',
+    matchOrder: matchSevaHub,
+  },
 };
 
 export const sevaRequestFromRoute = (name: string): SevaRequestConfig => {
@@ -193,6 +215,9 @@ export const sevaRequestFromRoute = (name: string): SevaRequestConfig => {
   }
   if (name.startsWith('Yantra')) {
     return SEVA_REQUESTS.Yantras;
+  }
+  if (name.startsWith('SevaHub')) {
+    return SEVA_REQUESTS.SevaHub;
   }
   return SEVA_REQUESTS.HomaBhasma;
 };

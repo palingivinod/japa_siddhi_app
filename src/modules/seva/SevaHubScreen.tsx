@@ -1,6 +1,7 @@
 import React, {useCallback, useMemo, useState} from 'react';
 import {
   Alert,
+  Image,
   NativeModules,
   Platform,
   ScrollView,
@@ -24,9 +25,11 @@ import {
 } from '../../navigation/bookingDeepLinks';
 import {useTabSwipe} from '../../navigation/useTabSwipe';
 import apiService from '../../services/apiService';
+import {resolveMediaUrl} from '../../services/profilePhoto';
 import {getReadCache, READ_TTL_MS, setReadCache} from '../../services/readCache';
 import Colors from '../../theme/colors';
 import {gateBaanalingamSevaPress} from '../../utils/baanalingamSevaGate';
+import {getLocalizedYantra} from '../../utils/localizedContent';
 import {
   isSevaOfferingInStock,
   isSevaStockRoute,
@@ -42,7 +45,11 @@ type SevaItem = {
   /** Short name for OOS popup (without free-of-cost suffix). */
   itemName: string;
   sub: string;
-  route: BookingScreen;
+  route: BookingScreen | 'Yantras' | 'SevaHubCatalog';
+  stockKey?: string;
+  categoryId?: string;
+  categoryKey?: string;
+  imageUrl?: string;
 };
 
 const buildAllSevaShareText = (items: SevaItem[]) => {
@@ -54,7 +61,11 @@ const buildAllSevaShareText = (items: SevaItem[]) => {
   ];
   items.forEach(item => {
     lines.push(item.title);
-    lines.push(publicBookingUrlForScreen(item.route));
+    if (item.route !== 'SevaHubCatalog' && item.route !== 'Yantras') {
+      lines.push(publicBookingUrlForScreen(item.route as BookingScreen));
+    } else {
+      lines.push(publicBookingUrlForScreen('SevaHub'));
+    }
     lines.push('');
   });
   lines.push('Download app:');
@@ -64,9 +75,10 @@ const buildAllSevaShareText = (items: SevaItem[]) => {
 
 const SevaHubScreen = () => {
   const navigation = useNavigation<any>();
-  const {t} = useLanguage();
+  const {t, language} = useLanguage();
   const [annadanamEnabled, setAnnadanamEnabled] = useState(true);
   const [sevaStock, setSevaStock] = useState<SevaOfferingsStockMap>({});
+  const [customCategories, setCustomCategories] = useState<any[]>([]);
   const tabSwipe = useTabSwipe('SevaHub');
 
   useFocusEffect(
@@ -75,26 +87,37 @@ const SevaHubScreen = () => {
       const cached = getReadCache<{
         annadanamEnabled: boolean;
         sevaStock: SevaOfferingsStockMap;
+        customCategories?: any[];
       }>('seva:hub');
       if (cached) {
         setAnnadanamEnabled(cached.annadanamEnabled);
         setSevaStock(cached.sevaStock || {});
+        setCustomCategories(cached.customCategories || []);
       }
       Promise.all([
         apiService.get('/annadanam/visibility').catch(() => null),
         apiService.get('/home/seva-offerings-stock').catch(() => null),
-      ]).then(([visibilityRes, stockRes]) => {
+        apiService.get('/home/seva-hub-categories').catch(() => null),
+      ]).then(([visibilityRes, stockRes, categoriesRes]) => {
         if (!active) {
           return;
         }
         const nextEnabled =
           visibilityRes?.data?.data?.any !== false;
         const nextStock = stockRes?.data?.data || {};
+        const nextCategories = Array.isArray(categoriesRes?.data?.data)
+          ? categoriesRes.data.data
+          : [];
         setAnnadanamEnabled(nextEnabled);
         setSevaStock(nextStock);
+        setCustomCategories(nextCategories);
         setReadCache(
           'seva:hub',
-          {annadanamEnabled: nextEnabled, sevaStock: nextStock},
+          {
+            annadanamEnabled: nextEnabled,
+            sevaStock: nextStock,
+            customCategories: nextCategories,
+          },
           READ_TTL_MS,
         );
       });
@@ -172,17 +195,40 @@ const SevaHubScreen = () => {
         route: 'Yantras',
       },
     ];
+    customCategories.forEach(category => {
+      const localized = getLocalizedYantra(
+        {
+          title: category.name,
+          description: category.description,
+          translations: category.translations,
+        },
+        language,
+      );
+      const name = localized.title || String(category.name || 'Seva item');
+      all.push({
+        icon: 'yantras' as AppIconName,
+        title: `${name} ${freeOfCostBracket}`,
+        itemName: name,
+        sub: localized.description || t('tileYantrasSub'),
+        route: 'SevaHubCatalog',
+        stockKey: String(category.key || ''),
+        categoryId: String(category.id || ''),
+        categoryKey: String(category.key || ''),
+        imageUrl: String(category.imageUrl || ''),
+      });
+    });
     return all
       .filter(item => item.route !== 'Donate' || annadanamEnabled)
       .sort((a, b) =>
         a.itemName.localeCompare(b.itemName, undefined, {sensitivity: 'base'}),
       );
-  }, [t, annadanamEnabled, freeOfCostBracket]);
+  }, [t, language, annadanamEnabled, freeOfCostBracket, customCategories]);
 
   const onSevaPress = (item: SevaItem) => {
+    const stockRoute = item.stockKey || item.route;
     if (
-      isSevaStockRoute(item.route) &&
-      !isSevaOfferingInStock(sevaStock, item.route)
+      isSevaStockRoute(stockRoute) &&
+      !isSevaOfferingInStock(sevaStock, item.route, item.stockKey)
     ) {
       Alert.alert(
         t('outOfStockTitle') || 'Out of Stock',
@@ -197,6 +243,14 @@ const SevaHubScreen = () => {
         t,
         onAllow: () => navigation.navigate(item.route),
         onAlreadyOrderedOk: () => navigation.navigate('SevaHub'),
+      });
+      return;
+    }
+    if (item.route === 'SevaHubCatalog') {
+      navigation.navigate('SevaHubCatalog', {
+        categoryId: item.categoryId,
+        categoryKey: item.categoryKey,
+        categoryName: item.itemName,
       });
       return;
     }
@@ -274,16 +328,24 @@ const SevaHubScreen = () => {
           </View>
           {items.map(item => {
             const outOfStock =
-              isSevaStockRoute(item.route) &&
-              !isSevaOfferingInStock(sevaStock, item.route);
+              isSevaStockRoute(item.stockKey || item.route) &&
+              !isSevaOfferingInStock(sevaStock, item.route, item.stockKey);
             return (
               <TouchableOpacity
-                key={item.route}
+                key={item.categoryId || item.route}
                 style={styles.card}
                 activeOpacity={0.85}
                 onPress={() => onSevaPress(item)}>
                 <View style={styles.dot}>
-                  {item.emoji ? (
+                  {item.imageUrl ? (
+                    <Image
+                      source={{
+                        uri: resolveMediaUrl(item.imageUrl) || undefined,
+                      }}
+                      style={styles.tileImage}
+                      resizeMode="cover"
+                    />
+                  ) : item.emoji ? (
                     <Text style={styles.emoji}>{item.emoji}</Text>
                   ) : (
                     <AppIcon
@@ -364,6 +426,7 @@ const styles = StyleSheet.create({
   },
   copy: {flex: 1, paddingVertical: 1, minWidth: 0},
   emoji: {fontSize: 22},
+  tileImage: {width: '100%', height: '100%'},
   title: {
     fontSize: 16,
     lineHeight: 22,

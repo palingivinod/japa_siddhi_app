@@ -90,6 +90,20 @@ export const userFlowLangPack: Record<string, Pack> = {
     currentStatusPrefix: 'वर्तमान स्थिति: {{status}}',
     courierStatusDispatched: 'डिस्पैच हुआ',
     courierStatusOutForDelivery: 'डिलीवरी के लिए निकला',
+    courierStatusInTransit: 'ट्रांजिट में',
+    courierStatusPickupScheduled: 'पिकअप निर्धारित',
+    courierStatusPickedUp: 'पिकअप हो गया',
+    courierStatusBooked: 'कूरियर में बुक',
+    courierStatusRto: 'मूल स्थान पर वापसी',
+    openOrderBlockMessageNamed:
+      'आपके पास पहले से {{product}} ({{orderNumber}}) प्रगति में है। डिलीवर होने के बाद फिर से अनुरोध कर सकते हैं।',
+    yantraUnlockTitle: 'अनलॉक करने के लिए और जप पूरे करें',
+    yantraUnlockMessage:
+      '{{title}} अनलॉक करने के लिए {{required}} जप पूरे करें। आपने अभी तक {{current}} जप पूरे किए हैं (और {{remaining}} चाहिए)।',
+    yantraUnlockAt: '{{count}} जप पर अनलॉक',
+    japaUnlockCountLabel: 'जप अनलॉक संख्या',
+    japaUnlockCountHint:
+      'खाली छोड़ें तो सभी ऑर्डर कर सकते हैं। उदाहरण: 1 लाख के लिए 100000, 2 लाख के लिए 200000।',
   },
   te: {
     chooseHowToSignIn: 'సైన్ ఇన్ ఎలా చేయాలో ఎంచుకోండి',
@@ -172,6 +186,20 @@ export const userFlowLangPack: Record<string, Pack> = {
     currentStatusPrefix: 'ప్రస్తుత స్థితి: {{status}}',
     courierStatusDispatched: 'డిస్పాచ్ అయింది',
     courierStatusOutForDelivery: 'డెలివరీకి బయలుదేరింది',
+    courierStatusInTransit: 'ట్రాన్సిట్‌లో ఉంది',
+    courierStatusPickupScheduled: 'పికప్ షెడ్యూల్ అయింది',
+    courierStatusPickedUp: 'పికప్ అయింది',
+    courierStatusBooked: 'కొరియర్‌లో బుక్ అయింది',
+    courierStatusRto: 'మూలానికి తిరిగి పంపుతున్నారు',
+    openOrderBlockMessageNamed:
+      'మీకు ఇప్పటికే {{product}} ({{orderNumber}}) ప్రగతిలో ఉంది. డెలివరీ అయిన తర్వాత మళ్లీ అభ్యర్థించవచ్చు.',
+    yantraUnlockTitle: 'అన్‌లాక్ చేయడానికి మరిన్ని జపాలు పూర్తి చేయండి',
+    yantraUnlockMessage:
+      '{{title}} అన్‌లాక్ చేయడానికి {{required}} జపాలు పూర్తి చేయండి. మీరు ఇప్పటివరకు {{current}} జపాలు పూర్తి చేశారు (ఇంకా {{remaining}} అవసరం).',
+    yantraUnlockAt: '{{count}} జపాల వద్ద అన్‌లాక్',
+    japaUnlockCountLabel: 'జప అన్‌లాక్ సంఖ్య',
+    japaUnlockCountHint:
+      'ఖాళీగా ఉంచితే అందరూ ఆర్డర్ చేయవచ్చు. ఉదా: 1 లక్షకు 100000, 2 లక్షలకు 200000.',
   },
   kn: {
     chooseHowToSignIn: 'ಹೇಗೆ ಸೈನ್ ಇನ್ ಮಾಡುವುದು ಆಯ್ಕೆಮಾಡಿ',
@@ -252,6 +280,20 @@ export const userFlowLangPack: Record<string, Pack> = {
     currentStatusPrefix: 'ಪ್ರಸ್ತುತ ಸ್ಥಿತಿ: {{status}}',
     courierStatusDispatched: 'ಡಿಸ್ಪ್ಯಾಚ್ ಆಗಿದೆ',
     courierStatusOutForDelivery: 'ವಿತರಣೆಗೆ ಹೊರಟಿದೆ',
+    courierStatusInTransit: 'ಸಾಗಣೆಯಲ್ಲಿದೆ',
+    courierStatusPickupScheduled: 'ಪಿಕಪ್ ನಿಗದಿಯಾಗಿದೆ',
+    courierStatusPickedUp: 'ಪಿಕಪ್ ಆಗಿದೆ',
+    courierStatusBooked: 'ಕೊರಿಯರ್‌ನಲ್ಲಿ ಬುಕ್ ಆಗಿದೆ',
+    courierStatusRto: 'ಮೂಲಕ್ಕೆ ಹಿಂತಿರುಗಿಸಲಾಗುತ್ತಿದೆ',
+    openOrderBlockMessageNamed:
+      'ನೀವು ಈಗಾಗಲೇ {{product}} ({{orderNumber}}) ಪ್ರಗತಿಯಲ್ಲಿದ್ದೀರಿ. ತಲುಪಿದ ನಂತರ ಮತ್ತೆ ವಿನಂತಿಸಬಹುದು.',
+    yantraUnlockTitle: 'ಅನ್‌ಲಾಕ್ ಮಾಡಲು ಹೆಚ್ಚು ಜಪ ಪೂರೈಸಿ',
+    yantraUnlockMessage:
+      '{{title}} ಅನ್‌ಲಾಕ್ ಮಾಡಲು {{required}} ಜಪ ಪೂರೈಸಿ. ನೀವು ಇಲ್ಲಿಯವರೆಗೆ {{current}} ಜಪ ಪೂರೈಸಿದ್ದೀರಿ (ಇನ್ನೂ {{remaining}} ಬೇಕು).',
+    yantraUnlockAt: '{{count}} ಜಪದಲ್ಲಿ ಅನ್‌ಲಾಕ್',
+    japaUnlockCountLabel: 'ಜಪ ಅನ್‌ಲಾಕ್ ಸಂಖ್ಯೆ',
+    japaUnlockCountHint:
+      'ಖಾಲಿ ಬಿಟ್ಟರೆ ಎಲ್ಲರೂ ಆರ್ಡರ್ ಮಾಡಬಹುದು. ಉದಾ: 1 ಲಕ್ಷಕ್ಕೆ 100000, 2 ಲಕ್ಷಕ್ಕೆ 200000.',
   },
   ta: {
     chooseHowToSignIn: 'எப்படி உள்நுழைவது என்பதைத் தேர்ந்தெடுக்கவும்',
@@ -332,6 +374,20 @@ export const userFlowLangPack: Record<string, Pack> = {
     currentStatusPrefix: 'தற்போதைய நிலை: {{status}}',
     courierStatusDispatched: 'அனுப்பப்பட்டது',
     courierStatusOutForDelivery: 'விநியோகத்திற்கு புறப்பட்டது',
+    courierStatusInTransit: 'போக்குவரத்தில்',
+    courierStatusPickupScheduled: 'பிக்அப் திட்டமிடப்பட்டது',
+    courierStatusPickedUp: 'பிக்அப் செய்யப்பட்டது',
+    courierStatusBooked: 'கூரியரில் பதிவு செய்யப்பட்டது',
+    courierStatusRto: 'மூலத்திற்கு திரும்ப அனுப்பப்படுகிறது',
+    openOrderBlockMessageNamed:
+      'உங்களிடம் ஏற்கனவே {{product}} ({{orderNumber}}) முன்னேற்றத்தில் உள்ளது. வழங்கப்பட்ட பிறகு மீண்டும் கோரலாம்.',
+    yantraUnlockTitle: 'திறக்க மேலும் ஜபம் முடிக்கவும்',
+    yantraUnlockMessage:
+      '{{title}} திறக்க {{required}} ஜபம் முடிக்கவும். நீங்கள் இதுவரை {{current}} ஜபம் முடித்துள்ளீர்கள் (இன்னும் {{remaining}} தேவை).',
+    yantraUnlockAt: '{{count}} ஜபத்தில் திறக்கும்',
+    japaUnlockCountLabel: 'ஜப திறக்கும் எண்ணிக்கை',
+    japaUnlockCountHint:
+      'காலியாக விட்டால் அனைவரும் ஆர்டர் செய்யலாம். எ.கா: 1 லட்சத்திற்கு 100000, 2 லட்சத்திற்கு 200000.',
   },
   ml: {
     chooseHowToSignIn: 'എങ്ങനെ സൈൻ ഇൻ ചെയ്യണമെന്ന് തിരഞ്ഞെടുക്കുക',
@@ -412,6 +468,20 @@ export const userFlowLangPack: Record<string, Pack> = {
     currentStatusPrefix: 'നിലവിലെ നില: {{status}}',
     courierStatusDispatched: 'ഡിസ്പാച്ച് ചെയ്തു',
     courierStatusOutForDelivery: 'ഡെലിവറിക്കായി പുറപ്പെട്ടു',
+    courierStatusInTransit: 'ട്രാൻസിറ്റിൽ',
+    courierStatusPickupScheduled: 'പിക്കപ്പ് ഷെഡ്യൂൾ ചെയ്തു',
+    courierStatusPickedUp: 'പിക്കപ്പ് ചെയ്തു',
+    courierStatusBooked: 'കൊറിയറിൽ ബുക്ക് ചെയ്തു',
+    courierStatusRto: 'ഉറവിടത്തിലേക്ക് തിരികെ',
+    openOrderBlockMessageNamed:
+      'നിങ്ങൾക്ക് ഇപ്പോൾ തന്നെ {{product}} ({{orderNumber}}) പുരോഗതിയിലുണ്ട്. ഡെലിവറി കഴിഞ്ഞ് വീണ്ടും അഭ്യർത്ഥിക്കാം.',
+    yantraUnlockTitle: 'അൺലോക്ക് ചെയ്യാൻ കൂടുതൽ ജപം പൂർത്തിയാക്കുക',
+    yantraUnlockMessage:
+      '{{title}} അൺലോക്ക് ചെയ്യാൻ {{required}} ജപം പൂർത്തിയാക്കുക. നിങ്ങൾ ഇതുവരെ {{current}} ജപം പൂർത്തിയാക്കി (ഇനിയും {{remaining}} വേണം).',
+    yantraUnlockAt: '{{count}} ജപത്തിൽ അൺലോക്ക്',
+    japaUnlockCountLabel: 'ജപ അൺലോക്ക് എണ്ണം',
+    japaUnlockCountHint:
+      'ശൂന്യമായി വിട്ടാൽ എല്ലാവർക്കും ഓർഡർ ചെയ്യാം. ഉദാ: 1 ലക്ഷത്തിന് 100000, 2 ലക്ഷത്തിന് 200000.',
   },
   mr: {
     chooseHowToSignIn: 'साइन इन कसे करायचे ते निवडा',
@@ -492,6 +562,20 @@ export const userFlowLangPack: Record<string, Pack> = {
     currentStatusPrefix: 'सध्याची स्थिती: {{status}}',
     courierStatusDispatched: 'डिस्पॅच झाले',
     courierStatusOutForDelivery: 'डिलिव्हरीसाठी निघाले',
+    courierStatusInTransit: 'ट्रान्झिटमध्ये',
+    courierStatusPickupScheduled: 'पिकअप निश्चित',
+    courierStatusPickedUp: 'पिकअप झाले',
+    courierStatusBooked: 'कुरिअरमध्ये बुक',
+    courierStatusRto: 'मूळ ठिकाणी परत',
+    openOrderBlockMessageNamed:
+      'तुमच्याकडे आधीच {{product}} ({{orderNumber}}) प्रगतीपथावर आहे. डिलिव्हर झाल्यानंतर पुन्हा विनंती करू शकता.',
+    yantraUnlockTitle: 'अनलॉक करण्यासाठी अधिक जप पूर्ण करा',
+    yantraUnlockMessage:
+      '{{title}} अनलॉक करण्यासाठी {{required}} जप पूर्ण करा. तुम्ही आतापर्यंत {{current}} जप पूर्ण केले आहेत (आणखी {{remaining}} हवे).',
+    yantraUnlockAt: '{{count}} जपांवर अनलॉक',
+    japaUnlockCountLabel: 'जप अनलॉक संख्या',
+    japaUnlockCountHint:
+      'रिकामे ठेवल्यास सर्वांना ऑर्डर करता येते. उदा: १ लाख साठी 100000, २ लाख साठी 200000.',
   },
   bn: {
     chooseHowToSignIn: 'কীভাবে সাইন ইন করবেন বেছে নিন',
@@ -572,6 +656,20 @@ export const userFlowLangPack: Record<string, Pack> = {
     currentStatusPrefix: 'বর্তমান অবস্থা: {{status}}',
     courierStatusDispatched: 'ডিসপ্যাচ হয়েছে',
     courierStatusOutForDelivery: 'ডেলিভারির জন্য বেরিয়েছে',
+    courierStatusInTransit: 'ট্রানজিটে',
+    courierStatusPickupScheduled: 'পিকআপ নির্ধারিত',
+    courierStatusPickedUp: 'পিকআপ হয়েছে',
+    courierStatusBooked: 'কুরিয়ারে বুক',
+    courierStatusRto: 'মূলে ফেরত',
+    openOrderBlockMessageNamed:
+      'আপনার ইতিমধ্যে {{product}} ({{orderNumber}}) চলমান আছে। ডেলিভারি হওয়ার পর আবার অনুরোধ করতে পারবেন।',
+    yantraUnlockTitle: 'আনলক করতে আরও জপ সম্পন্ন করুন',
+    yantraUnlockMessage:
+      '{{title}} আনলক করতে {{required}} জপ সম্পন্ন করুন। আপনি এখন পর্যন্ত {{current}} জপ সম্পন্ন করেছেন (আরও {{remaining}} দরকার)।',
+    yantraUnlockAt: '{{count}} জপে আনলক',
+    japaUnlockCountLabel: 'জপ আনলক সংখ্যা',
+    japaUnlockCountHint:
+      'খালি রাখলে সবাই অর্ডার করতে পারবে। উদা: ১ লাখের জন্য 100000, ২ লাখের জন্য 200000।',
   },
   or: {
     chooseHowToSignIn: 'କିପରି ସାଇନ୍ ଇନ୍ କରିବେ ବାଛନ୍ତୁ',
@@ -652,5 +750,19 @@ export const userFlowLangPack: Record<string, Pack> = {
     currentStatusPrefix: 'ବର୍ତ୍ତମାନ ସ୍ଥିତି: {{status}}',
     courierStatusDispatched: 'ଡିସପାଚ୍ ହୋଇଛି',
     courierStatusOutForDelivery: 'ଡେଲିଭରୀ ପାଇଁ ବାହାରିଛି',
+    courierStatusInTransit: 'ଟ୍ରାନ୍ସିଟ୍ ରେ',
+    courierStatusPickupScheduled: 'ପିକଅପ୍ ନିର୍ଦ୍ଧାରିତ',
+    courierStatusPickedUp: 'ପିକଅପ୍ ହୋଇଛି',
+    courierStatusBooked: 'କୁରିୟରରେ ବୁକ୍',
+    courierStatusRto: 'ମୂଳକୁ ଫେରସ୍ତ',
+    openOrderBlockMessageNamed:
+      'ଆପଣଙ୍କର ପୂର୍ବରୁ {{product}} ({{orderNumber}}) ଚାଲୁ ଅଛି। ଡେଲିଭରୀ ପରେ ପୁଣି ଅନୁରୋଧ କରିପାରିବେ।',
+    yantraUnlockTitle: 'ଅନଲକ୍ ପାଇଁ ଅଧିକ ଜପ ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ',
+    yantraUnlockMessage:
+      '{{title}} ଅନଲକ୍ କରିବାକୁ {{required}} ଜପ ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ। ଆପଣ ଏପର୍ଯ୍ୟନ୍ତ {{current}} ଜପ ସମ୍ପୂର୍ଣ୍ଣ କରିଛନ୍ତି (ଆହୁରି {{remaining}} ଦରକାର)।',
+    yantraUnlockAt: '{{count}} ଜପରେ ଅନଲକ୍',
+    japaUnlockCountLabel: 'ଜପ ଅନଲକ୍ ସଂଖ୍ୟା',
+    japaUnlockCountHint:
+      'ଖାଲି ରଖିଲେ ସମସ୍ତେ ଅର୍ଡର କରିପାରିବେ। ଉଦା: ୧ ଲକ୍ଷ ପାଇଁ 100000, ୨ ଲକ୍ଷ ପାଇଁ 200000।',
   },
 };

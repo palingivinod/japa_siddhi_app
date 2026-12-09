@@ -47,6 +47,10 @@ import {
   useAlternatePhonePrefill,
 } from '../../utils/alternatePhone';
 import {resolveMediaUrl} from '../../services/profilePhoto';
+import {
+  describeOpenProductOrder,
+  openOrderBlockFallbackMessage,
+} from '../../utils/openProductOrderGate';
 
 const BIRAVA_PHOTOS = [
   require('../../assets/images/birava_pendant.jpg'),
@@ -73,14 +77,30 @@ const SevaRequestScreen = () => {
   const yantraTitle = String(route.params?.yantraTitle || '').trim();
   const yantraDescription = String(route.params?.yantraDescription || '').trim();
   const yantraImageUrl = String(route.params?.yantraImageUrl || '').trim();
-  const screenTitle =
-    request.kind === 'YANTRAS' && yantraTitle
+  const sevaCategoryId = String(route.params?.sevaCategoryId || '').trim();
+  const sevaCategoryKey = String(route.params?.sevaCategoryKey || '').trim();
+  const sevaCategoryName = String(route.params?.sevaCategoryName || '').trim();
+  const sevaProductId = String(route.params?.sevaProductId || '').trim();
+  const sevaProductTitle = String(route.params?.sevaProductTitle || '').trim();
+  const sevaProductDescription = String(
+    route.params?.sevaProductDescription || '',
+  ).trim();
+  const sevaProductImageUrl = String(
+    route.params?.sevaProductImageUrl || '',
+  ).trim();
+  const selectedItemTitle =
+    request.kind === 'YANTRAS'
       ? yantraTitle
-      : t(request.titleKey);
+      : request.kind === 'SEVA_HUB'
+        ? sevaProductTitle || sevaCategoryName
+        : '';
+  const screenTitle = selectedItemTitle || t(request.titleKey);
   const formReturnRoute =
     String(route.name || '') === 'YantrasForm'
       ? 'YantrasForm'
-      : request.formRoute;
+      : String(route.name || '') === 'SevaHubForm'
+        ? 'SevaHubForm'
+        : request.formRoute;
   const formReturnParams =
     formReturnRoute === 'YantrasForm'
       ? {
@@ -89,7 +109,17 @@ const SevaRequestScreen = () => {
           yantraDescription,
           yantraImageUrl,
         }
-      : undefined;
+      : formReturnRoute === 'SevaHubForm'
+        ? {
+            sevaCategoryId,
+            sevaCategoryKey,
+            sevaCategoryName,
+            sevaProductId,
+            sevaProductTitle,
+            sevaProductDescription,
+            sevaProductImageUrl,
+          }
+        : undefined;
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
   const [alternate, setAlternate] = useState(emptyAlternatePhone);
@@ -111,10 +141,22 @@ const SevaRequestScreen = () => {
   const [gatesReloadKey, setGatesReloadKey] = useState(0);
   const photos = photosForRequest(request.kind);
   const pendingTitle =
+    t('openOrderBlockTitle') ||
     t(request.pendingTitleKey) ||
-    t('banaLingamPendingOrderTitle') ||
     'Order In Review';
-  const pendingMessage = t(request.pendingMessageKey) || pendingTitle;
+  const openOrderDesc = activeOrder
+    ? describeOpenProductOrder(activeOrder)
+    : {product: '', orderNumber: ''};
+  // Never use screen-specific "yantras pending" copy — the open order may be
+  // a different product (e.g. HB313 / Homa Bhasmam while viewing Yantras).
+  const pendingMessage = activeOrder
+    ? openOrderDesc.orderNumber
+      ? t('openOrderBlockMessageNamed', {
+          product: openOrderDesc.product,
+          orderNumber: openOrderDesc.orderNumber,
+        }) || openOrderBlockFallbackMessage(activeOrder)
+      : t('openOrderBlockMessage') || openOrderBlockFallbackMessage(activeOrder)
+    : t('openOrderBlockMessage') || pendingTitle;
   const itemLabel = t(request.titleKey) || 'this item';
   const cooldownTitle =
     t('bhasmamReorderCooldownTitle') || 'Please wait 30 days';
@@ -201,9 +243,17 @@ const SevaRequestScreen = () => {
             setHasActiveOrder(true);
             setActiveOrder(undeliveredOrder);
             setReorderCooldown(null);
+            const desc = describeOpenProductOrder(undeliveredOrder);
+            const alertMessage = desc.orderNumber
+              ? t('openOrderBlockMessageNamed', {
+                  product: desc.product,
+                  orderNumber: desc.orderNumber,
+                }) || openOrderBlockFallbackMessage(undeliveredOrder)
+              : t('openOrderBlockMessage') ||
+                openOrderBlockFallbackMessage(undeliveredOrder);
             Alert.alert(
               t('openOrderBlockTitle') || pendingTitle,
-              t('openOrderBlockMessage') || pendingMessage,
+              alertMessage,
               [
                 {
                   text: t('myOrders') || 'My Orders',
@@ -314,7 +364,7 @@ const SevaRequestScreen = () => {
     if (hasActiveOrder) {
       Alert.alert(
         t('openOrderBlockTitle') || pendingTitle,
-        t('openOrderBlockMessage') || pendingMessage,
+        pendingMessage,
         [
           {
             text: t('myOrders') || 'My Orders',
@@ -377,6 +427,13 @@ const SevaRequestScreen = () => {
       yantraTitle: yantraTitle || undefined,
       yantraDescription: yantraDescription || undefined,
       yantraImageUrl: yantraImageUrl || undefined,
+      sevaCategoryId: sevaCategoryId || undefined,
+      sevaCategoryKey: sevaCategoryKey || undefined,
+      sevaCategoryName: sevaCategoryName || undefined,
+      sevaProductId: sevaProductId || undefined,
+      sevaProductTitle: sevaProductTitle || undefined,
+      sevaProductDescription: sevaProductDescription || undefined,
+      sevaProductImageUrl: sevaProductImageUrl || undefined,
     });
   };
 
@@ -393,17 +450,27 @@ const SevaRequestScreen = () => {
   return (
     <ScreenLayout title={screenTitle} showBack tab="SevaHub">
       <Text style={styles.heading}>{screenTitle}</Text>
-      {request.kind === 'YANTRAS' && (yantraImageUrl || yantraDescription) ? (
+      {(request.kind === 'YANTRAS' || request.kind === 'SEVA_HUB') &&
+      (yantraImageUrl ||
+        sevaProductImageUrl ||
+        yantraDescription ||
+        sevaProductDescription) ? (
         <View style={styles.yantraCard}>
-          {yantraImageUrl ? (
+          {yantraImageUrl || sevaProductImageUrl ? (
             <Image
-              source={{uri: resolveMediaUrl(yantraImageUrl) || undefined}}
+              source={{
+                uri:
+                  resolveMediaUrl(yantraImageUrl || sevaProductImageUrl) ||
+                  undefined,
+              }}
               style={styles.yantraImage}
               resizeMode="cover"
             />
           ) : null}
-          {yantraDescription ? (
-            <Text style={styles.yantraDesc}>{yantraDescription}</Text>
+          {yantraDescription || sevaProductDescription ? (
+            <Text style={styles.yantraDesc}>
+              {yantraDescription || sevaProductDescription}
+            </Text>
           ) : null}
         </View>
       ) : (

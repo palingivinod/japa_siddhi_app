@@ -6,9 +6,12 @@ export type OrderType =
   | 'SHIVAKOTI_BOOKS'
   | 'GOU_MAYA_BHASMA'
   | 'YANTRAS'
+  | 'SEVA_HUB'
   | 'SPIRITUAL_PRODUCT'
   | 'ANNADANAM'
-  | 'NITHYA_HOMAM';
+  | 'NITHYA_HOMAM'
+  /** Custom Seva Hub categories use Hub_* keys as order_type. */
+  | (string & {});
 
 export type OrderSource =
   | 'PURCHASE'

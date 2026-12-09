@@ -14,6 +14,12 @@ import {useLanguage} from '../../i18n/LanguageContext';
 import apiService, {getApiError} from '../../services/apiService';
 import {resolveMediaUrl} from '../../services/profilePhoto';
 import Colors from '../../theme/colors';
+import {getLocalizedYantra} from '../../utils/localizedContent';
+import {
+  checkJapaUnlock,
+  fetchUserTotalJapas,
+  parseJapaUnlockCount,
+} from '../../utils/japaUnlockGate';
 import ScreenLayout from '../common/ScreenLayout';
 
 type YantraItem = {
@@ -22,6 +28,8 @@ type YantraItem = {
   description: string;
   imageUrl: string;
   inStock: boolean;
+  japaUnlockCount: number;
+  translations?: Record<string, {title?: string; description?: string}>;
 };
 
 /**
@@ -29,9 +37,10 @@ type YantraItem = {
  * SevaRequest delivery form (YantrasForm), not BanaLingam.
  */
 const YantrasCatalogScreen = () => {
-  const {t} = useLanguage();
+  const {t, language} = useLanguage();
   const navigation = useNavigation<any>();
   const [items, setItems] = useState<YantraItem[]>([]);
+  const [userTotalJapas, setUserTotalJapas] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -39,7 +48,11 @@ const YantrasCatalogScreen = () => {
     setLoading(true);
     setError('');
     try {
-      const response = await apiService.get('/home/yantra-products');
+      const [response, total] = await Promise.all([
+        apiService.get('/home/yantra-products'),
+        fetchUserTotalJapas(path => apiService.get(path)),
+      ]);
+      setUserTotalJapas(total);
       const rows = Array.isArray(response.data?.data) ? response.data.data : [];
       setItems(
         rows.map((row: any) => ({
@@ -48,6 +61,11 @@ const YantrasCatalogScreen = () => {
           description: String(row.description || ''),
           imageUrl: String(row.imageUrl || ''),
           inStock: row.inStock !== false,
+          japaUnlockCount: parseJapaUnlockCount(row.japaUnlockCount),
+          translations:
+            row.translations && typeof row.translations === 'object'
+              ? row.translations
+              : undefined,
         })),
       );
     } catch (err) {
@@ -65,20 +83,38 @@ const YantrasCatalogScreen = () => {
   );
 
   const onSelect = (item: YantraItem) => {
+    const localized = getLocalizedYantra(item, language);
+    const title = localized.title || item.title || t('tileYantras');
     if (!item.inStock) {
       Alert.alert(
-        item.title || t('tileYantras'),
+        title,
         t('outOfStockMessage') ||
           'This item is currently out of stock. Please check again later.',
         [{text: t('ok') || 'OK'}],
       );
       return;
     }
+    const unlock = checkJapaUnlock(item.japaUnlockCount, userTotalJapas);
+    if (unlock.locked) {
+      Alert.alert(
+        t('yantraUnlockTitle') || 'Complete more Japas to unlock',
+        t('yantraUnlockMessage', {
+          title,
+          required: unlock.required.toLocaleString('en-IN'),
+          current: unlock.current.toLocaleString('en-IN'),
+          remaining: unlock.remaining.toLocaleString('en-IN'),
+        }) ||
+          `Complete ${unlock.required.toLocaleString('en-IN')} Japas to unlock ${title}. You have completed ${unlock.current.toLocaleString('en-IN')} Japas so far.`,
+        [{text: t('ok') || 'OK'}],
+      );
+      return;
+    }
     navigation.navigate('YantrasForm', {
       yantraId: item.id,
-      yantraTitle: item.title,
-      yantraDescription: item.description,
+      yantraTitle: title,
+      yantraDescription: localized.description,
       yantraImageUrl: item.imageUrl,
+      yantraJapaUnlockCount: item.japaUnlockCount,
     });
   };
 
@@ -112,42 +148,60 @@ const YantrasCatalogScreen = () => {
       ) : null}
 
       {!loading && !error
-        ? items.map(item => (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.card, !item.inStock && styles.cardOos]}
-              activeOpacity={0.85}
-              onPress={() => onSelect(item)}>
-              {item.imageUrl ? (
-                <Image
-                  source={{uri: resolveMediaUrl(item.imageUrl) || undefined}}
-                  style={styles.thumb}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={[styles.thumb, styles.thumbEmpty]}>
-                  <Text style={styles.thumbEmptyText}>ॐ</Text>
-                </View>
-              )}
-              <View style={styles.copy}>
-                <Text style={styles.title}>{item.title}</Text>
-                {item.description ? (
-                  <Text style={styles.desc} numberOfLines={3}>
-                    {item.description}
+        ? items.map(item => {
+            const localized = getLocalizedYantra(item, language);
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={[styles.card, !item.inStock && styles.cardOos]}
+                activeOpacity={0.85}
+                onPress={() => onSelect(item)}>
+                {item.imageUrl ? (
+                  <Image
+                    source={{uri: resolveMediaUrl(item.imageUrl) || undefined}}
+                    style={styles.thumb}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={[styles.thumb, styles.thumbEmpty]}>
+                    <Text style={styles.thumbEmptyText}>ॐ</Text>
+                  </View>
+                )}
+                <View style={styles.copy}>
+                  <Text style={styles.title}>{localized.title}</Text>
+                  {localized.description ? (
+                    <Text style={styles.desc} numberOfLines={3}>
+                      {localized.description}
+                    </Text>
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.stock,
+                      item.inStock ? styles.stockOn : styles.stockOff,
+                    ]}>
+                    {item.inStock
+                      ? t('inStock') || 'In Stock'
+                      : t('outOfStock') || 'Out of Stock'}
                   </Text>
-                ) : null}
-                <Text
-                  style={[
-                    styles.stock,
-                    item.inStock ? styles.stockOn : styles.stockOff,
-                  ]}>
-                  {item.inStock
-                    ? t('inStock') || 'In Stock'
-                    : t('outOfStock') || 'Out of Stock'}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          ))
+                  {item.japaUnlockCount > 0 ? (
+                    <Text
+                      style={[
+                        styles.unlock,
+                        checkJapaUnlock(item.japaUnlockCount, userTotalJapas)
+                          .locked
+                          ? styles.unlockLocked
+                          : styles.unlockOpen,
+                      ]}>
+                      {t('yantraUnlockAt', {
+                        count: item.japaUnlockCount.toLocaleString('en-IN'),
+                      }) ||
+                        `Unlocks at ${item.japaUnlockCount.toLocaleString('en-IN')} Japas`}
+                    </Text>
+                  ) : null}
+                </View>
+              </TouchableOpacity>
+            );
+          })
         : null}
     </ScreenLayout>
   );
@@ -214,4 +268,7 @@ const styles = StyleSheet.create({
   stock: {marginTop: 8, fontSize: 12, fontWeight: '800'},
   stockOn: {color: Colors.leafGreen},
   stockOff: {color: '#B45309'},
+  unlock: {marginTop: 4, fontSize: 12, fontWeight: '700'},
+  unlockLocked: {color: '#B45309'},
+  unlockOpen: {color: Colors.leafGreen},
 });

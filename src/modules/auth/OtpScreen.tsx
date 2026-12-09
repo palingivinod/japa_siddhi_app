@@ -14,7 +14,7 @@ import Colors from '../../theme/colors';
 import {useBottomNavPad} from '../../utils/safeArea';
 import {BODY_PAD} from '../../utils/layoutSpacing';
 import firebaseAuthService from './services/firebaseAuthService';
-import {consumePendingQuickLoginEnable} from '../../services/biometricLogin';
+import {ensureQuickLoginAfterSignIn} from '../../services/biometricLogin';
 import AuthLoadingOverlay, {
   waitForLoadingPaint,
 } from './components/AuthLoadingOverlay';
@@ -40,15 +40,11 @@ const OtpScreen = ({route, navigation}: any) => {
   const isLogin = mode === 'login';
   const otpChannel = channel === 'phone' ? 'phone' : 'email';
 
-  const finishPendingFingerprint = async () => {
+  const finishFingerprintSetup = async () => {
     try {
-      const result = await consumePendingQuickLoginEnable();
+      const result = await ensureQuickLoginAfterSignIn();
       if (result === 'ok') {
         Alert.alert(t('quickLoginTitle'), t('quickLoginOn'));
-      } else if (result === 'unavailable') {
-        Alert.alert(t('quickLoginTitle'), t('quickLoginNotAvailable'));
-      } else if (result === 'failed') {
-        Alert.alert(t('quickLoginTitle'), t('quickLoginFailed'));
       }
     } catch {
       // Do not block navigation home.
@@ -105,7 +101,7 @@ const OtpScreen = ({route, navigation}: any) => {
             // Token + user from verify is enough if profile refresh fails.
           }
           resetAuthGate();
-          await finishPendingFingerprint();
+          await finishFingerprintSetup();
           const {resetToHomeAfterAuth} = await import(
             '../../navigation/goHomeAfterAuth'
           );
@@ -132,6 +128,7 @@ const OtpScreen = ({route, navigation}: any) => {
             await saveSession(regData.token, regData.user);
           }
           resetAuthGate();
+          await finishFingerprintSetup();
           const {resetToHomeAfterAuth} = await import(
             '../../navigation/goHomeAfterAuth'
           );
@@ -195,7 +192,7 @@ const OtpScreen = ({route, navigation}: any) => {
           // Token + user from verify is enough if profile refresh fails.
         }
         resetAuthGate();
-        await finishPendingFingerprint();
+        await finishFingerprintSetup();
         const {resetToHomeAfterAuth} = await import(
           '../../navigation/goHomeAfterAuth'
         );

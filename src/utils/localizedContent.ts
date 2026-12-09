@@ -18,6 +18,11 @@ export interface NotificationTranslation {
   message?: string;
 }
 
+export interface YantraTranslation {
+  title?: string;
+  description?: string;
+}
+
 export const parseTranslationsMap = <T>(raw: any): Record<string, T> => {
   if (!raw) {
     return {};
@@ -216,4 +221,33 @@ export const getLocalizedNotification = (
   );
 
   return {title, message, brandTitle, hasTranslationPack};
+};
+
+/**
+ * Resolves localized Yantra title/description for the active app language.
+ */
+export const getLocalizedYantra = (
+  item: any,
+  lang: string = 'en',
+): {title: string; description: string} => {
+  if (!item) {
+    return {title: '', description: ''};
+  }
+  const translations = parseTranslationsMap<YantraTranslation>(
+    item.translations,
+  );
+  const code = String(lang || 'en').toLowerCase().slice(0, 2);
+  const userTrans = translations[code] || {};
+  const enTrans = translations['en'] || {};
+
+  const title =
+    userTrans.title || enTrans.title || item.title || item.name || '';
+  const description =
+    userTrans.description ||
+    enTrans.description ||
+    item.description ||
+    item.detail ||
+    '';
+
+  return {title, description};
 };

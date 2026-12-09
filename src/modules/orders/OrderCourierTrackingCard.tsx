@@ -12,6 +12,7 @@ import {
 
 import {useLanguage} from '../../i18n/LanguageContext';
 import Colors from '../../theme/colors';
+import {formatCourierStatusLabel} from '../../utils/courierStatusLabel';
 
 const resolveAwb = (order: any): string =>
   String(
@@ -22,24 +23,17 @@ const resolveAwb = (order: any): string =>
       '',
   ).trim();
 
-const resolveTrackingUrl = (order: any, awb: string): string => {
-  const fromOrder = String(
-    order?.trackingUrl ||
-      order?.courierTrackingUrl ||
-      order?.courier_tracking_url ||
-      '',
-  ).trim();
-  if (fromOrder) {
-    return fromOrder;
-  }
-  if (!awb) {
+const buildDtdcTrackUrl = (awb: string): string => {
+  const cn = String(awb || '').trim();
+  if (!cn) {
     return '';
   }
-  return (
-    'https://www.dtdc.in/tracking/tracking_results.asp' +
-    `?Ttype=awb_no&strCnno=${encodeURIComponent(awb)}`
-  );
+  return `https://www.dtdc.com/track-your-shipment/?awb=${encodeURIComponent(cn)}`;
 };
+
+/** Prefer AWB deep-link so Track always opens with the number filled in. */
+const resolveTrackingUrl = (_order: any, awb: string): string =>
+  buildDtdcTrackUrl(awb);
 
 type Props = {
   order: any;
@@ -60,34 +54,9 @@ const OrderCourierTrackingCard = ({order, compact}: Props) => {
     String(order?.courierName || order?.courier_name || 'DTDC').trim() ||
     'DTDC';
 
-  const raw = String(
-    order?.currentStatus ||
-      order?.courierStatus ||
-      order?.courier_status ||
-      order?.orderStatus ||
-      '',
-  )
-    .trim()
-    .toUpperCase()
-    .replace(/[\s-]+/g, '_');
-  let statusLabel = '';
-  if (raw.includes('DELIVER') && !raw.includes('OUT_FOR')) {
-    statusLabel = t('orderTabDelivered');
-  } else if (raw.includes('OUT_FOR_DELIVERY')) {
-    statusLabel = t('courierStatusOutForDelivery');
-  } else if (
-    raw.includes('DISPATCH') ||
-    raw.includes('IN_TRANSIT') ||
-    raw.includes('TRANSIT')
-  ) {
-    statusLabel = t('courierStatusDispatched');
-  } else if (raw.includes('SHIP') || raw.includes('BOOK')) {
-    statusLabel = t('orderTabShipped');
-  } else {
-    statusLabel = String(
-      order?.currentStatus || order?.courierStatus || '',
-    ).trim();
-  }
+  const statusLabel =
+    formatCourierStatusLabel(order, t) ||
+    String(order?.currentStatus || order?.courierStatus || '').trim();
 
   const copyText = (value: string) => {
     Clipboard.setString(value);
@@ -104,7 +73,9 @@ const OrderCourierTrackingCard = ({order, compact}: Props) => {
       return;
     }
     Linking.openURL(trackingUrl).catch(() => {
-      Linking.openURL('https://www.dtdc.in/trace.asp').catch(() => {});
+      Linking.openURL(
+        'https://www.dtdc.com/track-your-shipment/',
+      ).catch(() => {});
     });
   };
 

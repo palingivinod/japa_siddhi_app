@@ -93,6 +93,28 @@ class OrderService {
   async getById(
     id: number,
   ) {
+    // Refresh DTDC status when devotee opens order details.
+    try {
+      const {
+        syncOrderCourierTracking,
+        ensureOrderCourierColumns,
+      } = await import('./orderShipping.service');
+      await ensureOrderCourierColumns();
+      const latest = await orderRepository.getById(id);
+      const awb = String(latest?.courierAwb || '').trim();
+      const status = String(latest?.orderStatus || '')
+        .trim()
+        .toUpperCase();
+      const received = Boolean(latest?.userReceived);
+      if (
+        awb &&
+        (status === 'SHIPPED' || (status === 'DELIVERED' && !received))
+      ) {
+        await syncOrderCourierTracking(id, {notifyOnDelivered: true});
+      }
+    } catch (err) {
+      console.warn('[dtdc] getById sync skipped', id, err);
+    }
 
     const order =
       await orderRepository.getById(
@@ -119,12 +141,41 @@ class OrderService {
       mapCourierRow,
       userFacingCourierLabel,
       blankCourierFields,
+      syncOrderCourierTracking,
     } = await import('./orderShipping.service');
     const {buildDtdcPublicTrackUrl} = await import(
       '../../services/dtdc.service'
     );
 
-    return (rows || []).map((row: any) => {
+    // Best-effort live refresh for a few open shipped AWBs (keeps list statuses current).
+    const toRefresh = (rows || [])
+      .filter((row: any) => {
+        const awb = String(row.courierAwb || row.courier_awb || '').trim();
+        const status = String(row.orderStatus || '')
+          .trim()
+          .toUpperCase();
+        const received = Boolean(row.userReceived || row.user_received);
+        return (
+          awb &&
+          (status === 'SHIPPED' || (status === 'DELIVERED' && !received))
+        );
+      })
+      .slice(0, 5);
+    if (toRefresh.length) {
+      await Promise.all(
+        toRefresh.map((row: any) =>
+          syncOrderCourierTracking(Number(row.id), {
+            notifyOnDelivered: true,
+          }).catch(() => undefined),
+        ),
+      );
+    }
+    const freshRows =
+      toRefresh.length > 0
+        ? await orderRepository.getUserOrders(userId)
+        : rows;
+
+    return (freshRows || []).map((row: any) => {
       const courier = mapCourierRow(row || blankCourierFields());
       const awb = courier.courierAwb;
       const trackingUrl =
@@ -136,6 +187,7 @@ class OrderService {
       const courierLabel = userFacingCourierLabel(
         status,
         courier.courierStatus,
+        courier.courierRawStatus,
       );
       return {
         ...row,
@@ -186,7 +238,11 @@ class OrderService {
       const status = String(latest?.orderStatus || '')
         .trim()
         .toUpperCase();
-      if (awb && status === 'SHIPPED') {
+      const received = Boolean(latest?.userReceived);
+      if (
+        awb &&
+        (status === 'SHIPPED' || (status === 'DELIVERED' && !received))
+      ) {
         await syncOrderCourierTracking(id, {notifyOnDelivered: true});
       }
     } catch (err) {
@@ -488,7 +544,11 @@ class OrderService {
     const awb = courier.courierAwb;
     const trackingUrl =
       courier.courierTrackingUrl || (awb ? buildDtdcPublicTrackUrl(awb) : '');
-    const courierLabel = userFacingCourierLabel(status, courier.courierStatus);
+    const courierLabel = userFacingCourierLabel(
+      status,
+      courier.courierStatus,
+      courier.courierRawStatus,
+    );
     const currentStatus =
       status === 'SHIPPED' || status === 'DELIVERED'
         ? courierLabel || opts.defaultShippedLabel

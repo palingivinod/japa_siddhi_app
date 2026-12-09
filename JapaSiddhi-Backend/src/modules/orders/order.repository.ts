@@ -1109,6 +1109,11 @@ class OrderRepository {
       whereClause = `(order_type = 'BIRAVA_PENDANT' OR lower(item_name) LIKE '%birava%' OR lower(item_name) LIKE '%bhirava%' OR lower(item_name) LIKE '%pendant%' OR lower(item_name) LIKE '%pendent%' OR order_number LIKE 'BP%' OR order_number LIKE '#BP%')`;
     } else if (k === 'YANTRAS' || k.includes('YANTRA')) {
       whereClause = `(order_type = 'YANTRAS' OR lower(item_name) LIKE '%yantra%' OR order_number LIKE 'YT%' OR order_number LIKE '#YT%')`;
+    } else if (k.startsWith('HUB_')) {
+      // Custom Seva Hub categories use order_type = Hub_* key (bound below).
+      whereClause = `(order_type = ? OR order_number LIKE 'SV%' OR order_number LIKE '#SV%')`;
+    } else if (k === 'SEVA_HUB') {
+      whereClause = `(order_type LIKE 'Hub_%' OR order_number LIKE 'SV%' OR order_number LIKE '#SV%')`;
     } else {
       return null;
     }
@@ -1120,6 +1125,10 @@ class OrderRepository {
       const deletedSql = withDeletedFilter
         ? 'AND COALESCE(deleted_by_user, 0) = 0'
         : '';
+      const params: any[] = [userId];
+      if (k.startsWith('HUB_')) {
+        params.push(String(kind || '').slice(0, 64));
+      }
       return mysql.query<any[]>(
         `
         SELECT id, order_number AS orderNumber, order_status AS orderStatus
@@ -1132,7 +1141,7 @@ class OrderRepository {
         ORDER BY id DESC
         LIMIT 1
         `,
-        [userId],
+        params,
       );
     };
 

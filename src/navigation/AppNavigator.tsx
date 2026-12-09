@@ -140,7 +140,11 @@ import AdminOrderDetailsScreen from '../modules/admin/AdminOrderDetailsScreen';
 import AdminProductsScreen from '../modules/admin/AdminProductsScreen';
 import AdminYantrasScreen from '../modules/admin/AdminYantrasScreen';
 import AdminYantraEditScreen from '../modules/admin/AdminYantraEditScreen';
+import AdminSevaCategoryEditScreen from '../modules/admin/AdminSevaCategoryEditScreen';
+import AdminSevaCategoryItemsScreen from '../modules/admin/AdminSevaCategoryItemsScreen';
+import AdminSevaCategoryItemEditScreen from '../modules/admin/AdminSevaCategoryItemEditScreen';
 import YantrasCatalogScreen from '../modules/seva/YantrasCatalogScreen';
+import SevaHubCatalogScreen from '../modules/seva/SevaHubCatalogScreen';
 import AdminBannersScreen from '../modules/admin/AdminBannersScreen';
 import AdminBannerAnalyticsScreen from '../modules/admin/AdminBannerAnalyticsScreen';
 import AdminHomamAnalyticsScreen from '../modules/admin/AdminHomamAnalyticsScreen';
@@ -437,6 +441,26 @@ export type RootStackParamList = {
       }
     | undefined;
   YantrasReview: any;
+  SevaHubCatalog:
+    | {
+        categoryId?: string;
+        categoryKey?: string;
+        categoryName?: string;
+      }
+    | undefined;
+  SevaHubForm:
+    | {
+        sevaCategoryId?: string;
+        sevaCategoryKey?: string;
+        sevaCategoryName?: string;
+        sevaProductId?: string;
+        sevaProductTitle?: string;
+        sevaProductDescription?: string;
+        sevaProductImageUrl?: string;
+        selectedAddress?: string;
+      }
+    | undefined;
+  SevaHubReview: any;
   DonationConfirmation: any;
   AdminHub: undefined;
   AdminLogin: undefined;
@@ -528,6 +552,31 @@ export type RootStackParamList = {
         description?: string;
         imageUrl?: string;
         inStock?: boolean;
+      }
+    | undefined;
+  AdminSevaCategoryEdit:
+    | {
+        id?: string;
+        name?: string;
+        description?: string;
+        imageUrl?: string;
+        inStock?: boolean;
+        translations?: Record<string, {title?: string; description?: string}>;
+      }
+    | undefined;
+  AdminSevaCategoryItems:
+    | {categoryId?: string; categoryName?: string}
+    | undefined;
+  AdminSevaCategoryItemEdit:
+    | {
+        categoryId?: string;
+        categoryName?: string;
+        id?: string;
+        title?: string;
+        description?: string;
+        imageUrl?: string;
+        inStock?: boolean;
+        translations?: Record<string, {title?: string; description?: string}>;
       }
     | undefined;
   AdminBanners: undefined;
@@ -707,7 +756,15 @@ const ProtectedAdminOrderDetails = withAdminAuth(AdminOrderDetailsScreen);
 const ProtectedAdminProducts = withAdminAuth(AdminProductsScreen);
 const ProtectedAdminYantras = withAdminAuth(AdminYantrasScreen);
 const ProtectedAdminYantraEdit = withAdminAuth(AdminYantraEditScreen);
+const ProtectedAdminSevaCategoryEdit = withAdminAuth(AdminSevaCategoryEditScreen);
+const ProtectedAdminSevaCategoryItems = withAdminAuth(
+  AdminSevaCategoryItemsScreen,
+);
+const ProtectedAdminSevaCategoryItemEdit = withAdminAuth(
+  AdminSevaCategoryItemEditScreen,
+);
 const ProtectedYantrasCatalog = withAuth(YantrasCatalogScreen);
+const ProtectedSevaHubCatalog = withAuth(SevaHubCatalogScreen);
 const ProtectedAdminBanners = withAdminAuth(AdminBannersScreen);
 const ProtectedAdminBannerAnalytics = withAdminAuth(AdminBannerAnalyticsScreen);
 const ProtectedAdminHomamAnalytics = withAdminAuth(AdminHomamAnalyticsScreen);
@@ -972,6 +1029,9 @@ const AppNavigator = () => {
         <Stack.Screen name="Yantras" component={ProtectedYantrasCatalog} />
         <Stack.Screen name="YantrasForm" component={ProtectedSevaRequest} />
         <Stack.Screen name="YantrasReview" component={ProtectedSevaRequestReview} />
+        <Stack.Screen name="SevaHubCatalog" component={ProtectedSevaHubCatalog} />
+        <Stack.Screen name="SevaHubForm" component={ProtectedSevaRequest} />
+        <Stack.Screen name="SevaHubReview" component={ProtectedSevaRequestReview} />
         <Stack.Screen name="BanaLingamPayment" component={ProtectedCheckout} />
         <Stack.Screen
           name="PaymentConfirmation"
@@ -1100,6 +1160,18 @@ const AppNavigator = () => {
         <Stack.Screen
           name="AdminYantraEdit"
           component={ProtectedAdminYantraEdit}
+        />
+        <Stack.Screen
+          name="AdminSevaCategoryEdit"
+          component={ProtectedAdminSevaCategoryEdit}
+        />
+        <Stack.Screen
+          name="AdminSevaCategoryItems"
+          component={ProtectedAdminSevaCategoryItems}
+        />
+        <Stack.Screen
+          name="AdminSevaCategoryItemEdit"
+          component={ProtectedAdminSevaCategoryItemEdit}
         />
         <Stack.Screen name="AdminBanners" component={ProtectedAdminBanners} />
         <Stack.Screen

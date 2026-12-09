@@ -22,6 +22,8 @@ type YantraItem = {
   description: string;
   imageUrl: string;
   inStock: boolean;
+  japaUnlockCount: number;
+  translations?: Record<string, {title?: string; description?: string}>;
 };
 
 const AdminYantrasScreen = () => {
@@ -42,6 +44,14 @@ const AdminYantrasScreen = () => {
           description: String(row.description || ''),
           imageUrl: String(row.imageUrl || ''),
           inStock: row.inStock !== false,
+          japaUnlockCount: Math.max(
+            0,
+            Math.floor(Number(row.japaUnlockCount || 0)),
+          ),
+          translations:
+            row.translations && typeof row.translations === 'object'
+              ? row.translations
+              : undefined,
         })),
       );
     } catch (err) {
@@ -146,6 +156,11 @@ const AdminYantrasScreen = () => {
               style={[styles.meta, item.inStock ? styles.metaOn : styles.metaOff]}>
               {item.inStock ? 'In Stock' : 'Out of Stock'}
             </Text>
+            <Text style={styles.meta}>
+              {item.japaUnlockCount > 0
+                ? `Unlocks at ${item.japaUnlockCount.toLocaleString('en-IN')} Japas`
+                : 'No japa lock (open for all)'}
+            </Text>
             <View style={styles.actions}>
               <TouchableOpacity
                 style={styles.linkBtn}
@@ -156,6 +171,8 @@ const AdminYantrasScreen = () => {
                     description: item.description,
                     imageUrl: item.imageUrl,
                     inStock: item.inStock,
+                    japaUnlockCount: item.japaUnlockCount,
+                    translations: item.translations,
                   })
                 }>
                 <Text style={styles.linkText}>Edit</Text>

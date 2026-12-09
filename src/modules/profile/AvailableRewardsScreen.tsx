@@ -44,6 +44,11 @@ type RewardItem = {
   unlockMode?: 'fixed' | 'relative';
   imageUrl?: string | null;
   emoji?: string;
+  /** Yantra from Seva Hub — claim opens Yantras delivery form. */
+  kind?: 'reward' | 'yantra';
+  yantraId?: string;
+  yantraDescription?: string;
+  yantraImageUrl?: string;
 };
 
 const RewardThumb = ({
@@ -150,18 +155,25 @@ const AvailableRewardsScreen = () => {
       const stored = await getStoredUser();
       const userId = stored?.id || stored?.userId || 'anon';
 
-      const [response, milestoneRes, marakataRes, relativeRes, ordersRes] =
-        await Promise.all([
-          apiService
-            .get('/challenges/rewards')
-            .catch(() => apiService.get('/admin/rewards')),
-          apiService.get('/japa/milestones').catch(() => null),
-          apiService
-            .get('/japa/relative-rewards/marakata-shivling')
-            .catch(() => null),
-          apiService.get('/japa/relative-rewards').catch(() => null),
-          apiService.get('/orders').catch(() => null),
-        ]);
+      const [
+        response,
+        milestoneRes,
+        marakataRes,
+        relativeRes,
+        ordersRes,
+        yantraRes,
+      ] = await Promise.all([
+        apiService
+          .get('/challenges/rewards')
+          .catch(() => apiService.get('/admin/rewards')),
+        apiService.get('/japa/milestones').catch(() => null),
+        apiService
+          .get('/japa/relative-rewards/marakata-shivling')
+          .catch(() => null),
+        apiService.get('/japa/relative-rewards').catch(() => null),
+        apiService.get('/orders').catch(() => null),
+        apiService.get('/home/yantra-products').catch(() => null),
+      ]);
 
       const orderRows = Array.isArray(ordersRes?.data?.data)
         ? ordersRes.data.data
@@ -251,60 +263,96 @@ const AvailableRewardsScreen = () => {
 
       const rows: any[] = Array.isArray(raw) ? raw : [];
 
-      if (rows.length > 0) {
-        const mapped = rows
-          .map((row: any) => {
-            const stock = Number(row.stock || 0);
-            const adminOos =
-              row.adminMarkedOos === true ||
-              row.adminMarkedOos === 1 ||
-              row.adminMarkedOos === '1' ||
-              row.admin_marked_oos === 1 ||
-              row.admin_marked_oos === '1' ||
-              row.admin_marked_oos === true;
-            // Qty is a label only — unavailable only when admin marked Out of Stock.
-            const explicitOut =
-              adminOos ||
-              row.inStock === false ||
-              row.inStock === 0 ||
-              row.inStock === '0';
-            const name = String(row.name || '');
-            // Baanalingam / Markata are absolute fixed unlocks (5k / 8k).
-            const unlockMode =
-              isMarakataShivlingName(name) || isBaanalingamRewardName(name)
-                ? 'fixed'
-                : String(row.unlockMode || row.unlock_mode || '')
-                      .toLowerCase() === 'relative'
-                  ? 'relative'
-                  : 'fixed';
-            let eligibilityCriteria = Number(
-              row.eligibilityCriteria ?? row.eligibility_criteria ?? 0,
-            );
-            if (eligibilityCriteria <= 0) {
-              eligibilityCriteria =
-                Number(getRewardRequirement(name).count || 0) || 0;
-            }
-            if (isBaanalingamRewardName(name) && eligibilityCriteria <= 0) {
-              eligibilityCriteria = BAANALINGAM_JAPAS;
-            }
-            if (isMarakataShivlingName(name) && eligibilityCriteria <= 0) {
-              eligibilityCriteria = MARAKATA_SHIVLING_JAPAS;
-            }
-            return {
-              id: row.id,
-              name,
-              stock,
-              inStock: !explicitOut,
-              emoji: row.emoji,
-              description: row.description,
-              eligibilityCriteria,
-              unlockMode: unlockMode as 'fixed' | 'relative',
-              imageUrl: row.imageUrl || row.image_url || null,
-            };
-          })
-          .filter(row => row.name && (isCanonicalReward(row.name) || Boolean(row.id)));
+      const mapped = rows
+        .map((row: any) => {
+          const stock = Number(row.stock || 0);
+          const adminOos =
+            row.adminMarkedOos === true ||
+            row.adminMarkedOos === 1 ||
+            row.adminMarkedOos === '1' ||
+            row.admin_marked_oos === 1 ||
+            row.admin_marked_oos === '1' ||
+            row.admin_marked_oos === true;
+          // Qty is a label only — unavailable only when admin marked Out of Stock.
+          const explicitOut =
+            adminOos ||
+            row.inStock === false ||
+            row.inStock === 0 ||
+            row.inStock === '0';
+          const name = String(row.name || '');
+          // Baanalingam / Markata are absolute fixed unlocks (5k / 8k).
+          const unlockMode =
+            isMarakataShivlingName(name) || isBaanalingamRewardName(name)
+              ? 'fixed'
+              : String(row.unlockMode || row.unlock_mode || '')
+                    .toLowerCase() === 'relative'
+                ? 'relative'
+                : 'fixed';
+          let eligibilityCriteria = Number(
+            row.eligibilityCriteria ?? row.eligibility_criteria ?? 0,
+          );
+          if (eligibilityCriteria <= 0) {
+            eligibilityCriteria =
+              Number(getRewardRequirement(name).count || 0) || 0;
+          }
+          if (isBaanalingamRewardName(name) && eligibilityCriteria <= 0) {
+            eligibilityCriteria = BAANALINGAM_JAPAS;
+          }
+          if (isMarakataShivlingName(name) && eligibilityCriteria <= 0) {
+            eligibilityCriteria = MARAKATA_SHIVLING_JAPAS;
+          }
+          return {
+            id: row.id,
+            name,
+            stock,
+            inStock: !explicitOut,
+            emoji: row.emoji,
+            description: row.description,
+            eligibilityCriteria,
+            unlockMode: unlockMode as 'fixed' | 'relative',
+            imageUrl: row.imageUrl || row.image_url || null,
+            kind: 'reward' as const,
+          };
+        })
+        .filter(row => row.name && (isCanonicalReward(row.name) || Boolean(row.id)));
 
-        const sorted = sortRewardsCanonical(mapped);
+      const yantraRows = Array.isArray(yantraRes?.data?.data)
+        ? yantraRes.data.data
+        : [];
+      const yantraRewards: RewardItem[] = yantraRows
+        .map((row: any) => {
+          const unlock = Math.max(
+            0,
+            Math.floor(Number(row.japaUnlockCount || 0)),
+          );
+          if (unlock <= 0) {
+            return null;
+          }
+          const title = String(row.title || '').trim();
+          if (!title) {
+            return null;
+          }
+          const adminOos = row.inStock === false || row.inStock === 0;
+          return {
+            id: `yantra-${row.id}`,
+            yantraId: String(row.id),
+            name: title,
+            description: String(row.description || ''),
+            yantraDescription: String(row.description || ''),
+            imageUrl: row.imageUrl || null,
+            yantraImageUrl: String(row.imageUrl || ''),
+            inStock: !adminOos,
+            eligibilityCriteria: unlock,
+            unlockMode: 'fixed' as const,
+            kind: 'yantra' as const,
+            emoji: '🕉️',
+          };
+        })
+        .filter(Boolean) as RewardItem[];
+
+      const combined = [...mapped, ...yantraRewards];
+      if (combined.length > 0) {
+        const sorted = sortRewardsCanonical(combined);
         setRewards(sorted);
         hasRewardsRef.current = sorted.length > 0;
         setReadCache(
@@ -319,8 +367,7 @@ const AvailableRewardsScreen = () => {
           } satisfies RewardsCachePayload,
           READ_TTL_MS,
         );
-        // Prefetch admin photos so thumbs appear faster on scroll.
-        mapped.forEach(row => {
+        combined.forEach(row => {
           const uri = resolveMediaUrl(row.imageUrl);
           if (uri) {
             Image.prefetch(uri).catch(() => undefined);
@@ -456,16 +503,23 @@ const AvailableRewardsScreen = () => {
       blockedByBaanalingam?: boolean;
       blockedByMarakata?: boolean;
     };
-    const description = String(item.description || localized.description || '').trim();
-    const title = localized.matched
-      ? localized.title || tt(item.name)
-      : String(item.name || localized.title || '').trim();
+    const description = String(
+      item.description || item.yantraDescription || localized.description || '',
+    ).trim();
+    // Yantras always use the Seva Hub / admin title the devotee sees in catalog.
+    const title =
+      item.kind === 'yantra'
+        ? String(item.name || '').trim()
+        : localized.matched
+          ? localized.title || tt(item.name)
+          : String(item.name || localized.title || '').trim();
     const message = (line: string) =>
       description ? `${description}\n\n${line}` : line;
     const outOfStock = item.inStock === false;
     const isRelative = item.unlockMode === 'relative';
     const isBaanalingam = isBaanalingamRewardName(item.name);
     const isMarakata = isMarakataShivlingName(item.name);
+    const isYantra = item.kind === 'yantra';
 
     if (outOfStock) {
       Alert.alert(
@@ -557,6 +611,24 @@ const AvailableRewardsScreen = () => {
       return;
     }
 
+    if (isYantra) {
+      Alert.alert(title, message(t('youAreEligibleForReward')), [
+        {text: t('ok')},
+        {
+          text: t('clickHereToGrabReward'),
+          onPress: () =>
+            navigation.navigate('YantrasForm', {
+              yantraId: item.yantraId || String(item.id).replace(/^yantra-/, ''),
+              yantraTitle: title,
+              yantraDescription: description,
+              yantraImageUrl: item.yantraImageUrl || item.imageUrl || '',
+              yantraJapaUnlockCount: item.eligibilityCriteria || 0,
+            }),
+        },
+      ]);
+      return;
+    }
+
     if (isBaanalingam) {
       setPendingBanaItem(item);
       setBanaPopupStep(1);
@@ -621,6 +693,12 @@ const AvailableRewardsScreen = () => {
           const eligibility = eligibilityFor(item);
           const outOfStock = item.inStock === false;
           const isLocked = !eligibility.isEligible || outOfStock;
+          const displayName =
+            item.kind === 'yantra'
+              ? item.name
+              : localized.matched
+                ? localized.title || tt(item.name)
+                : item.name;
 
           return (
             <TouchableOpacity
@@ -631,16 +709,18 @@ const AvailableRewardsScreen = () => {
               <View style={styles.cardHeader}>
                 <RewardThumb
                   imageUrl={item.imageUrl}
-                  imageName={localized.matched ? localized.imageName : undefined}
+                  imageName={
+                    item.kind === 'yantra'
+                      ? undefined
+                      : localized.matched
+                        ? localized.imageName
+                        : undefined
+                  }
                   emoji={item.emoji || localized.emoji}
                   locked={isLocked}
                 />
                 <View style={styles.headerInfo}>
-                  <Text style={styles.rewardName}>
-                    {localized.matched
-                      ? localized.title || tt(item.name)
-                      : String(item.name || localized.title || '').trim()}
-                  </Text>
+                  <Text style={styles.rewardName}>{displayName}</Text>
                   {outOfStock ? (
                     <View style={styles.badgeRow}>
                       <View style={styles.oosBadge}>

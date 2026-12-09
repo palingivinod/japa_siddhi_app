@@ -403,13 +403,44 @@ class AppSettingsService {
     inStock: boolean,
   ): Promise<Record<string, {inStock: boolean}>> {
     const allowed = AppSettingsService.SEVA_OFFERING_KEYS as readonly string[];
+    // Custom Seva Hub categories use Hub_* keys stored on the category row.
+    if (String(key || '').startsWith('Hub_')) {
+      const {getSevaHubCategory, updateSevaHubCategory} = await import(
+        './sevaHubCategories.service'
+      );
+      const category = await getSevaHubCategory(key);
+      if (!category) {
+        throw new Error('Invalid seva offering key.');
+      }
+      await updateSevaHubCategory(category.id, {inStock: Boolean(inStock)});
+      return this.getSevaOfferingsStockMerged();
+    }
     if (!allowed.includes(key)) {
       throw new Error('Invalid seva offering key.');
     }
     const current = await this.getSevaOfferingsStock();
     current[key] = {inStock: Boolean(inStock)};
     await this.setSetting('seva_offerings_stock', JSON.stringify(current));
-    return current;
+    return this.getSevaOfferingsStockMerged();
+  }
+
+  /** Fixed offerings + admin-created Hub_* categories. */
+  async getSevaOfferingsStockMerged(): Promise<
+    Record<string, {inStock: boolean}>
+  > {
+    const stock = await this.getSevaOfferingsStock();
+    try {
+      const {listSevaHubCategories} = await import(
+        './sevaHubCategories.service'
+      );
+      const categories = await listSevaHubCategories();
+      for (const category of categories) {
+        stock[category.key] = {inStock: category.inStock !== false};
+      }
+    } catch {
+      // Table may not exist yet on first boot.
+    }
+    return stock;
   }
 }
 

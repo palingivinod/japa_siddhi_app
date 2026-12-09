@@ -8603,12 +8603,44 @@ const SEVA_OFFERING_LABELS: Record<string, string> = {
 router.get('/seva-offerings-stock', async (_req: Request, res: Response) => {
   try {
     const appSettingsService = (await import('./appSettings.service')).default;
-    const stock = await appSettingsService.getSevaOfferingsStock();
-    const data = Object.keys(stock).map(key => ({
-      key,
-      name: SEVA_OFFERING_LABELS[key] || key,
-      inStock: stock[key]?.inStock !== false,
-    }));
+    const stock = await appSettingsService.getSevaOfferingsStockMerged();
+    const {listSevaHubCategories} = await import('./sevaHubCategories.service');
+    const custom = await listSevaHubCategories();
+    const customByKey = new Map(custom.map(row => [row.key, row]));
+    const fixedKeys = Object.keys(SEVA_OFFERING_LABELS);
+    const data = [
+      ...fixedKeys.map(key => ({
+        key,
+        name: SEVA_OFFERING_LABELS[key] || key,
+        inStock: stock[key]?.inStock !== false,
+        hasSubcategories: key === 'Yantras',
+        custom: false,
+      })),
+      ...custom.map(row => ({
+        key: row.key,
+        name: row.name,
+        inStock: row.inStock !== false,
+        hasSubcategories: true,
+        custom: true,
+        categoryId: row.id,
+        translations: row.translations,
+        description: row.description,
+        imageUrl: row.imageUrl,
+      })),
+    ];
+    // Include any unknown keys from stock map last (defensive).
+    for (const key of Object.keys(stock)) {
+      if (fixedKeys.includes(key) || customByKey.has(key)) {
+        continue;
+      }
+      data.push({
+        key,
+        name: key,
+        inStock: stock[key]?.inStock !== false,
+        hasSubcategories: key.startsWith('Hub_'),
+        custom: key.startsWith('Hub_'),
+      } as any);
+    }
     return res.json({success: true, data});
   } catch (error: any) {
     return res.status(500).json({
@@ -8715,6 +8747,7 @@ router.post('/yantra-products', async (req: Request, res: Response) => {
       imageUrl: req.body?.imageUrl,
       inStock: req.body?.inStock,
       displayOrder: req.body?.displayOrder,
+      translations: req.body?.translations,
     });
     return res.status(201).json({success: true, message: 'Created.', data});
   } catch (error: any) {
@@ -8734,6 +8767,7 @@ router.put('/yantra-products/:id', async (req: Request, res: Response) => {
       imageUrl: req.body?.imageUrl,
       inStock: req.body?.inStock,
       displayOrder: req.body?.displayOrder,
+      translations: req.body?.translations,
     });
     return res.json({success: true, message: 'Saved.', data});
   } catch (error: any) {
@@ -8753,6 +8787,147 @@ router.delete('/yantra-products/:id', async (req: Request, res: Response) => {
     return res.status(error?.statusCode || 500).json({
       success: false,
       message: error?.message || 'Unable to delete yantra item.',
+    });
+  }
+});
+
+// ---- Custom Seva Hub categories + subcategory products ----
+router.get('/seva-hub-categories', async (_req: Request, res: Response) => {
+  try {
+    const {listSevaHubCategories} = await import('./sevaHubCategories.service');
+    return res.json({success: true, data: await listSevaHubCategories()});
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load seva categories.',
+    });
+  }
+});
+
+router.post('/seva-hub-categories', async (req: Request, res: Response) => {
+  try {
+    const {createSevaHubCategory} = await import('./sevaHubCategories.service');
+    const data = await createSevaHubCategory({
+      name: req.body?.name,
+      description: req.body?.description,
+      imageUrl: req.body?.imageUrl,
+      inStock: req.body?.inStock,
+      displayOrder: req.body?.displayOrder,
+      translations: req.body?.translations,
+      key: req.body?.key,
+    });
+    return res.status(201).json({success: true, message: 'Created.', data});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to create seva category.',
+    });
+  }
+});
+
+router.put('/seva-hub-categories/:id', async (req: Request, res: Response) => {
+  try {
+    const {updateSevaHubCategory} = await import('./sevaHubCategories.service');
+    const data = await updateSevaHubCategory(String(req.params.id || ''), {
+      name: req.body?.name,
+      description: req.body?.description,
+      imageUrl: req.body?.imageUrl,
+      inStock: req.body?.inStock,
+      displayOrder: req.body?.displayOrder,
+      translations: req.body?.translations,
+    });
+    return res.json({success: true, message: 'Saved.', data});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to update seva category.',
+    });
+  }
+});
+
+router.delete('/seva-hub-categories/:id', async (req: Request, res: Response) => {
+  try {
+    const {deleteSevaHubCategory} = await import('./sevaHubCategories.service');
+    await deleteSevaHubCategory(String(req.params.id || ''));
+    return res.json({success: true, message: 'Deleted.'});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to delete seva category.',
+    });
+  }
+});
+
+router.get(
+  '/seva-hub-categories/:id/products',
+  async (req: Request, res: Response) => {
+    try {
+      const {listSevaHubProducts} = await import('./sevaHubCategories.service');
+      return res.json({
+        success: true,
+        data: await listSevaHubProducts(String(req.params.id || '')),
+      });
+    } catch (error: any) {
+      return res.status(500).json({
+        success: false,
+        message: error?.message || 'Unable to load subcategory items.',
+      });
+    }
+  },
+);
+
+router.post(
+  '/seva-hub-categories/:id/products',
+  async (req: Request, res: Response) => {
+    try {
+      const {createSevaHubProduct} = await import('./sevaHubCategories.service');
+      const data = await createSevaHubProduct(String(req.params.id || ''), {
+        title: req.body?.title,
+        description: req.body?.description,
+        imageUrl: req.body?.imageUrl,
+        inStock: req.body?.inStock,
+        displayOrder: req.body?.displayOrder,
+        translations: req.body?.translations,
+      });
+      return res.status(201).json({success: true, message: 'Created.', data});
+    } catch (error: any) {
+      return res.status(error?.statusCode || 500).json({
+        success: false,
+        message: error?.message || 'Unable to create subcategory item.',
+      });
+    }
+  },
+);
+
+router.put('/seva-hub-products/:id', async (req: Request, res: Response) => {
+  try {
+    const {updateSevaHubProduct} = await import('./sevaHubCategories.service');
+    const data = await updateSevaHubProduct(String(req.params.id || ''), {
+      title: req.body?.title,
+      description: req.body?.description,
+      imageUrl: req.body?.imageUrl,
+      inStock: req.body?.inStock,
+      displayOrder: req.body?.displayOrder,
+      translations: req.body?.translations,
+    });
+    return res.json({success: true, message: 'Saved.', data});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to update subcategory item.',
+    });
+  }
+});
+
+router.delete('/seva-hub-products/:id', async (req: Request, res: Response) => {
+  try {
+    const {deleteSevaHubProduct} = await import('./sevaHubCategories.service');
+    await deleteSevaHubProduct(String(req.params.id || ''));
+    return res.json({success: true, message: 'Deleted.'});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to delete subcategory item.',
     });
   }
 });

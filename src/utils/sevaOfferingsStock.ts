@@ -14,11 +14,22 @@ export type SevaStockRoute = (typeof SEVA_STOCK_ROUTES)[number];
 /** Default Out of Stock until admin enables (matches backend). */
 const DEFAULT_OUT_OF_STOCK = new Set<string>(['Yantras']);
 
-export const isSevaStockRoute = (route: string): route is SevaStockRoute =>
-  (SEVA_STOCK_ROUTES as readonly string[]).includes(route);
+export const isSevaStockRoute = (route: string): boolean =>
+  (SEVA_STOCK_ROUTES as readonly string[]).includes(route) ||
+  route.startsWith('Hub_') ||
+  route === 'SevaHubCatalog';
 
 /** Map app route → backend stock key. */
-export const sevaStockKeyForRoute = (route: string): string | null => {
+export const sevaStockKeyForRoute = (
+  route: string,
+  stockKey?: string,
+): string | null => {
+  if (stockKey) {
+    return stockKey;
+  }
+  if (route.startsWith('Hub_')) {
+    return route;
+  }
   switch (route) {
     case 'BanaLingam':
       return 'BanaLingam';
@@ -44,8 +55,9 @@ export type SevaOfferingsStockMap = Record<string, {inStock?: boolean}>;
 export const isSevaOfferingInStock = (
   stock: SevaOfferingsStockMap | null | undefined,
   route: string,
+  stockKey?: string,
 ): boolean => {
-  const key = sevaStockKeyForRoute(route);
+  const key = sevaStockKeyForRoute(route, stockKey);
   if (!key) {
     return true;
   }

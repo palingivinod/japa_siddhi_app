@@ -11,6 +11,10 @@ import MenuCard from '../common/MenuCard';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import {promptRewardAddressDisclaimer} from '../../utils/rewardAddressDisclaimer';
+import {
+  describeOpenProductOrder,
+  openOrderBlockFallbackMessage,
+} from '../../utils/openProductOrderGate';
 import {sevaRequestFromRoute} from './sevaRequestConfig';
 
 const SevaRequestReviewScreen = () => {
@@ -25,10 +29,17 @@ const SevaRequestReviewScreen = () => {
   const hasAddress = address.length > 0;
   const yantraId = String(params.yantraId || '').trim();
   const yantraTitle = String(params.yantraTitle || '').trim();
-  const reviewTitle =
-    request.kind === 'YANTRAS' && yantraTitle
+  const sevaCategoryId = String(params.sevaCategoryId || '').trim();
+  const sevaCategoryName = String(params.sevaCategoryName || '').trim();
+  const sevaProductId = String(params.sevaProductId || '').trim();
+  const sevaProductTitle = String(params.sevaProductTitle || '').trim();
+  const selectedTitle =
+    request.kind === 'YANTRAS'
       ? yantraTitle
-      : t(request.titleKey);
+      : request.kind === 'SEVA_HUB'
+        ? sevaProductTitle || sevaCategoryName
+        : '';
+  const reviewTitle = selectedTitle || t(request.titleKey);
 
   const blockOpenOrder = (msg?: string) => {
     Alert.alert(
@@ -51,6 +62,21 @@ const SevaRequestReviewScreen = () => {
     );
   };
 
+  const messageForOpenOrder = (open: any) => {
+    const desc = describeOpenProductOrder(open);
+    if (!desc.orderNumber) {
+      return (
+        t('openOrderBlockMessage') || openOrderBlockFallbackMessage(open)
+      );
+    }
+    return (
+      t('openOrderBlockMessageNamed', {
+        product: desc.product,
+        orderNumber: desc.orderNumber,
+      }) || openOrderBlockFallbackMessage(open)
+    );
+  };
+
   const blockCooldown = (message: string) => {
     Alert.alert(
       t('bhasmamReorderCooldownTitle') || 'Please wait 30 days',
@@ -68,7 +94,7 @@ const SevaRequestReviewScreen = () => {
       const allOrders = ordersFromApiResponse(ordersRes);
       const open = findOpenProductOrder(allOrders);
       if (open) {
-        blockOpenOrder();
+        blockOpenOrder(messageForOpenOrder(open));
         return false;
       }
       const {findBhasmamReorderCooldown, isBhasmamCooldownKind} = await import(
@@ -132,9 +158,12 @@ const SevaRequestReviewScreen = () => {
         comments: params.comments?.trim() || undefined,
         remarks:
           params.comments?.trim() ||
-          `${yantraTitle || t(request.titleKey)} request`,
+          `${selectedTitle || t(request.titleKey)} request`,
         yantraId: yantraId || undefined,
         yantraTitle: yantraTitle || undefined,
+        sevaCategoryId: sevaCategoryId || undefined,
+        sevaProductId: sevaProductId || undefined,
+        sevaProductTitle: sevaProductTitle || undefined,
       });
       const orderNumber = String(response.data?.data?.orderNumber || '');
       Alert.alert(

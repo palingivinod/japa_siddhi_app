@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -17,7 +17,57 @@ import PrimaryButton from '../common/PrimaryButton';
 import apiService, {getApiError} from '../../services/apiService';
 import {pickAndCropPhotos} from '../../services/cropPhoto';
 import {resolveMediaUrl} from '../../services/profilePhoto';
+import {autoTranslateFields} from '../../services/translationService';
+import {parseTranslationsMap} from '../../utils/localizedContent';
 import AdminScreenLayout from './AdminScreenLayout';
+import AdminLanguageTabs, {
+  ADMIN_LANGUAGES,
+  AdminSupportedLang,
+} from './components/AdminLanguageTabs';
+
+interface YantraLangFields {
+  title: string;
+  description: string;
+}
+
+const emptyFields = (): YantraLangFields => ({
+  title: '',
+  description: '',
+});
+
+const defaultTranslations = (): Record<
+  AdminSupportedLang,
+  YantraLangFields
+> => ({
+  en: emptyFields(),
+  te: emptyFields(),
+  hi: emptyFields(),
+  ta: emptyFields(),
+  kn: emptyFields(),
+});
+
+const hydrateTranslations = (
+  raw: unknown,
+  fallbackTitle = '',
+  fallbackDescription = '',
+): Record<AdminSupportedLang, YantraLangFields> => {
+  const base = defaultTranslations();
+  const parsed = parseTranslationsMap<Partial<YantraLangFields>>(raw);
+  ADMIN_LANGUAGES.forEach(item => {
+    const pack = parsed[item.code] || {};
+    base[item.code] = {
+      title: String(pack.title || '').trim(),
+      description: String(pack.description || '').trim(),
+    };
+  });
+  if (!base.en.title && fallbackTitle) {
+    base.en.title = fallbackTitle;
+  }
+  if (!base.en.description && fallbackDescription) {
+    base.en.description = fallbackDescription;
+  }
+  return base;
+};
 
 const AdminYantraEditScreen = () => {
   const navigation = useNavigation<any>();
@@ -25,16 +75,136 @@ const AdminYantraEditScreen = () => {
   const existingId = String(route.params?.id || '').trim();
   const isEdit = Boolean(existingId);
 
-  const [title, setTitle] = useState(String(route.params?.title || ''));
-  const [description, setDescription] = useState(
-    String(route.params?.description || ''),
+  const [activeLang, setActiveLang] = useState<AdminSupportedLang>('en');
+  const initialTranslations = useMemo(
+    () =>
+      hydrateTranslations(
+        route.params?.translations,
+        String(route.params?.title || ''),
+        String(route.params?.description || ''),
+      ),
+    // Hydrate once from navigation params when opening the screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
   );
+  const [translations, setTranslations] = useState(initialTranslations);
   const [imageUrl, setImageUrl] = useState(
     String(route.params?.imageUrl || ''),
   );
   const [inStock, setInStock] = useState(route.params?.inStock !== false);
+  const [japaUnlockCount, setJapaUnlockCount] = useState(
+    String(
+      route.params?.japaUnlockCount > 0 ? route.params.japaUnlockCount : '',
+    ),
+  );
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const [lastAutoTranslatedAt, setLastAutoTranslatedAt] = useState<
+    number | null
+  >(null);
+
+  // Seed so opening Edit does not re-translate and overwrite saved packs.
+  const latestEnRef = useRef({
+    title: initialTranslations.en.title.trim(),
+    description: initialTranslations.en.description.trim(),
+  });
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const currentFields = translations[activeLang] || emptyFields();
+  const activeLangOption = ADMIN_LANGUAGES.find(l => l.code === activeLang);
+  const enTitle = translations.en.title;
+  const enDescription = translations.en.description;
+
+  useEffect(() => {
+    const trimmedTitle = enTitle.trim();
+    const trimmedDescription = enDescription.trim();
+    if (
+      trimmedTitle === latestEnRef.current.title &&
+      trimmedDescription === latestEnRef.current.description
+    ) {
+      return;
+    }
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    if (!trimmedTitle && !trimmedDescription) {
+      return;
+    }
+    debounceTimerRef.current = setTimeout(async () => {
+      latestEnRef.current = {
+        title: trimmedTitle,
+        description: trimmedDescription,
+      };
+      setTranslating(true);
+      try {
+        const targetCodes = ADMIN_LANGUAGES.filter(l => l.code !== 'en').map(
+          l => l.code,
+        );
+        const translatedMap = await autoTranslateFields(
+          {title: trimmedTitle, description: trimmedDescription},
+          targetCodes,
+        );
+        setTranslations(prev => {
+          const next = {...prev};
+          targetCodes.forEach(code => {
+            if (translatedMap[code]) {
+              next[code as AdminSupportedLang] = {
+                title: translatedMap[code].title || '',
+                description: translatedMap[code].description || '',
+              };
+            }
+          });
+          return next;
+        });
+        setLastAutoTranslatedAt(Date.now());
+      } catch {
+        // Background translation failures are non-blocking.
+      } finally {
+        setTranslating(false);
+      }
+    }, 700);
+
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [enTitle, enDescription]);
+
+  const completedMap = useMemo(() => {
+    const map: Partial<Record<AdminSupportedLang, boolean>> = {};
+    ADMIN_LANGUAGES.forEach(item => {
+      const f = translations[item.code];
+      map[item.code] = Boolean(f && f.title.trim().length > 0);
+    });
+    return map;
+  }, [translations]);
+
+  const updateField = (key: keyof YantraLangFields, val: string) => {
+    setTranslations(prev => ({
+      ...prev,
+      [activeLang]: {
+        ...(prev[activeLang] || emptyFields()),
+        [key]: val,
+      },
+    }));
+  };
+
+  const copyFromEnglish = () => {
+    const en = translations.en;
+    if (!en.title.trim() && !en.description.trim()) {
+      Alert.alert('Notice', 'Enter English title and description first.');
+      return;
+    }
+    setTranslations(prev => ({
+      ...prev,
+      [activeLang]: {
+        title: prev[activeLang].title || en.title,
+        description: prev[activeLang].description || en.description,
+      },
+    }));
+  };
 
   const pickImage = async () => {
     try {
@@ -84,17 +254,26 @@ const AdminYantraEditScreen = () => {
   };
 
   const save = async () => {
-    if (!title.trim()) {
-      Alert.alert('Title required', 'Enter a title for this yantra item.');
+    const primaryTitle =
+      translations.en.title.trim() || translations[activeLang].title.trim();
+    const primaryDescription =
+      translations.en.description.trim() ||
+      translations[activeLang].description.trim();
+
+    if (!primaryTitle) {
+      Alert.alert('Title required', 'Enter at least an English title.');
       return;
     }
     setSaving(true);
     try {
+      const unlockRaw = japaUnlockCount.replace(/\D/g, '');
       const payload = {
-        title: title.trim(),
-        description: description.trim(),
+        title: primaryTitle,
+        description: primaryDescription,
         imageUrl: imageUrl.trim(),
         inStock,
+        japaUnlockCount: unlockRaw ? Number(unlockRaw) : 0,
+        translations,
       };
       if (isEdit) {
         await apiService.put(
@@ -136,21 +315,67 @@ const AdminYantraEditScreen = () => {
         )}
       </TouchableOpacity>
 
-      <Text style={styles.label}>Title</Text>
+      <AdminLanguageTabs
+        activeLang={activeLang}
+        onSelectLang={setActiveLang}
+        completedMap={completedMap}
+        onCopyFromEnglish={copyFromEnglish}
+      />
+
+      <View style={styles.langHeaderCard}>
+        <View style={styles.langHeaderTop}>
+          <View style={styles.langHeaderCopy}>
+            <Text style={styles.langHeaderTitle}>
+              {activeLang === 'en'
+                ? 'English (Primary)'
+                : `${activeLangOption?.nativeName} (${activeLangOption?.label})`}
+            </Text>
+            <Text style={styles.langHeaderHint}>
+              {activeLang === 'en'
+                ? 'Type here — automatically translates into all 4 other languages.'
+                : 'Auto-translated from English. You can edit any words here before saving.'}
+            </Text>
+          </View>
+          {translating ? (
+            <View style={styles.translatingBadge}>
+              <ActivityIndicator size="small" color={Colors.leafGreen} />
+              <Text style={styles.translatingText}>Translating...</Text>
+            </View>
+          ) : lastAutoTranslatedAt ? (
+            <View style={styles.translatedBadge}>
+              <Text style={styles.translatedText}>✓ Auto-translated</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      <Text style={styles.label}>
+        Title ({activeLangOption?.nativeName || 'Title'})
+      </Text>
       <TextInput
         style={styles.input}
-        value={title}
-        onChangeText={setTitle}
-        placeholder="e.g. Sri Chakra Yantra"
+        value={currentFields.title}
+        onChangeText={v => updateField('title', v)}
+        placeholder={
+          activeLang === 'en'
+            ? 'e.g. Sri Chakra Yantra'
+            : `Title in ${activeLangOption?.nativeName}`
+        }
         placeholderTextColor={Colors.textSecondary}
       />
 
-      <Text style={styles.label}>Description</Text>
+      <Text style={styles.label}>
+        Description ({activeLangOption?.nativeName || 'Description'})
+      </Text>
       <TextInput
         style={[styles.input, styles.area]}
-        value={description}
-        onChangeText={setDescription}
-        placeholder="Short description for devotees"
+        value={currentFields.description}
+        onChangeText={v => updateField('description', v)}
+        placeholder={
+          activeLang === 'en'
+            ? 'Short description for devotees'
+            : `Description in ${activeLangOption?.nativeName}`
+        }
         placeholderTextColor={Colors.textSecondary}
         multiline
         textAlignVertical="top"
@@ -166,10 +391,25 @@ const AdminYantraEditScreen = () => {
         />
       </View>
 
+      <Text style={styles.label}>Japa unlock count</Text>
+      <Text style={styles.unlockHint}>
+        Leave empty so everyone can order from Seva Hub. Set 100000 for 1 lakh
+        (e.g. Maha Mrityunjaya) or 200000 for 2 lakhs (e.g. Sri Chakra). Grab
+        Reward will list this yantra at the same count using this title.
+      </Text>
+      <TextInput
+        style={styles.input}
+        value={japaUnlockCount}
+        onChangeText={v => setJapaUnlockCount(v.replace(/[^\d]/g, ''))}
+        placeholder="e.g. 100000"
+        placeholderTextColor={Colors.textSecondary}
+        keyboardType="number-pad"
+      />
+
       <PrimaryButton
         title={saving ? 'SAVING…' : isEdit ? 'SAVE CHANGES' : 'ADD ITEM'}
         onPress={() => void save()}
-        disabled={saving || uploading}
+        disabled={saving || uploading || translating}
       />
     </AdminScreenLayout>
   );
@@ -185,6 +425,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: 14,
   },
+  unlockHint: {
+    marginBottom: 8,
+    color: Colors.textSecondary,
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontWeight: '600',
+  },
   photoBox: {
     height: 180,
     borderRadius: 16,
@@ -197,6 +444,57 @@ const styles = StyleSheet.create({
   },
   photo: {width: '100%', height: '100%'},
   photoHint: {color: Colors.textSecondary, fontWeight: '700'},
+  langHeaderCard: {
+    marginBottom: 4,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#F7F3EA',
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+  },
+  langHeaderTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  langHeaderCopy: {flex: 1},
+  langHeaderTitle: {
+    color: Colors.sacredBrown,
+    fontWeight: '800',
+    fontSize: 15,
+  },
+  langHeaderHint: {
+    marginTop: 4,
+    color: Colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  translatingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: '#EAF4E2',
+  },
+  translatingText: {
+    color: Colors.leafGreen,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  translatedBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: '#EAF4E2',
+  },
+  translatedText: {
+    color: Colors.leafGreen,
+    fontSize: 11,
+    fontWeight: '700',
+  },
   input: {
     borderWidth: 1.5,
     borderColor: Colors.cardBorder,

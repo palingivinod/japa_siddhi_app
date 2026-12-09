@@ -40,6 +40,10 @@ import {
   parseDeliveryAddress,
 } from '../../utils/deliveryAddress';
 import {ensureAddressHasPinOrEdit} from '../../utils/promptAddressPin';
+import {
+  describeOpenProductOrder,
+  openOrderBlockFallbackMessage,
+} from '../../utils/openProductOrderGate';
 
 const BanaLingamScreen = () => {
   const navigation = useNavigation<any>();
@@ -146,9 +150,16 @@ const BanaLingamScreen = () => {
         if (undeliveredOrder) {
           setHasActiveOrder(true);
           setActiveOrder(undeliveredOrder);
+          const desc = describeOpenProductOrder(undeliveredOrder);
+          const blockMsg = desc.orderNumber
+            ? t('openOrderBlockMessageNamed', {
+                product: desc.product,
+                orderNumber: desc.orderNumber,
+              }) || openOrderBlockFallbackMessage(undeliveredOrder)
+            : t('openOrderBlockMessage') || t('banaLingamPendingOrderMessage');
           Alert.alert(
             t('openOrderBlockTitle') || t('banaLingamPendingOrderTitle'),
-            t('openOrderBlockMessage') || t('banaLingamPendingOrderMessage'),
+            blockMsg,
             [
               {
                 text: t('myOrders'),
@@ -328,7 +339,19 @@ const BanaLingamScreen = () => {
               {t('openOrderBlockTitle') || t('banaLingamPendingOrderTitle')}
             </Text>
             <Text style={styles.pendingOrderDesc}>
-              {t('openOrderBlockMessage') || t('banaLingamPendingOrderMessage')}
+              {activeOrder
+                ? (() => {
+                    const desc = describeOpenProductOrder(activeOrder);
+                    return desc.orderNumber
+                      ? t('openOrderBlockMessageNamed', {
+                          product: desc.product,
+                          orderNumber: desc.orderNumber,
+                        }) || openOrderBlockFallbackMessage(activeOrder)
+                      : t('openOrderBlockMessage') ||
+                        t('banaLingamPendingOrderMessage');
+                  })()
+                : t('openOrderBlockMessage') ||
+                  t('banaLingamPendingOrderMessage')}
             </Text>
             {activeOrder?.orderNumber ? (
               <Text style={styles.pendingOrderNum}>

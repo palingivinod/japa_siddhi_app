@@ -78,11 +78,16 @@ const clean = (value: unknown) => String(value ?? '').trim();
 
 const digitsPhone = (value: unknown) => {
   let digits = clean(value).replace(/\D/g, '');
-  if (digits.length === 12 && digits.startsWith('91')) {
-    digits = digits.slice(2);
-  }
-  if (digits.length === 11 && digits.startsWith('0')) {
+  if (digits.length >= 12 && digits.startsWith('91')) {
+    digits = digits.slice(-10);
+  } else if (digits.length === 11 && digits.startsWith('0')) {
     digits = digits.slice(1);
+  } else {
+    digits = digits.slice(-10);
+  }
+  // Never send all-zero placeholders to Shipsy/DTDC labels.
+  if (!digits || /^0+$/.test(digits)) {
+    return '';
   }
   return digits;
 };
@@ -603,16 +608,15 @@ export const buildDtdcPublicTrackUrl = (awb: string): string => {
   if (!cn) {
     return '';
   }
-  // Deep-links the consignment into DTDC's public results page.
-  return (
-    'https://www.dtdc.in/tracking/tracking_results.asp' +
-    `?Ttype=awb_no&strCnno=${encodeURIComponent(cn)}`
-  );
+  // Opens DTDC track page with AWB pre-filled.
+  return `https://www.dtdc.com/track-your-shipment/?awb=${encodeURIComponent(cn)}`;
 };
 
 export type DtdcCourierStatus =
   | 'BOOKED'
   | 'SHIPPED'
+  | 'PICKUP_SCHEDULED'
+  | 'PICKED_UP'
   | 'DISPATCHED'
   | 'IN_TRANSIT'
   | 'OUT_FOR_DELIVERY'
@@ -669,6 +673,23 @@ export const mapDtdcTrackToCourierStatus = (
   } else if (blob.includes('cancel')) {
     courierStatus = 'CANCELLED';
   } else if (
+    blob.includes('pickup scheduled') ||
+    blob.includes('pickup schedule') ||
+    blob.includes('pick up scheduled') ||
+    blob.includes('awaiting pickup') ||
+    blob.includes('ready for pickup') ||
+    blob.includes('pickup pending')
+  ) {
+    courierStatus = 'PICKUP_SCHEDULED';
+  } else if (
+    blob.includes('picked up') ||
+    blob.includes('pickedup') ||
+    blob.includes('pickup done') ||
+    blob.includes('consignment picked') ||
+    (blob.includes('picked') && !blob.includes('scheduled'))
+  ) {
+    courierStatus = 'PICKED_UP';
+  } else if (
     blob.includes('in transit') ||
     blob.includes('intransit') ||
     blob.includes('transit') ||
@@ -681,11 +702,12 @@ export const mapDtdcTrackToCourierStatus = (
   } else if (
     blob.includes('dispatch') ||
     blob.includes('shipped') ||
-    blob.includes('picked') ||
-    blob.includes('pickup') ||
     blob.includes('manifest')
   ) {
     courierStatus = 'DISPATCHED';
+  } else if (blob.includes('pickup') || blob.includes('pick up')) {
+    // Generic "pickup" without "scheduled" / "picked" → treat as scheduled.
+    courierStatus = 'PICKUP_SCHEDULED';
   } else if (
     blob.includes('book') ||
     blob.includes('softdata') ||
@@ -700,10 +722,12 @@ export const mapDtdcTrackToCourierStatus = (
   }
 
   const labelMap: Record<DtdcCourierStatus, string> = {
-    BOOKED: 'Shipped',
+    BOOKED: 'Booked with courier',
     SHIPPED: 'Shipped',
+    PICKUP_SCHEDULED: 'Pickup scheduled',
+    PICKED_UP: 'Picked up',
     DISPATCHED: 'Dispatched',
-    IN_TRANSIT: 'Dispatched',
+    IN_TRANSIT: 'In transit',
     OUT_FOR_DELIVERY: 'Out for delivery',
     DELIVERED: 'Delivered',
     RTO: 'Return to origin',

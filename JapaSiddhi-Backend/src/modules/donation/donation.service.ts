@@ -349,7 +349,8 @@ class DonationService {
       kind === 'BIRAVA_PENDANT' ||
       kind === 'SHIVAKOTI_BOOKS' ||
       kind === 'GOU_MAYA_BHASMA' ||
-      kind === 'YANTRAS';
+      kind === 'YANTRAS' ||
+      kind === 'SEVA_HUB';
 
     // Delivery orders: alternative phone is mandatory for smooth delivery.
     let alternateMobileLine = '';
@@ -431,6 +432,12 @@ class DonationService {
       String((data as any).yantraId || '').trim()
         ? `YantraId: ${String((data as any).yantraId).trim()}`
         : '',
+      String((data as any).sevaProductId || '').trim()
+        ? `SevaProductId: ${String((data as any).sevaProductId).trim()}`
+        : '',
+      String((data as any).sevaCategoryId || '').trim()
+        ? `SevaCategoryId: ${String((data as any).sevaCategoryId).trim()}`
+        : '',
       utr ? `UTR: ${utr}` : '',
     ]
       .filter(Boolean)
@@ -439,16 +446,7 @@ class DonationService {
     let donationId: number | null = null;
     let requestId: number | null = null;
     let itemName = 'Annadanam';
-    let orderType:
-      | 'BANA_LINGAM'
-      | 'RAMAKOTI_BOOKS'
-      | 'HOMA_BHASMA'
-      | 'BIRAVA_PENDANT'
-      | 'SHIVAKOTI_BOOKS'
-      | 'GOU_MAYA_BHASMA'
-      | 'YANTRAS'
-      | 'ANNADANAM'
-      | 'NITHYA_HOMAM' = 'ANNADANAM';
+    let orderType: string = 'ANNADANAM';
     let donationType: 'ANNADANAM' | 'GENERAL' | 'NITHYA_HOMAM' = 'ANNADANAM';
 
     if (kind === 'BANA_LINGAM') {
@@ -563,6 +561,52 @@ class DonationService {
         itemName = requestedName || 'Yantras';
       }
       orderType = 'YANTRAS';
+    } else if (kind === 'SEVA_HUB') {
+      const {
+        getSevaHubCategory,
+        getSevaHubProduct,
+      } = await import('../admin/sevaHubCategories.service');
+      const categoryId = String((data as any).sevaCategoryId || '').trim();
+      const productId = String((data as any).sevaProductId || '').trim();
+      const category = categoryId
+        ? await getSevaHubCategory(categoryId)
+        : null;
+      if (!category) {
+        throw new AppError('That Seva Hub item is no longer available.', 400);
+      }
+      if (!category.inStock) {
+        throw new AppError(
+          `${category.name} is currently out of stock. Please check again later.`,
+          400,
+        );
+      }
+      const activeHubOrder = await orderRepository.findActiveOrderForKind(
+        userId,
+        category.key,
+      );
+      if (activeHubOrder) {
+        throw new AppError(
+          `Already one ${category.name} order (${activeHubOrder.orderNumber}) is in progress. You can order another once your previous order is delivered.`,
+          400,
+        );
+      }
+      if (productId) {
+        const product = await getSevaHubProduct(productId);
+        if (!product || product.categoryId !== category.id) {
+          throw new AppError('That subcategory item is no longer available.', 400);
+        }
+        if (!product.inStock) {
+          throw new AppError(
+            `${product.title} is currently out of stock. Please choose another or check again later.`,
+            400,
+          );
+        }
+        itemName = product.title || category.name;
+      } else {
+        const requestedName = String((data as any).sevaProductTitle || '').trim();
+        itemName = requestedName || category.name;
+      }
+      orderType = category.key.slice(0, 64) || 'SEVA_HUB';
     } else if (kind === 'NITHYA_HOMAM') {
       itemName = 'Nithya Homam';
       orderType = 'NITHYA_HOMAM';
@@ -582,7 +626,8 @@ class DonationService {
       kind === 'BIRAVA_PENDANT' ||
       kind === 'SHIVAKOTI_BOOKS' ||
       kind === 'GOU_MAYA_BHASMA' ||
-      kind === 'YANTRAS';
+      kind === 'YANTRAS' ||
+      kind === 'SEVA_HUB';
 
     if (!isRequestOrder) {
       const donation = await this.create(userId, {
@@ -619,6 +664,7 @@ class DonationService {
       kind === 'SHIVAKOTI_BOOKS' ||
       kind === 'GOU_MAYA_BHASMA' ||
       kind === 'YANTRAS' ||
+      kind === 'SEVA_HUB' ||
       kind === 'BANA_LINGAM'
         ? deliveryLines
         : remarks || `Paid ₹${amount} via UPI QR`;
@@ -635,7 +681,9 @@ class DonationService {
                 ? 'PB'
                 : kind === 'YANTRAS'
                   ? 'YT'
-                  : undefined;
+                  : kind === 'SEVA_HUB'
+                    ? 'SV'
+                    : undefined;
     const order = await orderService.create({
       userId,
       orderType,
@@ -704,7 +752,8 @@ class DonationService {
         kind === 'BIRAVA_PENDANT' ||
         kind === 'SHIVAKOTI_BOOKS' ||
         kind === 'GOU_MAYA_BHASMA' ||
-        kind === 'YANTRAS') &&
+        kind === 'YANTRAS' ||
+        kind === 'SEVA_HUB') &&
       addressText
     ) {
       await profileRepository.saveAddress(userId, addressText, {

@@ -20,6 +20,7 @@ import ENV from '../../env';
 import ProfileApi from './services/profileApi';
 import {getValidSession, saveSession} from '../../services/session';
 import {resetToHomeAfterAuth} from '../../navigation/goHomeAfterAuth';
+import {ensureQuickLoginAfterSignIn} from '../../services/biometricLogin';
 import AuthLoadingOverlay, {
   waitForLoadingPaint,
 } from './components/AuthLoadingOverlay';
@@ -38,6 +39,17 @@ const isCancelledSignIn = (error: any, message: string) =>
   /cancel|cancelled|12501|SIGN_IN_CANCELLED|USER_CANCELLED/i.test(message) ||
   error?.code === '12501' ||
   error?.code === 'SIGN_IN_CANCELLED';
+
+const finishFingerprintSetup = async (t: (key: string) => string) => {
+  try {
+    const result = await ensureQuickLoginAfterSignIn();
+    if (result === 'ok') {
+      Alert.alert(t('quickLoginTitle'), t('quickLoginOn'));
+    }
+  } catch {
+    // Non-blocking.
+  }
+};
 
 const SocialAuthScreen = () => {
   const navigation = useNavigation<any>();
@@ -73,6 +85,7 @@ const SocialAuthScreen = () => {
       resetAuthGate();
 
       if (!googleAccountNeedsDetails(user)) {
+        await finishFingerprintSetup(t);
         setTimeout(() => resetToHomeAfterAuth(navigation), 150);
         return;
       }
@@ -112,6 +125,7 @@ const SocialAuthScreen = () => {
 
       // Same required fields as Google for social first-time accounts.
       if (!googleAccountNeedsDetails(user)) {
+        await finishFingerprintSetup(t);
         setTimeout(() => resetToHomeAfterAuth(navigation), 150);
         return;
       }
@@ -155,6 +169,7 @@ const SocialAuthScreen = () => {
       }
       setShowGoogleDetailsModal(false);
       resetAuthGate();
+      await finishFingerprintSetup(t);
       await resetToHomeAfterAuth(navigation);
     } catch (error: any) {
       Alert.alert(

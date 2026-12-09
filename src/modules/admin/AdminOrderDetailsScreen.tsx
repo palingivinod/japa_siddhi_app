@@ -720,6 +720,10 @@ const AdminOrderDetailsScreen = () => {
   const deliveryPhone = String(
     delivery.mobile || order?.customerMobile || '',
   ).trim();
+  const alternatePhone = String(delivery.alternateMobile || '').trim();
+  const alternatePhoneLine = alternatePhone
+    ? `Alternative number: ${alternatePhone}`
+    : '';
   // Order number and user code for every order type, e.g. "#PB72 • BPJS28".
   const orderNumberText = String(order?.orderNo || '').replace(/^#/, '').trim();
   const userIdNum = Number(order?.userId || 0);
@@ -731,8 +735,14 @@ const AdminOrderDetailsScreen = () => {
   ]
     .filter(Boolean)
     .join(' • ');
-  // Full address includes name, IDs and phone so admin can copy once.
-  const fullAddress = [deliveryName, idLine, deliveryPhone, addressLines]
+  // Full address includes name, IDs, phones so admin can copy once.
+  const fullAddress = [
+    deliveryName,
+    idLine,
+    deliveryPhone,
+    alternatePhoneLine,
+    addressLines,
+  ]
     .filter(Boolean)
     .join('\n');
 
@@ -938,15 +948,23 @@ const AdminOrderDetailsScreen = () => {
               {order.courierError ? (
                 <DetailRow label="DTDC error" value={order.courierError} />
               ) : null}
-              {order.courierTrackingUrl ? (
+              {order.courierAwb || order.courierTrackingUrl ? (
                 <TouchableOpacity
                   style={styles.trackLinkBtn}
                   activeOpacity={0.8}
-                  onPress={() =>
-                    Linking.openURL(order.courierTrackingUrl!).catch(() => {
+                  onPress={() => {
+                    const awb = String(order.courierAwb || '').trim();
+                    const url = awb
+                      ? `https://www.dtdc.com/track-your-shipment/?awb=${encodeURIComponent(awb)}`
+                      : String(order.courierTrackingUrl || '').trim();
+                    if (!url) {
                       Alert.alert('Link error', 'Unable to open DTDC tracking.');
-                    })
-                  }>
+                      return;
+                    }
+                    Linking.openURL(url).catch(() => {
+                      Alert.alert('Link error', 'Unable to open DTDC tracking.');
+                    });
+                  }}>
                   <Text style={styles.trackLinkText}>Open DTDC tracking link</Text>
                 </TouchableOpacity>
               ) : null}

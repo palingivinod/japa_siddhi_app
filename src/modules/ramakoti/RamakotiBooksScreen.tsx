@@ -33,6 +33,10 @@ import {
   parseDeliveryAddress,
 } from '../../utils/deliveryAddress';
 import {ensureAddressHasPinOrEdit} from '../../utils/promptAddressPin';
+import {
+  describeOpenProductOrder,
+  openOrderBlockFallbackMessage,
+} from '../../utils/openProductOrderGate';
 import AlternatePhoneField from '../common/AlternatePhoneField';
 import {
   alternatePhonePayload,
@@ -83,14 +87,21 @@ const RamakotiBooksScreen = () => {
         if (undeliveredOrder) {
           setHasActiveOrder(true);
           setActiveOrder(undeliveredOrder);
+          const desc = describeOpenProductOrder(undeliveredOrder);
+          const blockMsg = desc.orderNumber
+            ? t('openOrderBlockMessageNamed', {
+                product: desc.product,
+                orderNumber: desc.orderNumber,
+              }) || openOrderBlockFallbackMessage(undeliveredOrder)
+            : t('openOrderBlockMessage') ||
+              t('ramakotiPendingOrderMessage') ||
+              'Already one order is in review. You can order another once your previous order is delivered.';
           Alert.alert(
             t('openOrderBlockTitle') ||
               t('ramakotiPendingOrderTitle') ||
               t('banaLingamPendingOrderTitle') ||
               'Order In Review',
-            t('openOrderBlockMessage') ||
-              t('ramakotiPendingOrderMessage') ||
-              'Already one order is in review. You can order another once your previous order is delivered.',
+            blockMsg,
             [
               {
                 text: t('myOrders') || 'My Orders',
@@ -146,6 +157,30 @@ const RamakotiBooksScreen = () => {
     }, [route.params?.selectedAddress]),
   );
 
+  const openOrderBannerMessage = () => {
+    if (!activeOrder) {
+      return (
+        t('openOrderBlockMessage') ||
+        t('ramakotiPendingOrderMessage') ||
+        'Already one order is in review. You can order another once your previous order is delivered.'
+      );
+    }
+    const desc = describeOpenProductOrder(activeOrder);
+    if (!desc.orderNumber) {
+      return (
+        t('openOrderBlockMessage') ||
+        t('ramakotiPendingOrderMessage') ||
+        openOrderBlockFallbackMessage(activeOrder)
+      );
+    }
+    return (
+      t('openOrderBlockMessageNamed', {
+        product: desc.product,
+        orderNumber: desc.orderNumber,
+      }) || openOrderBlockFallbackMessage(activeOrder)
+    );
+  };
+
   const submit = async () => {
     if (hasActiveOrder) {
       Alert.alert(
@@ -153,9 +188,7 @@ const RamakotiBooksScreen = () => {
           t('ramakotiPendingOrderTitle') ||
           t('banaLingamPendingOrderTitle') ||
           'Order In Review',
-        t('openOrderBlockMessage') ||
-          t('ramakotiPendingOrderMessage') ||
-          'Already one order is in review. You can order another once your previous order is delivered.',
+        openOrderBannerMessage(),
         [
           {
             text: t('myOrders') || 'My Orders',
@@ -222,8 +255,7 @@ const RamakotiBooksScreen = () => {
               {t('ramakotiPendingOrderTitle') || t('banaLingamPendingOrderTitle') || 'Order In Review'}
             </Text>
             <Text style={styles.pendingOrderDesc}>
-              {t('ramakotiPendingOrderMessage') ||
-                'Already one Ramakoti Books order is in review. You can order another once your previous order is delivered.'}
+              {openOrderBannerMessage()}
             </Text>
             {activeOrder?.orderNumber ? (
               <Text style={styles.pendingOrderNum}>
