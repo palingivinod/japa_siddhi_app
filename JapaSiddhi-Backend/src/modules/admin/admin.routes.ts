@@ -9419,18 +9419,31 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
       `
       SELECT
         COUNT(*) AS totalCount,
-        SUM(CASE WHEN ${effectiveDateExpr} >= ? THEN 1 ELSE 0 END) AS upcomingCount,
-        SUM(CASE WHEN ${effectiveDateExpr} < ? THEN 1 ELSE 0 END) AS pastCount
+        COALESCE(SUM(CASE WHEN ${effectiveDateExpr} >= ? THEN 1 ELSE 0 END), 0) AS upcomingCount,
+        COALESCE(SUM(CASE WHEN ${effectiveDateExpr} < ? THEN 1 ELSE 0 END), 0) AS pastCount
       FROM donations
       ${countBaseSql}
       `,
       [...countParams, today, today],
     );
 
+    const countRow = allCounts?.[0] || {};
+    const readCount = (...keys: string[]) => {
+      for (const key of keys) {
+        const raw = countRow[key];
+        if (raw !== undefined && raw !== null && raw !== '') {
+          const n = Number(raw);
+          if (Number.isFinite(n)) {
+            return n;
+          }
+        }
+      }
+      return 0;
+    };
     const counts = {
-      total: Number(allCounts?.[0]?.totalCount || 0),
-      upcoming: Number(allCounts?.[0]?.upcomingCount || 0),
-      past: Number(allCounts?.[0]?.pastCount || 0),
+      total: readCount('totalCount', 'totalcount', 'total'),
+      upcoming: readCount('upcomingCount', 'upcomingcount', 'upcoming'),
+      past: readCount('pastCount', 'pastcount', 'past'),
     };
 
     return res.json({

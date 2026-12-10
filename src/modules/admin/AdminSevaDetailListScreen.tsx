@@ -151,6 +151,36 @@ const manualEffectiveDate = (devotee: ManualDevotee): string => {
 const manualBucket = (devotee: ManualDevotee): 'upcoming' | 'past' =>
   manualEffectiveDate(devotee) >= istDateStamp(Date.now()) ? 'upcoming' : 'past';
 
+/** Prefer date, else payment day — same rule as admin seva-donations effectiveDateExpr. */
+const donationEffectiveDate = (item: SevaDonationItem): string => {
+  const preferred = String(item.preferDate || '').trim().slice(0, 10);
+  if (preferred) {
+    return preferred;
+  }
+  return String(item.donatedAt || '').trim().slice(0, 10);
+};
+
+const countDonationBuckets = (
+  rows: SevaDonationItem[],
+  today: string,
+): {upcoming: number; past: number; total: number} => {
+  let upcoming = 0;
+  let past = 0;
+  for (const row of rows) {
+    const day = donationEffectiveDate(row);
+    if (!day) {
+      past += 1;
+      continue;
+    }
+    if (day >= today) {
+      upcoming += 1;
+    } else {
+      past += 1;
+    }
+  }
+  return {upcoming, past, total: rows.length};
+};
+
 /** Stamp (YYYY-MM-DD) from a locally picked date. */
 const pickedDateStamp = (selected: Date): string => {
   const yyyy = selected.getFullYear();
@@ -460,7 +490,12 @@ const AdminSevaDetailListScreen = () => {
     try {
       const params = new URLSearchParams();
       params.append('type', sevaType);
-      params.append('scope', activeTab);
+      // Nithya Homam: always load the full filtered set, then bucket Upcoming/Past
+      // locally so tab numbers always match the cards (payment-month filter included).
+      params.append(
+        'scope',
+        sevaType === 'NITHYA_HOMAM' ? 'all' : activeTab,
+      );
       if (preferDateFilter) {
         params.append('preferDate', preferDateFilter);
       }
@@ -473,17 +508,42 @@ const AdminSevaDetailListScreen = () => {
 
       const res = await apiService.get(`/admin/seva-donations?${params.toString()}`);
       const data = res.data?.data || {};
-      setItems(data.items || []);
-      if (data.counts) {
-        setCounts({
-          upcoming: Number(data.counts.upcoming || 0),
-          past: Number(data.counts.past || 0),
-          total: Number(data.counts.total || 0),
-        });
+      const allRows: SevaDonationItem[] = data.items || [];
+      const today = String(data.today || istDateStamp(Date.now())).slice(0, 10);
+
+      if (sevaType === 'NITHYA_HOMAM') {
+        const bucketed = countDonationBuckets(allRows, today);
+        setCounts(bucketed);
+        if (activeTab === 'upcoming') {
+          setItems(
+            allRows.filter(row => donationEffectiveDate(row) >= today),
+          );
+        } else if (activeTab === 'past') {
+          setItems(
+            allRows.filter(row => {
+              const day = donationEffectiveDate(row);
+              return !day || day < today;
+            }),
+          );
+        } else {
+          setItems(allRows);
+        }
+      } else {
+        setItems(allRows);
+        if (data.counts) {
+          setCounts({
+            upcoming: Number(data.counts.upcoming || 0),
+            past: Number(data.counts.past || 0),
+            total: Number(data.counts.total || 0),
+          });
+        }
       }
     } catch (err) {
       setError(getApiError(err, 'Could not load seva offerings.'));
       setItems([]);
+      if (sevaType === 'NITHYA_HOMAM') {
+        setCounts({upcoming: 0, past: 0, total: 0});
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
