@@ -80,7 +80,7 @@ const environment = {
   OTP_MAX_ATTEMPTS: Number(process.env.OTP_MAX_ATTEMPTS || 5),
 
   /** Newest app release. Devotees on an older install are asked to update. */
-  LATEST_APP_VERSION: String(process.env.LATEST_APP_VERSION || '1.1.3').trim(),
+  LATEST_APP_VERSION: String(process.env.LATEST_APP_VERSION || '1.3.6').trim(),
 
   RAZORPAY_KEY_ID: String(process.env.RAZORPAY_KEY_ID || '').trim(),
 
