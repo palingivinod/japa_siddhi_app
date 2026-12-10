@@ -120,18 +120,42 @@ const trackingBase = (): string => {
   return 'https://dtdcstagingapi.dtdc.com';
 };
 
-const defaultOrigin = (): DtdcAddress => ({
-  name: clean(environment.DTDC_ORIGIN_NAME) || 'Bilva Patra Trust',
-  phone: digitsPhone(environment.DTDC_ORIGIN_PHONE) || '9999999999',
-  alternatePhone: digitsPhone(environment.DTDC_ORIGIN_ALT_PHONE),
-  addressLine1:
-    clean(environment.DTDC_ORIGIN_ADDRESS1) || 'Bilva Patra Trust',
-  addressLine2: clean(environment.DTDC_ORIGIN_ADDRESS2),
-  pincode: clean(environment.DTDC_ORIGIN_PINCODE) || '530016',
-  city: clean(environment.DTDC_ORIGIN_CITY) || 'Visakhapatnam',
-  state: clean(environment.DTDC_ORIGIN_STATE) || 'Andhra Pradesh',
-  email: clean(environment.DTDC_ORIGIN_EMAIL),
-});
+/** Prefer a real 10-digit Indian mobile; never return all-zeros. */
+const requirePhone = (...candidates: unknown[]) => {
+  for (const cand of candidates) {
+    const digits = digitsPhone(cand);
+    if (digits && /^[6-9]\d{9}$/.test(digits) && !/^(\d)\1{9}$/.test(digits)) {
+      return digits;
+    }
+  }
+  return '';
+};
+
+const defaultOrigin = (): DtdcAddress => {
+  const phone =
+    requirePhone(
+      environment.DTDC_ORIGIN_PHONE,
+      environment.DTDC_ORIGIN_ALT_PHONE,
+    ) || '';
+  if (!phone) {
+    console.warn(
+      '[dtdc] DTDC_ORIGIN_PHONE is missing/invalid — set it on Render (10-digit mobile).',
+    );
+  }
+  return {
+    name: clean(environment.DTDC_ORIGIN_NAME) || 'Bilva Patra Trust',
+    phone,
+    alternatePhone:
+      requirePhone(environment.DTDC_ORIGIN_ALT_PHONE) || phone,
+    addressLine1:
+      clean(environment.DTDC_ORIGIN_ADDRESS1) || 'Bilva Patra Trust',
+    addressLine2: clean(environment.DTDC_ORIGIN_ADDRESS2),
+    pincode: clean(environment.DTDC_ORIGIN_PINCODE) || '530016',
+    city: clean(environment.DTDC_ORIGIN_CITY) || 'Visakhapatnam',
+    state: clean(environment.DTDC_ORIGIN_STATE) || 'Andhra Pradesh',
+    email: clean(environment.DTDC_ORIGIN_EMAIL),
+  };
+};
 
 const withTimeout = async <T>(
   work: (signal: AbortSignal) => Promise<T>,
@@ -189,6 +213,38 @@ export const bookConsignment = async (
   const dest = input.destination;
   const ret = input.returnAddress || {};
 
+  // Never send blank/0000000000 — DTDC prints zeros when phone is empty.
+  const originPhone = requirePhone(
+    origin.phone,
+    environment.DTDC_ORIGIN_PHONE,
+    environment.DTDC_ORIGIN_ALT_PHONE,
+  );
+  const originAlt =
+    requirePhone(origin.alternatePhone, environment.DTDC_ORIGIN_ALT_PHONE) ||
+    originPhone;
+  const destPhone = requirePhone(dest.phone, dest.alternatePhone);
+  const destAlt = requirePhone(dest.alternatePhone, dest.phone) || destPhone;
+
+  if (!originPhone) {
+    return {
+      ok: false,
+      awb: '',
+      customerReferenceNumber: clean(input.customerReferenceNumber),
+      raw: null,
+      error:
+        'DTDC_ORIGIN_PHONE is missing or invalid on server. Set a 10-digit mobile in Render env and redeploy.',
+    };
+  }
+  if (!destPhone) {
+    return {
+      ok: false,
+      awb: '',
+      customerReferenceNumber: clean(input.customerReferenceNumber),
+      raw: null,
+      error: 'Destination mobile number is missing or invalid for DTDC booking',
+    };
+  }
+
   const consignment: Record<string, any> = {
     customer_code: clean(environment.DTDC_CUSTOMER_CODE),
     service_type_id:
@@ -208,8 +264,8 @@ export const bookConsignment = async (
     num_pieces: String(input.numPieces ?? '1'),
     origin_details: {
       name: clean(origin.name),
-      phone: digitsPhone(origin.phone),
-      alternate_phone: digitsPhone(origin.alternatePhone || origin.phone),
+      phone: originPhone,
+      alternate_phone: originAlt || originPhone,
       address_line_1: clean(origin.addressLine1),
       address_line_2: clean(origin.addressLine2),
       pincode: clean(origin.pincode),
@@ -221,8 +277,8 @@ export const bookConsignment = async (
     },
     destination_details: {
       name: clean(dest.name),
-      phone: digitsPhone(dest.phone),
-      alternate_phone: digitsPhone(dest.alternatePhone || dest.phone),
+      phone: destPhone,
+      alternate_phone: destAlt || destPhone,
       address_line_1: clean(dest.addressLine1),
       address_line_2: clean(dest.addressLine2),
       pincode: clean(dest.pincode),
@@ -234,10 +290,10 @@ export const bookConsignment = async (
     },
     return_details: {
       name: clean(ret.name || origin.name),
-      phone: digitsPhone(ret.phone || origin.phone),
-      alternate_phone: digitsPhone(
-        ret.alternatePhone || ret.phone || origin.phone,
-      ),
+      phone: requirePhone(ret.phone, originPhone) || originPhone,
+      alternate_phone:
+        requirePhone(ret.alternatePhone, ret.phone, originAlt, originPhone) ||
+        originPhone,
       address_line_1: clean(ret.addressLine1 || origin.addressLine1),
       address_line_2: clean(ret.addressLine2 || origin.addressLine2),
       city_name: clean(ret.cityName || ret.city || origin.city),

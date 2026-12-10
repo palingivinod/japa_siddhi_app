@@ -78,12 +78,16 @@ const parseAlternateMobile = (remarks: string) =>
   parseRemarkLine(remarks, 'Alternate Number');
 
 /**
- * DTDC "Customer Ref No" (max 12 chars) must be the numeric order id so
- * warehouse/courier can look up the app order. Order number (e.g. HB313)
- * goes on invoice_number separately — it is not a user code.
+ * DTDC "Customer Ref No" (max 12 chars) = app order number shown to user/admin
+ * (e.g. SK260, HB313, RM147). Falls back to ORD{dbId} only if missing.
  */
-const customerRefFromOrderId = (orderId: number) =>
-  `ORD${orderId}`.slice(0, 12);
+const customerRefFromOrderNumber = (orderNumber: string, orderId: number) => {
+  const compact = clean(orderNumber)
+    .replace(/^#/, '')
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase();
+  return (compact || `ORD${orderId}`).slice(0, 12);
+};
 
 const invoiceFromOrderNumber = (orderNumber: string, orderId: number) => {
   const compact = clean(orderNumber)
@@ -239,16 +243,17 @@ const resolveDestination = (row: any) => {
     'Devotee';
   const alternatePhone = usableMobile(parseAlternateMobile(remarks));
   // Skip placeholder profile mobiles (0000000000) so DTDC Phone is never zeros.
-  const phoneCandidates = [
-    usableMobile(row.claimMobile),
-    usableMobile(row.banaMobile),
-    usableMobile(parseRemarkLine(remarks, 'Mobile')),
+  // Prefer real primary (claim/remarks/profile), then alternate as the Phone slot.
+  const primaryPhone =
+    usableMobile(row.claimMobile) ||
+    usableMobile(row.banaMobile) ||
+    usableMobile(parseRemarkLine(remarks, 'Mobile')) ||
     usableMobile(
       `${clean(row.customerMobileCode)}${clean(row.customerMobile)}`,
-    ),
-    alternatePhone,
-  ];
-  const phone = phoneCandidates.find(Boolean) || '';
+    ) ||
+    '';
+  // DTDC label "Phone" must never be empty/zeros — use alternate if primary missing.
+  const phone = primaryPhone || alternatePhone || '';
   const addressLine1 =
     parseRemarkLine(remarks, 'Address') ||
     clean(row.claimAddress) ||
@@ -258,11 +263,16 @@ const resolveDestination = (row: any) => {
     parseRemarkLine(remarks, 'Landmark') ||
     parseRemarkLine(remarks, 'Area') ||
     parseRemarkLine(remarks, 'Region');
-  // Printed on the courier label with this exact wording.
-  const altLabelLine =
+  // Printed on the courier label with this exact wording (only if different from Phone).
+  const altForLabel =
     alternatePhone && alternatePhone !== phone
-      ? `Alternative number: ${alternatePhone}`
-      : '';
+      ? alternatePhone
+      : primaryPhone && alternatePhone && primaryPhone !== alternatePhone
+        ? alternatePhone
+        : '';
+  const altLabelLine = altForLabel
+    ? `Alternative number: ${altForLabel}`
+    : '';
   const addressLine2 = [landmark, altLabelLine].filter(Boolean).join(' | ');
   const banaPin = clean(row.banaPostalCode).replace(/\D/g, '').slice(0, 6);
   const profilePin = clean(row.profilePostalCode)
@@ -291,7 +301,11 @@ const resolveDestination = (row: any) => {
   return {
     name,
     phone,
-    alternatePhone,
+    // Keep a second number for DTDC alternate_phone when available.
+    alternatePhone:
+      alternatePhone && alternatePhone !== phone
+        ? alternatePhone
+        : phone,
     addressLine1: addressLine1.slice(0, 200),
     addressLine2: addressLine2.slice(0, 200),
     pincode,
@@ -381,8 +395,11 @@ export const bookOrderShipment = async (
   }
 
   const booked = await bookConsignment({
-    // Label "Customer Ref No" = numeric order id (not user code / not HB* alone).
-    customerReferenceNumber: customerRefFromOrderId(orderId),
+    // Label "Customer Ref No" = app order number (SK260 / HB313 / …).
+    customerReferenceNumber: customerRefFromOrderNumber(
+      row.orderNumber,
+      orderId,
+    ),
     invoiceNumber: invoiceFromOrderNumber(row.orderNumber, orderId),
     description: clean(row.itemName) || 'Japa Siddhi order',
     declaredValue: 1,
