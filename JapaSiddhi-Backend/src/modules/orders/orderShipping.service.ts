@@ -606,6 +606,45 @@ export const syncOrderCourierTracking = async (
         orderId,
       ],
     );
+  } else if (
+    mapped.courierStatus === 'CANCELLED' &&
+    prevOrderStatus !== 'CANCELLED' &&
+    prevOrderStatus !== 'CANCELED' &&
+    prevOrderStatus !== 'DELIVERED'
+  ) {
+    // DTDC cancelled the AWB (admin portal or courier) — mirror into app order status.
+    nextOrderStatus = 'CANCELLED';
+    await mysql.query(
+      `
+      UPDATE orders
+      SET
+        order_status = 'CANCELLED',
+        courier_status = 'CANCELLED',
+        courier_raw_status = ?,
+        courier_tracking_url = ?,
+        courier_last_synced_at = CURRENT_TIMESTAMP,
+        courier_error = NULL,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+      `,
+      [mapped.rawStatus.slice(0, 250), buildDtdcPublicTrackUrl(awb), orderId],
+    );
+    try {
+      await orderRepository.recordStatusEvent(orderId, 'CANCELLED');
+    } catch {
+      // Timeline best-effort.
+    }
+    statusChanged = true;
+    try {
+      await notifyCancelledFromCourier({
+        orderId,
+        userId: Number(row.userId || 0),
+        orderNo: clean(row.orderNumber) || `#${orderId}`,
+        product: clean(row.itemName) || 'your order',
+      });
+    } catch (err) {
+      console.warn('[dtdc] cancel notify failed', orderId, err);
+    }
   } else {
     await mysql.query(
       `
@@ -727,6 +766,61 @@ const notifyDeliveredFromCourier = async (input: {
   }
 };
 
+const notifyCancelledFromCourier = async (input: {
+  orderId: number;
+  userId: number;
+  orderNo: string;
+  product: string;
+}) => {
+  const userId = Number(input.userId || 0);
+  if (!userId) {
+    return;
+  }
+  const orderNo = clean(input.orderNo) || `#${input.orderId}`;
+  const product = clean(input.product) || 'your order';
+  const title = `Order ${orderNo} update`;
+  const message = `Your order ${orderNo} (${product}) is now: Cancelled.`;
+  const {deliverAdminNotification, nowIstStamp} = await import(
+    '../admin/adminNotification.service'
+  );
+  const now = nowIstStamp();
+  let queueId = 0;
+  try {
+    const q = await mysql.query<any>(
+      `INSERT INTO admin_notification_queue (
+        title, message, target_group, category, action_type, send_at, status, recipient_count, created_at
+      ) VALUES (?, ?, 'selected_users', 'specific', 'ORDER_STATUS', ?, 'SENDING', 1, ?)`,
+      [title, message, now, now],
+    );
+    queueId = Number((q as any)?.insertId ?? (q as any)?.id ?? 0);
+  } catch {
+    // Queue table may be unavailable; still push notification.
+  }
+  const delivered = await deliverAdminNotification({
+    title,
+    message,
+    target: 'selected_users',
+    userIds: [userId],
+    actionType: 'ORDER_STATUS',
+    actionId: input.orderId > 0 ? input.orderId : null,
+    extraData: {
+      screen: 'OrderDetails',
+      orderId: input.orderId > 0 ? input.orderId : undefined,
+      orderStatus: 'CANCELLED',
+      ...(queueId ? {broadcastId: queueId, queuedId: queueId} : {}),
+    },
+    bypassHours: true,
+  });
+  if (queueId) {
+    await mysql
+      .query(
+        `UPDATE admin_notification_queue SET status = 'SENT', recipient_count = ?, processed_at = ? WHERE id = ?`,
+        [delivered.recipientCount || 1, now, queueId],
+      )
+      .catch(() => {});
+  }
+};
+
 export const userFacingCourierLabel = (
   orderStatus: string,
   courierStatus?: string,
@@ -755,6 +849,9 @@ export const userFacingCourierLabel = (
   if (courier === 'BOOKED') {
     return 'Booked with courier';
   }
+  if (order === 'CANCELLED' || order === 'CANCELED' || courier === 'CANCELLED') {
+    return 'Cancelled';
+  }
   if (order === 'SHIPPED' || courier === 'SHIPPED') {
     // Prefer DTDC raw text when we have not classified finer yet.
     const raw = clean(courierRawStatus);
@@ -781,12 +878,11 @@ export const syncOpenCourierShipments = async (limit = 40) => {
     SELECT id
     FROM orders
     WHERE IFNULL(courier_awb, '') <> ''
-      AND (
-        UPPER(REPLACE(REPLACE(IFNULL(order_status, ''), '-', '_'), ' ', '_')) = 'SHIPPED'
-        OR (
-          UPPER(REPLACE(REPLACE(IFNULL(order_status, ''), '-', '_'), ' ', '_')) = 'DELIVERED'
-          AND COALESCE(user_received, 0) = 0
-        )
+      AND UPPER(REPLACE(REPLACE(IFNULL(order_status, ''), '-', '_'), ' ', '_'))
+          NOT IN ('CANCELLED', 'CANCELED')
+      AND NOT (
+        UPPER(REPLACE(REPLACE(IFNULL(order_status, ''), '-', '_'), ' ', '_')) = 'DELIVERED'
+        AND COALESCE(user_received, 0) = 1
       )
     ORDER BY COALESCE(
       CAST(courier_last_synced_at AS TEXT),

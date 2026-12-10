@@ -122,11 +122,15 @@ class OrderService {
       const awb = String(latest?.courierAwb || '').trim();
       const status = String(latest?.orderStatus || '')
         .trim()
-        .toUpperCase();
+        .toUpperCase()
+        .replace(/[-\s]+/g, '_');
       const received = Boolean(latest?.userReceived);
+      // Sync any open AWB (not only SHIPPED) so DTDC cancel/booked updates reach the app.
       if (
         awb &&
-        (status === 'SHIPPED' || (status === 'DELIVERED' && !received))
+        status !== 'CANCELLED' &&
+        status !== 'CANCELED' &&
+        !(status === 'DELIVERED' && received)
       ) {
         await syncOrderCourierTracking(id, {notifyOnDelivered: true});
       }
@@ -171,11 +175,14 @@ class OrderService {
         const awb = String(row.courierAwb || row.courier_awb || '').trim();
         const status = String(row.orderStatus || '')
           .trim()
-          .toUpperCase();
+          .toUpperCase()
+          .replace(/[-\s]+/g, '_');
         const received = Boolean(row.userReceived || row.user_received);
         return (
           awb &&
-          (status === 'SHIPPED' || (status === 'DELIVERED' && !received))
+          status !== 'CANCELLED' &&
+          status !== 'CANCELED' &&
+          !(status === 'DELIVERED' && received)
         );
       })
       .slice(0, 5);
@@ -244,7 +251,7 @@ class OrderService {
   }
 
   async getTracking(id: number) {
-    // Refresh DTDC status for shipped consignments (best-effort, non-blocking on failure).
+    // Refresh DTDC status for open consignments (best-effort, non-blocking on failure).
     try {
       const {
         syncOrderCourierTracking,
@@ -255,11 +262,14 @@ class OrderService {
       const awb = String(latest?.courierAwb || '').trim();
       const status = String(latest?.orderStatus || '')
         .trim()
-        .toUpperCase();
+        .toUpperCase()
+        .replace(/[-\s]+/g, '_');
       const received = Boolean(latest?.userReceived);
       if (
         awb &&
-        (status === 'SHIPPED' || (status === 'DELIVERED' && !received))
+        status !== 'CANCELLED' &&
+        status !== 'CANCELED' &&
+        !(status === 'DELIVERED' && received)
       ) {
         await syncOrderCourierTracking(id, {notifyOnDelivered: true});
       }
@@ -363,6 +373,35 @@ class OrderService {
         number.startsWith('BL-') ||
         item.includes('baanalingam') ||
         item.includes('banalingam'));
+
+    if (status === 'CANCELLED' || status === 'CANCELED') {
+      const courier = await this.withCourierTrackingFields(order, status, {
+        defaultShippedLabel: 'Cancelled',
+      });
+      // Cancelled orders: show only Cancelled (no packing/shipped timeline).
+      const steps = [
+        {
+          key: 'cancelled',
+          label: 'Cancelled',
+          date: phaseDate(true, ['CANCELLED', 'CANCELED'], {
+            allowCreatedFallback: true,
+          }),
+          done: true,
+        },
+      ];
+      return {
+        ...order,
+        ...courier,
+        orderStatus: 'CANCELLED',
+        status: 'CANCELLED',
+        currentStatus: 'Cancelled',
+        eta: 'Cancelled',
+        steps,
+        canMarkReceived: false,
+        userReceived: Boolean(order.userReceived),
+        userReceivedAt: order.userReceivedAt || null,
+      };
+    }
 
     if (isBaanalingam) {
       const rank =
@@ -567,8 +606,15 @@ class OrderService {
       courier.courierStatus,
       courier.courierRawStatus,
     );
+    const normalized = String(status || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[-\s]+/g, '_');
     const currentStatus =
-      status === 'SHIPPED' || status === 'DELIVERED'
+      normalized === 'SHIPPED' ||
+      normalized === 'DELIVERED' ||
+      normalized === 'CANCELLED' ||
+      normalized === 'CANCELED'
         ? courierLabel || opts.defaultShippedLabel
         : opts.defaultShippedLabel;
     return {

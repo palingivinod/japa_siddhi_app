@@ -60,13 +60,17 @@ const OrderDetailsScreen = () => {
   const courierStatus = String(
     item?.courierStatus || item?.courier_status || '',
   ).toLowerCase();
+  const isCancelled =
+    rawStatus.includes('cancel') || courierStatus.includes('cancel');
   const isDelivered =
+    !isCancelled &&
     (rawStatus.includes('deliver') || courierStatus.includes('deliver')) &&
     !rawStatus.includes('out for delivery') &&
     !courierStatus.includes('out_for_delivery') &&
     !courierStatus.includes('out for delivery');
   const isShipped =
     !isDelivered &&
+    !isCancelled &&
     (rawStatus.includes('ship') ||
       rawStatus.includes('out for delivery') ||
       rawStatus.includes('transit') ||
@@ -77,7 +81,7 @@ const OrderDetailsScreen = () => {
       courierStatus.includes('out_for_delivery') ||
       Boolean(item?.awbNumber || item?.courierAwb));
   const userReceived = Boolean(item?.userReceived || item?.user_received);
-  const canDelete = rawStatus.includes('deliver') || rawStatus.includes('cancel');
+  const canDelete = rawStatus.includes('deliver') || isCancelled;
 
   const confirmReceived = () => {
     Alert.alert(
@@ -170,6 +174,13 @@ const OrderDetailsScreen = () => {
         );
       })()}
       <OrderCourierTrackingCard order={item} />
+      {isCancelled ? (
+        <View style={styles.cancelledBanner}>
+          <Text style={styles.cancelledBannerText}>
+            {t('orderTabCancelled') || 'Cancelled'}
+          </Text>
+        </View>
+      ) : null}
       <Text style={styles.section}>Status</Text>
       {(item?.steps || []).map((step: any) => {
         const dateLabel = String(step?.date || '').trim() || 'Update soon';
@@ -236,6 +247,21 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.sacredBrown,
     marginBottom: 14,
+  },
+  cancelledBanner: {
+    marginBottom: 14,
+    backgroundColor: '#FEF2F2',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  cancelledBannerText: {
+    color: '#B91C1C',
+    fontWeight: '800',
+    fontSize: 15,
   },
   section: {color: Colors.leafGreen, fontWeight: '800', fontSize: 14.5, marginBottom: 10},
   step: {flexDirection: 'row', alignItems: 'flex-start', marginBottom: 16},

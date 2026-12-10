@@ -45,6 +45,14 @@ export const formatCourierStatusLabel = (
   if (courier === 'BOOKED') {
     return t('courierStatusBooked') || 'Booked with courier';
   }
+  if (
+    order === 'CANCELLED' ||
+    order === 'CANCELED' ||
+    courier === 'CANCELLED' ||
+    courier === 'CANCELED'
+  ) {
+    return t('orderTabCancelled') || 'Cancelled';
+  }
   if (courier === 'RTO') {
     return t('courierStatusRto') || 'Return to origin';
   }
