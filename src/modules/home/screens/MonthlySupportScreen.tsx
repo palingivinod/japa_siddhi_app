@@ -468,23 +468,6 @@ const MonthlySupportScreen = () => {
           </View>
         </TouchableOpacity>
       </View>
-
-      <TouchableOpacity
-        style={styles.shareCard}
-        onPress={handleShareDetails}
-        activeOpacity={0.85}>
-        <View style={styles.shareIconWrap}>
-          <Text style={styles.shareBigIcon}>📤</Text>
-        </View>
-        <View style={styles.shareTextCol}>
-          <Text style={styles.shareCardTitle}>
-            {t('shareMonthlySupportTitle')}
-          </Text>
-          <Text style={styles.shareCardSubtitle}>
-            {t('shareMonthlySupportSub')}
-          </Text>
-        </View>
-      </TouchableOpacity>
     </ScreenLayout>
   );
 };
