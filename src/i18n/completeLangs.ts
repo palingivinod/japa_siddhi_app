@@ -1105,7 +1105,7 @@ export const kn: TranslationDict = {
   nithyaHomamMonthNotifyHint:
     'ಎಲ್ಲಾ ಆಯ್ಕೆ + ಸಂದೇಶ ಈ ತಿಂಗಳಿನಲ್ಲಿ ಕಾಣುವ ಭಕ್ತರಿಗೆ ಮಾತ್ರ ಹೋಗುತ್ತದೆ.',
   nithyaHomamNoPaidCardsInMonth:
-    '{{month}}ನಲ್ಲಿ ಆದ್ಯತೆಯ ದಿನಾಂಕವಿರುವ ಪಾವತಿ ಕಾರ್ಡ್‌ಗಳು {{tab}} ನೋಟದಲ್ಲಿ ಇಲ್ಲ.',
+    '{{month}}ನಲ್ಲಿ ಪಾವತಿ ದಿನಾಂಕವಿರುವ ಪಾವತಿ ಕಾರ್ಡ್‌ಗಳು {{tab}} ನೋಟದಲ್ಲಿ ಇಲ್ಲ.',
   selectAll: 'ಎಲ್ಲಾ ಆಯ್ಕೆಮಾಡಿ',
   selectedOfTotal: '{{total}} ರಲ್ಲಿ {{selected}} ಆಯ್ಕೆಯಾಗಿದೆ',
   noAppAccountCount: '({{count}} ಅಪ್ಲಿಕೇಶನ್ ಖಾತೆ ಇಲ್ಲ)',

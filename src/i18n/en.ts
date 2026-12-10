@@ -1736,7 +1736,7 @@ const en = {
   nithyaHomamMonthNotifyHint:
     'Select All + message only notifies devotees shown for this month.',
   nithyaHomamNoPaidCardsInMonth:
-    'No paid cards with prefer date in {{month}} for the {{tab}} view.',
+    'No paid cards with payment date in {{month}} for the {{tab}} view.',
   selectAll: 'Select all',
   selectedOfTotal: '{{selected}} selected of {{total}}',
   noAppAccountCount: '({{count}} no app account)',

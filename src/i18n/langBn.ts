@@ -1015,7 +1015,7 @@ export const bn: TranslationDict = {
   nithyaHomamMonthNotifyHint:
     'সব নির্বাচন + বার্তা শুধু এই মাসে দেখা ভক্তদের কাছে যাবে।',
   nithyaHomamNoPaidCardsInMonth:
-    '{{month}}-এ পছন্দের তারিখসহ পেমেন্ট কার্ড {{tab}} ভিউতে নেই।',
+    '{{month}}-এ পেমেন্ট তারিখের কার্ড {{tab}} ভিউতে নেই।',
   selectAll: 'সব নির্বাচন করুন',
   selectedOfTotal: '{{total}}-এর মধ্যে {{selected}} নির্বাচিত',
   noAppAccountCount: '({{count}} অ্যাপ অ্যাকাউন্ট নেই)',

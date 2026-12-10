@@ -110,11 +110,11 @@ const istMonthStamp = (value: Date | number = Date.now()): string =>
 
 type TranslateFn = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
-/** Last 12 months ending at current IST month, newest first. */
+/** Last 24 months ending at current IST month, newest first (payment-month dropdown). */
 const buildMonthOptions = (t: TranslateFn) => {
   const now = new Date(Date.now() + IST_OFFSET_MS);
   const options: {value: string; label: string}[] = [];
-  for (let i = 0; i < 12; i += 1) {
+  for (let i = 0; i < 24; i += 1) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     const value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
     options.push({
@@ -359,11 +359,21 @@ const AdminSevaDetailListScreen = () => {
 
   const [activeTab, setActiveTab] = useState<TabScope>('upcoming');
   const [preferDateFilter, setPreferDateFilter] = useState('');
-  // Nithya Homam: filter paid cards by prefer-date month (default = current IST month).
-  const [preferMonth, setPreferMonth] = useState(
+  // Nithya Homam: filter paid cards by payment month (donated_at; default = current IST month).
+  const [paymentMonth, setPaymentMonth] = useState(
     sevaType === 'NITHYA_HOMAM' ? istMonthStamp() : '',
   );
+  const [monthDropdownOpen, setMonthDropdownOpen] = useState(false);
   const monthOptions = useMemo(() => buildMonthOptions(t), [t]);
+  const paymentMonthLabel = useMemo(() => {
+    if (!paymentMonth) {
+      return t('allMonths') || 'All months';
+    }
+    return (
+      monthOptions.find(opt => opt.value === paymentMonth)?.label ||
+      formatMonthLabel(paymentMonth, t)
+    );
+  }, [paymentMonth, monthOptions, t]);
   const [search, setSearch] = useState('');
   const [items, setItems] = useState<SevaDonationItem[]>([]);
   const [counts, setCounts] = useState({upcoming: 0, past: 0, total: 0});
@@ -434,8 +444,8 @@ const AdminSevaDetailListScreen = () => {
         sevaType,
         scope: activeTab,
         preferDate: preferDateFilter,
-        ...(sevaType === 'NITHYA_HOMAM' && preferMonth
-          ? {preferMonth}
+        ...(sevaType === 'NITHYA_HOMAM' && paymentMonth
+          ? {paymentMonth}
           : {}),
       });
     } catch (err) {
@@ -454,8 +464,8 @@ const AdminSevaDetailListScreen = () => {
       if (preferDateFilter) {
         params.append('preferDate', preferDateFilter);
       }
-      if (sevaType === 'NITHYA_HOMAM' && preferMonth) {
-        params.append('preferMonth', preferMonth);
+      if (sevaType === 'NITHYA_HOMAM' && paymentMonth) {
+        params.append('paymentMonth', paymentMonth);
       }
       if (search.trim()) {
         params.append('search', search.trim());
@@ -478,7 +488,7 @@ const AdminSevaDetailListScreen = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [sevaType, activeTab, preferDateFilter, preferMonth, search]);
+  }, [sevaType, activeTab, preferDateFilter, paymentMonth, search]);
 
   useFocusEffect(
     useCallback(() => {
@@ -886,7 +896,7 @@ const AdminSevaDetailListScreen = () => {
       });
       return kept;
     });
-  }, [activeTab, preferDateFilter, preferMonth, search]);
+  }, [activeTab, preferDateFilter, paymentMonth, search]);
 
   const broadcastTemplates = useMemo(
     () =>
@@ -907,11 +917,11 @@ const AdminSevaDetailListScreen = () => {
   );
 
   // Anna Santharpana: added devotees follow the Upcoming / Past / All tabs and
-  // the prefer date filter. Nithya Homam month view = paid prefer-date cards only
-  // so notify/reply-all stays within that month.
+  // the prefer date filter. Nithya Homam month view = paid cards for that
+  // payment month only so notify/reply-all stays within that month.
   const visibleManual = useMemo(() => {
     if (sevaType === 'NITHYA_HOMAM') {
-      if (preferMonth) {
+      if (paymentMonth) {
         return [];
       }
       return manualDevotees;
@@ -939,7 +949,7 @@ const AdminSevaDetailListScreen = () => {
         direction *
         manualEffectiveDate(a).localeCompare(manualEffectiveDate(b)),
     );
-  }, [manualDevotees, sevaType, activeTab, preferDateFilter, preferMonth]);
+  }, [manualDevotees, sevaType, activeTab, preferDateFilter, paymentMonth]);
 
   const tabCounts = useMemo(() => {
     if (sevaType !== 'ANNADANAM') {
@@ -1162,9 +1172,9 @@ const AdminSevaDetailListScreen = () => {
           selected: userIds.length,
           total: selectableTotal,
         })}${
-          sevaType === 'NITHYA_HOMAM' && preferMonth
+          sevaType === 'NITHYA_HOMAM' && paymentMonth
             ? `\n${t('monthLabelShort', {
-                month: formatMonthLabel(preferMonth, t),
+                month: formatMonthLabel(paymentMonth, t),
               })}`
             : ''
         }\nDelivery: ${
@@ -1266,17 +1276,17 @@ const AdminSevaDetailListScreen = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Nithya Homam: month filter (prefer date month) */}
+        {/* Nithya Homam: payment-month dropdown filter */}
         {sevaType === 'NITHYA_HOMAM' ? (
           <View style={styles.filterCard}>
             <View style={styles.filterHeaderRow}>
               <Text style={styles.filterLabel}>
                 {t('filterByMonth') || 'FILTER BY MONTH'}
               </Text>
-              {preferMonth ? (
+              {paymentMonth ? (
                 <TouchableOpacity
                   onPress={() => {
-                    setPreferMonth('');
+                    setPaymentMonth('');
                     setPreferDateFilter('');
                   }}
                   style={styles.clearDateBtn}>
@@ -1286,47 +1296,20 @@ const AdminSevaDetailListScreen = () => {
                 </TouchableOpacity>
               ) : null}
             </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.monthChipRow}>
-              {monthOptions.map(opt => {
-                const active = preferMonth === opt.value;
-                return (
-                  <TouchableOpacity
-                    key={opt.value}
-                    style={[styles.filterChip, active ? styles.filterChipActive : null]}
-                    onPress={() => {
-                      setPreferMonth(opt.value);
-                      // Drop day filter if it is outside the newly chosen month.
-                      if (
-                        preferDateFilter &&
-                        preferDateFilter !== '__none__' &&
-                        !preferDateFilter.startsWith(opt.value)
-                      ) {
-                        setPreferDateFilter('');
-                      }
-                      if (preferDateFilter === '__none__') {
-                        setPreferDateFilter('');
-                      }
-                    }}
-                    activeOpacity={0.8}>
-                    <Text
-                      style={[
-                        styles.filterChipText,
-                        active ? styles.filterChipTextActive : null,
-                      ]}>
-                      {opt.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            <TouchableOpacity
+              style={styles.monthDropdown}
+              onPress={() => setMonthDropdownOpen(true)}
+              activeOpacity={0.85}>
+              <Text style={styles.monthDropdownValue} numberOfLines={1}>
+                {paymentMonthLabel}
+              </Text>
+              <Text style={styles.monthDropdownChevron}>▼</Text>
+            </TouchableOpacity>
             <View style={styles.monthSummaryBox}>
               <Text style={styles.monthSummaryText}>
-                {preferMonth
+                {paymentMonth
                   ? t('nithyaHomamPaidForMonth', {
-                      month: formatMonthLabel(preferMonth, t),
+                      month: formatMonthLabel(paymentMonth, t),
                       total: tabCounts.total,
                       upcoming: tabCounts.upcoming,
                       past: tabCounts.past,
@@ -1352,7 +1335,7 @@ const AdminSevaDetailListScreen = () => {
           </View>
 
           <View style={styles.filterChipRow}>
-            {sevaType === 'NITHYA_HOMAM' && preferMonth ? null : (
+            {sevaType === 'NITHYA_HOMAM' && paymentMonth ? null : (
               <TouchableOpacity
                 style={[
                   styles.filterChip,
@@ -1440,9 +1423,9 @@ const AdminSevaDetailListScreen = () => {
             <Text style={styles.emptyEmoji}>🪔</Text>
             <Text style={styles.emptyTitle}>No offerings found</Text>
             <Text style={styles.emptySubtitle}>
-              {preferMonth
+              {paymentMonth
                 ? t('nithyaHomamNoPaidCardsInMonth', {
-                    month: formatMonthLabel(preferMonth, t),
+                    month: formatMonthLabel(paymentMonth, t),
                     tab: activeTab,
                   })
                 : preferDateFilter === '__none__'
@@ -2172,6 +2155,76 @@ const AdminSevaDetailListScreen = () => {
         ) : null}
       </View>
 
+      <Modal
+        visible={monthDropdownOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMonthDropdownOpen(false)}>
+        <TouchableOpacity
+          style={styles.monthModalBackdrop}
+          activeOpacity={1}
+          onPress={() => setMonthDropdownOpen(false)}>
+          <View style={styles.monthDropdownSheet}>
+            <Text style={styles.monthSheetTitle}>
+              {t('filterByMonth') || 'FILTER BY MONTH'}
+            </Text>
+            <ScrollView style={styles.monthSheetScroll}>
+              <TouchableOpacity
+                style={[
+                  styles.monthSheetRow,
+                  !paymentMonth ? styles.monthSheetRowActive : null,
+                ]}
+                onPress={() => {
+                  setPaymentMonth('');
+                  setPreferDateFilter('');
+                  setMonthDropdownOpen(false);
+                }}>
+                <Text
+                  style={[
+                    styles.monthSheetRowText,
+                    !paymentMonth ? styles.monthSheetRowTextActive : null,
+                  ]}>
+                  {t('allMonths') || 'All months'}
+                </Text>
+              </TouchableOpacity>
+              {monthOptions.map(opt => {
+                const active = paymentMonth === opt.value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    style={[
+                      styles.monthSheetRow,
+                      active ? styles.monthSheetRowActive : null,
+                    ]}
+                    onPress={() => {
+                      setPaymentMonth(opt.value);
+                      if (
+                        preferDateFilter &&
+                        preferDateFilter !== '__none__' &&
+                        !preferDateFilter.startsWith(opt.value)
+                      ) {
+                        setPreferDateFilter('');
+                      }
+                      if (preferDateFilter === '__none__') {
+                        setPreferDateFilter('');
+                      }
+                      setMonthDropdownOpen(false);
+                    }}>
+                    <Text
+                      style={[
+                        styles.monthSheetRowText,
+                        active ? styles.monthSheetRowTextActive : null,
+                      ]}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
       {/* Broadcast Date Pickers */}
       <DatePickerModal
         visible={showBroadcastDate}
@@ -2579,11 +2632,72 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 8,
   },
-  monthChipRow: {
+  monthDropdown: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingBottom: 4,
+    justifyContent: 'space-between',
+    backgroundColor: Colors.white,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  monthDropdownValue: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+    marginRight: 8,
+  },
+  monthDropdownChevron: {
+    fontSize: 12,
+    color: Colors.templeGold,
+    fontWeight: '800',
+  },
+  monthModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+  },
+  monthDropdownSheet: {
+    backgroundColor: Colors.white,
+    borderRadius: 14,
+    maxHeight: '70%',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+  },
+  monthSheetTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.textSecondary,
+    letterSpacing: 0.4,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 8,
+  },
+  monthSheetScroll: {
+    maxHeight: 360,
+  },
+  monthSheetRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.cardBorder,
+  },
+  monthSheetRowActive: {
+    backgroundColor: '#F3F8F1',
+  },
+  monthSheetRowText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Colors.sacredBrown,
+  },
+  monthSheetRowTextActive: {
+    fontWeight: '800',
+    color: Colors.templeGold,
   },
   monthSummaryBox: {
     marginTop: 10,

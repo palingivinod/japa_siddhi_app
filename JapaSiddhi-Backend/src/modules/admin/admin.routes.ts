@@ -7002,7 +7002,10 @@ router.get('/reports/export', async (req: Request, res: Response) => {
       const sevaType = String(query.sevaType || query.type || 'ALL').toUpperCase();
       const scope = String(query.scope || 'all').toLowerCase();
       const preferDate = String(query.preferDate || '').trim();
-      const preferMonth = String(query.preferMonth || '').trim();
+      // Nithya Homam month filter = payment month (donated_at), not prefer_date.
+      const paymentMonth = String(
+        query.paymentMonth || query.preferMonth || '',
+      ).trim();
 
       const today = new Intl.DateTimeFormat('sv-SE', {
         timeZone: 'Asia/Kolkata',
@@ -7040,11 +7043,11 @@ router.get('/reports/export', async (req: Request, res: Response) => {
         );
       }
 
-      if (/^\d{4}-\d{2}$/.test(preferMonth)) {
+      if (/^\d{4}-\d{2}$/.test(paymentMonth)) {
         whereClauses.push(
-          "d.prefer_date IS NOT NULL AND TRIM(IFNULL(d.prefer_date, '')) <> '' AND d.prefer_date LIKE ?",
+          "d.donated_at IS NOT NULL AND TRIM(IFNULL(d.donated_at, '')) <> '' AND SUBSTR(IFNULL(d.donated_at, ''), 1, 7) = ?",
         );
-        params.push(`${preferMonth}%`);
+        params.push(paymentMonth);
       }
 
       if (preferDate === '__none__' || preferDate.toLowerCase() === 'none') {
@@ -9198,7 +9201,10 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
     const type = String(req.query.type || 'ALL').toUpperCase();
     const scope = String(req.query.scope || 'all').toLowerCase();
     const preferDate = String(req.query.preferDate || '').trim();
-    const preferMonth = String(req.query.preferMonth || '').trim();
+    // Nithya Homam month filter = payment month (donated_at), not prefer_date.
+    const paymentMonth = String(
+      req.query.paymentMonth || req.query.preferMonth || '',
+    ).trim();
     const search = String(req.query.search || '').trim();
 
     const today = new Intl.DateTimeFormat('sv-SE', {
@@ -9238,12 +9244,12 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
       );
     }
 
-    // Month filter (YYYY-MM): paid cards whose prefer_date falls in that month.
-    if (/^\d{4}-\d{2}$/.test(preferMonth)) {
+    // Month filter (YYYY-MM): paid cards whose payment date (donated_at) falls in that month.
+    if (/^\d{4}-\d{2}$/.test(paymentMonth)) {
       whereClauses.push(
-        "prefer_date IS NOT NULL AND TRIM(IFNULL(prefer_date, '')) <> '' AND prefer_date LIKE ?",
+        "donated_at IS NOT NULL AND TRIM(IFNULL(donated_at, '')) <> '' AND SUBSTR(IFNULL(donated_at, ''), 1, 7) = ?",
       );
-      params.push(`${preferMonth}%`);
+      params.push(paymentMonth);
     }
 
     if (preferDate === '__none__' || preferDate.toLowerCase() === 'none') {
@@ -9391,11 +9397,11 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
         "(UPPER(IFNULL(donation_type, '')) = 'NITHYA_HOMAM' OR LOWER(IFNULL(remarks, '')) LIKE '%homam%')",
       );
     }
-    if (/^\d{4}-\d{2}$/.test(preferMonth)) {
+    if (/^\d{4}-\d{2}$/.test(paymentMonth)) {
       countWhereClauses.push(
-        "prefer_date IS NOT NULL AND TRIM(IFNULL(prefer_date, '')) <> '' AND prefer_date LIKE ?",
+        "donated_at IS NOT NULL AND TRIM(IFNULL(donated_at, '')) <> '' AND SUBSTR(IFNULL(donated_at, ''), 1, 7) = ?",
       );
-      countParams.push(`${preferMonth}%`);
+      countParams.push(paymentMonth);
     }
     if (preferDate === '__none__' || preferDate.toLowerCase() === 'none') {
       countWhereClauses.push(

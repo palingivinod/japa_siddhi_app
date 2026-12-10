@@ -1192,7 +1192,7 @@ export const hi: TranslationDict = {
   nithyaHomamMonthNotifyHint:
     'सभी चुनें + संदेश केवल इस महीने दिख रहे भक्तों को भेजेगा।',
   nithyaHomamNoPaidCardsInMonth:
-    '{{month}} में पसंदीदा तिथि वाले कोई भुगतान कार्ड {{tab}} दृश्य में नहीं हैं।',
+    '{{month}} में भुगतान तिथि वाले कोई भुगतान कार्ड {{tab}} दृश्य में नहीं हैं।',
   selectAll: 'सभी चुनें',
   selectedOfTotal: '{{selected}} चयनित, कुल {{total}} में से',
   noAppAccountCount: '({{count}} ऐप खाता नहीं)',
@@ -2394,7 +2394,7 @@ export const te: TranslationDict = {
   nithyaHomamMonthNotifyHint:
     'అన్నీ ఎంచుకోండి + సందేశం ఈ నెలలో కనిపించే భక్తులకు మాత్రమే వెళ్తుంది.',
   nithyaHomamNoPaidCardsInMonth:
-    '{{month}}లో ప్రాధాన్య తేదీ ఉన్న చెల్లింపు కార్డులు {{tab}} వీక్షణలో లేవు.',
+    '{{month}}లో చెల్లింపు తేదీ ఉన్న చెల్లింపు కార్డులు {{tab}} వీక్షణలో లేవు.',
   selectAll: 'అన్నీ ఎంచుకోండి',
   selectedOfTotal: '{{total}}లో {{selected}} ఎంచుకోబడ్డాయి',
   noAppAccountCount: '({{count}} యాప్ ఖాతా లేదు)',

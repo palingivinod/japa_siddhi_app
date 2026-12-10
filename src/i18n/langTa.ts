@@ -1109,7 +1109,7 @@ export const ta: TranslationDict = {
   nithyaHomamMonthNotifyHint:
     'அனைத்தையும் தேர்ந்தெடு + செய்தி இந்த மாதத்தில் காணும் பக்தர்களுக்கு மட்டும் செல்லும்.',
   nithyaHomamNoPaidCardsInMonth:
-    '{{month}}இல் விருப்ப தேதியுள்ள பணம் அட்டைகள் {{tab}} பார்வையில் இல்லை.',
+    '{{month}}இல் பணம் செலுத்திய தேதியுள்ள அட்டைகள் {{tab}} பார்வையில் இல்லை.',
   selectAll: 'அனைத்தையும் தேர்ந்தெடு',
   selectedOfTotal: '{{total}}இல் {{selected}} தேர்ந்தெடுக்கப்பட்டது',
   noAppAccountCount: '({{count}} ஆப் கணக்கு இல்லை)',

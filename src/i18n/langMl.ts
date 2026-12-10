@@ -1038,7 +1038,7 @@ export const ml: TranslationDict = {
   nithyaHomamMonthNotifyHint:
     'എല്ലാം തിരഞ്ഞെടുക്കുക + സന്ദേശം ഈ മാസം കാണുന്ന ഭക്തർക്ക് മാത്രം പോകും.',
   nithyaHomamNoPaidCardsInMonth:
-    '{{month}}ൽ മുൻഗണന തീയതിയുള്ള പേയ്‌മെന്റ് കാർഡുകൾ {{tab}} കാഴ്ചയിൽ ഇല്ല.',
+    '{{month}}ൽ പേയ്‌മെന്റ് തീയതിയുള്ള കാർഡുകൾ {{tab}} കാഴ്ചയിൽ ഇല്ല.',
   selectAll: 'എല്ലാം തിരഞ്ഞെടുക്കുക',
   selectedOfTotal: '{{total}}ൽ {{selected}} തിരഞ്ഞെടുത്തു',
   noAppAccountCount: '({{count}} ആപ്പ് അക്കൗണ്ട് ഇല്ല)',
