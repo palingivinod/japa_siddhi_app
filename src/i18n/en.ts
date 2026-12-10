@@ -1728,6 +1728,20 @@ const en = {
   replyDevotee: 'Reply to Devotee',
   replySentSuccess: 'Reply sent and notified to devotee successfully.',
   filterByDate: 'Filter by Date',
+  filterByMonth: 'FILTER BY MONTH',
+  allMonths: 'All months',
+  nithyaHomamPaidForMonth:
+    'Paid for {{month}}: {{total}} (Upcoming {{upcoming}} · Past {{past}})',
+  nithyaHomamAllMonthsTotal: 'All months · Total paid cards: {{total}}',
+  nithyaHomamMonthNotifyHint:
+    'Select All + message only notifies devotees shown for this month.',
+  nithyaHomamNoPaidCardsInMonth:
+    'No paid cards with prefer date in {{month}} for the {{tab}} view.',
+  selectAll: 'Select all',
+  selectedOfTotal: '{{selected}} selected of {{total}}',
+  noAppAccountCount: '({{count}} no app account)',
+  noAppAccountLabel: 'no app account',
+  monthLabelShort: 'Month: {{month}}',
   enterMantraName: 'Please enter mantra name.',
   copiedToClipboard: 'Copied to clipboard.',
   lalithaSahasramClass: 'Lalitha Sahasram Class',

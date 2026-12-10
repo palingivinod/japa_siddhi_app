@@ -1184,6 +1184,20 @@ export const hi: TranslationDict = {
     'मैं ऊपर किए गए इन सभी संकल्पों/प्रतिज्ञाओं का जीवन भर पालन करूँगा/करूँगी',
   banaSankalpRequired:
     'जारी रखने के लिए कृपया सभी संकल्प / प्रतिज्ञा चेकबॉक्स स्वीकार करें।',
+  filterByMonth: 'महीने से फ़िल्टर करें',
+  allMonths: 'सभी महीने',
+  nithyaHomamPaidForMonth:
+    '{{month}} के लिए भुगतान: {{total}} (आगामी {{upcoming}} · पिछला {{past}})',
+  nithyaHomamAllMonthsTotal: 'सभी महीने · कुल भुगतान कार्ड: {{total}}',
+  nithyaHomamMonthNotifyHint:
+    'सभी चुनें + संदेश केवल इस महीने दिख रहे भक्तों को भेजेगा।',
+  nithyaHomamNoPaidCardsInMonth:
+    '{{month}} में पसंदीदा तिथि वाले कोई भुगतान कार्ड {{tab}} दृश्य में नहीं हैं।',
+  selectAll: 'सभी चुनें',
+  selectedOfTotal: '{{selected}} चयनित, कुल {{total}} में से',
+  noAppAccountCount: '({{count}} ऐप खाता नहीं)',
+  noAppAccountLabel: 'ऐप खाता नहीं',
+  monthLabelShort: 'महीना: {{month}}',
 };
 
 /** Telugu */
@@ -2372,6 +2386,20 @@ export const te: TranslationDict = {
     'నేను పైన చేసిన ఈ సంకల్పాలన్నింటికీ/ప్రమాణాలన్నింటికీ నా జీవితాంతం కట్టుబడి ఉంటాను.',
   banaSankalpRequired:
     'కొనసాగించడానికి దయచేసి అన్ని సంకల్పం / ప్రమాణం చెక్‌బాక్స్‌లను అంగీకరించండి.',
+  filterByMonth: 'నెల వారీగా ఫిల్టర్ చేయండి',
+  allMonths: 'అన్ని నెలలు',
+  nithyaHomamPaidForMonth:
+    '{{month}} కోసం చెల్లింపులు: {{total}} (రాబోయేవి {{upcoming}} · గతం {{past}})',
+  nithyaHomamAllMonthsTotal: 'అన్ని నెలలు · మొత్తం చెల్లింపు కార్డులు: {{total}}',
+  nithyaHomamMonthNotifyHint:
+    'అన్నీ ఎంచుకోండి + సందేశం ఈ నెలలో కనిపించే భక్తులకు మాత్రమే వెళ్తుంది.',
+  nithyaHomamNoPaidCardsInMonth:
+    '{{month}}లో ప్రాధాన్య తేదీ ఉన్న చెల్లింపు కార్డులు {{tab}} వీక్షణలో లేవు.',
+  selectAll: 'అన్నీ ఎంచుకోండి',
+  selectedOfTotal: '{{total}}లో {{selected}} ఎంచుకోబడ్డాయి',
+  noAppAccountCount: '({{count}} యాప్ ఖాతా లేదు)',
+  noAppAccountLabel: 'యాప్ ఖాతా లేదు',
+  monthLabelShort: 'నెల: {{month}}',
 };
 
 

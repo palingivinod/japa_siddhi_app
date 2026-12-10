@@ -1006,4 +1006,18 @@ export const mr: TranslationDict = {
     'वरील सर्व संकल्प/प्रतिज्ञांचे आयुष्यभर पालन करीन.',
   banaSankalpRequired:
     'पुढे जाण्यासाठी कृपया सर्व संकल्प / प्रतिज्ञा चेकबॉक्स स्वीकारा.',
+  filterByMonth: 'महिन्यानुसार फिल्टर करा',
+  allMonths: 'सर्व महिने',
+  nithyaHomamPaidForMonth:
+    '{{month}} साठी पेमेंट: {{total}} (येणारे {{upcoming}} · मागील {{past}})',
+  nithyaHomamAllMonthsTotal: 'सर्व महिने · एकूण पेमेंट कार्डे: {{total}}',
+  nithyaHomamMonthNotifyHint:
+    'सर्व निवडा + संदेश फक्त या महिन्यात दिसणाऱ्या भक्तांना जाईल.',
+  nithyaHomamNoPaidCardsInMonth:
+    '{{month}} मध्ये पसंतीच्या तारखेची पेमेंट कार्डे {{tab}} दृश्यात नाहीत.',
+  selectAll: 'सर्व निवडा',
+  selectedOfTotal: '{{total}} पैकी {{selected}} निवडले',
+  noAppAccountCount: '({{count}} अॅप खाते नाही)',
+  noAppAccountLabel: 'अॅप खाते नाही',
+  monthLabelShort: 'महिना: {{month}}',
 };

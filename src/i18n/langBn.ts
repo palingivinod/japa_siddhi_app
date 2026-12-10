@@ -1007,4 +1007,18 @@ export const bn: TranslationDict = {
     'উপরে করা এই সব সঙ্কল্প/প্রতিজ্ঞা আমি জীবনভর মেনে চলব।',
   banaSankalpRequired:
     'এগোতে সব সঙ্কল্প / প্রতিজ্ঞা চেকবক্স গ্রহণ করুন।',
+  filterByMonth: 'মাস অনুসারে ফিল্টার করুন',
+  allMonths: 'সব মাস',
+  nithyaHomamPaidForMonth:
+    '{{month}}-এর জন্য পেমেন্ট: {{total}} (আসন্ন {{upcoming}} · অতীত {{past}})',
+  nithyaHomamAllMonthsTotal: 'সব মাস · মোট পেমেন্ট কার্ড: {{total}}',
+  nithyaHomamMonthNotifyHint:
+    'সব নির্বাচন + বার্তা শুধু এই মাসে দেখা ভক্তদের কাছে যাবে।',
+  nithyaHomamNoPaidCardsInMonth:
+    '{{month}}-এ পছন্দের তারিখসহ পেমেন্ট কার্ড {{tab}} ভিউতে নেই।',
+  selectAll: 'সব নির্বাচন করুন',
+  selectedOfTotal: '{{total}}-এর মধ্যে {{selected}} নির্বাচিত',
+  noAppAccountCount: '({{count}} অ্যাপ অ্যাকাউন্ট নেই)',
+  noAppAccountLabel: 'অ্যাপ অ্যাকাউন্ট নেই',
+  monthLabelShort: 'মাস: {{month}}',
 };

@@ -1009,4 +1009,18 @@ export const or: TranslationDict = {
     'ଉପରେ କରିଥିବା ଏହି ସମସ୍ତ ସଂକଳ୍ପ/ପ୍ରତିଜ୍ଞା ପ୍ରତି ମୁଁ ଜୀବନସାରା ବାଧ୍ୟ ରହିବି।',
   banaSankalpRequired:
     'ଆଗକୁ ବଢ଼ିବା ପାଇଁ ଦୟାକରି ସମସ୍ତ ସଂକଳ୍ପ / ପ୍ରତିଜ୍ଞା ଚେକ୍‌ବକ୍ସ ଗ୍ରହଣ କରନ୍ତୁ।',
+  filterByMonth: 'ମାସ ଅନୁସାରେ ଫିଲ୍ଟର୍ କରନ୍ତୁ',
+  allMonths: 'ସମସ୍ତ ମାସ',
+  nithyaHomamPaidForMonth:
+    '{{month}} ପାଇଁ ପେମେଣ୍ଟ: {{total}} (ଆଗାମୀ {{upcoming}} · ଅତୀତ {{past}})',
+  nithyaHomamAllMonthsTotal: 'ସମସ୍ତ ମାସ · ମୋଟ ପେମେଣ୍ଟ କାର୍ଡ: {{total}}',
+  nithyaHomamMonthNotifyHint:
+    'ସବୁ ବାଛନ୍ତୁ + ସନ୍ଦେଶ କେବଳ ଏହି ମାସରେ ଦେଖାଯାଉଥିବା ଭକ୍ତଙ୍କୁ ଯିବ।',
+  nithyaHomamNoPaidCardsInMonth:
+    '{{month}} ରେ ପସନ୍ଦ ତାରିଖ ଥିବା ପେମେଣ୍ଟ କାର୍ଡ {{tab}} ଭିଉରେ ନାହିଁ।',
+  selectAll: 'ସବୁ ବାଛନ୍ତୁ',
+  selectedOfTotal: '{{total}} ରୁ {{selected}} ବଛାଯାଇଛି',
+  noAppAccountCount: '({{count}} ଆପ୍ ଖାତା ନାହିଁ)',
+  noAppAccountLabel: 'ଆପ୍ ଖାତା ନାହିଁ',
+  monthLabelShort: 'ମାସ: {{month}}',
 };

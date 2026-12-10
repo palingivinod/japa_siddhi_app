@@ -1097,4 +1097,18 @@ export const kn: TranslationDict = {
     'ಮೇಲಿನ ಈ ಎಲ್ಲಾ ಸಂಕಲ್ಪಗಳು/ಪ್ರತಿಜ್ಞೆಗಳಿಗೆ ನನ್ನ ಜೀವಿತಾವಧಿಯಲ್ಲಿ ಬದ್ಧನಾಗಿರುತ್ತೇನೆ.',
   banaSankalpRequired:
     'ಮುಂದುವರಿಯಲು ದಯವಿಟ್ಟು ಎಲ್ಲಾ ಸಂಕಲ್ಪ / ಪ್ರತಿಜ್ಞೆ ಚೆಕ್‌ಬಾಕ್ಸ್‌ಗಳನ್ನು ಒಪ್ಪಿಕೊಳ್ಳಿ.',
+  filterByMonth: 'ತಿಂಗಳಿನ ಪ್ರಕಾರ ಫಿಲ್ಟರ್ ಮಾಡಿ',
+  allMonths: 'ಎಲ್ಲಾ ತಿಂಗಳುಗಳು',
+  nithyaHomamPaidForMonth:
+    '{{month}} ಗೆ ಪಾವತಿ: {{total}} (ಮುಂಬರುವ {{upcoming}} · ಹಿಂದಿನ {{past}})',
+  nithyaHomamAllMonthsTotal: 'ಎಲ್ಲಾ ತಿಂಗಳುಗಳು · ಒಟ್ಟು ಪಾವತಿ ಕಾರ್ಡ್‌ಗಳು: {{total}}',
+  nithyaHomamMonthNotifyHint:
+    'ಎಲ್ಲಾ ಆಯ್ಕೆ + ಸಂದೇಶ ಈ ತಿಂಗಳಿನಲ್ಲಿ ಕಾಣುವ ಭಕ್ತರಿಗೆ ಮಾತ್ರ ಹೋಗುತ್ತದೆ.',
+  nithyaHomamNoPaidCardsInMonth:
+    '{{month}}ನಲ್ಲಿ ಆದ್ಯತೆಯ ದಿನಾಂಕವಿರುವ ಪಾವತಿ ಕಾರ್ಡ್‌ಗಳು {{tab}} ನೋಟದಲ್ಲಿ ಇಲ್ಲ.',
+  selectAll: 'ಎಲ್ಲಾ ಆಯ್ಕೆಮಾಡಿ',
+  selectedOfTotal: '{{total}} ರಲ್ಲಿ {{selected}} ಆಯ್ಕೆಯಾಗಿದೆ',
+  noAppAccountCount: '({{count}} ಅಪ್ಲಿಕೇಶನ್ ಖಾತೆ ಇಲ್ಲ)',
+  noAppAccountLabel: 'ಅಪ್ಲಿಕೇಶನ್ ಖಾತೆ ಇಲ್ಲ',
+  monthLabelShort: 'ತಿಂಗಳು: {{month}}',
 };

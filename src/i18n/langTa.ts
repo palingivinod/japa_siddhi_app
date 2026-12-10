@@ -1101,4 +1101,18 @@ export const ta: TranslationDict = {
     'மேலே செய்த இந்த அனைத்து சங்கல்பங்கள்/வாக்குறுதிகளுக்கும் என் வாழ்நாள் முழுவதும் கட்டுப்படுவேன்.',
   banaSankalpRequired:
     'தொடர அனைத்து சங்கல்பம் / வாக்குறுதி தேர்வுப்பெட்டிகளையும் ஏற்கவும்.',
+  filterByMonth: 'மாதம் வாரியாக வடிகட்டவும்',
+  allMonths: 'அனைத்து மாதங்களும்',
+  nithyaHomamPaidForMonth:
+    '{{month}}க்கான பணம்: {{total}} (வரவிருக்கும் {{upcoming}} · கடந்த {{past}})',
+  nithyaHomamAllMonthsTotal: 'அனைத்து மாதங்கள் · மொத்த பணம் அட்டைகள்: {{total}}',
+  nithyaHomamMonthNotifyHint:
+    'அனைத்தையும் தேர்ந்தெடு + செய்தி இந்த மாதத்தில் காணும் பக்தர்களுக்கு மட்டும் செல்லும்.',
+  nithyaHomamNoPaidCardsInMonth:
+    '{{month}}இல் விருப்ப தேதியுள்ள பணம் அட்டைகள் {{tab}} பார்வையில் இல்லை.',
+  selectAll: 'அனைத்தையும் தேர்ந்தெடு',
+  selectedOfTotal: '{{total}}இல் {{selected}} தேர்ந்தெடுக்கப்பட்டது',
+  noAppAccountCount: '({{count}} ஆப் கணக்கு இல்லை)',
+  noAppAccountLabel: 'ஆப் கணக்கு இல்லை',
+  monthLabelShort: 'மாதம்: {{month}}',
 };

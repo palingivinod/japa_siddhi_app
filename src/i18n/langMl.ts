@@ -1030,4 +1030,18 @@ export const ml: TranslationDict = {
     'മുകളിൽ ചെയ്ത ഈ സങ്കൽപങ്ങൾ/പ്രതിജ്ഞകൾക്കെല്ലാം ഞാൻ ജീവിതകാലം മുഴുവൻ കടപ്പെട്ടിരിക്കും.',
   banaSankalpRequired:
     'തുടരാൻ എല്ലാ സങ്കൽപം / പ്രതിജ്ഞ ചെക്ക്ബോക്സുകളും അംഗീകരിക്കുക.',
+  filterByMonth: 'മാസം അനുസരിച്ച് ഫിൽട്ടർ ചെയ്യുക',
+  allMonths: 'എല്ലാ മാസങ്ങളും',
+  nithyaHomamPaidForMonth:
+    '{{month}}ന് പേയ്‌മെന്റ്: {{total}} (വരാനിരിക്കുന്ന {{upcoming}} · കഴിഞ്ഞ {{past}})',
+  nithyaHomamAllMonthsTotal: 'എല്ലാ മാസങ്ങൾ · ആകെ പേയ്‌മെന്റ് കാർഡുകൾ: {{total}}',
+  nithyaHomamMonthNotifyHint:
+    'എല്ലാം തിരഞ്ഞെടുക്കുക + സന്ദേശം ഈ മാസം കാണുന്ന ഭക്തർക്ക് മാത്രം പോകും.',
+  nithyaHomamNoPaidCardsInMonth:
+    '{{month}}ൽ മുൻഗണന തീയതിയുള്ള പേയ്‌മെന്റ് കാർഡുകൾ {{tab}} കാഴ്ചയിൽ ഇല്ല.',
+  selectAll: 'എല്ലാം തിരഞ്ഞെടുക്കുക',
+  selectedOfTotal: '{{total}}ൽ {{selected}} തിരഞ്ഞെടുത്തു',
+  noAppAccountCount: '({{count}} ആപ്പ് അക്കൗണ്ട് ഇല്ല)',
+  noAppAccountLabel: 'ആപ്പ് അക്കൗണ്ട് ഇല്ല',
+  monthLabelShort: 'മാസം: {{month}}',
 };

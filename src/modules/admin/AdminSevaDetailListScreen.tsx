@@ -21,6 +21,7 @@ import AdminScreenLayout from './AdminScreenLayout';
 import DatePickerModal from '../common/DatePickerModal';
 import {alertExcelError, downloadAdminExcel} from './adminExcelDownload';
 import {useLanguage} from '../../i18n/LanguageContext';
+import {TranslationKey} from '../../i18n/en';
 import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
 import {pickCroppedPhoto} from '../../services/cropPhoto';
 import {resolveMediaUrl} from '../../services/profilePhoto';
@@ -66,7 +67,23 @@ const manualKey = (userId: number) => `m-${userId}`;
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
-const MONTH_NAMES = [
+const MONTH_NAME_KEYS: TranslationKey[] = [
+  'monthJan',
+  'monthFeb',
+  'monthMar',
+  'monthApr',
+  'monthMay',
+  'monthJun',
+  'monthJul',
+  'monthAug',
+  'monthSep',
+  'monthOct',
+  'monthNov',
+  'monthDec',
+];
+
+/** English month names for Nithya Homam message templates ({month} / {prev_month}). */
+const MONTH_NAMES_EN = [
   'January',
   'February',
   'March',
@@ -91,8 +108,10 @@ const istDateStamp = (value: Date | number): string => {
 const istMonthStamp = (value: Date | number = Date.now()): string =>
   istDateStamp(value).slice(0, 7);
 
+type TranslateFn = (key: TranslationKey, vars?: Record<string, string | number>) => string;
+
 /** Last 12 months ending at current IST month, newest first. */
-const buildMonthOptions = () => {
+const buildMonthOptions = (t: TranslateFn) => {
   const now = new Date(Date.now() + IST_OFFSET_MS);
   const options: {value: string; label: string}[] = [];
   for (let i = 0; i < 12; i += 1) {
@@ -100,19 +119,19 @@ const buildMonthOptions = () => {
     const value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
     options.push({
       value,
-      label: `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`,
+      label: `${t(MONTH_NAME_KEYS[d.getUTCMonth()])} ${d.getUTCFullYear()}`,
     });
   }
   return options;
 };
 
-const formatMonthLabel = (yyyyMm: string) => {
+const formatMonthLabel = (yyyyMm: string, t: TranslateFn) => {
   if (!/^\d{4}-\d{2}$/.test(yyyyMm)) {
     return yyyyMm;
   }
   const [y, m] = yyyyMm.split('-');
   const monthIdx = Math.max(0, Math.min(11, Number(m) - 1));
-  return `${MONTH_NAMES[monthIdx]} ${y}`;
+  return `${t(MONTH_NAME_KEYS[monthIdx])} ${y}`;
 };
 
 /**
@@ -184,8 +203,8 @@ const fillMonthPlaceholders = (text: string): string => {
   const istMonth = new Date(Date.now() + 5.5 * 60 * 60 * 1000).getUTCMonth();
   const prevMonth = (istMonth + 11) % 12;
   return text
-    .replace(/\{prev_month\}/g, MONTH_NAMES[prevMonth])
-    .replace(/\{month\}/g, MONTH_NAMES[istMonth]);
+    .replace(/\{prev_month\}/g, MONTH_NAMES_EN[prevMonth])
+    .replace(/\{month\}/g, MONTH_NAMES_EN[istMonth]);
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -344,7 +363,7 @@ const AdminSevaDetailListScreen = () => {
   const [preferMonth, setPreferMonth] = useState(
     sevaType === 'NITHYA_HOMAM' ? istMonthStamp() : '',
   );
-  const monthOptions = useMemo(() => buildMonthOptions(), []);
+  const monthOptions = useMemo(() => buildMonthOptions(t), [t]);
   const [search, setSearch] = useState('');
   const [items, setItems] = useState<SevaDonationItem[]>([]);
   const [counts, setCounts] = useState({upcoming: 0, past: 0, total: 0});
@@ -1139,9 +1158,14 @@ const AdminSevaDetailListScreen = () => {
 
       Alert.alert(
         resData.mode === 'scheduled' ? 'Message Scheduled ⏰' : 'Message Sent 🙏',
-        `${detail}\n\nSelected: ${userIds.length} devotees${
+        `${detail}\n\n${t('selectedOfTotal', {
+          selected: userIds.length,
+          total: selectableTotal,
+        })}${
           sevaType === 'NITHYA_HOMAM' && preferMonth
-            ? `\nMonth: ${formatMonthLabel(preferMonth)}`
+            ? `\n${t('monthLabelShort', {
+                month: formatMonthLabel(preferMonth, t),
+              })}`
             : ''
         }\nDelivery: ${
           broadcastSchedule === 'Later'
@@ -1246,7 +1270,9 @@ const AdminSevaDetailListScreen = () => {
         {sevaType === 'NITHYA_HOMAM' ? (
           <View style={styles.filterCard}>
             <View style={styles.filterHeaderRow}>
-              <Text style={styles.filterLabel}>FILTER BY MONTH:</Text>
+              <Text style={styles.filterLabel}>
+                {t('filterByMonth') || 'FILTER BY MONTH'}
+              </Text>
               {preferMonth ? (
                 <TouchableOpacity
                   onPress={() => {
@@ -1254,7 +1280,9 @@ const AdminSevaDetailListScreen = () => {
                     setPreferDateFilter('');
                   }}
                   style={styles.clearDateBtn}>
-                  <Text style={styles.clearDateText}>✕ All months</Text>
+                  <Text style={styles.clearDateText}>
+                    ✕ {t('allMonths') || 'All months'}
+                  </Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -1297,11 +1325,16 @@ const AdminSevaDetailListScreen = () => {
             <View style={styles.monthSummaryBox}>
               <Text style={styles.monthSummaryText}>
                 {preferMonth
-                  ? `Paid for ${formatMonthLabel(preferMonth)}: ${tabCounts.total} (Upcoming ${tabCounts.upcoming} · Past ${tabCounts.past})`
-                  : `All months · Total paid cards: ${tabCounts.total}`}
+                  ? t('nithyaHomamPaidForMonth', {
+                      month: formatMonthLabel(preferMonth, t),
+                      total: tabCounts.total,
+                      upcoming: tabCounts.upcoming,
+                      past: tabCounts.past,
+                    })
+                  : t('nithyaHomamAllMonthsTotal', {total: tabCounts.total})}
               </Text>
               <Text style={styles.monthSummaryHint}>
-                Select All + message only notifies devotees shown for this month.
+                {t('nithyaHomamMonthNotifyHint')}
               </Text>
             </View>
           </View>
@@ -1408,9 +1441,10 @@ const AdminSevaDetailListScreen = () => {
             <Text style={styles.emptyTitle}>No offerings found</Text>
             <Text style={styles.emptySubtitle}>
               {preferMonth
-                ? `No paid cards with prefer date in ${formatMonthLabel(
-                    preferMonth,
-                  )} for the ${activeTab} view.`
+                ? t('nithyaHomamNoPaidCardsInMonth', {
+                    month: formatMonthLabel(preferMonth, t),
+                    tab: activeTab,
+                  })
                 : preferDateFilter === '__none__'
                   ? `No devotees without a prefer date in the ${activeTab} view.`
                   : preferDateFilter
@@ -1530,12 +1564,19 @@ const AdminSevaDetailListScreen = () => {
                 ]}>
                 {allSelected ? <Text style={styles.checkMark}>✓</Text> : null}
               </View>
-              <Text style={styles.selectAllText}>Select all</Text>
+              <Text style={styles.selectAllText}>
+                {t('selectAll') || 'Select all'}
+              </Text>
             </TouchableOpacity>
             <Text style={styles.countText}>
-              {selectedTotal} selected of {selectableTotal}
+              {t('selectedOfTotal', {
+                selected: selectedTotal,
+                total: selectableTotal,
+              })}
               {items.length !== notifyableItems.length
-                ? ` (${items.length - notifyableItems.length} no app account)`
+                ? ` ${t('noAppAccountCount', {
+                    count: items.length - notifyableItems.length,
+                  })}`
                 : ''}
             </Text>
           </View>
@@ -1720,7 +1761,9 @@ const AdminSevaDetailListScreen = () => {
                   </Text>
                   <Text selectable style={styles.donatedAtText}>
                     Donated: {formatDisplayDate(item.donatedAt)}
-                    {!canNotify ? ' · no app account' : ''}
+                    {!canNotify
+                      ? ` · ${t('noAppAccountLabel') || 'no app account'}`
+                      : ''}
                   </Text>
                 </View>
                 <View style={styles.amountBadge}>
