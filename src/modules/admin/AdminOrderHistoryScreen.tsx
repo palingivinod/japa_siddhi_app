@@ -436,6 +436,7 @@ const AdminOrderHistoryScreen = () => {
   const [statusFilter, setStatusFilter] = useState<HistoryStatusFilter>('ALL');
   const [sortMode, setSortMode] = useState<HistorySortMode>('dateRecent');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const loadDeliveredOrders = useCallback(async () => {
     setLoading(true);
@@ -489,6 +490,38 @@ const AdminOrderHistoryScreen = () => {
       setLoading(false);
     }
   }, []);
+
+  const cancelOrder = (orderId: string, orderNo: string) => {
+    Alert.alert(
+      'Cancel order',
+      `Cancel ${orderNo}?\n\nThis marks the order Cancelled in the app and also cancels the DTDC shipment if an AWB was booked.`,
+      [
+        {text: 'Keep order', style: 'cancel'},
+        {
+          text: 'Cancel order',
+          style: 'destructive',
+          onPress: async () => {
+            setCancellingId(orderId);
+            try {
+              await apiService.put(`/admin/orders/${orderId}/cancel`);
+              setOrders(prev => prev.filter(o => o.id !== orderId));
+              Alert.alert(
+                'Cancelled',
+                `${orderNo} cancelled. DTDC AWB was cancelled when available.`,
+              );
+            } catch (err) {
+              Alert.alert(
+                'Cancel failed',
+                getApiError(err, 'Could not cancel order.'),
+              );
+            } finally {
+              setCancellingId(null);
+            }
+          },
+        },
+      ],
+    );
+  };
 
   const permanentDeleteOrder = (orderId: string, orderNo: string) => {
     Alert.alert(
@@ -873,14 +906,33 @@ const AdminOrderHistoryScreen = () => {
               );
             })()}
 
-            {/* Permanent Delete Action */}
+            {/* Cancel (Shipped only) + permanent delete */}
             <View style={styles.historyActionRow}>
+              {order.status === 'Shipped' ? (
+                <TouchableOpacity
+                  style={[
+                    styles.historyCancelBtn,
+                    (cancellingId === order.id || deletingId === order.id) &&
+                      styles.btnDisabled,
+                  ]}
+                  disabled={
+                    cancellingId === order.id || deletingId === order.id
+                  }
+                  onPress={() => cancelOrder(order.id, order.orderNo)}>
+                  <Text style={styles.historyCancelBtnText}>
+                    {cancellingId === order.id
+                      ? 'CANCELLING...'
+                      : 'CANCEL ORDER'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
                 style={[
                   styles.historyDeleteBtn,
-                  deletingId === order.id && styles.btnDisabled,
+                  (deletingId === order.id || cancellingId === order.id) &&
+                    styles.btnDisabled,
                 ]}
-                disabled={deletingId === order.id}
+                disabled={deletingId === order.id || cancellingId === order.id}
                 onPress={() => permanentDeleteOrder(order.id, order.orderNo)}>
                 <Text style={styles.historyDeleteBtnText}>
                   {deletingId === order.id
@@ -1240,25 +1292,41 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.sacredBrown,
   },
+  historyCancelBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  historyCancelBtnText: {
+    color: '#B91C1C',
+    fontWeight: '800',
+    fontSize: 13,
+  },
   historyActionRow: {
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: '#FEE2E2',
-    alignItems: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   historyDeleteBtn: {
+    flex: 1,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#B91C1C',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   historyDeleteBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#DC2626',
+    color: Colors.white,
     letterSpacing: 0.3,
   },
   btnDisabled: {
