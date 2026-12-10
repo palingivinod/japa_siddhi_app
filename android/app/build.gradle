@@ -46,8 +46,12 @@ android {
         applicationId "com.japasiddhi"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 54
+        versionCode 56
         versionName "1.3.6"
+        // Phone + emulator ABIs. arm64-v8a is required by Play for 64-bit devices.
+        ndk {
+            abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+        }
     }
     signingConfigs {
         debug {
@@ -80,15 +84,10 @@ android {
             minifyEnabled enableProguardInReleaseBuilds
             shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
-            ndk {
-                // Release drops x86_64 (emulator-only 64-bit) because its bundled
-                // libconceal.so (from react-native-keychain) is not 16 KB aligned,
-                // which Play rejects. Phones use arm64-v8a / armeabi-v7a; x86 kept.
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86"
-            }
         }
     }
     // Uncompressed JNI + 16 KB ELF alignment (NDK r28). Safe on 4 KB devices too.
+    // react-native-keychain 10+ removed libconceal.so (was blocking 16 KB / x86_64).
     packaging {
         jniLibs {
             useLegacyPackaging = false
