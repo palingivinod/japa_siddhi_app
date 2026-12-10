@@ -56,6 +56,9 @@ const MilestoneNotificationsScreen = () => {
   const [latestAt, setLatestAt] = useState<string | null>(null);
   const [nextTitle, setNextTitle] = useState('');
   const [claimedTargets, setClaimedTargets] = useState<number[]>([]);
+  const [latestRewardTarget, setLatestRewardTarget] = useState(0);
+  const [latestRewardClaimed, setLatestRewardClaimed] = useState(false);
+  const [nextRewardTarget, setNextRewardTarget] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [rawError, setRawError] = useState<any>(null);
@@ -82,6 +85,13 @@ const MilestoneNotificationsScreen = () => {
           Array.isArray(data.claimedTargets)
             ? data.claimedTargets.map((value: unknown) => Number(value))
             : [],
+        );
+        setLatestRewardTarget(Number(data.latestRewardTarget || 0));
+        setLatestRewardClaimed(Boolean(data.latestRewardClaimed));
+        setNextRewardTarget(
+          data.nextRewardTarget == null || data.nextRewardTarget === ''
+            ? null
+            : Number(data.nextRewardTarget),
         );
         if (Number(data.unreadCount || 0) > 0) {
           apiService.put('/notifications/milestones/read').catch(() => undefined);
@@ -110,12 +120,17 @@ const MilestoneNotificationsScreen = () => {
       item.target || 0,
     ).toLocaleString('en-IN')} japa count`;
   const achieved = latest > 0;
-  const REWARD_MILESTONE_TARGETS = [5000, 50000, 100000, 200000, 500000, 1000000];
-  const eligibleRewardTargets = REWARD_MILESTONE_TARGETS.filter(t => total >= t);
-  const currentRewardTarget = eligibleRewardTargets[eligibleRewardTargets.length - 1] || 0;
-  const hasRewardTier = currentRewardTarget >= 5000;
-  const rewardClaimed = hasRewardTier ? claimedTargets.includes(currentRewardTarget) : false;
+  // Physical reward grab uses admin eligibility tiers from API (not hardcoded 1L/2L).
+  const currentRewardTarget = latestRewardTarget > 0 ? latestRewardTarget : 0;
+  const hasRewardTier = currentRewardTarget > 0;
+  const rewardClaimed = hasRewardTier
+    ? latestRewardClaimed || claimedTargets.includes(currentRewardTarget)
+    : false;
   const headlineCount = achieved ? latest : total;
+  const firstUnlockHint =
+    nextRewardTarget && nextRewardTarget > 0
+      ? nextRewardTarget.toLocaleString('en-IN')
+      : '5,000';
 
   return (
     <ScreenLayout title={t('notifications')} showBack tab="SevaHub">
@@ -185,22 +200,23 @@ const MilestoneNotificationsScreen = () => {
                     {rewardClaimed ? t('rewardClaimed') : t('grabReward')}
                   </Text>
                 </TouchableOpacity>
-              ) : achieved && total < 5000 ? (
+              ) : achieved && nextRewardTarget && total < nextRewardTarget ? (
                 <TouchableOpacity
                   style={[styles.cta, styles.ctaDisabled]}
                   onPress={() => {
-                    const remaining = Math.max(0, 5000 - total);
+                    const remaining = Math.max(0, nextRewardTarget - total);
                     Alert.alert(
                       t('rewardLockedTitle'),
                       t('rewardLockedMsg', {
-                        required: '5,000',
+                        required: firstUnlockHint,
                         remaining: remaining.toLocaleString('en-IN'),
                         current: total.toLocaleString('en-IN'),
                       }),
                     );
                   }}>
                   <Text style={styles.ctaText}>
-                    {t('unlocksAt', {target: '5,000'}) || 'Unlocks at 5,000'}
+                    {t('unlocksAt', {target: firstUnlockHint}) ||
+                      `Unlocks at ${firstUnlockHint}`}
                   </Text>
                 </TouchableOpacity>
               ) : null}

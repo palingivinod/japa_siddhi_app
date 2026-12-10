@@ -7,6 +7,25 @@ import mysql from '../../database/mysql';
 
 class DonationRepository {
 
+  /** Return existing donation id for a non-empty transaction/UTR id (idempotent writes). */
+  async findIdByTransactionId(transactionId?: string | null): Promise<number | null> {
+    const tid = String(transactionId || '').trim();
+    if (!tid) {
+      return null;
+    }
+    const rows = await mysql.query<any[]>(
+      `
+      SELECT id
+      FROM donations
+      WHERE transaction_id = ?
+      ORDER BY id ASC
+      LIMIT 1
+      `,
+      [tid],
+    );
+    const id = Number(rows?.[0]?.id || 0);
+    return id > 0 ? id : null;
+  }
 
   async create(
     data: {
@@ -19,48 +38,59 @@ class DonationRepository {
       remarks?: string | null;
     },
   ): Promise<number> {
+    // Same UTR / Razorpay payment id must not create a second donation row.
+    const existingId = await this.findIdByTransactionId(data.transactionId);
+    if (existingId) {
+      return existingId;
+    }
 
+    try {
+      const result =
+        await mysql.query<ResultSetHeader>(
+          `
+          INSERT INTO donations
+          (
+            user_id,
+            donation_type,
+            amount,
+            payment_method,
+            transaction_id,
+            payment_reference,
+            donation_status,
+            remarks
+          )
+          VALUES
+          (
+            ?,
+            ?,
+            ?,
+            ?,
+            ?,
+            ?,
+            'SUCCESS',
+            ?
+          )
+          `,
+          [
+            data.userId,
+            data.donationType,
+            data.amount,
+            data.paymentMethod,
+            data.transactionId ?? null,
+            data.paymentReference ?? null,
+            data.remarks ?? null,
+          ],
+        );
 
-    const result =
-      await mysql.query<ResultSetHeader>(
-        `
-        INSERT INTO donations
-        (
-          user_id,
-          donation_type,
-          amount,
-          payment_method,
-          transaction_id,
-          payment_reference,
-          donation_status,
-          remarks
-        )
-        VALUES
-        (
-          ?,
-          ?,
-          ?,
-          ?,
-          ?,
-          ?,
-          'SUCCESS',
-          ?
-        )
-        `,
-        [
-          data.userId,
-          data.donationType,
-          data.amount,
-          data.paymentMethod,
-          data.transactionId ?? null,
-          data.paymentReference ?? null,
-          data.remarks ?? null,
-        ],
-      );
-
-
-    return result.insertId;
-
+      return result.insertId;
+    } catch (error) {
+      // Race: webhook + verify both inserted — return the row that won.
+      const racedId = await this.findIdByTransactionId(data.transactionId);
+      if (racedId) {
+        return racedId;
+      }
+      throw error;
+    }
   }
 
 

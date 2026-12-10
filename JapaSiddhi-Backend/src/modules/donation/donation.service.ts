@@ -47,7 +47,9 @@ class DonationService {
     userId: number,
     data: CreateDonationRequest & {skipAdminNotify?: boolean},
   ) {
-
+    const existingId = await donationRepository.findIdByTransactionId(
+      data.transactionId ?? null,
+    );
 
     const id =
       await donationRepository.create({
@@ -74,6 +76,10 @@ class DonationService {
 
       });
 
+    // Same transaction/UTR already saved — skip duplicate admin mail.
+    if (existingId && existingId === id) {
+      return {id};
+    }
 
     if (!data.skipAdminNotify) {
       await emailOtpService.notifyAdmin(

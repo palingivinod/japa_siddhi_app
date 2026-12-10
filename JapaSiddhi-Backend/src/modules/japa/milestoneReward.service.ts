@@ -6,7 +6,10 @@ import {resolveRewardOrderPrefix} from '../orders/rewardOrderPrefix';
 import emailOtpService from '../../services/emailOtp.service';
 import masterService from '../master/master.service';
 import japaRepository from './japa.repository';
-import {isRewardEligibleTarget, milestoneByTarget} from './japa.milestones';
+import {
+  rewardUnlockTitle,
+  REWARD_MILESTONE_TARGETS,
+} from './japa.milestones';
 import {
   alternateMobileRemarkLine,
   normalizeAlternateMobile,
@@ -307,15 +310,52 @@ class MilestoneRewardService {
     }
   }
 
+  /**
+   * Distinct admin unlock japa counts from Configure Rewards (fixed mode only).
+   * Spiritual milestone tags stay separate — this drives physical reward grab tiers.
+   */
+  async getAdminRewardUnlockTargets(): Promise<number[]> {
+    const rows = await challengeRepository.listRewards();
+    const set = new Set<number>();
+    for (const row of rows || []) {
+      const name = String(row.name || '');
+      if (isMarakataShivlingName(name) || isRelativeUnlockMode(row.unlockMode)) {
+        continue;
+      }
+      if (Number(row.isActive ?? 1) === 0) {
+        continue;
+      }
+      const criteria = Math.max(
+        0,
+        Math.floor(Number(row.eligibilityCriteria ?? row.eligibility_criteria ?? 0)),
+      );
+      if (criteria > 0) {
+        set.add(criteria);
+      }
+    }
+    // Keep legacy tiers so older claims / deep links still resolve.
+    for (const legacy of REWARD_MILESTONE_TARGETS) {
+      set.add(Number(legacy));
+    }
+    return [...set].sort((a, b) => a - b);
+  }
+
+  private async assertRewardUnlockTarget(target: number): Promise<number> {
+    const unlockTarget = Math.max(0, Math.floor(Number(target) || 0));
+    if (unlockTarget <= 0) {
+      throw new Error('Reward unlock not found');
+    }
+    const adminTargets = await this.getAdminRewardUnlockTargets();
+    if (!adminTargets.includes(unlockTarget)) {
+      throw new Error('Reward unlock not found');
+    }
+    return unlockTarget;
+  }
+
   async listRewards(userId: number, target: number) {
     await this.ensureTable();
-    const milestone = milestoneByTarget(target);
-    if (!milestone) {
-      throw new Error('Milestone not found');
-    }
-    if (!isRewardEligibleTarget(milestone.target)) {
-      throw new Error('Milestone ' + milestone.target.toLocaleString('en-IN') + ' does not include a physical reward.');
-    }
+    const unlockTarget = await this.assertRewardUnlockTarget(target);
+    const title = rewardUnlockTitle(unlockTarget);
     const [rewards, total, claimed, claimRows] = await Promise.all([
       challengeRepository.listRewards(),
       japaRepository.getUserMilestoneJapa(userId),
@@ -330,7 +370,7 @@ class MilestoneRewardService {
         WHERE c.user_id = ? AND c.milestone_target = ?
         LIMIT 1
         `,
-        [userId, target],
+        [userId, unlockTarget],
       ),
     ]);
     const isRetry = Boolean(
@@ -352,20 +392,37 @@ class MilestoneRewardService {
     const mappedRewards = (rewards || [])
       .filter((row: any) => {
         const name = String(row.name || '');
-        return (
-          !isMarakataShivlingName(name) &&
-          !isRelativeUnlockMode(row.unlockMode)
+        if (isMarakataShivlingName(name) || isRelativeUnlockMode(row.unlockMode)) {
+          return false;
+        }
+        const criteria = Math.max(
+          0,
+          Math.floor(Number(row.eligibilityCriteria ?? row.eligibility_criteria ?? 0)),
         );
+        // Prefer exact admin unlock tier; fall back to any reward unlocked by this count.
+        if (criteria > 0) {
+          return criteria === unlockTarget;
+        }
+        const named = rewardJapaRequirement(name);
+        return named > 0 ? named === unlockTarget : false;
       })
       .map((row: any) => {
         const adminMarkedOos =
           Number(row.adminMarkedOos ?? row.admin_marked_oos ?? 0) === 1;
+        const eligibilityCriteria = Math.max(
+          0,
+          Math.floor(Number(row.eligibilityCriteria ?? row.eligibility_criteria ?? 0)),
+        );
         return {
           id: Number(row.id),
           name: String(row.name || ''),
           stock: Math.max(0, Number(row.stock || 0)),
           inStock: !adminMarkedOos,
           adminMarkedOos,
+          eligibilityCriteria:
+            eligibilityCriteria > 0
+              ? eligibilityCriteria
+              : rewardJapaRequirement(String(row.name || '')),
         };
       });
     // Overlay Seva Hub Baanalingam OOS onto matching reward rows.
@@ -378,11 +435,11 @@ class MilestoneRewardService {
         )
       : mappedRewards;
     return {
-      target: milestone.target,
-      title: milestone.title,
+      target: unlockTarget,
+      title,
       total,
-      reached: total >= milestone.target,
-      claimed: claimed.includes(milestone.target),
+      reached: total >= unlockTarget,
+      claimed: claimed.includes(unlockTarget),
       isRetry,
       hasBaanalingamOrder,
       hasMarakataOrder,
@@ -1146,24 +1203,11 @@ class MilestoneRewardService {
 
   async claim(userId: number, target: number, rewardId: number, delivery: MilestoneDelivery) {
     await this.ensureTable();
-    const milestone = milestoneByTarget(target);
-    if (!milestone) {
-      throw new Error('Milestone not found');
-    }
+    const unlockTarget = await this.assertRewardUnlockTarget(target);
+    const title = rewardUnlockTitle(unlockTarget);
     const total = await japaRepository.getUserMilestoneJapa(userId);
-    if (total < milestone.target) {
-      throw new Error('Reach this milestone before grabbing a reward');
-    }
-    if (!isRewardEligibleTarget(milestone.target)) {
-      throw new Error(
-        'Rewards are only available at 5,000, 50,000, and 1,00,000+ Japa milestones. Milestone ' + milestone.target.toLocaleString('en-IN') + ' is a spiritual title only.',
-      );
-    }
-    if (milestone.target < 5000) {
-      const remaining = Math.max(0, 5000 - total);
-      throw new Error(
-        `Rewards are available after 5,000 Japas. You need ${remaining.toLocaleString()} more Japas.`,
-      );
+    if (total < unlockTarget) {
+      throw new Error('Reach this japa count before grabbing a reward');
     }
     const existing = await mysql.query<any[]>(
       `
@@ -1180,7 +1224,7 @@ class MilestoneRewardService {
       AND c.milestone_target = ?
       LIMIT 1
       `,
-      [userId, milestone.target],
+      [userId, unlockTarget],
     );
 
     const existingClaim = existing?.[0];
@@ -1194,8 +1238,8 @@ class MilestoneRewardService {
       if (orderStatus !== 'CANCELLED') {
         return {
           alreadySubmitted: true,
-          target: milestone.target,
-          title: milestone.title,
+          target: unlockTarget,
+          title,
           rewardName: String(existingClaim.rewardName || ''),
           orderId: Number(existingClaim.orderId),
           orderNumber: String(existingClaim.orderNumber || ''),
@@ -1206,8 +1250,8 @@ class MilestoneRewardService {
       if (retryCount >= 1) {
         return {
           alreadySubmitted: true,
-          target: milestone.target,
-          title: milestone.title,
+          target: unlockTarget,
+          title,
           rewardName: String(existingClaim.rewardName || ''),
           orderId: Number(existingClaim.orderId),
           orderNumber: String(existingClaim.orderNumber || ''),
@@ -1227,10 +1271,25 @@ class MilestoneRewardService {
         'Marakata Shivling is claimed from Available Rewards after present japas + 3000.',
       );
     }
+    if (isRelativeUnlockMode(reward.unlockMode)) {
+      throw new Error('This reward uses a relative unlock and cannot be claimed here.');
+    }
     if (Number(reward.adminMarkedOos || 0) === 1) {
       throw new Error('This reward item is currently out of stock.');
     }
-    const required = rewardJapaRequirement(String(reward.name || ''));
+    const adminRequired = Math.max(
+      0,
+      Math.floor(Number(reward.eligibilityCriteria ?? reward.eligibility_criteria ?? 0)),
+    );
+    const required =
+      adminRequired > 0
+        ? adminRequired
+        : rewardJapaRequirement(String(reward.name || ''));
+    if (required > 0 && required !== unlockTarget) {
+      throw new Error(
+        `This reward unlocks at ${required.toLocaleString('en-IN')} Japas. Open grab for that count.`,
+      );
+    }
     if (required > 0 && total < required) {
       const remaining = required - total;
       throw new Error(
@@ -1293,7 +1352,7 @@ class MilestoneRewardService {
     );
     const remarks = [
       'Milestone reward',
-      `Milestone: ${milestone.title} (${milestone.target})`,
+      `Unlock: ${title} (${unlockTarget})`,
       `Reward: ${rewardName}`,
       `Name: ${fullName}`,
       `Mobile: +${mobileCountryCode}${mobile}`,
@@ -1377,7 +1436,7 @@ class MilestoneRewardService {
           `,
           [
             userId,
-            milestone.target,
+            unlockTarget,
             rewardId,
             rewardName,
             fullName,
@@ -1399,13 +1458,13 @@ class MilestoneRewardService {
           WHERE user_id = ? AND milestone_target = ?
           LIMIT 1
           `,
-          [userId, milestone.target],
+          [userId, unlockTarget],
         );
         if (again[0]?.orderId) {
           return {
             alreadySubmitted: true,
-            target: milestone.target,
-            title: milestone.title,
+            target: unlockTarget,
+            title,
             rewardName: String(again[0].rewardName || rewardName),
             orderId: Number(again[0].orderId),
             orderNumber: String(again[0].orderNumber || ''),
@@ -1466,7 +1525,7 @@ class MilestoneRewardService {
       `Milestone reward order - ${orderNumber}`,
       [
         'A devotee submitted a milestone reward order.',
-        `Milestone: ${milestone.title} (${milestone.target})`,
+        `Unlock: ${title} (${unlockTarget})`,
         `Reward: ${rewardName}`,
         `Order: ${orderNumber}`,
         `Name: ${devotee.name}`,
@@ -1482,8 +1541,8 @@ class MilestoneRewardService {
 
     return {
       alreadySubmitted: false,
-      target: milestone.target,
-      title: milestone.title,
+      target: unlockTarget,
+      title,
       rewardName,
       orderId: Number(created.id),
       orderNumber,

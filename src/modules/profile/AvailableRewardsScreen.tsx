@@ -654,7 +654,18 @@ const AvailableRewardsScreen = () => {
       {text: t('ok')},
       {
         text: t('clickHereToGrabReward'),
-        onPress: () => navigation.navigate('MilestoneNotifications'),
+        onPress: () => {
+          const unlockTarget =
+            Number(item.eligibilityCriteria || 0) ||
+            Number(eligibility.requiredJapas || 0);
+          if (unlockTarget > 0) {
+            navigation.navigate('MilestoneRewardSelect', {
+              target: unlockTarget,
+            });
+            return;
+          }
+          navigation.navigate('MilestoneNotifications');
+        },
       },
     ]);
   };

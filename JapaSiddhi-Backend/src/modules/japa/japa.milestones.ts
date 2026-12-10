@@ -10,8 +10,8 @@ export const SPIRITUAL_MILESTONES = [
 export type SpiritualMilestone = (typeof SPIRITUAL_MILESTONES)[number];
 
 /**
- * Spiritual milestones that grant a physical reward.
- * Non-reward milestones (2,498, 30,000, 75,000) are spiritual achievement titles only.
+ * Legacy hardcoded reward tiers (kept for old claims / clients).
+ * New unlocks come from admin `challenge_rewards.eligibility_criteria`.
  */
 export const REWARD_MILESTONE_TARGETS = [5000, 50000, 100000, 200000, 500000, 1000000];
 
@@ -20,6 +20,15 @@ export const isRewardEligibleTarget = (target: number): boolean =>
 
 export const milestoneByTarget = (target: number) =>
   SPIRITUAL_MILESTONES.find(item => item.target === target) || null;
+
+/** Display title for a reward unlock tier (spiritual tag if it matches, else japa count). */
+export const rewardUnlockTitle = (target: number): string => {
+  const spiritual = milestoneByTarget(target);
+  if (spiritual?.title) {
+    return spiritual.title;
+  }
+  return `Reward (${Number(target || 0).toLocaleString('en-IN')} Japas)`;
+};
 
 export const buildMilestoneProgress = (totalRaw: number) => {
   const total = Math.max(0, Number(totalRaw) || 0);

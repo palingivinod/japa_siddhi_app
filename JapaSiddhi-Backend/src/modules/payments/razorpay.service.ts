@@ -199,6 +199,41 @@ export const ensureDonationColumns = async () => {
       // The column is already on the table.
     }
   }
+  // One donation row per Razorpay/UTR id (empty ids stay unrestricted).
+  try {
+    if (mysql.getEngineName() === 'postgres') {
+      await mysql.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS donations_transaction_id_uidx
+        ON donations (transaction_id)
+        WHERE transaction_id IS NOT NULL AND BTRIM(transaction_id) <> ''
+      `);
+    } else {
+      await mysql.query(`
+        CREATE UNIQUE INDEX donations_transaction_id_uidx
+        ON donations (transaction_id)
+      `);
+    }
+  } catch {
+    // Index may already exist, or leftover duplicate rows block creation.
+  }
+};
+
+const findDonationIdByPaymentId = async (paymentId: string) => {
+  const tid = String(paymentId || '').trim();
+  if (!tid) {
+    return 0;
+  }
+  const rows = await mysql.query<any[]>(
+    `
+    SELECT id
+    FROM donations
+    WHERE transaction_id = ?
+    ORDER BY id ASC
+    LIMIT 1
+    `,
+    [tid],
+  );
+  return Number(rows?.[0]?.id || 0);
 };
 
 const insertDonation = async (input: {
@@ -215,8 +250,12 @@ const insertDonation = async (input: {
   occasion: string;
   forWhom: string;
   personName: string;
-}) => {
+}): Promise<boolean> => {
   await ensureDonationColumns();
+  // Re-check immediately before insert (webhook + /verify can race).
+  if (await findDonationIdByPaymentId(input.paymentId)) {
+    return false;
+  }
   const columns = [
     'user_id',
     'donation_type',
@@ -259,14 +298,26 @@ const insertDonation = async (input: {
       `,
       [...values, input.orderId || null],
     );
-  } catch {
-    await mysql.query(
-      `
-      INSERT INTO donations (${columns.join(', ')})
-      VALUES (${columns.map(() => '?').join(', ')})
-      `,
-      values,
-    );
+    return true;
+  } catch (firstError) {
+    if (await findDonationIdByPaymentId(input.paymentId)) {
+      return false;
+    }
+    try {
+      await mysql.query(
+        `
+        INSERT INTO donations (${columns.join(', ')})
+        VALUES (${columns.map(() => '?').join(', ')})
+        `,
+        values,
+      );
+      return true;
+    } catch (secondError) {
+      if (await findDonationIdByPaymentId(input.paymentId)) {
+        return false;
+      }
+      throw secondError || firstError;
+    }
   }
 };
 
@@ -324,8 +375,9 @@ export const recordRazorpayPayment = async (payment: RazorpayPayment) => {
     .join(' | ')
     .slice(0, 700);
   const specificType = sevaType(note);
+  let inserted = false;
   try {
-    await insertDonation({
+    inserted = await insertDonation({
       userId,
       donationType: specificType,
       amount,
@@ -341,7 +393,7 @@ export const recordRazorpayPayment = async (payment: RazorpayPayment) => {
       personName,
     });
   } catch {
-    await insertDonation({
+    inserted = await insertDonation({
       userId,
       donationType: 'GENERAL',
       amount,
@@ -356,6 +408,10 @@ export const recordRazorpayPayment = async (payment: RazorpayPayment) => {
       forWhom,
       personName,
     });
+  }
+  // Already saved by a parallel webhook/verify — do not notify or insert again.
+  if (!inserted) {
+    return false;
   }
   await emailOtpService.notifyAdmin(
     'Razorpay donation received',

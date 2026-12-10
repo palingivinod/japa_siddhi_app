@@ -7002,6 +7002,7 @@ router.get('/reports/export', async (req: Request, res: Response) => {
       const sevaType = String(query.sevaType || query.type || 'ALL').toUpperCase();
       const scope = String(query.scope || 'all').toLowerCase();
       const preferDate = String(query.preferDate || '').trim();
+      const preferMonth = String(query.preferMonth || '').trim();
 
       const today = new Intl.DateTimeFormat('sv-SE', {
         timeZone: 'Asia/Kolkata',
@@ -7037,6 +7038,13 @@ router.get('/reports/export', async (req: Request, res: Response) => {
         whereClauses.push(
           "(UPPER(IFNULL(d.donation_type, '')) = 'NITHYA_HOMAM' OR LOWER(IFNULL(d.remarks, '')) LIKE '%homam%')",
         );
+      }
+
+      if (/^\d{4}-\d{2}$/.test(preferMonth)) {
+        whereClauses.push(
+          "d.prefer_date IS NOT NULL AND TRIM(IFNULL(d.prefer_date, '')) <> '' AND d.prefer_date LIKE ?",
+        );
+        params.push(`${preferMonth}%`);
       }
 
       if (preferDate === '__none__' || preferDate.toLowerCase() === 'none') {
@@ -9190,6 +9198,7 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
     const type = String(req.query.type || 'ALL').toUpperCase();
     const scope = String(req.query.scope || 'all').toLowerCase();
     const preferDate = String(req.query.preferDate || '').trim();
+    const preferMonth = String(req.query.preferMonth || '').trim();
     const search = String(req.query.search || '').trim();
 
     const today = new Intl.DateTimeFormat('sv-SE', {
@@ -9227,6 +9236,14 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
       whereClauses.push(
         "(UPPER(IFNULL(donation_type, '')) = 'NITHYA_HOMAM' OR LOWER(IFNULL(remarks, '')) LIKE '%homam%')",
       );
+    }
+
+    // Month filter (YYYY-MM): paid cards whose prefer_date falls in that month.
+    if (/^\d{4}-\d{2}$/.test(preferMonth)) {
+      whereClauses.push(
+        "prefer_date IS NOT NULL AND TRIM(IFNULL(prefer_date, '')) <> '' AND prefer_date LIKE ?",
+      );
+      params.push(`${preferMonth}%`);
     }
 
     if (preferDate === '__none__' || preferDate.toLowerCase() === 'none') {
@@ -9346,8 +9363,9 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
       delete row.postalCode;
     }
 
-    // Compute counts for tabs
+    // Compute counts for tabs (respect month / prefer-date filters so admin sees that month clearly).
     const countWhereClauses: string[] = ["UPPER(IFNULL(payment_status, 'SUCCESS')) = 'SUCCESS'"];
+    const countParams: any[] = [];
     if (type === 'ANNADANAM') {
       countWhereClauses.push(
         `(
@@ -9373,16 +9391,35 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
         "(UPPER(IFNULL(donation_type, '')) = 'NITHYA_HOMAM' OR LOWER(IFNULL(remarks, '')) LIKE '%homam%')",
       );
     }
-    const countBaseSql = countWhereClauses.length ? `WHERE ${countWhereClauses.join(' AND ')}` : '';
+    if (/^\d{4}-\d{2}$/.test(preferMonth)) {
+      countWhereClauses.push(
+        "prefer_date IS NOT NULL AND TRIM(IFNULL(prefer_date, '')) <> '' AND prefer_date LIKE ?",
+      );
+      countParams.push(`${preferMonth}%`);
+    }
+    if (preferDate === '__none__' || preferDate.toLowerCase() === 'none') {
+      countWhereClauses.push(
+        "(prefer_date IS NULL OR TRIM(IFNULL(prefer_date, '')) = '')",
+      );
+    } else if (preferDate && /^\d{4}-\d{2}-\d{2}$/.test(preferDate)) {
+      countWhereClauses.push('prefer_date = ?');
+      countParams.push(preferDate);
+    }
+    const countBaseSql = countWhereClauses.length
+      ? `WHERE ${countWhereClauses.join(' AND ')}`
+      : '';
 
-    const allCounts = await mysql.query<any[]>(`
+    const allCounts = await mysql.query<any[]>(
+      `
       SELECT
         COUNT(*) AS totalCount,
-        SUM(CASE WHEN ${effectiveDateExpr} >= '${today}' THEN 1 ELSE 0 END) AS upcomingCount,
-        SUM(CASE WHEN ${effectiveDateExpr} < '${today}' THEN 1 ELSE 0 END) AS pastCount
+        SUM(CASE WHEN ${effectiveDateExpr} >= ? THEN 1 ELSE 0 END) AS upcomingCount,
+        SUM(CASE WHEN ${effectiveDateExpr} < ? THEN 1 ELSE 0 END) AS pastCount
       FROM donations
       ${countBaseSql}
-    `);
+      `,
+      [...countParams, today, today],
+    );
 
     const counts = {
       total: Number(allCounts?.[0]?.totalCount || 0),

@@ -1151,18 +1151,26 @@ class JapaService {
         notificationService.getLatestByAction(userId, MILESTONE_ACTION),
       ]);
     const progress = buildMilestoneProgress(milestoneTotal);
-    const claimedTargets = await milestoneRewardService.claimedTargets(userId);
-    const achievedRewardTargets = [5000, 50000, 100000, 200000, 500000, 1000000].filter(
+    const [claimedTargets, rewardUnlockTargets] = await Promise.all([
+      milestoneRewardService.claimedTargets(userId),
+      milestoneRewardService.getAdminRewardUnlockTargets(),
+    ]);
+    // Physical rewards follow admin eligibility_criteria; spiritual tags stay in progress above.
+    const achievedRewardTargets = rewardUnlockTargets.filter(
       t => milestoneTotal >= t,
     );
+    const unclaimedAchieved = achievedRewardTargets.filter(
+      t => !claimedTargets.includes(t),
+    );
+    // Grab the earliest unclaimed unlock tier first (e.g. 1L before 2L).
     const latestRewardTarget =
-      achievedRewardTargets[achievedRewardTargets.length - 1] || 0;
+      unclaimedAchieved[0] ||
+      achievedRewardTargets[achievedRewardTargets.length - 1] ||
+      0;
     const nextRewardTarget =
-      [5000, 50000, 100000, 200000, 500000, 1000000].find(
-        t => milestoneTotal < t,
-      ) || null;
+      rewardUnlockTargets.find(t => milestoneTotal < t) || null;
     const latestRewardClaimed =
-      latestRewardTarget > 0 ? claimedTargets.includes(latestRewardTarget) : false;
+      latestRewardTarget > 0 && unclaimedAchieved.length === 0;
     return {
       ...progress,
       eligibleForAnnadanam: milestoneTotal >= 1000,
