@@ -9764,6 +9764,7 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
     }
 
     // First prefer date (before comma) for sort / legacy single-date scope.
+    // INSTR is translated to strpos on Postgres (see postgresEngine.translateToPg).
     const effectiveDateExpr =
       "COALESCE(NULLIF(TRIM(CASE WHEN INSTR(IFNULL(prefer_date, ''), ',') > 0 THEN SUBSTR(prefer_date, 1, INSTR(prefer_date, ',') - 1) ELSE prefer_date END), ''), SUBSTR(IFNULL(donated_at, ''), 1, 10))";
 

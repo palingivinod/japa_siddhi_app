@@ -862,6 +862,9 @@ export const translateToPg = (rawSql: string): {sql: string; isInsertWithId: boo
   // 7. Replace IFNULL with COALESCE
   sql = sql.replace(/\bIFNULL\s*\(/gi, 'COALESCE(');
 
+  // 7a. SQLite/MySQL INSTR(haystack, needle) → Postgres strpos (same 1-based index)
+  sql = sql.replace(/\bINSTR\s*\(/gi, 'strpos(');
+
   // 7b. Quote mixed-case column aliases (AS myAlias -> AS "myAlias"), unless referenced in ORDER BY / GROUP BY / HAVING
   sql = sql.replace(
     /\bAS\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/gi,
