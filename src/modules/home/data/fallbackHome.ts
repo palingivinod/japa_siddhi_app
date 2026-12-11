@@ -25,8 +25,8 @@ const fallbackHome: HomeResponse = {
     },
     {
       id: 2,
-      title: 'Baanalingam',
-      description: 'Apply for Baanalingam distribution',
+      title: 'Baana Lingam',
+      description: 'Apply for Baana Lingam distribution',
       icon: 'banalingam',
       route: 'BAANALINGAM',
     },
@@ -46,7 +46,7 @@ const fallbackHome: HomeResponse = {
     },
     {
       id: 5,
-      title: 'Ramakoti Books',
+      title: 'Rama Koti Books',
       description: 'Request a book',
       icon: 'ramakoti',
       route: 'RAMAKOTI_BOOKS',
