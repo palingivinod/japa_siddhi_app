@@ -666,7 +666,7 @@ export const ta: TranslationDict = {
     'தயவுசெய்து உங்கள் குடும்பப் பெயர்கள் மற்றும் கோத்திரத்தை உள்ளிடவும்',
   generalCommentsPlaceholder:
     'ஏதேனும் சிறப்பு கோரிக்கைகள் அல்லது குறிப்புகளை உள்ளிடவும் (விருப்பத்திற்குரியது)',
-  tileMonthlySupport: 'மாதாந்திர தானம்',
+  tileMonthlySupport: 'தானம்',
   tileMonthlySupportSub: 'ஆன்மீக ஆதரவு',
   perMonth: '/ மாதம்',
   monthlySupportNote:
@@ -1059,7 +1059,7 @@ export const ta: TranslationDict = {
   copyTxnId: 'பரிவர்த்தனை ஐடி கிளிப்போர்டுக்கு நகலெடுக்கப்பட்டது.',
   annaSantharpana: 'அன்ன சந்தர்ப்பணம்',
   sevaManagement: 'சேவை மேலாண்மை',
-  monthlyTempleSupport: 'மாதாந்திர கோயில் ஆதரவு',
+  monthlyTempleSupport: 'தானம்',
   exportExcel: 'எக்செல்-க்கு ஏற்றுமதி செய்',
   upcomingTab: 'வரவிருக்கும்',
   pastTab: 'கடந்தவை',

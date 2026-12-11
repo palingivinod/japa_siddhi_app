@@ -16,6 +16,7 @@ import {logEngagement} from '../../services/engagement';
 import {playIntroVideo} from '../../services/introVideos';
 import {resolveMediaUrl} from '../../services/profilePhoto';
 import Colors from '../../theme/colors';
+import InlineVideoPlayer from '../common/InlineVideoPlayer';
 import ScreenLayout from '../common/ScreenLayout';
 import {
   fetchHomamUpdates,
@@ -98,7 +99,7 @@ const HomamUpdatesScreen = () => {
     }, [load]),
   );
 
-  const playMedia = async (key: string, kind: 'video' | 'audio', url: string) => {
+  const playMedia = async (key: string, kind: 'audio', url: string) => {
     const uri = resolveMediaUrl(url);
     if (!uri || playing) {
       return;
@@ -107,10 +108,7 @@ const HomamUpdatesScreen = () => {
     const ok = await playIntroVideo(uri);
     setPlaying('');
     if (!ok) {
-      Alert.alert(
-        kind === 'video' ? 'Video' : 'Audio',
-        `Could not play this ${kind}. Check your connection.`,
-      );
+      Alert.alert('Audio', 'Could not play this audio. Check your connection.');
     }
   };
 
@@ -148,7 +146,6 @@ const HomamUpdatesScreen = () => {
       {!loading && !failed
         ? items.map(item => {
             const imageUri = resolveMediaUrl(item.imageUrl);
-            const videoKey = `v${item.id}`;
             const audioKey = `a${item.id}`;
             return (
               <View
@@ -179,24 +176,7 @@ const HomamUpdatesScreen = () => {
                 ) : null}
 
                 {item.videoUrl ? (
-                  <TouchableOpacity
-                    style={styles.mediaCard}
-                    activeOpacity={0.85}
-                    disabled={Boolean(playing)}
-                    onPress={() =>
-                      void playMedia(videoKey, 'video', item.videoUrl)
-                    }>
-                    {playing === videoKey ? (
-                      <ActivityIndicator size="small" color={Colors.templeGold} />
-                    ) : (
-                      <Text style={styles.mediaIcon}>▶</Text>
-                    )}
-                    <Text style={styles.mediaLabel}>
-                      {playing === videoKey
-                        ? t('openingVideo') || 'Opening video…'
-                        : t('tapToPlayHomamVideo') || 'Tap to play video'}
-                    </Text>
-                  </TouchableOpacity>
+                  <InlineVideoPlayer uri={item.videoUrl} height={220} />
                 ) : null}
 
                 {item.audioUrl ? (
@@ -204,9 +184,7 @@ const HomamUpdatesScreen = () => {
                     style={styles.mediaCard}
                     activeOpacity={0.85}
                     disabled={Boolean(playing)}
-                    onPress={() =>
-                      void playMedia(audioKey, 'audio', item.audioUrl)
-                    }>
+                    onPress={() => void playMedia(audioKey, 'audio', item.audioUrl)}>
                     {playing === audioKey ? (
                       <ActivityIndicator size="small" color={Colors.templeGold} />
                     ) : (

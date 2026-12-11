@@ -23,6 +23,7 @@ import {playIntroVideo} from '../../../services/introVideos';
 import {resolveMediaUrl} from '../../../services/profilePhoto';
 import Colors from '../../../theme/colors';
 import FullScreenImage from '../../common/FullScreenImage';
+import InlineVideoPlayer from '../../common/InlineVideoPlayer';
 import ScreenLayout from '../../common/ScreenLayout';
 
 /**
@@ -65,7 +66,7 @@ const OtherActivitiesScreen = () => {
   const photoWidth = Math.max(160, screenWidth - 64);
   const photoHeight = Math.round(photoWidth * 0.75);
 
-  const playMedia = async (post: OtherPost) => {
+  const playAudio = async (post: OtherPost) => {
     const uri = resolveMediaUrl(post.mediaUrl);
     if (!uri || playing) {
       return;
@@ -74,10 +75,7 @@ const OtherActivitiesScreen = () => {
     const ok = await playIntroVideo(uri);
     setPlaying('');
     if (!ok) {
-      Alert.alert(
-        post.mediaType === 'video' ? 'Video' : 'Audio',
-        `Could not play this ${post.mediaType}. Check your connection.`,
-      );
+      Alert.alert('Audio', 'Could not play this audio. Check your connection.');
     }
   };
 
@@ -108,26 +106,22 @@ const OtherActivitiesScreen = () => {
         </TouchableOpacity>
       );
     }
-    const isVideo = post.mediaType === 'video';
+    if (post.mediaType === 'video') {
+      return <InlineVideoPlayer uri={post.mediaUrl} height={220} />;
+    }
     return (
       <TouchableOpacity
         style={styles.mediaCard}
         activeOpacity={0.85}
         disabled={Boolean(playing)}
-        onPress={() => void playMedia(post)}>
+        onPress={() => void playAudio(post)}>
         {playing === post.id ? (
           <ActivityIndicator size="small" color={Colors.templeGold} />
         ) : (
-          <Text style={styles.mediaIcon}>{isVideo ? '▶' : '🔊'}</Text>
+          <Text style={styles.mediaIcon}>🔊</Text>
         )}
         <Text style={styles.mediaLabel}>
-          {playing === post.id
-            ? isVideo
-              ? 'Opening video…'
-              : 'Opening audio…'
-            : isVideo
-              ? 'Tap to play video'
-              : 'Tap to play audio'}
+          {playing === post.id ? 'Opening audio…' : 'Tap to play audio'}
         </Text>
       </TouchableOpacity>
     );
@@ -162,6 +156,9 @@ const OtherActivitiesScreen = () => {
               {post.dateLabel ? (
                 <Text style={styles.date}>{post.dateLabel}</Text>
               ) : null}
+              {post.title ? (
+                <Text style={styles.postTitle}>{post.title}</Text>
+              ) : null}
               {renderMedia(post)}
               {post.description ? (
                 <Text style={styles.description}>{post.description}</Text>
@@ -172,7 +169,9 @@ const OtherActivitiesScreen = () => {
                   activeOpacity={0.85}
                   onPress={() => void openLink(post.linkUrl)}>
                   <Text style={styles.linkText} numberOfLines={1}>
-                    🔗 {post.linkUrl.replace(/^https?:\/\//i, '')}
+                    {feed === 'homam'
+                      ? 'Enroll here'
+                      : `🔗 ${post.linkUrl.replace(/^https?:\/\//i, '')}`}
                   </Text>
                 </TouchableOpacity>
               ) : null}
@@ -227,6 +226,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.textSecondary,
+  },
+  postTitle: {
+    marginBottom: 8,
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
   },
   image: {
     borderRadius: 12,

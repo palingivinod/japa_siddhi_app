@@ -25,17 +25,23 @@ type Props = {
   persons: number;
   onChangePersons: (count: number) => void;
   title?: string;
+  /** Prefer days selected — amount becomes persons × rate × days. */
+  days?: number;
 };
 
 const AnnadanamMembersSelector: React.FC<Props> = ({
   persons,
   onChangePersons,
   title,
+  days = 0,
 }) => {
   const {t} = useLanguage();
   const [modalVisible, setModalVisible] = useState(false);
   const currentCount = Math.max(0, persons);
-  const totalAmount = currentCount * RATE_PER_PERSON;
+  const dayCount = Math.max(0, days);
+  const perDayAmount = currentCount * RATE_PER_PERSON;
+  const totalAmount =
+    dayCount > 0 ? perDayAmount * dayCount : perDayAmount;
   const headerTitle = title || t('selectNoOfPersons');
   const personUnit = (count: number) =>
     count === 1 ? t('personOne') : t('personMany');
@@ -98,19 +104,32 @@ const AnnadanamMembersSelector: React.FC<Props> = ({
               unit: personUnit(currentCount || 0),
               rate: RATE_PER_PERSON,
             })}
+            {dayCount > 0
+              ? ` = ₹${perDayAmount.toLocaleString()} ${t('perDay') || 'per day'}`
+              : ''}
           </Text>
           <Text style={styles.calcTotal}>
             ₹ {totalAmount.toLocaleString()}
           </Text>
         </View>
-        <Text style={styles.calcSub}>
-          {currentCount > 0
-            ? t('sevaSacredMeals', {
-                count: currentCount,
-                unit: devoteeUnit(currentCount),
-              })
-            : t('selectDevoteesSponsor')}
-        </Text>
+        {dayCount > 0 && currentCount > 0 ? (
+          <Text style={styles.calcSub}>
+            ₹{perDayAmount.toLocaleString()} × {dayCount}{' '}
+            {dayCount === 1
+              ? t('dayOne') || 'day'
+              : t('dayMany') || 'days'}{' '}
+            = ₹{totalAmount.toLocaleString()}
+          </Text>
+        ) : (
+          <Text style={styles.calcSub}>
+            {currentCount > 0
+              ? t('sevaSacredMeals', {
+                  count: currentCount,
+                  unit: devoteeUnit(currentCount),
+                })
+              : t('selectDevoteesSponsor')}
+          </Text>
+        )}
       </View>
 
       <Modal

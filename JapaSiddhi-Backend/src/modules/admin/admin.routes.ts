@@ -4516,6 +4516,98 @@ export const ensureOrderDetailJoins = async () => {
   }
 };
 
+/** Load profile + user_addresses for admin order screen (read-only). */
+const loadSavedAddressesForUser = async (userId: number) => {
+  if (!userId) {
+    return [] as Array<{id: string; address: string; createdAt?: string; source: string}>;
+  }
+  const out: Array<{
+    id: string;
+    address: string;
+    createdAt?: string;
+    source: string;
+  }> = [];
+  const seen = new Set<string>();
+  const push = (
+    id: string,
+    addressRaw: unknown,
+    createdAt?: unknown,
+    source = 'saved',
+  ) => {
+    const address = String(addressRaw || '').trim();
+    const key = address.toLowerCase();
+    if (!address || seen.has(key)) {
+      return;
+    }
+    seen.add(key);
+    out.push({
+      id,
+      address,
+      createdAt: createdAt ? String(createdAt) : undefined,
+      source,
+    });
+  };
+
+  try {
+    const saved = await mysql.query<any[]>(
+      `
+      SELECT id, address, created_at AS createdAt
+      FROM user_addresses
+      WHERE user_id = ?
+      ORDER BY id DESC
+      `,
+      [userId],
+    );
+    (saved || []).forEach(row =>
+      push(`ua-${row.id}`, row.address, row.createdAt, 'saved'),
+    );
+  } catch {
+    // Table may be missing on older DBs.
+  }
+
+  try {
+    const profile = await mysql.query<any[]>(
+      `
+      SELECT address, updated_at AS updatedAt
+      FROM users
+      WHERE id = ?
+      LIMIT 1
+      `,
+      [userId],
+    );
+    if (profile?.[0]?.address) {
+      push('profile', profile[0].address, profile[0].updatedAt, 'profile');
+    }
+  } catch {
+    // Ignore.
+  }
+
+  return out;
+};
+
+/** Upsert or remove a "Label: value" line inside order remarks. */
+const upsertRemarkLine = (remarks: string, label: string, value: string) => {
+  const lines = String(remarks || '')
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+  const prefix = `${label}:`;
+  const idx = lines.findIndex(line =>
+    line.toLowerCase().startsWith(prefix.toLowerCase()),
+  );
+  const cleaned = String(value || '').trim();
+  if (!cleaned) {
+    if (idx >= 0) {
+      lines.splice(idx, 1);
+    }
+  } else if (idx >= 0) {
+    lines[idx] = `${label}: ${cleaned}`;
+  } else {
+    lines.push(`${label}: ${cleaned}`);
+  }
+  return lines.join('\n');
+};
+
 router.get('/orders/:id', async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -4546,14 +4638,294 @@ router.get('/orders/:id', async (req: Request, res: Response) => {
     const detail = mapOrderDetail(rows[0]);
     const statusHistory = await loadOrderStatusHistory(id);
     const shopify = await getShopifyInfo(id);
+    const userIdNum = Number(rows[0].userId || detail.userId || 0) || 0;
+    const savedAddresses = await loadSavedAddressesForUser(userIdNum);
+    let merge: any = null;
+    try {
+      const {buildMergePayload, ensureOrderMergeColumns} = await import(
+        '../orders/orderMerge.service'
+      );
+      await ensureOrderMergeColumns();
+      merge = await buildMergePayload(id);
+    } catch {
+      merge = null;
+    }
     return res.json({
       success: true,
-      data: {...detail, statusHistory, ...(shopify ? {shopify} : {})},
+      data: {
+        ...detail,
+        statusHistory,
+        savedAddresses,
+        merge,
+        ...(shopify ? {shopify} : {}),
+      },
     });
   } catch (error: any) {
     return res.status(500).json({
       success: false,
       message: error?.message || 'Unable to load order.',
+    });
+  }
+});
+
+/** Merge selected same-user orders (checkbox selection). PIN must match. */
+router.post('/orders/:id/merge', async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) {
+      return res.status(400).json({success: false, message: 'Invalid order id.'});
+    }
+    const rawIds = Array.isArray(req.body?.orderIds) ? req.body.orderIds : [];
+    const orderIds = rawIds
+      .map((v: any) => Number(v))
+      .filter((n: number) => Number.isFinite(n) && n > 0);
+    const {mergeOrders, ensureOrderMergeColumns} = await import(
+      '../orders/orderMerge.service'
+    );
+    await ensureOrderMergeColumns();
+    const merge = await mergeOrders(id, orderIds);
+    await ensureOrderDetailJoins();
+    const rows = await mysql.query<any[]>(
+      `${orderDetailSelect} WHERE o.id = ? LIMIT 1`,
+      [id],
+    );
+    if (!rows?.length) {
+      return res.status(404).json({success: false, message: 'Order not found.'});
+    }
+    const detail = mapOrderDetail(rows[0]);
+    const statusHistory = await loadOrderStatusHistory(id);
+    const shopify = await getShopifyInfo(id);
+    const savedAddresses = await loadSavedAddressesForUser(
+      Number(detail.userId || 0) || 0,
+    );
+    return res.json({
+      success: true,
+      message: `Merged ${merge.members?.length || orderIds.length} orders. Verify the DTDC address, then ship.`,
+      data: {
+        ...detail,
+        statusHistory,
+        savedAddresses,
+        merge,
+        ...(shopify ? {shopify} : {}),
+      },
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to merge orders.',
+    });
+  }
+});
+
+/** Undo merge before DTDC booking / shipped. */
+router.post('/orders/:id/merge-undo', async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) {
+      return res.status(400).json({success: false, message: 'Invalid order id.'});
+    }
+    const {undoMerge, ensureOrderMergeColumns} = await import(
+      '../orders/orderMerge.service'
+    );
+    await ensureOrderMergeColumns();
+    const merge = await undoMerge(id);
+    await ensureOrderDetailJoins();
+    const rows = await mysql.query<any[]>(
+      `${orderDetailSelect} WHERE o.id = ? LIMIT 1`,
+      [id],
+    );
+    if (!rows?.length) {
+      return res.status(404).json({success: false, message: 'Order not found.'});
+    }
+    const detail = mapOrderDetail(rows[0]);
+    const statusHistory = await loadOrderStatusHistory(id);
+    const shopify = await getShopifyInfo(id);
+    const savedAddresses = await loadSavedAddressesForUser(
+      Number(detail.userId || 0) || 0,
+    );
+    return res.json({
+      success: true,
+      message: 'Merge undone. Orders are separate again.',
+      data: {
+        ...detail,
+        statusHistory,
+        savedAddresses,
+        merge,
+        ...(shopify ? {shopify} : {}),
+      },
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to undo merge.',
+    });
+  }
+});
+
+/**
+ * Admin-only: fix wrong / incomplete delivery address on this order.
+ * Updates claim / bana / milestone row when present, and remarks Address lines.
+ * Does not change saved profile addresses.
+ */
+router.put('/orders/:id/delivery-address', async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) {
+      return res.status(400).json({success: false, message: 'Invalid order id.'});
+    }
+
+    const address = String(req.body?.address ?? '').trim();
+    const city = String(req.body?.city ?? '').trim();
+    const state = String(req.body?.state ?? '').trim();
+    const pinCode = String(req.body?.pinCode ?? req.body?.pin_code ?? '')
+      .replace(/\D/g, '')
+      .slice(0, 6);
+    const region = String(req.body?.region ?? '').trim();
+
+    if (!address) {
+      return res.status(400).json({
+        success: false,
+        message: 'Address is required.',
+      });
+    }
+
+    await ensureOrderDetailJoins();
+    const existing = await mysql.query<any[]>(
+      `
+      SELECT
+        o.id,
+        o.user_id AS userId,
+        o.remarks,
+        (SELECT COUNT(*) FROM challenge_reward_claims c WHERE c.order_id = o.id) AS claimCount,
+        (SELECT COUNT(*) FROM bana_lingam b WHERE b.order_id = o.id) AS banaCount,
+        (SELECT COUNT(*) FROM milestone_reward_claims m WHERE m.order_id = o.id) AS milestoneCount
+      FROM orders o
+      WHERE o.id = ?
+      LIMIT 1
+      `,
+      [id],
+    );
+    if (!existing?.length) {
+      return res.status(404).json({success: false, message: 'Order not found.'});
+    }
+
+    const row = existing[0];
+    const parsed = parseAddressParts(address);
+    const nextCity = city || parsed.city || '';
+    const nextState = state || parsed.state || '';
+    const nextPin = pinCode || parsed.pinCode || '';
+
+    if (Number(row.claimCount || 0) > 0) {
+      await mysql.query(
+        `
+        UPDATE challenge_reward_claims
+        SET address = ?,
+            city = ?,
+            state = ?,
+            pin_code = ?
+        WHERE order_id = ?
+        `,
+        [address, nextCity || null, nextState || null, nextPin || null, id],
+      );
+    }
+    if (Number(row.banaCount || 0) > 0) {
+      await mysql.query(
+        `
+        UPDATE bana_lingam
+        SET address = ?,
+            postal_code = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE order_id = ?
+        `,
+        [address, nextPin || null, id],
+      );
+    }
+    if (Number(row.milestoneCount || 0) > 0) {
+      try {
+        await mysql.query(
+          `
+          UPDATE milestone_reward_claims
+          SET address = ?,
+              city = ?,
+              state = ?,
+              pin_code = ?
+          WHERE order_id = ?
+          `,
+          [address, nextCity || null, nextState || null, nextPin || null, id],
+        );
+      } catch {
+        // Older schema may lack some columns.
+        await mysql.query(
+          `UPDATE milestone_reward_claims SET address = ? WHERE order_id = ?`,
+          [address, id],
+        );
+      }
+    }
+
+    let remarks = String(row.remarks || '');
+    remarks = upsertRemarkLine(remarks, 'Address', address);
+    if (nextCity) {
+      remarks = upsertRemarkLine(remarks, 'City', nextCity);
+    }
+    if (nextState) {
+      remarks = upsertRemarkLine(remarks, 'State', nextState);
+    }
+    if (nextPin) {
+      remarks = upsertRemarkLine(remarks, 'PIN', nextPin);
+    }
+    if (region) {
+      remarks = upsertRemarkLine(remarks, 'Region', region);
+    }
+
+    await mysql.query(
+      `
+      UPDATE orders
+      SET remarks = ?,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+      `,
+      [remarks, id],
+    );
+
+    const rows = await mysql.query<any[]>(
+      `
+      ${orderDetailSelect}
+      WHERE o.id = ?
+      LIMIT 1
+      `,
+      [id],
+    );
+    const detail = mapOrderDetail(rows[0]);
+    const statusHistory = await loadOrderStatusHistory(id);
+    const shopify = await getShopifyInfo(id);
+    const savedAddresses = await loadSavedAddressesForUser(
+      Number(row.userId || detail.userId || 0) || 0,
+    );
+    let merge: any = null;
+    try {
+      const {buildMergePayload, ensureOrderMergeColumns} = await import(
+        '../orders/orderMerge.service'
+      );
+      await ensureOrderMergeColumns();
+      merge = await buildMergePayload(id);
+    } catch {
+      merge = null;
+    }
+    return res.json({
+      success: true,
+      message: 'Delivery address updated.',
+      data: {
+        ...detail,
+        statusHistory,
+        savedAddresses,
+        merge,
+        ...(shopify ? {shopify} : {}),
+      },
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to update delivery address.',
     });
   }
 });
@@ -4721,6 +5093,18 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
     } catch {
       // Best-effort schema.
     }
+
+    let memberIds = [id];
+    try {
+      const {getMergeMemberIds, ensureOrderMergeColumns} = await import(
+        '../orders/orderMerge.service'
+      );
+      await ensureOrderMergeColumns();
+      memberIds = await getMergeMemberIds(id);
+    } catch {
+      memberIds = [id];
+    }
+
     const existing = await mysql.query<any[]>(`
       SELECT id, order_status AS orderStatus FROM orders WHERE id = ? LIMIT 1
     `, [id]);
@@ -4731,21 +5115,24 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
       .trim()
       .toUpperCase();
 
+    const placeholders = memberIds.map(() => '?').join(',');
     await mysql.query(
       `
       UPDATE orders
       SET order_status = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
+      WHERE id IN (${placeholders})
       `,
-      [nextStatus, id],
+      [nextStatus, ...memberIds],
     );
     try {
       const orderRepository = (await import('../orders/order.repository'))
         .default;
-      if (isUndo) {
-        await orderRepository.revertStatusEvents(id, nextStatus);
-      } else {
-        await orderRepository.recordStatusEvent(id, nextStatus);
+      for (const memberId of memberIds) {
+        if (isUndo) {
+          await orderRepository.revertStatusEvents(memberId, nextStatus);
+        } else {
+          await orderRepository.recordStatusEvent(memberId, nextStatus);
+        }
       }
     } catch (err) {
       // Tracking dates depend on this — log so Render shows failures.
@@ -4753,7 +5140,7 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
     }
 
     let dtdcBook: any = null;
-    // Packing → Shipped: create DTDC consignment automatically.
+    // Packing → Shipped: create DTDC consignment automatically (once for merge).
     if (nextStatus === 'SHIPPED' && prevStatus !== 'SHIPPED' && !isUndo) {
       try {
         const {bookOrderShipment} = await import(
@@ -4787,7 +5174,32 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
         const {cancelOrderShipment} = await import(
           '../orders/orderShipping.service'
         );
-        await cancelOrderShipment(id);
+        // Cancel once on primary; clear courier fields on all members after.
+        const primaryId = memberIds[0];
+        try {
+          const {getMergeGroupIdForOrder} = await import(
+            '../orders/orderMerge.service'
+          );
+          const gid = await getMergeGroupIdForOrder(id);
+          await cancelOrderShipment(gid || id);
+        } catch {
+          await cancelOrderShipment(id);
+        }
+        await mysql.query(
+          `
+          UPDATE orders
+          SET
+            courier_awb = NULL,
+            courier_tracking_url = NULL,
+            courier_status = NULL,
+            courier_raw_status = NULL,
+            courier_error = NULL,
+            updated_at = CURRENT_TIMESTAMP
+          WHERE id IN (${placeholders})
+          `,
+          memberIds,
+        );
+        void primaryId;
       } catch (err) {
         console.warn('[dtdc] cancel on undo failed', id, err);
       }
@@ -4812,30 +5224,55 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
     );
     const detail = mapOrderDetail(rows[0]);
     const statusHistory = await loadOrderStatusHistory(id);
-    await notifyUserOrderStatus({
-      orderId: detail.id,
-      userId: detail.userId,
-      orderNo: detail.orderNo,
-      product: detail.product,
-      orderType: detail.orderType,
-      remarks: detail.remarks,
-      dbStatus: nextStatus,
-      courierAwb: dtdcBook?.awb || detail.courierAwb || '',
-      courierTrackingUrl:
-        dtdcBook?.trackingUrl || detail.courierTrackingUrl || '',
-    });
+    let merge: any = null;
+    try {
+      const {buildMergePayload} = await import('../orders/orderMerge.service');
+      merge = await buildMergePayload(id);
+    } catch {
+      merge = null;
+    }
+
+    // Notify each order in the merge so every user order card updates.
+    for (const memberId of memberIds) {
+      try {
+        const memberRows = await mysql.query<any[]>(
+          `${orderDetailSelect} WHERE o.id = ? LIMIT 1`,
+          [memberId],
+        );
+        if (!memberRows?.length) {
+          continue;
+        }
+        const memberDetail = mapOrderDetail(memberRows[0]);
+        await notifyUserOrderStatus({
+          orderId: memberDetail.id,
+          userId: memberDetail.userId,
+          orderNo: memberDetail.orderNo,
+          product: memberDetail.product,
+          orderType: memberDetail.orderType,
+          remarks: memberDetail.remarks,
+          dbStatus: nextStatus,
+          courierAwb: dtdcBook?.awb || memberDetail.courierAwb || '',
+          courierTrackingUrl:
+            dtdcBook?.trackingUrl || memberDetail.courierTrackingUrl || '',
+        });
+      } catch (err) {
+        console.warn('[orders] merge status notify failed', memberId, err);
+      }
+    }
 
     const bookedOk = nextStatus === 'SHIPPED' ? Boolean(dtdcBook?.ok) : undefined;
+    const mergeNote =
+      memberIds.length > 1 ? ` (${memberIds.length} merged orders)` : '';
     const message =
       nextStatus === 'SHIPPED' && dtdcBook
         ? dtdcBook.ok
           ? dtdcBook.skipped
-            ? 'Order status updated. DTDC AWB already exists.'
-            : `Order shipped and booked with DTDC. AWB ${dtdcBook.awb}.`
-          : `Order marked Shipped, but DTDC booking failed: ${
+            ? `Order status updated${mergeNote}. DTDC AWB already exists.`
+            : `Order shipped${mergeNote} and booked with DTDC. AWB ${dtdcBook.awb}.`
+          : `Order marked Shipped${mergeNote}, but DTDC booking failed: ${
               dtdcBook.error || 'unknown error'
             }`
-        : 'Order status updated.';
+        : `Order status updated${mergeNote}.`;
 
     return res.json({
       success: true,
@@ -4843,6 +5280,7 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
       data: {
         ...detail,
         statusHistory,
+        merge,
         dtdc: dtdcBook
           ? {
               booked: bookedOk,
@@ -5277,18 +5715,32 @@ router.put('/orders/:id/confirm', async (req: Request, res: Response) => {
       return res.status(404).json({success: false, message: 'Order not found.'});
     }
 
+    let memberIds = [id];
+    try {
+      const {getMergeMemberIds, ensureOrderMergeColumns} = await import(
+        '../orders/orderMerge.service'
+      );
+      await ensureOrderMergeColumns();
+      memberIds = await getMergeMemberIds(id);
+    } catch {
+      memberIds = [id];
+    }
+
+    const placeholders = memberIds.map(() => '?').join(',');
     await mysql.query(
       `
       UPDATE orders
       SET order_status = 'CONFIRMED', updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
+      WHERE id IN (${placeholders})
       `,
-      [id],
+      memberIds,
     );
     try {
       const orderRepository = (await import('../orders/order.repository'))
         .default;
-      await orderRepository.recordStatusEvent(id, 'CONFIRMED');
+      for (const memberId of memberIds) {
+        await orderRepository.recordStatusEvent(memberId, 'CONFIRMED');
+      }
     } catch {
       // Timeline recording is best-effort.
     }
@@ -5304,18 +5756,43 @@ router.put('/orders/:id/confirm', async (req: Request, res: Response) => {
     );
     const detail = mapOrderDetail(rows[0]);
     const statusHistory = await loadOrderStatusHistory(id);
-    await notifyUserOrderStatus({
-      orderId: detail.id,
-      userId: detail.userId,
-      orderNo: detail.orderNo,
-      product: detail.product,
-      dbStatus: 'CONFIRMED',
-    });
+    let merge: any = null;
+    try {
+      const {buildMergePayload} = await import('../orders/orderMerge.service');
+      merge = await buildMergePayload(id);
+    } catch {
+      merge = null;
+    }
+
+    for (const memberId of memberIds) {
+      try {
+        const memberRows = await mysql.query<any[]>(
+          `${orderDetailSelect} WHERE o.id = ? LIMIT 1`,
+          [memberId],
+        );
+        if (!memberRows?.length) {
+          continue;
+        }
+        const memberDetail = mapOrderDetail(memberRows[0]);
+        await notifyUserOrderStatus({
+          orderId: memberDetail.id,
+          userId: memberDetail.userId,
+          orderNo: memberDetail.orderNo,
+          product: memberDetail.product,
+          dbStatus: 'CONFIRMED',
+        });
+      } catch {
+        // Best-effort notify.
+      }
+    }
 
     return res.json({
       success: true,
-      message: 'Order confirmed successfully.',
-      data: {...detail, statusHistory},
+      message:
+        memberIds.length > 1
+          ? `Confirmed ${memberIds.length} merged orders.`
+          : 'Order confirmed successfully.',
+      data: {...detail, statusHistory, merge},
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -7055,8 +7532,20 @@ router.get('/reports/export', async (req: Request, res: Response) => {
           "(d.prefer_date IS NULL OR TRIM(IFNULL(d.prefer_date, '')) = '')",
         );
       } else if (preferDate && /^\d{4}-\d{2}-\d{2}$/.test(preferDate)) {
-        whereClauses.push('d.prefer_date = ?');
-        params.push(preferDate);
+        whereClauses.push(
+          `(
+            d.prefer_date = ?
+            OR d.prefer_date LIKE ?
+            OR d.prefer_date LIKE ?
+            OR d.prefer_date LIKE ?
+          )`,
+        );
+        params.push(
+          preferDate,
+          `${preferDate},%`,
+          `%,${preferDate}`,
+          `%,${preferDate},%`,
+        );
       }
 
       const effectiveDateExprWithD = "COALESCE(NULLIF(d.prefer_date, ''), SUBSTR(IFNULL(d.donated_at, ''), 1, 10))";
@@ -9257,11 +9746,26 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
         "(prefer_date IS NULL OR TRIM(IFNULL(prefer_date, '')) = '')",
       );
     } else if (preferDate && /^\d{4}-\d{2}-\d{2}$/.test(preferDate)) {
-      whereClauses.push('prefer_date = ?');
-      params.push(preferDate);
+      // Single day or one day inside a comma-separated multi prefer-date list.
+      whereClauses.push(
+        `(
+          prefer_date = ?
+          OR prefer_date LIKE ?
+          OR prefer_date LIKE ?
+          OR prefer_date LIKE ?
+        )`,
+      );
+      params.push(
+        preferDate,
+        `${preferDate},%`,
+        `%,${preferDate}`,
+        `%,${preferDate},%`,
+      );
     }
 
-    const effectiveDateExpr = "COALESCE(NULLIF(prefer_date, ''), SUBSTR(IFNULL(donated_at, ''), 1, 10))";
+    // First prefer date (before comma) for sort / legacy single-date scope.
+    const effectiveDateExpr =
+      "COALESCE(NULLIF(TRIM(CASE WHEN INSTR(IFNULL(prefer_date, ''), ',') > 0 THEN SUBSTR(prefer_date, 1, INSTR(prefer_date, ',') - 1) ELSE prefer_date END), ''), SUBSTR(IFNULL(donated_at, ''), 1, 10))";
 
     if (scope === 'upcoming') {
       whereClauses.push(`${effectiveDateExpr} >= ?`);
@@ -9408,8 +9912,20 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
         "(prefer_date IS NULL OR TRIM(IFNULL(prefer_date, '')) = '')",
       );
     } else if (preferDate && /^\d{4}-\d{2}-\d{2}$/.test(preferDate)) {
-      countWhereClauses.push('prefer_date = ?');
-      countParams.push(preferDate);
+      countWhereClauses.push(
+        `(
+          prefer_date = ?
+          OR prefer_date LIKE ?
+          OR prefer_date LIKE ?
+          OR prefer_date LIKE ?
+        )`,
+      );
+      countParams.push(
+        preferDate,
+        `${preferDate},%`,
+        `%,${preferDate}`,
+        `%,${preferDate},%`,
+      );
     }
     const countBaseSql = countWhereClauses.length
       ? `WHERE ${countWhereClauses.join(' AND ')}`
@@ -11006,6 +11522,29 @@ router.post('/other-activities', async (req: Request, res: Response) => {
   }
 });
 
+router.put('/other-activities/:id', async (req: Request, res: Response) => {
+  try {
+    const {updateOtherPost, MAX_OTHER_POSTS} = await import(
+      './otherActivities.service'
+    );
+    const posts = await updateOtherPost(String(req.params.id || ''), {
+      title: req.body?.title,
+      description: req.body?.description,
+      linkUrl: req.body?.linkUrl,
+    });
+    return res.json({
+      success: true,
+      message: 'Updated.',
+      data: {posts, max: MAX_OTHER_POSTS},
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to update this post.',
+    });
+  }
+});
+
 router.delete('/other-activities/:id', async (req: Request, res: Response) => {
   try {
     const {deleteOtherPost, MAX_OTHER_POSTS} = await import(
@@ -11058,6 +11597,29 @@ router.post('/homam-activities', async (req: Request, res: Response) => {
     return res.status(error?.statusCode || 500).json({
       success: false,
       message: error?.message || 'Unable to save these posts.',
+    });
+  }
+});
+
+router.put('/homam-activities/:id', async (req: Request, res: Response) => {
+  try {
+    const {updateHomamPost, MAX_OTHER_POSTS} = await import(
+      './otherActivities.service'
+    );
+    const posts = await updateHomamPost(String(req.params.id || ''), {
+      title: req.body?.title,
+      description: req.body?.description,
+      linkUrl: req.body?.linkUrl,
+    });
+    return res.json({
+      success: true,
+      message: 'Updated.',
+      data: {posts, max: MAX_OTHER_POSTS},
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to update this post.',
     });
   }
 });

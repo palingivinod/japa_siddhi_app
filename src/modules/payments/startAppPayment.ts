@@ -106,7 +106,14 @@ export async function startAppPayment(input: AppPaymentInput) {
       phone: input.phone || '',
       note: String(input.seva || input.purpose || 'Seva offering').slice(0, 80),
       source: 'app',
-      preferDate: String(input.preferDate || '').slice(0, 10),
+      preferDate: String(input.preferDate || '')
+        .split(/[,|;]+/)
+        .map(part => part.trim().slice(0, 10))
+        .filter(part => /^\d{4}-\d{2}-\d{2}$/.test(part))
+        .filter((part, index, all) => all.indexOf(part) === index)
+        .sort()
+        .join(',')
+        .slice(0, 220),
       occasion: String(input.occasion || input.purpose || '').slice(0, 40),
       forWhom: String(input.forWhom || '').slice(0, 20),
       personName: String(input.personName || '').slice(0, 80),

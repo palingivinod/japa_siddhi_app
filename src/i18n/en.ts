@@ -793,7 +793,17 @@ const en = {
   addSpouseInProfile:
     'Add your spouse name in Personal Details. Anniversary uses that name.',
   preferDate: 'Prefer date',
+  preferDates: 'Prefer dates',
   selectPreferDate: 'Select a prefer date.',
+  selectPreferDates: 'Select prefer dates',
+  preferDatesMultiHint:
+    'You can select multiple days. Tap Add day for each date you want.',
+  addPreferDay: '+ ADD DAY',
+  perDay: 'per day',
+  dayOne: 'day',
+  dayMany: 'days',
+  selected: 'selected',
+  totalAmount: 'Total',
   autopayPreferDateTitle: 'Preferred date for monthly support',
   autopayPreferDateHint:
     'Please enter your preferred date to support every month (day 1–30).',
@@ -1046,7 +1056,7 @@ const en = {
   homamCommentsPlaceholder: 'Please enter your family names and gotram',
   generalCommentsPlaceholder:
     'Enter any special requests or comments (optional)',
-  tileMonthlySupport: 'Monthly Donation',
+  tileMonthlySupport: 'Donate',
   tileMonthlySupportSub: 'Support spiritual',
   monthlySupportThankYouTitle: 'Thank You! Your Monthly Support is Confirmed',
   monthlySupportThankYouSub:
@@ -1693,7 +1703,7 @@ const en = {
   copyTxnId: 'Transaction ID copied to clipboard.',
   annaSantharpana: 'Anna Santharpana',
   sevaManagement: 'Seva Management',
-  monthlyTempleSupport: 'Monthly Support',
+  monthlyTempleSupport: 'Donate',
   monthlySupportShareIntro: 'Support seva every month with auto-pay.',
   monthlySupportShareChoose: 'Choose your monthly offering:',
   monthlySupportShareCustom: 'Custom amount',

@@ -615,7 +615,7 @@ export const or: TranslationDict = {
   commentsRequired: 'ଦୟାକରି ମନ୍ତବ୍ୟ ଲେଖନ୍ତୁ।',
   generalCommentsPlaceholder:
     'କୌଣସି ବିଶେଷ ଅନୁରୋଧ କିମ୍ବା ମନ୍ତବ୍ୟ ଲେଖନ୍ତୁ (ଇଚ୍ଛାଧୀନ)',
-  tileMonthlySupport: 'ମାସିକ ଦାନ',
+  tileMonthlySupport: 'ଦାନ',
   tileMonthlySupportSub: 'ଆଧ୍ୟାତ୍ମିକ ସମର୍ଥନ',
   perMonth: '/ ମାସ',
   monthlySupportNote:
@@ -967,7 +967,7 @@ export const or: TranslationDict = {
   copyTxnId: 'କାରବାର ID କ୍ଲିପବୋର୍ଡକୁ କପି ହୋଇଛି।',
   annaSantharpana: 'ଅନ୍ନ ସନ୍ତର୍ପଣ',
   sevaManagement: 'ସେବା ପରିଚାଳନା',
-  monthlyTempleSupport: 'ମାସିକ ମନ୍ଦିର ସମର୍ଥନ',
+  monthlyTempleSupport: 'ଦାନ',
   exportExcel: 'ଏକ୍ସେଲକୁ ରପ୍ତାନି କରନ୍ତୁ',
   upcomingTab: 'ଆଗାମୀ',
   pastTab: 'ଅତୀତ',

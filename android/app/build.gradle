@@ -46,8 +46,8 @@ android {
         applicationId "com.japasiddhi"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 56
-        versionName "1.3.6"
+        versionCode 58
+        versionName "1.3.7"
         // Phone + emulator ABIs. arm64-v8a is required by Play for 64-bit devices.
         ndk {
             abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"

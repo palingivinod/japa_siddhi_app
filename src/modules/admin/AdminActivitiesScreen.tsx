@@ -927,7 +927,7 @@ const AdminActivitiesScreen = () => {
       <Text style={styles.sub}>
         Content for the Anna Santharpana, Homam and Other Spiritual Activities
         cards on Home. Anna keeps one live entry until you replace it. Homam
-        and Other Spiritual post text, link and media; members see the latest 4
+        and Other Spiritual post title, text, link and media; members see the latest 4
         posts, newest on top.
       </Text>
 

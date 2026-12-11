@@ -730,7 +730,7 @@ export const hi: TranslationDict = {
   homamCommentsPlaceholder: 'कृपया अपने परिवार के नाम और गोत्र दर्ज करें',
   generalCommentsPlaceholder:
     'कोई विशेष अनुरोध या टिप्पणी दर्ज करें (वैकल्पिक)',
-  tileMonthlySupport: 'मासिक दान',
+  tileMonthlySupport: 'दान',
   tileMonthlySupportSub: 'आध्यात्मिक सहयोग',
   perMonth: '/ माह',
   monthlySupportNote:
@@ -1142,7 +1142,7 @@ export const hi: TranslationDict = {
   copyTxnId: 'लेन-देन आईडी क्लिपबोर्ड पर कॉपी की गई।',
   annaSantharpana: 'अन्न संतर्पण',
   sevaManagement: 'सेवा प्रबंधन',
-  monthlyTempleSupport: 'मासिक मंदिर सहयोग',
+  monthlyTempleSupport: 'दान',
   exportExcel: 'एक्सेल में निर्यात करें',
   upcomingTab: 'आगामी',
   pastTab: 'गत / पूर्व',
@@ -1831,7 +1831,7 @@ export const te: TranslationDict = {
   homamCommentsPlaceholder: 'దయచేసి మీ కుటుంబ పేర్లు మరియు గోత్రం నమోదు చేయండి',
   generalCommentsPlaceholder:
     'ఏవైనా ప్రత్యేక అభ్యర్థనలు లేదా వ్యాఖ్యలను నమోదు చేయండి (ఐచ్ఛికం)',
-  tileMonthlySupport: 'నెలవారీ దానం',
+  tileMonthlySupport: 'విరాళము',
   tileMonthlySupportSub: 'ఆధ్యాత్మిక సేవలకు సహాయం',
   perMonth: '/ నెలకు',
   monthlySupportNote:
@@ -2344,7 +2344,7 @@ export const te: TranslationDict = {
   copyTxnId: 'లావాదేవీ ID క్లిప్‌బోర్డ్‌కు కాపీ చేయబడింది.',
   annaSantharpana: 'అన్న సంతర్పణ',
   sevaManagement: 'సేవా నిర్వహణ',
-  monthlyTempleSupport: 'నెలవారీ ఆలయ మద్దతు',
+  monthlyTempleSupport: 'విరాళము',
   exportExcel: 'ఎక్సెల్‌కు ఎగుమతి చేయండి',
   upcomingTab: 'రాబోయేవి',
   pastTab: 'గతించినవి',

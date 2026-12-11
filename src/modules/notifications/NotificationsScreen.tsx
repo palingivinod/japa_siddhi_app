@@ -31,6 +31,7 @@ import {resolveMediaUrl} from '../../services/profilePhoto';
 import {getStoredUser} from '../../services/session';
 import {clearAppBadge, setAppBadgeCount} from '../../services/appBadge';
 import {playIntroVideo} from '../../services/introVideos';
+import InlineVideoPlayer from '../common/InlineVideoPlayer';
 
 const notificationEmoji = (item: any) => {
   const action = String(item.actionType || '');
@@ -340,41 +341,10 @@ const NotificationCardImage: React.FC<{
   );
 };
 
-/** Plays notification video via native player (same path as intro videos). */
-const NotificationCardVideo: React.FC<{uri: string}> = ({uri}) => {
-  const [playing, setPlaying] = useState(false);
-
-  const onPlay = async () => {
-    if (playing) {
-      return;
-    }
-    setPlaying(true);
-    const ok = await playIntroVideo(uri);
-    setPlaying(false);
-    if (!ok) {
-      Alert.alert('Video', 'Could not play this video. Check your connection.');
-    }
-  };
-
-  return (
-    <TouchableOpacity
-      activeOpacity={0.9}
-      onPress={() => void onPlay()}
-      style={styles.videoWrap}
-      disabled={playing}>
-      <View style={styles.videoInner}>
-        {playing ? (
-          <ActivityIndicator size="small" color={Colors.templeGold} />
-        ) : (
-          <Text style={styles.videoPlayIcon}>▶</Text>
-        )}
-        <Text style={styles.videoPlayLabel}>
-          {playing ? 'Opening video…' : 'Tap to play video'}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
-};
+/** Inline play/pause + fullscreen for admin reply / notification videos. */
+const NotificationCardVideo: React.FC<{uri: string}> = ({uri}) => (
+  <InlineVideoPlayer uri={uri} height={200} style={styles.inlineVideo} />
+);
 
 const dismissLingamBannerForItem = async (item: any) => {
   if (!isLingamAdviceNotification(item)) {
@@ -1199,35 +1169,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  videoWrap: {
-    width: '100%',
-    minHeight: 120,
+  inlineVideo: {
     marginTop: 8,
     marginBottom: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    backgroundColor: '#1A1208',
-    overflow: 'hidden',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  videoInner: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 22,
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  videoPlayIcon: {
-    fontSize: 28,
-    color: Colors.templeGold,
-    fontWeight: '800',
-  },
-  videoPlayLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#F5E6C8',
   },
   bannerImage: {
     width: '100%',

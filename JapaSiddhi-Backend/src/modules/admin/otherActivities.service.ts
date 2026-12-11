@@ -28,6 +28,7 @@ const TABLE_BY_FEED: Record<ActivityFeedKey, string> = {
 
 export type OtherPost = {
   id: string;
+  title: string;
   description: string;
   mediaType: OtherMediaType;
   mediaUrl: string;
@@ -67,6 +68,7 @@ const ensureTable = async (feed: ActivityFeedKey) => {
     await mysql.query(`
       CREATE TABLE IF NOT EXISTS ${table} (
         id VARCHAR(40) PRIMARY KEY,
+        title TEXT NULL,
         description TEXT NULL,
         media_type VARCHAR(10) NOT NULL,
         media_url TEXT NULL,
@@ -78,6 +80,7 @@ const ensureTable = async (feed: ActivityFeedKey) => {
     await mysql.query(`
       CREATE TABLE IF NOT EXISTS ${table} (
         id TEXT PRIMARY KEY,
+        title TEXT,
         description TEXT,
         media_type TEXT NOT NULL,
         media_url TEXT,
@@ -86,9 +89,14 @@ const ensureTable = async (feed: ActivityFeedKey) => {
       )
     `);
   }
-  // Older deploys of "other" may lack link_url; homam is created with it.
+  // Older deploys may lack link_url / title; add if missing.
   try {
     await mysql.query(`ALTER TABLE ${table} ADD COLUMN link_url TEXT`);
+  } catch {
+    // Column already exists.
+  }
+  try {
+    await mysql.query(`ALTER TABLE ${table} ADD COLUMN title TEXT`);
   } catch {
     // Column already exists.
   }
@@ -129,6 +137,7 @@ const toPost = (row: any): OtherPost => {
     : 'text';
   return {
     id: String(row.id),
+    title: str(row.title),
     description: str(row.description),
     mediaType,
     mediaUrl: str(row.mediaUrl),
@@ -146,7 +155,7 @@ export const listFeedPosts = async (
   const table = TABLE_BY_FEED[feed];
   const rows = await mysql.query<any[]>(
     `
-    SELECT id, description, media_type AS mediaType, media_url AS mediaUrl,
+    SELECT id, title, description, media_type AS mediaType, media_url AS mediaUrl,
            link_url AS linkUrl, created_at AS createdAt
     FROM ${table}
     ORDER BY created_at DESC
@@ -185,6 +194,7 @@ const trimToLimit = async (feed: ActivityFeedKey) => {
 type NewPostInput = {
   mediaType?: unknown;
   mediaUrl?: unknown;
+  title?: unknown;
   description?: unknown;
   linkUrl?: unknown;
 };
@@ -204,7 +214,7 @@ export const addFeedPosts = async (
   const list = Array.isArray(items) ? (items as NewPostInput[]) : [];
   if (list.length < 1) {
     const error: any = new Error(
-      'Add a description, a link, or at least one photo, video or audio file.',
+      'Add a title, description, link, or at least one photo, video or audio file.',
     );
     error.statusCode = 400;
     throw error;
@@ -220,16 +230,17 @@ export const addFeedPosts = async (
   const clean = list.map(item => {
     const mediaUrl = str(item?.mediaUrl).slice(0, 2000);
     let mediaType = str(item?.mediaType);
+    const title = str(item?.title).slice(0, 200);
     const description = str(item?.description).slice(0, 2000);
     const linkUrl = normalizeLink(str(item?.linkUrl));
 
     if (mediaUrl && (MEDIA_TYPES as readonly string[]).includes(mediaType)) {
       // Keep image / video / audio.
-    } else if (description || linkUrl) {
+    } else if (title || description || linkUrl) {
       mediaType = 'text';
     } else {
       const error: any = new Error(
-        'Each post needs a description, a link, or a photo, video or audio file.',
+        'Each post needs a title, description, link, or a photo, video or audio file.',
       );
       error.statusCode = 400;
       throw error;
@@ -249,6 +260,7 @@ export const addFeedPosts = async (
     return {
       mediaType: mediaType as OtherMediaType,
       mediaUrl: mediaType === 'text' ? '' : mediaUrl,
+      title,
       description,
       linkUrl,
     };
@@ -264,11 +276,12 @@ export const addFeedPosts = async (
     await mysql.query(
       `
       INSERT INTO ${table}
-        (id, description, media_type, media_url, link_url, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
+        (id, title, description, media_type, media_url, link_url, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
       `,
       [
         id,
+        post.title,
         post.description,
         post.mediaType,
         post.mediaUrl,
@@ -279,6 +292,75 @@ export const addFeedPosts = async (
   }
 
   await trimToLimit(feed);
+  return listFeedPosts(feed);
+};
+
+/**
+ * Update title / description / link on an existing post. Media and created_at
+ * stay the same so order on Home does not change.
+ */
+export const updateFeedPost = async (
+  feed: ActivityFeedKey,
+  id: string,
+  patch: {title?: unknown; description?: unknown; linkUrl?: unknown},
+): Promise<OtherPost[]> => {
+  await ensureTable(feed);
+  const table = TABLE_BY_FEED[feed];
+  const postId = str(id);
+  if (!postId) {
+    const error: any = new Error('Post id is required.');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const existing = await mysql.query<any[]>(
+    `
+    SELECT id, title, description, media_type AS mediaType, media_url AS mediaUrl,
+           link_url AS linkUrl, created_at AS createdAt
+    FROM ${table}
+    WHERE id = ?
+    LIMIT 1
+    `,
+    [postId],
+  );
+  const row = existing?.[0];
+  if (!row) {
+    const error: any = new Error('Post not found.');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const title =
+    patch.title !== undefined
+      ? str(patch.title).slice(0, 200)
+      : str(row.title);
+  const description =
+    patch.description !== undefined
+      ? str(patch.description).slice(0, 2000)
+      : str(row.description);
+  const linkUrl =
+    patch.linkUrl !== undefined
+      ? normalizeLink(str(patch.linkUrl))
+      : str(row.linkUrl);
+  const mediaUrl = str(row.mediaUrl);
+
+  if (!title && !description && !linkUrl && !mediaUrl) {
+    const error: any = new Error(
+      'Keep at least a title, description, link, or media on the post.',
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  await mysql.query(
+    `
+    UPDATE ${table}
+    SET title = ?, description = ?, link_url = ?
+    WHERE id = ?
+    `,
+    [title, description, linkUrl, postId],
+  );
+
   return listFeedPosts(feed);
 };
 
@@ -297,9 +379,17 @@ export const deleteFeedPost = async (
 export const listOtherPosts = () => listFeedPosts('other');
 export const getOtherSummary = () => getFeedSummary('other');
 export const addOtherPosts = (items: unknown) => addFeedPosts('other', items);
+export const updateOtherPost = (
+  id: string,
+  patch: {title?: unknown; description?: unknown; linkUrl?: unknown},
+) => updateFeedPost('other', id, patch);
 export const deleteOtherPost = (id: string) => deleteFeedPost('other', id);
 
 export const listHomamPosts = () => listFeedPosts('homam');
 export const getHomamSummary = () => getFeedSummary('homam');
 export const addHomamPosts = (items: unknown) => addFeedPosts('homam', items);
+export const updateHomamPost = (
+  id: string,
+  patch: {title?: unknown; description?: unknown; linkUrl?: unknown},
+) => updateFeedPost('homam', id, patch);
 export const deleteHomamPost = (id: string) => deleteFeedPost('homam', id);

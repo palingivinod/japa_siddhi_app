@@ -25,6 +25,7 @@ type MediaKind = 'image' | 'video' | 'audio' | 'text';
 /** A post that is live on the member app right now. */
 type LivePost = {
   id: string;
+  title: string;
   description: string;
   mediaType: MediaKind;
   mediaUrl: string;
@@ -37,6 +38,7 @@ type Draft = {
   key: string;
   mediaType: 'image' | 'video' | 'audio';
   mediaUrl: string;
+  title: string;
   description: string;
   linkUrl: string;
 };
@@ -80,12 +82,14 @@ const toLivePosts = (raw: unknown): LivePost[] =>
           const hasMedia =
             row.mediaUrl &&
             (type === 'image' || type === 'video' || type === 'audio');
+          const hasTitle = Boolean(String(row.title || '').trim());
           const hasText = Boolean(String(row.description || '').trim());
           const hasLink = Boolean(String(row.linkUrl || '').trim());
-          return hasMedia || hasText || hasLink || type === 'text';
+          return hasMedia || hasTitle || hasText || hasLink || type === 'text';
         })
         .map((row: any) => ({
           id: String(row.id),
+          title: String(row.title || ''),
           description: String(row.description || ''),
           mediaType:
             row.mediaType === 'image' ||
@@ -127,9 +131,9 @@ const FEED_API: Record<ActivityFeedKey, string> = {
 
 /**
  * Admin multi-post form for Homam or Other Spiritual Activities.
- * Standalone description + link (no media required). Media drafts each have
- * their own description and link. Admin may add more than 4; members see only
- * the latest 4, newest on top.
+ * Title + description + link (no media required). Media drafts each have
+ * their own title, description and link. Admin may add more than 4; members
+ * see only the latest 4, newest on top. Live posts can be edited in place.
  */
 const AdminOtherActivitiesForm = ({
   feed = 'other',
@@ -145,8 +149,13 @@ const AdminOtherActivitiesForm = ({
   const [maxVisible, setMaxVisible] = useState(DEFAULT_MAX_VISIBLE);
   const [live, setLive] = useState<LivePost[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [standaloneTitle, setStandaloneTitle] = useState('');
   const [standaloneDescription, setStandaloneDescription] = useState('');
   const [standaloneLink, setStandaloneLink] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editLink, setEditLink] = useState('');
   const uploading = uploadingKind !== '';
 
   const applyServerData = useCallback((data: any) => {
@@ -254,14 +263,19 @@ const AdminOtherActivitiesForm = ({
       reportUploadError(err, kind);
     } finally {
       if (uploaded.length) {
+        // Prefill from the shared Title / Description / Link above media.
+        const sharedTitle = standaloneTitle.trim();
+        const sharedDescription = standaloneDescription.trim();
+        const sharedLink = standaloneLink.trim();
         setDrafts(prev => [
           ...prev,
           ...uploaded.map((url, index) => ({
             key: `${Date.now()}-${prev.length + index}-${url}`,
             mediaType: kind,
             mediaUrl: url,
-            description: '',
-            linkUrl: '',
+            title: sharedTitle,
+            description: sharedDescription,
+            linkUrl: sharedLink,
           })),
         ]);
       }
@@ -271,7 +285,7 @@ const AdminOtherActivitiesForm = ({
 
   const updateDraft = (
     key: string,
-    field: 'description' | 'linkUrl',
+    field: 'title' | 'description' | 'linkUrl',
     value: string,
   ) =>
     setDrafts(prev =>
@@ -281,21 +295,77 @@ const AdminOtherActivitiesForm = ({
   const removeDraft = (key: string) =>
     setDrafts(prev => prev.filter(item => item.key !== key));
 
+  // With media drafts, each draft is one full post (title → media → desc → link).
+  // Without media, the shared title / description / link is one text post.
   const standaloneReady =
-    Boolean(standaloneDescription.trim()) || Boolean(standaloneLink.trim());
+    drafts.length === 0 &&
+    (Boolean(standaloneTitle.trim()) ||
+      Boolean(standaloneDescription.trim()) ||
+      Boolean(standaloneLink.trim()));
   const postCount = drafts.length + (standaloneReady ? 1 : 0);
+
+  const startEdit = (post: LivePost) => {
+    setEditingId(post.id);
+    setEditTitle(post.title);
+    setEditDescription(post.description);
+    setEditLink(post.linkUrl);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditTitle('');
+    setEditDescription('');
+    setEditLink('');
+  };
+
+  const saveEdit = async () => {
+    if (!editingId) {
+      return;
+    }
+    if (
+      !editTitle.trim() &&
+      !editDescription.trim() &&
+      !editLink.trim() &&
+      !live.find(p => p.id === editingId)?.mediaUrl
+    ) {
+      Alert.alert(
+        'Required',
+        'Keep at least a title, description, or link on this post.',
+      );
+      return;
+    }
+    setPosting(true);
+    try {
+      const response = await apiService.put(
+        `${apiBase}/${encodeURIComponent(editingId)}`,
+        {
+          title: editTitle.trim(),
+          description: editDescription.trim(),
+          linkUrl: editLink.trim(),
+        },
+      );
+      applyServerData(response.data?.data || {});
+      cancelEdit();
+      Alert.alert('Saved', 'Post updated for members.');
+    } catch (err) {
+      Alert.alert('Update failed', getApiError(err, 'Could not update.'));
+    } finally {
+      setPosting(false);
+    }
+  };
 
   const postNow = async () => {
     if (!postCount) {
       Alert.alert(
         'Nothing to post',
-        'Add a description, a link, or at least one photo, video or audio.',
+        'Add a title, description, link, or at least one photo, video or audio.',
       );
       return;
     }
     const posts: Array<{
       mediaType: string;
       mediaUrl: string;
+      title: string;
       description: string;
       linkUrl: string;
     }> = [];
@@ -304,6 +374,7 @@ const AdminOtherActivitiesForm = ({
       posts.push({
         mediaType: 'text',
         mediaUrl: '',
+        title: standaloneTitle.trim(),
         description: standaloneDescription.trim(),
         linkUrl: standaloneLink.trim(),
       });
@@ -312,6 +383,7 @@ const AdminOtherActivitiesForm = ({
       posts.push({
         mediaType: item.mediaType,
         mediaUrl: item.mediaUrl,
+        title: item.title.trim(),
         description: item.description.trim(),
         linkUrl: item.linkUrl.trim(),
       });
@@ -324,6 +396,7 @@ const AdminOtherActivitiesForm = ({
       });
       applyServerData(response.data?.data || {});
       setDrafts([]);
+      setStandaloneTitle('');
       setStandaloneDescription('');
       setStandaloneLink('');
       Alert.alert(
@@ -346,6 +419,9 @@ const AdminOtherActivitiesForm = ({
         onPress: async () => {
           setPosting(true);
           try {
+            if (editingId === post.id) {
+              cancelEdit();
+            }
             const response = await apiService.delete(
               `${apiBase}/${encodeURIComponent(post.id)}`,
             );
@@ -381,133 +457,270 @@ const AdminOtherActivitiesForm = ({
           </Text>
         </View>
       ) : (
-        live.map((post, index) => (
-          <View key={post.id} style={styles.liveRow}>
-            <MediaThumb kind={post.mediaType} url={post.mediaUrl} />
-            <View style={styles.liveCopy}>
-              <Text style={styles.liveHead}>
-                {index === 0 ? 'Top · ' : ''}
-                {KIND_LABEL[post.mediaType]}
-                {post.dateLabel ? ` · ${post.dateLabel}` : ''}
-              </Text>
-              <Text style={styles.liveDesc} numberOfLines={2}>
-                {post.description ||
-                  (post.linkUrl ? post.linkUrl : 'No description')}
-              </Text>
+        live.map((post, index) => {
+          const isEditing = editingId === post.id;
+          return (
+            <View key={post.id} style={styles.liveCard}>
+              <View style={styles.liveRow}>
+                <MediaThumb kind={post.mediaType} url={post.mediaUrl} />
+                <View style={styles.liveCopy}>
+                  <Text style={styles.liveHead}>
+                    {index === 0 ? 'Top · ' : ''}
+                    {KIND_LABEL[post.mediaType]}
+                    {post.dateLabel ? ` · ${post.dateLabel}` : ''}
+                  </Text>
+                  {!isEditing ? (
+                    <>
+                      {post.title ? (
+                        <Text style={styles.liveTitle} numberOfLines={1}>
+                          {post.title}
+                        </Text>
+                      ) : null}
+                      <Text style={styles.liveDesc} numberOfLines={2}>
+                        {post.description ||
+                          (post.linkUrl ? post.linkUrl : 'No description')}
+                      </Text>
+                    </>
+                  ) : null}
+                </View>
+                {!isEditing ? (
+                  <View style={styles.liveActions}>
+                    <TouchableOpacity
+                      style={styles.editBtn}
+                      onPress={() => startEdit(post)}
+                      disabled={posting || uploading}>
+                      <Text style={styles.editText}>EDIT</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.deleteBtn}
+                      onPress={() => confirmDelete(post)}
+                      disabled={posting || uploading}>
+                      <Text style={styles.deleteText}>DELETE</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+              </View>
+
+              {isEditing ? (
+                <View style={styles.editBox}>
+                  <Text style={styles.editLabel}>1. Title</Text>
+                  <TextInput
+                    style={styles.inputSingle}
+                    value={editTitle}
+                    onChangeText={setEditTitle}
+                    maxLength={200}
+                    placeholder="Title (optional)"
+                    placeholderTextColor={Colors.placeholder}
+                  />
+                  <Text style={styles.editLabel}>2. Media</Text>
+                  <View style={styles.editMediaRow}>
+                    <MediaThumb kind={post.mediaType} url={post.mediaUrl} />
+                    <Text style={styles.editMediaHint}>
+                      {post.mediaUrl
+                        ? KIND_LABEL[post.mediaType]
+                        : 'No media on this post'}
+                    </Text>
+                  </View>
+                  <Text style={styles.editLabel}>3. Description</Text>
+                  <TextInput
+                    style={[styles.input, styles.inputMultiline]}
+                    value={editDescription}
+                    onChangeText={setEditDescription}
+                    multiline
+                    textAlignVertical="top"
+                    maxLength={2000}
+                    placeholder="Description (optional)"
+                    placeholderTextColor={Colors.placeholder}
+                  />
+                  <Text style={styles.editLabel}>4. Link</Text>
+                  <TextInput
+                    style={styles.inputSingle}
+                    value={editLink}
+                    onChangeText={setEditLink}
+                    autoCapitalize="none"
+                    keyboardType="url"
+                    maxLength={2000}
+                    placeholder="https://example.com"
+                    placeholderTextColor={Colors.placeholder}
+                  />
+                  <View style={styles.editActions}>
+                    <TouchableOpacity
+                      style={styles.cancelBtn}
+                      onPress={cancelEdit}
+                      disabled={posting}>
+                      <Text style={styles.cancelText}>CANCEL</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.saveBtn}
+                      onPress={() => void saveEdit()}
+                      disabled={posting}>
+                      <Text style={styles.saveText}>
+                        {posting ? 'SAVING...' : 'SAVE'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : null}
             </View>
-            <TouchableOpacity
-              style={styles.deleteBtn}
-              onPress={() => confirmDelete(post)}
-              disabled={posting || uploading}>
-              <Text style={styles.deleteText}>DELETE</Text>
-            </TouchableOpacity>
-          </View>
-        ))
+          );
+        })
       )}
 
-      <Text style={styles.sectionTitle}>Description (optional)</Text>
+      <Text style={styles.sectionTitle}>New post</Text>
       <Text style={styles.hint}>
-        Outside media — use this alone to post text with no photo, video or
-        audio.
-      </Text>
-      <TextInput
-        style={[styles.input, styles.inputMultiline]}
-        value={standaloneDescription}
-        onChangeText={setStandaloneDescription}
-        multiline
-        textAlignVertical="top"
-        maxLength={2000}
-        placeholder="Description only (no media needed)"
-        placeholderTextColor={Colors.placeholder}
-      />
-
-      <Text style={styles.sectionTitle}>Link (optional)</Text>
-      <Text style={styles.hint}>
-        Outside media — use this alone to post only a link.
-      </Text>
-      <TextInput
-        style={styles.inputSingle}
-        value={standaloneLink}
-        onChangeText={setStandaloneLink}
-        autoCapitalize="none"
-        keyboardType="url"
-        maxLength={2000}
-        placeholder="https://example.com"
-        placeholderTextColor={Colors.placeholder}
-      />
-
-      <Text style={styles.sectionTitle}>
-        Media posts ({drafts.length})
-      </Text>
-      <Text style={styles.hint}>
-        Add as many files as you need. Each file becomes its own post with its
-        own description and link. Members still see only the latest{' '}
-        {maxVisible}, newest on top.
+        Every post uses this order: Title → Media → Description → Link. Members
+        see only the latest {maxVisible}.
       </Text>
 
-      {drafts.map((item, index) => (
-        <View key={item.key} style={styles.draftCard}>
-          <View style={styles.draftTop}>
-            <MediaThumb kind={item.mediaType} url={item.mediaUrl} />
-            <Text style={styles.draftLabel}>
-              {index + 1}. {KIND_LABEL[item.mediaType]}
-            </Text>
+      {drafts.length === 0 ? (
+        <>
+          <Text style={styles.fieldLabel}>1. Title (optional)</Text>
+          <TextInput
+            style={styles.inputSingle}
+            value={standaloneTitle}
+            onChangeText={setStandaloneTitle}
+            maxLength={200}
+            placeholder="e.g. Homam Miracles"
+            placeholderTextColor={Colors.placeholder}
+          />
+
+          <Text style={styles.fieldLabel}>2. Media (optional)</Text>
+          <View style={styles.mediaRow}>
             <TouchableOpacity
-              style={styles.deleteBtn}
-              onPress={() => removeDraft(item.key)}
-              disabled={posting || uploading}>
-              <Text style={styles.deleteText}>REMOVE</Text>
+              style={styles.mediaBtn}
+              onPress={() => void addFiles('image')}
+              disabled={uploading || posting}>
+              <Text style={styles.mediaBtnText}>
+                {uploadingKind === 'image' ? 'UPLOADING...' : 'ADD PHOTOS'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.mediaBtn}
+              onPress={() => void addFiles('video')}
+              disabled={uploading || posting}>
+              <Text style={styles.mediaBtnText}>
+                {uploadingKind === 'video' ? 'UPLOADING...' : 'ADD VIDEOS'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.mediaBtn}
+              onPress={() => void addFiles('audio')}
+              disabled={uploading || posting}>
+              <Text style={styles.mediaBtnText}>
+                {uploadingKind === 'audio' ? 'UPLOADING...' : 'ADD AUDIO'}
+              </Text>
             </TouchableOpacity>
           </View>
+
+          <Text style={styles.fieldLabel}>3. Description (optional)</Text>
           <TextInput
             style={[styles.input, styles.inputMultiline]}
-            value={item.description}
-            onChangeText={value => updateDraft(item.key, 'description', value)}
+            value={standaloneDescription}
+            onChangeText={setStandaloneDescription}
             multiline
             textAlignVertical="top"
             maxLength={2000}
-            placeholder="Description for this post (optional)"
+            placeholder="Description"
             placeholderTextColor={Colors.placeholder}
           />
+
+          <Text style={styles.fieldLabel}>4. Link (optional)</Text>
           <TextInput
             style={styles.inputSingle}
-            value={item.linkUrl}
-            onChangeText={value => updateDraft(item.key, 'linkUrl', value)}
+            value={standaloneLink}
+            onChangeText={setStandaloneLink}
             autoCapitalize="none"
             keyboardType="url"
             maxLength={2000}
-            placeholder="Link for this post (optional)"
+            placeholder="https://example.com"
             placeholderTextColor={Colors.placeholder}
           />
-        </View>
-      ))}
+        </>
+      ) : (
+        <>
+          {drafts.map((item, index) => (
+            <View key={item.key} style={styles.draftCard}>
+              <View style={styles.draftTop}>
+                <Text style={styles.draftLabel}>Post {index + 1}</Text>
+                <TouchableOpacity
+                  style={styles.deleteBtn}
+                  onPress={() => removeDraft(item.key)}
+                  disabled={posting || uploading}>
+                  <Text style={styles.deleteText}>REMOVE</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.fieldLabel}>1. Title</Text>
+              <TextInput
+                style={styles.inputSingle}
+                value={item.title}
+                onChangeText={value => updateDraft(item.key, 'title', value)}
+                maxLength={200}
+                placeholder="Title (optional)"
+                placeholderTextColor={Colors.placeholder}
+              />
+              <Text style={styles.fieldLabel}>2. Media</Text>
+              <View style={styles.editMediaRow}>
+                <MediaThumb kind={item.mediaType} url={item.mediaUrl} />
+                <Text style={styles.editMediaHint}>
+                  {KIND_LABEL[item.mediaType]}
+                </Text>
+              </View>
+              <Text style={styles.fieldLabel}>3. Description</Text>
+              <TextInput
+                style={[styles.input, styles.inputMultiline]}
+                value={item.description}
+                onChangeText={value =>
+                  updateDraft(item.key, 'description', value)
+                }
+                multiline
+                textAlignVertical="top"
+                maxLength={2000}
+                placeholder="Description (optional)"
+                placeholderTextColor={Colors.placeholder}
+              />
+              <Text style={styles.fieldLabel}>4. Link</Text>
+              <TextInput
+                style={styles.inputSingle}
+                value={item.linkUrl}
+                onChangeText={value => updateDraft(item.key, 'linkUrl', value)}
+                autoCapitalize="none"
+                keyboardType="url"
+                maxLength={2000}
+                placeholder="https://example.com"
+                placeholderTextColor={Colors.placeholder}
+              />
+            </View>
+          ))}
 
-      <View style={styles.mediaRow}>
-        <TouchableOpacity
-          style={styles.mediaBtn}
-          onPress={() => void addFiles('image')}
-          disabled={uploading || posting}>
-          <Text style={styles.mediaBtnText}>
-            {uploadingKind === 'image' ? 'UPLOADING...' : 'ADD PHOTOS'}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.mediaBtn}
-          onPress={() => void addFiles('video')}
-          disabled={uploading || posting}>
-          <Text style={styles.mediaBtnText}>
-            {uploadingKind === 'video' ? 'UPLOADING...' : 'ADD VIDEOS'}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.mediaBtn}
-          onPress={() => void addFiles('audio')}
-          disabled={uploading || posting}>
-          <Text style={styles.mediaBtnText}>
-            {uploadingKind === 'audio' ? 'UPLOADING...' : 'ADD AUDIO'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          <Text style={styles.fieldLabel}>Add more media</Text>
+          <View style={styles.mediaRow}>
+            <TouchableOpacity
+              style={styles.mediaBtn}
+              onPress={() => void addFiles('image')}
+              disabled={uploading || posting}>
+              <Text style={styles.mediaBtnText}>
+                {uploadingKind === 'image' ? 'UPLOADING...' : 'ADD PHOTOS'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.mediaBtn}
+              onPress={() => void addFiles('video')}
+              disabled={uploading || posting}>
+              <Text style={styles.mediaBtnText}>
+                {uploadingKind === 'video' ? 'UPLOADING...' : 'ADD VIDEOS'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.mediaBtn}
+              onPress={() => void addFiles('audio')}
+              disabled={uploading || posting}>
+              <Text style={styles.mediaBtnText}>
+                {uploadingKind === 'audio' ? 'UPLOADING...' : 'ADD AUDIO'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
 
       {postCount > 0 && overflow > 0 ? (
         <Text style={styles.warn}>
@@ -560,19 +773,28 @@ const styles = StyleSheet.create({
     borderColor: Colors.cardBorder,
     padding: 14,
   },
-  liveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  liveCard: {
+    marginTop: 8,
     backgroundColor: Colors.white,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.cardBorder,
     padding: 8,
-    marginTop: 8,
+  },
+  liveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   liveCopy: {flex: 1, marginHorizontal: 8},
   liveHead: {fontSize: 12.5, fontWeight: '800', color: Colors.sacredBrown},
+  liveTitle: {
+    marginTop: 2,
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: Colors.leafGreen,
+  },
   liveDesc: {marginTop: 2, fontSize: 12.5, color: Colors.textSecondary},
+  liveActions: {alignItems: 'stretch', gap: 6},
   thumb: {
     width: 52,
     height: 52,
@@ -588,14 +810,76 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4EFE6',
   },
   thumbIcon: {fontSize: 20, color: Colors.leafGreen},
+  editBtn: {
+    borderWidth: 1,
+    borderColor: Colors.leafGreen,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  editText: {fontSize: 10.5, fontWeight: '800', color: Colors.leafGreen},
   deleteBtn: {
     borderWidth: 1,
     borderColor: '#D32F2F',
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 6,
+    alignItems: 'center',
   },
   deleteText: {fontSize: 10.5, fontWeight: '800', color: '#D32F2F'},
+  editBox: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: Colors.cardBorder,
+  },
+  editLabel: {
+    marginTop: 8,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+  },
+  fieldLabel: {
+    marginTop: 14,
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  editMediaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    gap: 10,
+  },
+  editMediaHint: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  editActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  cancelBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+  },
+  cancelText: {fontSize: 13, fontWeight: '800', color: Colors.textSecondary},
+  saveBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: Colors.leafGreen,
+  },
+  saveText: {fontSize: 13, fontWeight: '800', color: Colors.white},
   draftCard: {
     marginTop: 10,
     backgroundColor: Colors.white,

@@ -331,7 +331,23 @@ export const bookOrderShipment = async (
   orderId: number,
 ): Promise<BookOrderResult> => {
   await ensureOrderCourierColumns();
-  const row = await loadOrderForShipping(orderId);
+
+  // Merged parcel: always book against the primary order (address + customer ref).
+  let bookOrderId = orderId;
+  try {
+    const {getMergeGroupIdForOrder, ensureOrderMergeColumns} = await import(
+      './orderMerge.service'
+    );
+    await ensureOrderMergeColumns();
+    const groupId = await getMergeGroupIdForOrder(orderId);
+    if (groupId) {
+      bookOrderId = groupId;
+    }
+  } catch {
+    // Single-order booking still works without merge helpers.
+  }
+
+  const row = await loadOrderForShipping(bookOrderId);
   if (!row) {
     return {ok: false, awb: '', trackingUrl: '', error: 'Order not found'};
   }
@@ -340,6 +356,14 @@ export const bookOrderShipment = async (
   if (existingAwb) {
     const trackingUrl =
       clean(row.courierTrackingUrl) || buildDtdcPublicTrackUrl(existingAwb);
+    try {
+      const {syncCourierFieldsToMergeGroup} = await import(
+        './orderMerge.service'
+      );
+      await syncCourierFieldsToMergeGroup(bookOrderId);
+    } catch {
+      // Ignore.
+    }
     return {ok: true, skipped: true, awb: existingAwb, trackingUrl};
   }
 
@@ -351,9 +375,20 @@ export const bookOrderShipment = async (
       SET courier_error = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
       `,
-      [error, orderId],
+      [error, bookOrderId],
     );
     return {ok: false, awb: '', trackingUrl: '', error};
+  }
+
+  let description = clean(row.itemName) || 'Japa Siddhi order';
+  try {
+    const {getMergeItemsDescription} = await import('./orderMerge.service');
+    const mergedDesc = await getMergeItemsDescription(bookOrderId);
+    if (mergedDesc) {
+      description = mergedDesc;
+    }
+  } catch {
+    // Keep single-item description.
   }
 
   const dest = resolveDestination(row);
@@ -365,7 +400,7 @@ export const bookOrderShipment = async (
       SET courier_error = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
       `,
-      [error, orderId],
+      [error, bookOrderId],
     );
     return {ok: false, awb: '', trackingUrl: '', error};
   }
@@ -377,7 +412,7 @@ export const bookOrderShipment = async (
       SET courier_error = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
       `,
-      [error, orderId],
+      [error, bookOrderId],
     );
     return {ok: false, awb: '', trackingUrl: '', error};
   }
@@ -389,19 +424,19 @@ export const bookOrderShipment = async (
       SET courier_error = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
       `,
-      [error, orderId],
+      [error, bookOrderId],
     );
     return {ok: false, awb: '', trackingUrl: '', error};
   }
 
   const booked = await bookConsignment({
-    // Label "Customer Ref No" = app order number (SK260 / HB313 / …).
+    // Label "Customer Ref No" = primary app order number (SK260 / HB313 / …).
     customerReferenceNumber: customerRefFromOrderNumber(
       row.orderNumber,
-      orderId,
+      bookOrderId,
     ),
-    invoiceNumber: invoiceFromOrderNumber(row.orderNumber, orderId),
-    description: clean(row.itemName) || 'Japa Siddhi order',
+    invoiceNumber: invoiceFromOrderNumber(row.orderNumber, bookOrderId),
+    description,
     declaredValue: 1,
     destination: {
       name: dest.name,
@@ -425,7 +460,7 @@ export const bookOrderShipment = async (
       SET courier_error = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
       `,
-      [error, orderId],
+      [error, bookOrderId],
     );
     return {ok: false, awb: '', trackingUrl: '', error};
   }
@@ -446,8 +481,17 @@ export const bookOrderShipment = async (
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
     `,
-    [booked.awb, trackingUrl, orderId],
+    [booked.awb, trackingUrl, bookOrderId],
   );
+
+  try {
+    const {syncCourierFieldsToMergeGroup} = await import(
+      './orderMerge.service'
+    );
+    await syncCourierFieldsToMergeGroup(bookOrderId);
+  } catch {
+    // Single order already has AWB.
+  }
 
   return {ok: true, awb: booked.awb, trackingUrl};
 };
@@ -665,6 +709,51 @@ export const syncOrderCourierTracking = async (
         orderId,
       ],
     );
+  }
+
+  // Merged orders share the same AWB — mirror courier + status onto the group.
+  try {
+    const {
+      getMergeGroupIdForOrder,
+      getMergeMemberIds,
+      syncCourierFieldsToMergeGroup,
+      ensureOrderMergeColumns,
+    } = await import('./orderMerge.service');
+    await ensureOrderMergeColumns();
+    const groupId = await getMergeGroupIdForOrder(orderId);
+    if (groupId) {
+      const primaryId = groupId;
+      // Prefer primary row as source of courier fields.
+      const sourceId = orderId === primaryId ? orderId : primaryId;
+      if (sourceId !== orderId && statusChanged && nextOrderStatus) {
+        // If a non-primary was synced somehow, still push status from this update.
+      }
+      await syncCourierFieldsToMergeGroup(primaryId);
+      if (statusChanged && nextOrderStatus) {
+        const memberIds = await getMergeMemberIds(orderId);
+        const placeholders = memberIds.map(() => '?').join(',');
+        await mysql.query(
+          `
+          UPDATE orders
+          SET order_status = ?, updated_at = CURRENT_TIMESTAMP
+          WHERE id IN (${placeholders})
+          `,
+          [nextOrderStatus, ...memberIds],
+        );
+        for (const memberId of memberIds) {
+          if (memberId === orderId) {
+            continue;
+          }
+          try {
+            await orderRepository.recordStatusEvent(memberId, nextOrderStatus);
+          } catch {
+            // Best-effort.
+          }
+        }
+      }
+    }
+  } catch {
+    // Single-order path unchanged.
   }
 
   return {

@@ -613,7 +613,7 @@ export const bn: TranslationDict = {
   commentsRequired: 'অনুগ্রহ করে মন্তব্য লিখুন।',
   generalCommentsPlaceholder:
     'কোনো বিশেষ অনুরোধ বা মন্তব্য লিখুন (ঐচ্ছিক)',
-  tileMonthlySupport: 'মাসিক দান',
+  tileMonthlySupport: 'দান',
   tileMonthlySupportSub: 'আধ্যাত্মিক সহায়তা',
   perMonth: '/ মাস',
   monthlySupportNote:
@@ -965,7 +965,7 @@ export const bn: TranslationDict = {
   copyTxnId: 'লেনদেন আইডি ক্লিপবোর্ডে কপি করা হয়েছে।',
   annaSantharpana: 'অন্ন সন্তর্পণ',
   sevaManagement: 'সেবা পরিচালনা',
-  monthlyTempleSupport: 'মাসিক মন্দির সহায়তা',
+  monthlyTempleSupport: 'দান',
   exportExcel: 'এক্সেলে এক্সপোর্ট করুন',
   upcomingTab: 'আসন্ন',
   pastTab: 'অতীত',

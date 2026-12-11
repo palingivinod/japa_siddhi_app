@@ -5,9 +5,10 @@ import {userScopedKey} from './session';
 
 export type ActivityKey = 'annasantharpana' | 'homam' | 'other';
 
-/** One post: text, link, and/or one file (photo, video or audio). */
+/** One post: title, text, link, and/or one file (photo, video or audio). */
 export type OtherPost = {
   id: string;
+  title: string;
   description: string;
   mediaType: 'image' | 'video' | 'audio' | 'text';
   mediaUrl: string;
@@ -39,12 +40,14 @@ export const fetchFeedPosts = async (
       const hasMedia =
         row.mediaUrl &&
         (type === 'image' || type === 'video' || type === 'audio');
+      const hasTitle = Boolean(String(row.title || '').trim());
       const hasText = Boolean(String(row.description || '').trim());
       const hasLink = Boolean(String(row.linkUrl || '').trim());
-      return hasMedia || hasText || hasLink || type === 'text';
+      return hasMedia || hasTitle || hasText || hasLink || type === 'text';
     })
     .map(row => ({
       id: String(row.id),
+      title: String(row.title || ''),
       description: String(row.description || ''),
       mediaType:
         row.mediaType === 'image' ||

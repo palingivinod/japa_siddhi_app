@@ -67,7 +67,7 @@ export const resolveMediaUrl = (value?: string | null): string | null => {
   if (!uri) {
     return null;
   }
-  if (/^(https?:\/\/|file:\/\/|content:\/\/|data:)/i.test(uri)) {
+  if (/^(https?:\/\/|file:\/\/|content:\/\/|data:|android\.resource:\/\/)/i.test(uri)) {
     return uri;
   }
   const origin = ENV.API_URL.replace(/\/api\/v1\/?$/, '');

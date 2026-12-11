@@ -1,22 +1,26 @@
 import React, {useCallback, useState} from 'react';
-import {Alert, StyleSheet, Text, TouchableOpacity} from 'react-native';
+import {Alert, StyleSheet} from 'react-native';
 import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
 
 import {useLanguage} from '../../i18n/LanguageContext';
 import ProfileApi from '../auth/services/profileApi';
 import {getStoredUser} from '../../services/session';
 import Colors from '../../theme/colors';
-import DatePickerModal from '../common/DatePickerModal';
 import FormField from '../common/FormField';
 import MenuCard from '../common/MenuCard';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import AnnadanamMembersSelector, {RATE_PER_PERSON} from './components/AnnadanamMembersSelector';
+import PreferDatesSelector from './components/PreferDatesSelector';
 import {startAppPayment} from '../payments/startAppPayment';
 import {
   getSavedFormComments,
   saveFormComments,
 } from '../../utils/savedFormComments';
+import {
+  parsePreferDates,
+  serializePreferDates,
+} from '../../utils/preferDates';
 import {MOBILE_DIGITS} from '../../utils/validators';
 import {
   isValidProfileMobile,
@@ -41,8 +45,9 @@ const DonationFormScreen = () => {
   );
   const [mobile, setMobile] = useState('');
   const [occasion, setOccasion] = useState(params.occasion || 'Anna Santharpana');
-  const [preferDate, setPreferDate] = useState(params.preferDate || '');
-  const [showDate, setShowDate] = useState(false);
+  const [preferDates, setPreferDates] = useState<string[]>(
+    parsePreferDates(params.preferDate || ''),
+  );
   const [gothram, setGothram] = useState(String(params.gothram || '').trim());
   const [nakshatram, setNakshatram] = useState(
     String(params.nakshatram || '').trim(),
@@ -50,9 +55,19 @@ const DonationFormScreen = () => {
   const [comments, setComments] = useState(
     String(params.comments || '').trim(),
   );
-  const [persons, setPersons] = useState(
-    Number(params.persons) || (params.amount ? Math.max(1, Math.round(Number(params.amount) / RATE_PER_PERSON)) : 0),
-  );
+  const daysCount = preferDates.length;
+  const [persons, setPersons] = useState(() => {
+    const fromParam = Number(params.persons);
+    if (Number.isFinite(fromParam) && fromParam > 0) {
+      return Math.floor(fromParam);
+    }
+    const amount = Number(params.amount || 0);
+    const days = Math.max(1, parsePreferDates(params.preferDate || '').length || 1);
+    if (amount > 0) {
+      return Math.max(1, Math.round(amount / (RATE_PER_PERSON * days)));
+    }
+    return 0;
+  });
 
   useFocusEffect(
     useCallback(() => {
@@ -104,14 +119,14 @@ const DonationFormScreen = () => {
     }, [commentSaveKey]),
   );
 
-  const totalAmount = persons * RATE_PER_PERSON;
+  const totalAmount = persons * RATE_PER_PERSON * Math.max(daysCount, 0);
   const countryCode =
     mobileCountry.callingCode.replace(/\D/g, '') || '91';
   const cleanMobile = mobile.replace(/\D/g, '');
   const detailsReady =
     fullName.trim().length >= 2 &&
     isValidProfileMobile(countryCode, cleanMobile) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(preferDate) &&
+    preferDates.length > 0 &&
     persons > 0 &&
     comments.trim().length > 0;
 
@@ -131,8 +146,11 @@ const DonationFormScreen = () => {
       );
       return;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(preferDate)) {
-      Alert.alert(t('validationTitle'), t('selectPreferDate'));
+    if (!preferDates.length) {
+      Alert.alert(
+        t('validationTitle'),
+        t('selectPreferDates') || t('selectPreferDate'),
+      );
       return;
     }
     if (persons <= 0) {
@@ -151,7 +169,7 @@ const DonationFormScreen = () => {
       amount: totalAmount,
       purpose: occasion.trim() || params.itemName || 'Anna Santharpana',
       occasion: occasion.trim(),
-      preferDate,
+      preferDate: serializePreferDates(preferDates),
       seva: 'Annadanam',
       name: fullName.trim(),
       phone: cleanMobile,
@@ -194,36 +212,18 @@ const DonationFormScreen = () => {
         value={occasion}
         onChangeText={setOccasion}
       />
-      <Text style={styles.label}>{t('preferDate')} *</Text>
-      <TouchableOpacity style={styles.dateField} onPress={() => setShowDate(true)}>
-        <Text style={preferDate ? styles.dateValue : styles.datePlaceholder}>
-          {preferDate || t('selectDate')}
-        </Text>
-      </TouchableOpacity>
-      <DatePickerModal
-        visible={showDate}
-        value={
-          /^\d{4}-\d{2}-\d{2}$/.test(preferDate)
-            ? new Date(
-                Number(preferDate.slice(0, 4)),
-                Number(preferDate.slice(5, 7)) - 1,
-                Number(preferDate.slice(8, 10)),
-              )
-            : new Date()
-        }
-        minimumDate={new Date()}
-        onCancel={() => setShowDate(false)}
-        onConfirm={selected => {
-          const month = String(selected.getMonth() + 1).padStart(2, '0');
-          const day = String(selected.getDate()).padStart(2, '0');
-          setPreferDate(`${selected.getFullYear()}-${month}-${day}`);
-          setShowDate(false);
-        }}
-      />
       <AnnadanamMembersSelector
         persons={persons}
         onChangePersons={setPersons}
+        days={daysCount}
         title={t('selectNoOfPersons')}
+      />
+      <PreferDatesSelector
+        dates={preferDates}
+        onChangeDates={next =>
+          setPreferDates(parsePreferDates(next.join(',')))
+        }
+        persons={persons}
       />
       <FormField
         label={t('gothramOptional') || 'Gothram (Optional)'}
@@ -263,29 +263,6 @@ const DonationFormScreen = () => {
 export default DonationFormScreen;
 
 const styles = StyleSheet.create({
-  label: {
-    marginTop: 12,
-    marginBottom: 6,
-    color: Colors.sacredBrown,
-    fontWeight: '700',
-  },
-  dateField: {
-    backgroundColor: Colors.white,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    marginBottom: 8,
-  },
-  dateValue: {
-    color: Colors.textPrimary,
-    fontSize: 16,
-  },
-  datePlaceholder: {
-    color: Colors.placeholder,
-    fontSize: 16,
-  },
   commentsInput: {
     minHeight: 80,
     textAlignVertical: 'top',

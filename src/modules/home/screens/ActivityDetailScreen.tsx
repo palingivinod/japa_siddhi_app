@@ -19,6 +19,7 @@ import {resolveMediaUrl} from '../../../services/profilePhoto';
 import apiService, {getApiError} from '../../../services/apiService';
 import Colors from '../../../theme/colors';
 import FullScreenImage from '../../common/FullScreenImage';
+import InlineVideoPlayer from '../../common/InlineVideoPlayer';
 import ScreenLayout from '../../common/ScreenLayout';
 
 type MediaItem = {type: 'image' | 'video' | 'audio'; url: string};
@@ -121,7 +122,7 @@ const ActivityDetailScreen = () => {
   const photoWidth = Math.max(160, screenWidth - 32);
   const photoHeight = Math.round(photoWidth * 0.75);
 
-  const playMedia = async (kind: 'video' | 'audio', url: string, slot: string) => {
+  const playAudio = async (url: string, slot: string) => {
     const uri = resolveMediaUrl(url);
     if (!uri || playing) {
       return;
@@ -130,10 +131,7 @@ const ActivityDetailScreen = () => {
     const ok = await playIntroVideo(uri);
     setPlaying('');
     if (!ok) {
-      Alert.alert(
-        kind === 'video' ? 'Video' : 'Audio',
-        `Could not play this ${kind}. Check your connection.`,
-      );
+      Alert.alert('Audio', 'Could not play this audio. Check your connection.');
     }
   };
 
@@ -216,30 +214,13 @@ const ActivityDetailScreen = () => {
             </>
           ) : null}
 
-          {videos.map((video, index) => {
-            const slot = `video-${index}`;
-            return (
-              <TouchableOpacity
-                key={slot}
-                style={styles.mediaCard}
-                activeOpacity={0.85}
-                disabled={Boolean(playing)}
-                onPress={() => void playMedia('video', video.url, slot)}>
-                {playing === slot ? (
-                  <ActivityIndicator size="small" color={Colors.templeGold} />
-                ) : (
-                  <Text style={styles.mediaIcon}>▶</Text>
-                )}
-                <Text style={styles.mediaLabel}>
-                  {playing === slot
-                    ? 'Opening video…'
-                    : videos.length > 1
-                      ? `Tap to play video ${index + 1}`
-                      : 'Tap to play video'}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+          {videos.map((video, index) => (
+            <InlineVideoPlayer
+              key={`video-${index}-${video.url}`}
+              uri={video.url}
+              height={220}
+            />
+          ))}
 
           {audios.map((audio, index) => {
             const slot = `audio-${index}`;
@@ -249,7 +230,7 @@ const ActivityDetailScreen = () => {
                 style={styles.mediaCard}
                 activeOpacity={0.85}
                 disabled={Boolean(playing)}
-                onPress={() => void playMedia('audio', audio.url, slot)}>
+                onPress={() => void playAudio(audio.url, slot)}>
                 {playing === slot ? (
                   <ActivityIndicator size="small" color={Colors.templeGold} />
                 ) : (

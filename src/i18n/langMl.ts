@@ -611,7 +611,7 @@ export const ml: TranslationDict = {
   commentsRequired: 'ദയവായി അഭിപ്രായങ്ങൾ നൽകുക.',
   generalCommentsPlaceholder:
     'പ്രത്യേക അഭ്യർത്ഥനകളോ കുറിപ്പുകളോ നൽകുക (ഓപ്ഷണൽ)',
-  tileMonthlySupport: 'പ്രതിമാസ ദാനം',
+  tileMonthlySupport: 'ദാനം',
   tileMonthlySupportSub: 'ആത്മീയ പിന്തുണ',
   perMonth: '/ മാസം',
   monthlySupportNote:
@@ -988,7 +988,7 @@ export const ml: TranslationDict = {
   copyTxnId: 'ഇടപാട് ഐഡി ക്ലിപ്പ്ബോർഡിലേക്ക് പകർത്തി.',
   annaSantharpana: 'അന്ന സന്തർപ്പണം',
   sevaManagement: 'സേവന മാനേജ്മെന്റ്',
-  monthlyTempleSupport: 'പ്രതിമാസ ക്ഷേത്ര പിന്തുണ',
+  monthlyTempleSupport: 'ദാനം',
   exportExcel: 'എക്സലിലേക്ക് കയറ്റുമതി ചെയ്യുക',
   upcomingTab: 'വരാനിരിക്കുന്നവ',
   pastTab: 'കഴിഞ്ഞവ',

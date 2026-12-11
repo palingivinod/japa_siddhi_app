@@ -17,7 +17,7 @@ import {shortMonthDayYear} from '../../i18n/calendar';
 import {useLanguage} from '../../i18n/LanguageContext';
 import ProfileApi from '../auth/services/profileApi';
 import apiService from '../../services/apiService';
-import {playIntroVideo} from '../../services/introVideos';
+import InlineVideoPlayer from '../common/InlineVideoPlayer';
 import {
   getLatestSelectedAddress,
   loadSavedAddresses,
@@ -57,7 +57,6 @@ const BIRAVA_PHOTOS = [
   require('../../assets/images/birava_pendant_back.jpg'),
 ];
 const SHIVAKOTI_PHOTOS = [require('../../assets/images/shivakoti_icon.png')];
-const POOJA_BHASMAM_POSTER = require('../../assets/images/gou_maya_bhasma_icon.jpg');
 /** Bundled in android/app/src/main/res/raw/pooja_bhasmam.mp4 */
 const POOJA_BHASMAM_ANDROID_URI =
   'android.resource://com.japasiddhi/raw/pooja_bhasmam';
@@ -129,7 +128,6 @@ const SevaRequestScreen = () => {
   const [savedModalVisible, setSavedModalVisible] = useState(false);
   const [comments, setComments] = useState('');
   const [largePhoto, setLargePhoto] = useState<number | null>(null);
-  const [videoOpening, setVideoOpening] = useState(false);
   const [hasActiveOrder, setHasActiveOrder] = useState(false);
   const [activeOrder, setActiveOrder] = useState<any>(null);
   const [adminBlock, setAdminBlock] = useState<{
@@ -185,31 +183,6 @@ const SevaRequestScreen = () => {
       }) ||
       `You ordered ${itemLabel} on ${cooldownOrderedOn}. You can order again after 30 days, on ${cooldownAvailableOn}.`
     : '';
-
-  const openPoojaVideo = async () => {
-    if (videoOpening) {
-      return;
-    }
-    setVideoOpening(true);
-    try {
-      if (Platform.OS !== 'android') {
-        Alert.alert(
-          t(request.titleKey),
-          t('introVideoPlayError') || 'Could not play this video.',
-        );
-        return;
-      }
-      const ok = await playIntroVideo(POOJA_BHASMAM_ANDROID_URI);
-      if (!ok) {
-        Alert.alert(
-          t(request.titleKey),
-          t('introVideoPlayError') || 'Could not play this video.',
-        );
-      }
-    } finally {
-      setVideoOpening(false);
-    }
-  };
 
   useFocusEffect(
     useCallback(() => {
@@ -543,30 +516,12 @@ const SevaRequestScreen = () => {
           </View>
         </View>
       ) : null}
-      {request.showVideo ? (
-        <TouchableOpacity
+      {request.showVideo && Platform.OS === 'android' ? (
+        <InlineVideoPlayer
+          uri={POOJA_BHASMAM_ANDROID_URI}
+          height={220}
           style={styles.videoThumbWrap}
-          activeOpacity={0.85}
-          onPress={() => void openPoojaVideo()}
-          disabled={videoOpening}>
-          <Image
-            source={POOJA_BHASMAM_POSTER}
-            style={styles.videoThumb}
-            resizeMode="cover"
-          />
-          <View style={styles.videoPlayOverlay}>
-            {videoOpening ? (
-              <ActivityIndicator color={Colors.white} />
-            ) : (
-              <Text style={styles.videoPlayIcon}>▶</Text>
-            )}
-            <Text style={styles.videoPlayLabel}>
-              {videoOpening
-                ? t('loading') || 'Opening…'
-                : t('playVideo') || 'Tap to play video'}
-            </Text>
-          </View>
-        </TouchableOpacity>
+        />
       ) : null}
       {request.showPhotos && photos.length > 0 ? (
         <View style={styles.photos}>

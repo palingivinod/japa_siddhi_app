@@ -50,7 +50,17 @@ router.post('/order', async (req: Request, res: Response) => {
       );
     }
     const source = String(req.body?.source || 'website').trim().slice(0, 40);
-    const preferDate = String(req.body?.preferDate || '').trim().slice(0, 10);
+    const preferDate = String(req.body?.preferDate || '')
+      .split(/[,|;]+/)
+      .map((part: string) => part.trim().slice(0, 10))
+      .filter((part: string) => /^\d{4}-\d{2}-\d{2}$/.test(part))
+      .filter(
+        (part: string, index: number, all: string[]) =>
+          all.indexOf(part) === index,
+      )
+      .sort()
+      .join(',')
+      .slice(0, 220);
     const occasion = String(req.body?.occasion || '').trim().slice(0, 40);
     const forWhom = String(req.body?.forWhom || '').trim().slice(0, 20);
     const personName = String(req.body?.personName || '').trim().slice(0, 80);

@@ -665,7 +665,7 @@ export const kn: TranslationDict = {
     'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಕುಟುಂಬದ ಹೆಸರುಗಳು ಮತ್ತು ಗೋತ್ರವನ್ನು ನಮೂದಿಸಿ',
   generalCommentsPlaceholder:
     'ಯಾವುದೇ ವಿಶೇಷ ವಿನಂತಿಗಳು ಅಥವಾ ಟಿಪ್ಪಣಿಗಳನ್ನು ನಮೂದಿಸಿ (ಐಚ್ಛಿಕ)',
-  tileMonthlySupport: 'ಮಾಸಿಕ ದಾನ',
+  tileMonthlySupport: 'ದಾನ',
   tileMonthlySupportSub: 'ಆಧ್ಯಾತ್ಮಿಕ ಬೆಂಬಲ',
   perMonth: '/ ತಿಂಗಳಿಗೆ',
   monthlySupportNote:
@@ -1055,7 +1055,7 @@ export const kn: TranslationDict = {
   copyTxnId: 'ವಹಿವಾಟು ಐಡಿಯನ್ನು ಕ್ಲಿಪ್‌ಬೋರ್ಡ್‌ಗೆ ನಕಲಿಸಲಾಗಿದೆ.',
   annaSantharpana: 'ಅನ್ನ ಸಂತರ್ಪಣೆ',
   sevaManagement: 'ಸೇವಾ ನಿರ್ವಹಣೆ',
-  monthlyTempleSupport: 'ಮಾಸಿಕ ದೇವಾಲಯ ಬೆಂಬಲ',
+  monthlyTempleSupport: 'ದಾನ',
   exportExcel: 'ಎಕ್ಸೆಲ್‌ಗೆ ರಫ್ತು ಮಾಡಿ',
   upcomingTab: 'ಮುಂಬರುವ',
   pastTab: 'ಹಿಂದಿನವು',

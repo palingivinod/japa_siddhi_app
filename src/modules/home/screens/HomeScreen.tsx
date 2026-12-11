@@ -415,60 +415,67 @@ const HomeScreen = () => {
         tone: 'gold' as const,
       },
       {
-        title: `${t('tileBaanalingam')} (${t('freeOfCost')})`,
+        title: t('tileBaanalingam'),
         itemName: t('tileBaanalingam'),
         sub: t('tileBaanalingamSub'),
         route: 'BanaLingam',
         icon: 'banalingam' as AppIconName,
         tone: 'green' as const,
+        freeOfCost: true,
       },
       {
-        title: `${t('tileBirava')} (${t('freeOfCost')})`,
+        title: t('tileBirava'),
         itemName: t('tileBirava'),
         sub: t('tileBiravaSub'),
         route: 'BiravaPendant',
         icon: 'biravaPendant' as AppIconName,
         tone: 'gold' as const,
+        freeOfCost: true,
       },
       {
-        title: `${t('tileRamakoti')} (${t('freeOfCost')})`,
+        title: t('tileRamakoti'),
         itemName: t('tileRamakoti'),
         sub: t('tileRamakotiSub'),
         route: 'RamakotiBooks',
         icon: 'ramakoti' as AppIconName,
         tone: 'gold' as const,
+        freeOfCost: true,
       },
       {
-        title: `${t('tileShivakoti')} (${t('freeOfCost')})`,
+        title: t('tileShivakoti'),
         itemName: t('tileShivakoti'),
         sub: t('tileShivakotiSub'),
         route: 'ShivakotiBooks',
         icon: 'shivakoti' as AppIconName,
         tone: 'green' as const,
+        freeOfCost: true,
       },
       {
-        title: `${t('tileHomaBhasma')} (${t('freeOfCost')})`,
+        title: t('tileHomaBhasma'),
         itemName: t('tileHomaBhasma'),
         sub: t('tileHomaBhasmaSub'),
         route: 'HomaBhasma',
         icon: 'homaBhasma' as AppIconName,
         tone: 'green' as const,
+        freeOfCost: true,
       },
       {
-        title: `${t('tileGouMayaBhasma')} (${t('freeOfCost')})`,
+        title: t('tileGouMayaBhasma'),
         itemName: t('tileGouMayaBhasma'),
         sub: t('tileGouMayaBhasmaSub'),
         route: 'GouMayaBhasma',
         icon: 'gouMayaBhasma' as AppIconName,
         tone: 'gold' as const,
+        freeOfCost: true,
       },
       {
-        title: `${t('tileYantras')} (${t('freeOfCost')})`,
+        title: t('tileYantras'),
         itemName: t('tileYantras'),
         sub: t('tileYantrasSub'),
         route: 'Yantras',
         icon: 'yantras' as AppIconName,
         tone: 'gold' as const,
+        freeOfCost: true,
       },
       {
         title: t('tileCustomerCare'),
@@ -1146,7 +1153,7 @@ const HomeScreen = () => {
                         ]}>
                         <AppIcon
                           name={card.icon}
-                          size={32}
+                          size={36}
                           color={Colors.sacredBrown}
                         />
                       </View>
@@ -1183,7 +1190,12 @@ const HomeScreen = () => {
             })}
           </View>
 
-          <View style={[styles.grid, styles.activityGrid, styles.activityGridRow2]}>
+          <View
+            style={[
+              styles.grid,
+              styles.activityGrid,
+              styles.activityGridRow2,
+            ]}>
             {(() => {
               const info = activities.other;
               const isNew =
@@ -1209,7 +1221,7 @@ const HomeScreen = () => {
                         ]}>
                         <AppIcon
                           name={otherCard.icon}
-                          size={32}
+                          size={36}
                           color={Colors.sacredBrown}
                         />
                       </View>
@@ -1260,7 +1272,7 @@ const HomeScreen = () => {
                     ]}>
                     <AppIcon
                       name={ordersActivityCard.icon}
-                      size={32}
+                      size={36}
                       color={Colors.sacredBrown}
                     />
                   </View>
@@ -1317,18 +1329,25 @@ const HomeScreen = () => {
                     }
                     navigation.navigate(item.route);
                   }}>
-                  <View
-                    style={[
-                      styles.tileIcon,
-                      item.tone === 'green'
-                        ? styles.tileIconGreen
-                        : styles.tileIconGold,
-                    ]}>
-                    <AppIcon
-                      name={item.icon}
-                      size={32}
-                      color={Colors.sacredBrown}
-                    />
+                  <View style={styles.tileTop}>
+                    <View
+                      style={[
+                        styles.tileIcon,
+                        item.tone === 'green'
+                          ? styles.tileIconGreen
+                          : styles.tileIconGold,
+                      ]}>
+                      <AppIcon
+                        name={item.icon}
+                        size={36}
+                        color={Colors.sacredBrown}
+                      />
+                    </View>
+                    {item.freeOfCost ? (
+                      <Text style={styles.tileFreeLabel} numberOfLines={2}>
+                        {t('freeOfCost')}
+                      </Text>
+                    ) : null}
                   </View>
                   {noticeCount > 0 ? (
                     <View style={styles.tileBadge}>
@@ -1337,11 +1356,7 @@ const HomeScreen = () => {
                       </Text>
                     </View>
                   ) : null}
-                  <Text
-                    style={styles.tileTitle}
-                    numberOfLines={2}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.7}>
+                  <Text style={styles.tileTitle} numberOfLines={2}>
                     {item.title}
                   </Text>
                   {noticeCount > 0 ? (
@@ -1353,7 +1368,9 @@ const HomeScreen = () => {
                       {t('outOfStockTitle') || 'Out of Stock'}
                     </Text>
                   ) : (
-                    <Text style={styles.tileSub}>{item.sub}</Text>
+                    <Text style={styles.tileSub} numberOfLines={3}>
+                      {item.sub}
+                    </Text>
                   )}
                 </TouchableOpacity>
               );
@@ -1952,20 +1969,28 @@ const styles = StyleSheet.create({
     width: '48%',
     backgroundColor: Colors.white,
     borderRadius: 12,
-    padding: 10,
-    paddingBottom: 11,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 9,
     marginBottom: 8,
     borderWidth: 1,
     borderColor: Colors.cardBorder,
   },
+  tileTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+    minHeight: 40,
+  },
   tileIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
     overflow: 'hidden',
+    flexShrink: 0,
   },
   tileIconGold: {
     backgroundColor: '#F3E2C6',
@@ -1973,27 +1998,35 @@ const styles = StyleSheet.create({
   tileIconGreen: {
     backgroundColor: '#E4EFDF',
   },
-  tileTitle: {
+  tileFreeLabel: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 12,
-    lineHeight: 15,
+    lineHeight: 16,
+    fontWeight: '800',
+    color: Colors.leafGreen,
+    includeFontPadding: false,
+  },
+  tileTitle: {
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: '800',
     color: Colors.sacredBrown,
     includeFontPadding: false,
     paddingBottom: 1,
   },
   tileSub: {
-    marginTop: 2,
+    marginTop: 3,
     color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 17,
     includeFontPadding: false,
     paddingBottom: 1,
   },
-  // Daily Activities: tighter title → cards and card-to-card spacing.
+  // Daily Activities: keep icon + date row; only share larger type/icons.
   activitySection: {marginBottom: 4},
   activityGrid: {paddingBottom: 0},
   activityGridRow2: {marginTop: 4},
-  // Both cards in the row stretch to the same height.
   activityCol: {width: '48%', marginBottom: 0},
   activityTop: {
     flexDirection: 'row',
@@ -2004,12 +2037,12 @@ const styles = StyleSheet.create({
   activityIcon: {marginBottom: 0},
   activityDateInTile: {
     flexShrink: 1,
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '800',
     color: Colors.leafGreen,
   },
   activityTile: {width: '100%', flex: 1, marginBottom: 0},
-  // Full-width card under the two activity cards.
   otherActivityTile: {width: '100%', marginBottom: 0},
   // New content the member has not opened yet.
   tileNew: {
@@ -2040,19 +2073,19 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   tileNoticeText: {
-    marginTop: 2,
+    marginTop: 3,
     color: '#B3261E',
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: '700',
     includeFontPadding: false,
     paddingBottom: 1,
   },
   tileOos: {
-    marginTop: 2,
+    marginTop: 3,
     color: '#B45309',
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: '700',
     includeFontPadding: false,
     paddingBottom: 2,

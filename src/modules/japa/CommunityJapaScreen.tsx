@@ -19,7 +19,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import apiService, {getApiError} from '../../services/apiService';
 import {getReadCache, setReadCache} from '../../services/readCache';
-import {playIntroVideo} from '../../services/introVideos';
 import {
   pauseRemoteAudio,
   playRemoteAudio,
@@ -29,6 +28,7 @@ import {
 import {resolveMediaUrl} from '../../services/profilePhoto';
 import Colors from '../../theme/colors';
 import {useLanguage} from '../../i18n/LanguageContext';
+import InlineVideoPlayer from '../common/InlineVideoPlayer';
 import {
   formatIstDate,
   formatIstDateTime12h,
@@ -103,7 +103,6 @@ const CommunityJapaScreen = () => {
     route.params?.categoryCode ? String(route.params.categoryCode) : null,
   );
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [playingMedia, setPlayingMedia] = useState<null | 'video'>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioUrlPlaying, setAudioUrlPlaying] = useState<string | null>(null);
@@ -338,23 +337,6 @@ const CommunityJapaScreen = () => {
   const total = selectedStat?.totalChants ?? 0;
   const devotees = selectedStat?.devotees ?? 0;
 
-  const playVideoInApp = async (url: string | undefined) => {
-    const resolved = resolveMediaUrl(url || '');
-    if (!resolved || playingMedia) {
-      return;
-    }
-    setPlayingMedia('video');
-    const ok = await playIntroVideo(resolved);
-    setPlayingMedia(null);
-    if (!ok) {
-      Alert.alert(
-        'Video',
-        t('mediaPlayError') ||
-          'Could not play this file. Check your connection.',
-      );
-    }
-  };
-
   const toggleAudioInApp = async (url: string | undefined) => {
     const resolved = resolveMediaUrl(url || '');
     if (!resolved) {
@@ -406,61 +388,57 @@ const CommunityJapaScreen = () => {
         ? Math.min(1, audioProgress.positionMs / audioProgress.durationMs)
         : 0;
     return (
-      <View style={styles.mediaRow}>
-        {image ? (
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => setSelectedImage(image)}>
-            <Image source={{uri: image}} style={styles.mediaThumb} />
-          </TouchableOpacity>
+      <View style={styles.mediaBlock}>
+        {image || audio ? (
+          <View style={styles.mediaRow}>
+            {image ? (
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => setSelectedImage(image)}>
+                <Image source={{uri: image}} style={styles.mediaThumb} />
+              </TouchableOpacity>
+            ) : null}
+            {audio ? (
+              <TouchableOpacity
+                style={styles.audioPlayer}
+                activeOpacity={0.85}
+                onPress={() => void toggleAudioInApp(item.audioUrl)}>
+                <View style={styles.audioPlayBtn}>
+                  {audioLoading && thisAudioActive ? (
+                    <ActivityIndicator size="small" color={Colors.white} />
+                  ) : (
+                    <Text style={styles.audioPlayIcon}>
+                      {thisAudioActive && audioPlaying ? '❚❚' : '▶'}
+                    </Text>
+                  )}
+                </View>
+                <View style={styles.audioWaveWrap}>
+                  <View style={styles.audioTrack}>
+                    <View
+                      style={[
+                        styles.audioFill,
+                        {width: `${Math.round(progressRatio * 100)}%`},
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.audioTime}>
+                    {thisAudioActive
+                      ? `${formatAudioClock(audioProgress.positionMs)} / ${formatAudioClock(
+                          audioProgress.durationMs,
+                        )}`
+                      : t('tapToPlayAudio') || 'Tap to play audio'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         ) : null}
         {video ? (
-          <TouchableOpacity
-            style={styles.mediaChip}
-            activeOpacity={0.85}
-            disabled={Boolean(playingMedia)}
-            onPress={() => void playVideoInApp(item.videoUrl)}>
-            {playingMedia === 'video' ? (
-              <ActivityIndicator size="small" color={Colors.sacredBrown} />
-            ) : (
-              <Text style={styles.mediaChipText}>
-                ▶ {t('tapToPlayVideo') || 'Tap to play video'}
-              </Text>
-            )}
-          </TouchableOpacity>
-        ) : null}
-        {audio ? (
-          <TouchableOpacity
-            style={styles.audioPlayer}
-            activeOpacity={0.85}
-            onPress={() => void toggleAudioInApp(item.audioUrl)}>
-            <View style={styles.audioPlayBtn}>
-              {audioLoading && thisAudioActive ? (
-                <ActivityIndicator size="small" color={Colors.white} />
-              ) : (
-                <Text style={styles.audioPlayIcon}>
-                  {thisAudioActive && audioPlaying ? '❚❚' : '▶'}
-                </Text>
-              )}
-            </View>
-            <View style={styles.audioWaveWrap}>
-              <View style={styles.audioTrack}>
-                <View
-                  style={[
-                    styles.audioFill,
-                    {width: `${Math.round(progressRatio * 100)}%`},
-                  ]}
-                />
-              </View>
-              <Text style={styles.audioTime}>
-                {thisAudioActive
-                  ? `${formatAudioClock(audioProgress.positionMs)} / ${formatAudioClock(
-                      audioProgress.durationMs,
-                    )}`
-                  : t('tapToPlayAudio') || 'Tap to play audio'}
-              </Text>
-            </View>
-          </TouchableOpacity>
+          <InlineVideoPlayer
+            uri={item.videoUrl || ''}
+            height={200}
+            style={styles.mediaVideo}
+          />
         ) : null}
       </View>
     );
@@ -957,6 +935,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 8,
   },
+  mediaBlock: {
+    marginTop: 8,
+    gap: 8,
+  },
   mediaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -970,18 +952,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: Colors.lightGold,
   },
-  mediaChip: {
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  mediaChipText: {
-    color: Colors.sacredBrown,
-    fontWeight: '700',
-    fontSize: 12,
+  mediaVideo: {
+    width: '100%',
+    marginTop: 0,
   },
   audioPlayer: {
     flex: 1,

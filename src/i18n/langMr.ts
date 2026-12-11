@@ -613,7 +613,7 @@ export const mr: TranslationDict = {
   commentsRequired: 'कृपया टिप्पण्या प्रविष्ट करा.',
   generalCommentsPlaceholder:
     'कोणत्याही विशेष विनंत्या किंवा टिप्पण्या प्रविष्ट करा (पर्यायी)',
-  tileMonthlySupport: 'मासिक दान',
+  tileMonthlySupport: 'दान',
   tileMonthlySupportSub: 'आध्यात्मिक सहकार्य',
   perMonth: '/ महिना',
   monthlySupportNote:
@@ -964,7 +964,7 @@ export const mr: TranslationDict = {
   copyTxnId: 'व्यवहार आयडी क्लिपबोर्डवर कॉपी केली.',
   annaSantharpana: 'अन्न संतर्पण',
   sevaManagement: 'सेवा व्यवस्थापन',
-  monthlyTempleSupport: 'मासिक मंदिर सहकार्य',
+  monthlyTempleSupport: 'दान',
   exportExcel: 'एक्सेलमध्ये निर्यात करा',
   upcomingTab: 'आगामी',
   pastTab: 'मागील',

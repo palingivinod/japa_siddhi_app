@@ -15,6 +15,7 @@ import {useLanguage} from '../../i18n/LanguageContext';
 import {playIntroVideo} from '../../services/introVideos';
 import {resolveMediaUrl} from '../../services/profilePhoto';
 import Colors from '../../theme/colors';
+import InlineVideoPlayer from '../common/InlineVideoPlayer';
 import ScreenLayout from '../common/ScreenLayout';
 import {AnnaUpdate, fetchAnnaUpdates, markAnnaUpdatesRead} from './annaUpdates';
 
@@ -82,7 +83,7 @@ const AnnaUpdatesScreen = () => {
     }, [load]),
   );
 
-  const playMedia = async (key: string, kind: 'video' | 'audio', url: string) => {
+  const playAudio = async (key: string, url: string) => {
     const uri = resolveMediaUrl(url);
     if (!uri || playing) {
       return;
@@ -91,10 +92,7 @@ const AnnaUpdatesScreen = () => {
     const ok = await playIntroVideo(uri);
     setPlaying('');
     if (!ok) {
-      Alert.alert(
-        kind === 'video' ? 'Video' : 'Audio',
-        `Could not play this ${kind}. Check your connection.`,
-      );
+      Alert.alert('Audio', 'Could not play this audio. Check your connection.');
     }
   };
 
@@ -132,7 +130,6 @@ const AnnaUpdatesScreen = () => {
       {!loading && !failed
         ? items.map(item => {
             const imageUri = resolveMediaUrl(item.imageUrl);
-            const videoKey = `v${item.id}`;
             const audioKey = `a${item.id}`;
             return (
               <View
@@ -163,24 +160,7 @@ const AnnaUpdatesScreen = () => {
                 ) : null}
 
                 {item.videoUrl ? (
-                  <TouchableOpacity
-                    style={styles.mediaCard}
-                    activeOpacity={0.85}
-                    disabled={Boolean(playing)}
-                    onPress={() =>
-                      void playMedia(videoKey, 'video', item.videoUrl)
-                    }>
-                    {playing === videoKey ? (
-                      <ActivityIndicator size="small" color={Colors.templeGold} />
-                    ) : (
-                      <Text style={styles.mediaIcon}>▶</Text>
-                    )}
-                    <Text style={styles.mediaLabel}>
-                      {playing === videoKey
-                        ? t('openingVideo') || 'Opening video…'
-                        : 'Tap to play video'}
-                    </Text>
-                  </TouchableOpacity>
+                  <InlineVideoPlayer uri={item.videoUrl} height={220} />
                 ) : null}
 
                 {item.audioUrl ? (
@@ -188,9 +168,7 @@ const AnnaUpdatesScreen = () => {
                     style={styles.mediaCard}
                     activeOpacity={0.85}
                     disabled={Boolean(playing)}
-                    onPress={() =>
-                      void playMedia(audioKey, 'audio', item.audioUrl)
-                    }>
+                    onPress={() => void playAudio(audioKey, item.audioUrl)}>
                     {playing === audioKey ? (
                       <ActivityIndicator size="small" color={Colors.templeGold} />
                     ) : (

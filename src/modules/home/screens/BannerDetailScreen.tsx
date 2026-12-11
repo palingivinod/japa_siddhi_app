@@ -17,6 +17,7 @@ import {resolveMediaUrl} from '../../../services/profilePhoto';
 import apiService, {getApiError} from '../../../services/apiService';
 import Colors from '../../../theme/colors';
 import FullScreenImage from '../../common/FullScreenImage';
+import InlineVideoPlayer from '../../common/InlineVideoPlayer';
 import ScreenLayout from '../../common/ScreenLayout';
 
 type BannerDetail = {
@@ -187,20 +188,7 @@ const BannerDetailScreen = () => {
           ) : null}
 
           {banner.videoUrl ? (
-            <TouchableOpacity
-              style={styles.mediaCard}
-              activeOpacity={0.85}
-              disabled={Boolean(playing)}
-              onPress={() => void playMedia('video', banner.videoUrl)}>
-              {playing === 'video' ? (
-                <ActivityIndicator size="small" color={Colors.templeGold} />
-              ) : (
-                <Text style={styles.mediaIcon}>▶</Text>
-              )}
-              <Text style={styles.mediaLabel}>
-                {playing === 'video' ? 'Opening video…' : 'Tap to play video'}
-              </Text>
-            </TouchableOpacity>
+            <InlineVideoPlayer uri={banner.videoUrl} height={220} />
           ) : null}
 
           {banner.audioUrl ? (

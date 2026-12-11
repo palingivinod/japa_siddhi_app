@@ -27,8 +27,8 @@ export const userFlowLangPack: Record<string, Pack> = {
     alternatePhoneInvalid: 'मान्य वैकल्पिक फ़ोन नंबर दर्ज करें।',
     alternatePhoneRequired: 'वैकल्पिक फ़ोन नंबर आवश्यक है।',
     alternatePhoneRowLabel: 'वैकल्पिक मोबाइल',
-    monthlyTempleSupport: 'मासिक सहयोग',
-    tileMonthlySupport: 'मासिक दान',
+    monthlyTempleSupport: 'दान',
+    tileMonthlySupport: 'दान',
     tileMonthlySupportSub: 'आध्यात्मिक सहयोग',
     monthlySupportNote:
       'नोट: कई भक्तों ने हर महीने ऑटो-डेबिट / ऑटोपे सुविधा माँगी है, ताकि मासिक सेवा सहयोग बिना भूले या छोड़े निरंतर चलता रहे।',
@@ -126,8 +126,8 @@ export const userFlowLangPack: Record<string, Pack> = {
     alternatePhoneInvalid: 'సరైన ప్రత్యామ్నాయ ఫోన్ నంబర్ నమోదు చేయండి.',
     alternatePhoneRequired: 'ప్రత్యామ్నాయ ఫోన్ నంబర్ అవసరం.',
     alternatePhoneRowLabel: 'ప్రత్యామ్నాయ మొబైల్',
-    monthlyTempleSupport: 'నెలవారీ మద్దతు',
-    tileMonthlySupport: 'నెలవారీ దానం',
+    monthlyTempleSupport: 'విరాళము',
+    tileMonthlySupport: 'విరాళము',
     tileMonthlySupportSub: 'ఆధ్యాత్మిక మద్దతు',
     monthlySupportNote:
       'గమనిక: చాలా మంది భక్తులు ప్రతి నెల ఆటో-డెబిట్ / ఆటోపే సౌకర్యం కోరారు, తద్వారా నెలవారీ సేవా మద్దతు మర్చిపోకుండా కొనసాగుతుంది.',
@@ -225,7 +225,8 @@ export const userFlowLangPack: Record<string, Pack> = {
     alternatePhoneInvalid: 'ಸರಿಯಾದ ಪರ್ಯಾಯ ದೂರವಾಣಿ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.',
     alternatePhoneRequired: 'ಪರ್ಯಾಯ ದೂರವಾಣಿ ಸಂಖ್ಯೆ ಅಗತ್ಯ.',
     alternatePhoneRowLabel: 'ಪರ್ಯಾಯ ಮೊಬೈಲ್',
-    monthlyTempleSupport: 'ಮಾಸಿಕ ಬೆಂಬಲ',
+    monthlyTempleSupport: 'ದಾನ',
+    tileMonthlySupport: 'ದಾನ',
     monthlySupportNote:
       'ಗಮನಿಸಿ: ಅನೇಕ ಭಕ್ತರು ಪ್ರತಿ ತಿಂಗಳು ಆಟೋ-ಡೆಬಿಟ್ / ಆಟೋಪೇ ಸೌಲಭ್ಯ ಕೋರಿದ್ದಾರೆ, ಇದರಿಂದ ಮಾಸಿಕ ಸೇವಾ ಬೆಂಬಲ ಮರೆಯದೆ ಮುಂದುವರಿಯುತ್ತದೆ.',
     setAutopay: 'ಆಟೋಪೇ / ಆಟೋ-ಡೆಬಿಟ್ ಫಾರ್ಮ್',
@@ -322,7 +323,8 @@ export const userFlowLangPack: Record<string, Pack> = {
     alternatePhoneInvalid: 'சரியான மாற்று தொலைபேசி எண்ணை உள்ளிடவும்.',
     alternatePhoneRequired: 'மாற்று தொலைபேசி எண் அவசியம்.',
     alternatePhoneRowLabel: 'மாற்று மொபைல்',
-    monthlyTempleSupport: 'மாதாந்திர ஆதரவு',
+    monthlyTempleSupport: 'தானம்',
+    tileMonthlySupport: 'தானம்',
     monthlySupportNote:
       'குறிப்பு: பல பக்தர்கள் ஒவ்வொரு மாதமும் ஆட்டோ-டெபிட் / ஆட்டோபே வசதியைக் கோரியுள்ளனர், இதனால் மாதாந்திர சேவை ஆதரவு மறக்காமல் தொடரும்.',
     setAutopay: 'ஆட்டோபே / ஆட்டோ-டெபிட் படிவம்',
@@ -419,7 +421,8 @@ export const userFlowLangPack: Record<string, Pack> = {
     alternatePhoneInvalid: 'സാധുവായ ഇതര ഫോൺ നമ്പർ നൽകുക.',
     alternatePhoneRequired: 'ഇതര ഫോൺ നമ്പർ ആവശ്യമാണ്.',
     alternatePhoneRowLabel: 'ഇതര മൊബൈൽ',
-    monthlyTempleSupport: 'പ്രതിമാസ പിന്തുണ',
+    monthlyTempleSupport: 'ദാനം',
+    tileMonthlySupport: 'ദാനം',
     monthlySupportNote:
       'കുറിപ്പ്: പല ഭക്തരും ഓരോ മാസവും ഓട്ടോ-ഡെബിറ്റ് / ഓട്ടോപേ സൗകര്യം ആവശ്യപ്പെട്ടു, അതുവഴി പ്രതിമാസ സേവാ പിന്തുണ മറക്കാതെ തുടരും.',
     setAutopay: 'ഓട്ടോപേ / ഓട്ടോ-ഡെബിറ്റ് ഫോം',
@@ -516,7 +519,8 @@ export const userFlowLangPack: Record<string, Pack> = {
     alternatePhoneInvalid: 'वैध पर्यायी फोन नंबर टाका.',
     alternatePhoneRequired: 'पर्यायी फोन नंबर आवश्यक आहे.',
     alternatePhoneRowLabel: 'पर्यायी मोबाइल',
-    monthlyTempleSupport: 'मासिक सहकार्य',
+    monthlyTempleSupport: 'दान',
+    tileMonthlySupport: 'दान',
     monthlySupportNote:
       'टीप: अनेक भक्तांनी दर महिन्याला ऑटो-डेबिट / ऑटोपे सुविधा मागितली आहे, जेणेकरून मासिक सेवा सहकार्य विसरल्याशिवाय चालू राहील.',
     setAutopay: 'ऑटोपे / ऑटो-डेबिट फॉर्म',
@@ -613,7 +617,8 @@ export const userFlowLangPack: Record<string, Pack> = {
     alternatePhoneInvalid: 'সঠিক বিকল্প ফোন নম্বর লিখুন।',
     alternatePhoneRequired: 'বিকল্প ফোন নম্বর প্রয়োজন।',
     alternatePhoneRowLabel: 'বিকল্প মোবাইল',
-    monthlyTempleSupport: 'মাসিক সহায়তা',
+    monthlyTempleSupport: 'দান',
+    tileMonthlySupport: 'দান',
     monthlySupportNote:
       'নোট: অনেক ভক্ত প্রতি মাসে অটো-ডেবিট / অটোপে সুবিধা চেয়েছেন, যাতে মাসিক সেবা সহায়তা না ভুলে চলতে থাকে।',
     setAutopay: 'অটোপে / অটো-ডেবিট ফর্ম',
@@ -710,7 +715,8 @@ export const userFlowLangPack: Record<string, Pack> = {
     alternatePhoneInvalid: 'ସଠିକ୍ ବିକଳ୍ପ ଫୋନ୍ ନମ୍ବର ଲେଖନ୍ତୁ।',
     alternatePhoneRequired: 'ବିକଳ୍ପ ଫୋନ୍ ନମ୍ବର ଆବଶ୍ୟକ।',
     alternatePhoneRowLabel: 'ବିକଳ୍ପ ମୋବାଇଲ୍',
-    monthlyTempleSupport: 'ମାସିକ ସମର୍ଥନ',
+    monthlyTempleSupport: 'ଦାନ',
+    tileMonthlySupport: 'ଦାନ',
     monthlySupportNote:
       'ଟିପ୍ପଣୀ: ଅନେକ ଭକ୍ତ ପ୍ରତି ମାସ ଅଟୋ-ଡେବିଟ୍ / ଅଟୋପେ ସୁବିଧା ଚାହିଁଛନ୍ତି, ଯାହାଦ୍ୱାରା ମାସିକ ସେବା ସମର୍ଥନ ଭୁଲିନଯାଇ ଚାଲିଥାଏ।',
     setAutopay: 'ଅଟୋପେ / ଅଟୋ-ଡେବିଟ୍ ଫର୍ମ',

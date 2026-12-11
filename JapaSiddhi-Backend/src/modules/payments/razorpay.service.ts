@@ -345,7 +345,16 @@ export const recordRazorpayPayment = async (payment: RazorpayPayment) => {
   const name = String(notes.name || '').trim();
   const phone = String(notes.phone || payment.contact || '').trim();
   const note = String(notes.note || 'Seva offering').trim();
-  const preferDate = String(notes.preferDate || '').trim().slice(0, 10);
+  const preferDate = String(notes.preferDate || '')
+    .split(/[,|;]+/)
+    .map((part: string) => part.trim().slice(0, 10))
+    .filter((part: string) => /^\d{4}-\d{2}-\d{2}$/.test(part))
+    .filter(
+      (part: string, index: number, all: string[]) => all.indexOf(part) === index,
+    )
+    .sort()
+    .join(',')
+    .slice(0, 220);
   const occasion = String(notes.occasion || '').trim().slice(0, 40);
   const forWhom = String(notes.forWhom || '').trim().slice(0, 20);
   const personName = String(notes.personName || '').trim().slice(0, 80);

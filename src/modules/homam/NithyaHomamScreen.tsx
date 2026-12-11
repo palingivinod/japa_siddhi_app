@@ -1,7 +1,6 @@
 import React, {useCallback, useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   StyleSheet,
   Text,
@@ -13,9 +12,9 @@ import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import {useLanguage} from '../../i18n/LanguageContext';
 import {TranslationKey} from '../../i18n';
 import apiService from '../../services/apiService';
-import {playIntroVideo} from '../../services/introVideos';
 import {getReadCache, READ_TTL_MS, setReadCache} from '../../services/readCache';
 import Colors from '../../theme/colors';
+import InlineVideoPlayer from '../common/InlineVideoPlayer';
 import MenuCard from '../common/MenuCard';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
@@ -44,33 +43,10 @@ const NithyaHomamScreen = () => {
   const {t} = useLanguage();
   const [loading, setLoading] = useState(true);
   const [enrollment, setEnrollment] = useState<EnrollmentState | null>(null);
-  const [videoPlaying, setVideoPlaying] = useState(false);
   const hasEnrollmentRef = useRef(false);
   // Admin messages for this devotee. Both stay 0 for everyone never messaged.
   const [updatesTotal, setUpdatesTotal] = useState(0);
   const [updatesUnread, setUpdatesUnread] = useState(0);
-
-  const playHomamVideo = async () => {
-    if (videoPlaying) {
-      return;
-    }
-    if (!HOMAM_VIDEO_URI) {
-      Alert.alert(
-        t('nithyaHomam'),
-        t('introVideoPlayError') || 'Could not play this video.',
-      );
-      return;
-    }
-    setVideoPlaying(true);
-    const ok = await playIntroVideo(HOMAM_VIDEO_URI);
-    setVideoPlaying(false);
-    if (!ok) {
-      Alert.alert(
-        t('nithyaHomam'),
-        t('introVideoPlayError') || 'Could not play this video.',
-      );
-    }
-  };
 
   useFocusEffect(
     useCallback(() => {
@@ -244,24 +220,13 @@ const NithyaHomamScreen = () => {
           <Text style={styles.howTitle}>
             {t('howWeDoHomam') || 'How we do homam'}
           </Text>
-          <TouchableOpacity
-            style={styles.videoCard}
-            activeOpacity={0.9}
-            onPress={() => void playHomamVideo()}
-            disabled={videoPlaying}>
-            <View style={styles.videoInner}>
-              {videoPlaying ? (
-                <ActivityIndicator size="small" color={Colors.templeGold} />
-              ) : (
-                <Text style={styles.videoPlayIcon}>▶</Text>
-              )}
-              <Text style={styles.videoPlayLabel}>
-                {videoPlaying
-                  ? t('openingVideo') || 'Opening video…'
-                  : t('tapToPlayHomamVideo') || 'Tap to play video'}
-              </Text>
-            </View>
-          </TouchableOpacity>
+          {HOMAM_VIDEO_URI ? (
+            <InlineVideoPlayer uri={HOMAM_VIDEO_URI} height={220} />
+          ) : (
+            <Text style={styles.videoUnavailable}>
+              {t('introVideoPlayError') || 'Could not play this video.'}
+            </Text>
+          )}
         </>
       ) : null}
 
@@ -319,33 +284,10 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     includeFontPadding: true,
   },
-  videoCard: {
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: Colors.cardBorder,
-    backgroundColor: '#2A2118',
-    overflow: 'hidden',
-    minHeight: 168,
-    justifyContent: 'center',
-  },
-  videoInner: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 36,
-    paddingHorizontal: 16,
-    gap: 10,
-  },
-  videoPlayIcon: {
-    color: Colors.templeGold,
-    fontSize: 36,
-    lineHeight: 42,
-    fontWeight: '700',
-  },
-  videoPlayLabel: {
-    color: '#F5EFE4',
-    fontWeight: '700',
+  videoUnavailable: {
+    color: Colors.textSecondary,
     fontSize: 14,
-    lineHeight: 20,
+    marginTop: 4,
   },
   updatesStrip: {
     flexDirection: 'row',

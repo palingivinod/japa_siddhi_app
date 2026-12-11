@@ -15,17 +15,21 @@ import apiService from '../../services/apiService';
 import ProfileApi from '../auth/services/profileApi';
 import {getStoredUser} from '../../services/session';
 import Colors from '../../theme/colors';
-import DatePickerModal from '../common/DatePickerModal';
 import FormField from '../common/FormField';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import SelectField from '../common/SelectField';
 import AnnadanamMembersSelector, {RATE_PER_PERSON} from './components/AnnadanamMembersSelector';
+import PreferDatesSelector from './components/PreferDatesSelector';
 import {startAppPayment} from '../payments/startAppPayment';
 import {
   getSavedFormComments,
   saveFormComments,
 } from '../../utils/savedFormComments';
+import {
+  parsePreferDates,
+  serializePreferDates,
+} from '../../utils/preferDates';
 import {MOBILE_DIGITS, digitsOnly, isMobile} from '../../utils/validators';
 
 const GeneralAnnadanamScreen = () => {
@@ -39,13 +43,13 @@ const GeneralAnnadanamScreen = () => {
   const [gender, setGender] = useState('');
   const [spouseName, setSpouseName] = useState('');
   const [profileHasSpouse, setProfileHasSpouse] = useState(false);
-  const [preferDate, setPreferDate] = useState('');
-  const [showDate, setShowDate] = useState(false);
+  const [preferDates, setPreferDates] = useState<string[]>([]);
   const [comments, setComments] = useState('');
   const [persons, setPersons] = useState(0);
   const [enabled, setEnabled] = useState(true);
 
-  const totalAmount = persons * RATE_PER_PERSON;
+  const daysCount = preferDates.length;
+  const totalAmount = persons * RATE_PER_PERSON * Math.max(daysCount, 0);
   const cleanMobileReady = mobile.replace(/\D/g, '');
   const genderKey = gender.trim().toLowerCase();
   const anniversaryRelation =
@@ -73,7 +77,7 @@ const GeneralAnnadanamScreen = () => {
     occasion.length > 0 &&
     (noForWhom || forWhom.length > 0) &&
     personReady &&
-    /^\d{4}-\d{2}-\d{2}$/.test(preferDate) &&
+    preferDates.length > 0 &&
     persons > 0 &&
     comments.trim().length > 0;
 
@@ -198,8 +202,11 @@ const GeneralAnnadanamScreen = () => {
       Alert.alert(t('validationTitle'), t('enterPersonName'));
       return;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(preferDate)) {
-      Alert.alert(t('validationTitle'), t('selectPreferDate'));
+    if (!preferDates.length) {
+      Alert.alert(
+        t('validationTitle'),
+        t('selectPreferDates') || t('selectPreferDate'),
+      );
       return;
     }
     if (persons <= 0) {
@@ -218,7 +225,7 @@ const GeneralAnnadanamScreen = () => {
       amount: totalAmount,
       purpose: occasion,
       occasion,
-      preferDate,
+      preferDate: serializePreferDates(preferDates),
       forWhom: noForWhom
         ? ''
         : occasion === 'Anniversary'
@@ -411,36 +418,18 @@ const GeneralAnnadanamScreen = () => {
               ) : null}
             </>
           ) : null}
-          <Text style={styles.label}>{t('preferDate')} *</Text>
-          <TouchableOpacity style={styles.dateField} onPress={() => setShowDate(true)}>
-            <Text style={preferDate ? styles.dateValue : styles.datePlaceholder}>
-              {preferDate || t('selectDate')}
-            </Text>
-          </TouchableOpacity>
-          <DatePickerModal
-            visible={showDate}
-            value={
-              /^\d{4}-\d{2}-\d{2}$/.test(preferDate)
-                ? new Date(
-                    Number(preferDate.slice(0, 4)),
-                    Number(preferDate.slice(5, 7)) - 1,
-                    Number(preferDate.slice(8, 10)),
-                  )
-                : new Date()
-            }
-            minimumDate={new Date()}
-            onCancel={() => setShowDate(false)}
-            onConfirm={selected => {
-              const month = String(selected.getMonth() + 1).padStart(2, '0');
-              const day = String(selected.getDate()).padStart(2, '0');
-              setPreferDate(`${selected.getFullYear()}-${month}-${day}`);
-              setShowDate(false);
-            }}
-          />
           <AnnadanamMembersSelector
             persons={persons}
             onChangePersons={setPersons}
+            days={daysCount}
             title={t('selectNoOfPersons')}
+          />
+          <PreferDatesSelector
+            dates={preferDates}
+            onChangeDates={next =>
+              setPreferDates(parsePreferDates(next.join(',')))
+            }
+            persons={persons}
           />
           <FormField
             label={`${t('comments')} *`}

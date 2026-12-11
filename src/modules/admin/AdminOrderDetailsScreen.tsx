@@ -7,6 +7,7 @@ import {
   Platform,
   StyleSheet,
   Text,
+  TextInput,
   ToastAndroid,
   TouchableOpacity,
   View,
@@ -91,6 +92,44 @@ type OrderDetail = {
     gothram?: string;
     nakshatram?: string;
   };
+  /** Profile / user_addresses — for admin reference only. */
+  savedAddresses?: Array<{
+    id: string;
+    address: string;
+    createdAt?: string;
+    source?: string;
+  }>;
+  merge?: {
+    groupId?: string | null;
+    primaryOrderId?: string;
+    isMerged?: boolean;
+    canUndo?: boolean;
+    itemsSummary?: string;
+    dtdcAddress?: {
+      fullName?: string;
+      address?: string;
+      pinCode?: string;
+    } | null;
+    members?: Array<{
+      id: string;
+      orderNo: string;
+      product: string;
+      quantity?: number;
+      status?: string;
+      pinCode?: string;
+      address?: string;
+    }>;
+    candidates?: Array<{
+      id: string;
+      orderNo: string;
+      product: string;
+      quantity?: number;
+      status?: string;
+      pinCode?: string;
+      address?: string;
+      mergeGroupId?: number | null;
+    }>;
+  } | null;
   userReceived?: boolean;
   userReceivedAt?: string;
   courierAwb?: string;
@@ -311,49 +350,123 @@ const AdminOrderDetailsScreen = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [editingAddress, setEditingAddress] = useState(false);
+  const [editAddress, setEditAddress] = useState('');
+  const [editCity, setEditCity] = useState('');
+  const [editState, setEditState] = useState('');
+  const [editPin, setEditPin] = useState('');
+  const [editRegion, setEditRegion] = useState('');
+  const [selectedMergeIds, setSelectedMergeIds] = useState<string[]>([]);
 
-  const applyOrder = (data: any): OrderDetail => ({
-    id: String(data.id),
-    orderNo: data.orderNo || `#${data.id}`,
-    itemSequence: Number(data.itemSequence || 0) || null,
-    product: data.product || 'Item',
-    customer: data.customer || 'Devotee',
-    status: adminStatus(String(data.status || '')),
-    cancelReason: data.cancelReason || '',
-    orderType: data.orderType || '',
-    orderSource: data.orderSource || '',
-    paymentStatus: data.paymentStatus || '',
-    quantity: Number(data.quantity || 1),
-    remarks: data.remarks || '',
-    createdAt: data.createdAt,
-    updatedAt: data.updatedAt,
-    customerEmail: data.customerEmail || '',
-    customerMobile: data.customerMobile || '',
-    userId: data.userId || null,
-    challengeId: data.challengeId || null,
-    rewardName: data.rewardName || null,
-    userReceived: Boolean(data.userReceived ?? data.user_received),
-    userReceivedAt: data.userReceivedAt || data.user_received_at || '',
-    courierAwb: String(data.courierAwb || data.dtdc?.awb || '').trim(),
-    courierName: String(data.courierName || '').trim(),
-    courierStatus: String(data.courierStatus || '').trim(),
-    courierTrackingUrl: String(
-      data.courierTrackingUrl || data.dtdc?.trackingUrl || '',
-    ).trim(),
-    courierBookedAt: data.courierBookedAt || '',
-    courierLastSyncedAt: data.courierLastSyncedAt || '',
-    courierError: String(data.courierError || data.dtdc?.error || '').trim(),
-    courierRawStatus: String(data.courierRawStatus || '').trim(),
-    delivery: data.delivery || {},
-    shopify: data.shopify || null,
-    statusHistory: Array.isArray(data.statusHistory)
-      ? data.statusHistory.map((row: any) => ({
-          status: String(row.status || row.statusCode || ''),
-          statusCode: String(row.statusCode || ''),
-          at: String(row.at || ''),
-        }))
-      : [],
-  });
+  const mapMerge = (raw: any): OrderDetail['merge'] => {
+    if (!raw || typeof raw !== 'object') {
+      return null;
+    }
+    return {
+      groupId: raw.groupId != null ? String(raw.groupId) : null,
+      primaryOrderId: raw.primaryOrderId
+        ? String(raw.primaryOrderId)
+        : undefined,
+      isMerged: Boolean(raw.isMerged),
+      canUndo: Boolean(raw.canUndo),
+      itemsSummary: String(raw.itemsSummary || ''),
+      dtdcAddress: raw.dtdcAddress
+        ? {
+            fullName: String(raw.dtdcAddress.fullName || ''),
+            address: String(raw.dtdcAddress.address || ''),
+            pinCode: String(raw.dtdcAddress.pinCode || ''),
+          }
+        : null,
+      members: Array.isArray(raw.members)
+        ? raw.members.map((row: any) => ({
+            id: String(row.id),
+            orderNo: String(row.orderNo || `#${row.id}`),
+            product: String(row.product || 'Item'),
+            quantity: Number(row.quantity || 1),
+            status: String(row.status || ''),
+            pinCode: String(row.pinCode || ''),
+            address: String(row.address || ''),
+          }))
+        : [],
+      candidates: Array.isArray(raw.candidates)
+        ? raw.candidates.map((row: any) => ({
+            id: String(row.id),
+            orderNo: String(row.orderNo || `#${row.id}`),
+            product: String(row.product || 'Item'),
+            quantity: Number(row.quantity || 1),
+            status: String(row.status || ''),
+            pinCode: String(row.pinCode || ''),
+            address: String(row.address || ''),
+            mergeGroupId: row.mergeGroupId != null ? Number(row.mergeGroupId) : null,
+          }))
+        : [],
+    };
+  };
+
+  const applyOrder = (data: any): OrderDetail => {
+    const merge = mapMerge(data.merge);
+    return {
+      id: String(data.id),
+      orderNo: data.orderNo || `#${data.id}`,
+      itemSequence: Number(data.itemSequence || 0) || null,
+      product: data.product || 'Item',
+      customer: data.customer || 'Devotee',
+      status: adminStatus(String(data.status || '')),
+      cancelReason: data.cancelReason || '',
+      orderType: data.orderType || '',
+      orderSource: data.orderSource || '',
+      paymentStatus: data.paymentStatus || '',
+      quantity: Number(data.quantity || 1),
+      remarks: data.remarks || '',
+      createdAt: data.createdAt,
+      updatedAt: data.updatedAt,
+      customerEmail: data.customerEmail || '',
+      customerMobile: data.customerMobile || '',
+      userId: data.userId || null,
+      challengeId: data.challengeId || null,
+      rewardName: data.rewardName || null,
+      userReceived: Boolean(data.userReceived ?? data.user_received),
+      userReceivedAt: data.userReceivedAt || data.user_received_at || '',
+      courierAwb: String(data.courierAwb || data.dtdc?.awb || '').trim(),
+      courierName: String(data.courierName || '').trim(),
+      courierStatus: String(data.courierStatus || '').trim(),
+      courierTrackingUrl: String(
+        data.courierTrackingUrl || data.dtdc?.trackingUrl || '',
+      ).trim(),
+      courierBookedAt: data.courierBookedAt || '',
+      courierLastSyncedAt: data.courierLastSyncedAt || '',
+      courierError: String(data.courierError || data.dtdc?.error || '').trim(),
+      courierRawStatus: String(data.courierRawStatus || '').trim(),
+      delivery: data.delivery || {},
+      savedAddresses: Array.isArray(data.savedAddresses)
+        ? data.savedAddresses
+            .map((row: any) => ({
+              id: String(row.id || ''),
+              address: String(row.address || '').trim(),
+              createdAt: row.createdAt ? String(row.createdAt) : undefined,
+              source: row.source ? String(row.source) : undefined,
+            }))
+            .filter((row: {address: string}) => Boolean(row.address))
+        : [],
+      merge,
+      shopify: data.shopify || null,
+      statusHistory: Array.isArray(data.statusHistory)
+        ? data.statusHistory.map((row: any) => ({
+            status: String(row.status || row.statusCode || ''),
+            statusCode: String(row.statusCode || ''),
+            at: String(row.at || ''),
+          }))
+        : [],
+    };
+  };
+
+  const syncMergeSelection = (detail: OrderDetail) => {
+    if (detail.merge?.isMerged && (detail.merge.members || []).length) {
+      setSelectedMergeIds((detail.merge.members || []).map(m => m.id));
+      return;
+    }
+    setSelectedMergeIds([detail.id]);
+  };
 
   const loadOrder = useCallback(async () => {
     if (!orderId) {
@@ -365,7 +478,9 @@ const AdminOrderDetailsScreen = () => {
     setError('');
     try {
       const response = await apiService.get(`/admin/orders/${orderId}`);
-      setOrder(applyOrder(response.data?.data || {}));
+      const detail = applyOrder(response.data?.data || {});
+      setOrder(detail);
+      syncMergeSelection(detail);
     } catch (err) {
       setOrder(null);
       setError(getApiError(err, 'Could not load order.'));
@@ -409,7 +524,9 @@ const AdminOrderDetailsScreen = () => {
     setSaving(true);
     try {
       const response = await apiService.put(`/admin/orders/${order.id}/confirm`);
-      setOrder(applyOrder(response.data?.data || {}));
+      const detail = applyOrder(response.data?.data || {});
+      setOrder(detail);
+      syncMergeSelection(detail);
       Alert.alert('Order Confirmed', `Order ${order.orderNo} is now confirmed.`);
     } catch (err) {
       Alert.alert(
@@ -419,6 +536,132 @@ const AdminOrderDetailsScreen = () => {
     } finally {
       setSaving(false);
     }
+  };
+
+  const startEditAddress = () => {
+    const d = order?.delivery || {};
+    setEditAddress(String(d.address || '').trim());
+    setEditCity(String(d.city || '').trim());
+    setEditState(String(d.state || '').trim());
+    setEditPin(String(d.pinCode || '').trim());
+    setEditRegion(String(d.region || '').trim());
+    setEditingAddress(true);
+  };
+
+  const cancelEditAddress = () => {
+    setEditingAddress(false);
+  };
+
+  const saveDeliveryAddress = async () => {
+    if (!order) {
+      return;
+    }
+    const address = editAddress.trim();
+    if (!address) {
+      Alert.alert('Required', 'Enter the delivery address.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await apiService.put(
+        `/admin/orders/${order.id}/delivery-address`,
+        {
+          address,
+          city: editCity.trim(),
+          state: editState.trim(),
+          pinCode: editPin.trim(),
+          region: editRegion.trim(),
+        },
+      );
+      const detail = applyOrder(response.data?.data || {});
+      setOrder(detail);
+      syncMergeSelection(detail);
+      setEditingAddress(false);
+      Alert.alert('Saved', 'Order delivery address updated.');
+    } catch (err) {
+      Alert.alert(
+        'Update failed',
+        getApiError(err, 'Could not update delivery address.'),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleMergeId = (id: string) => {
+    if (id === order?.id) {
+      return; // Current order always stays selected.
+    }
+    setSelectedMergeIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id],
+    );
+  };
+
+  const mergeSelectedOrders = async () => {
+    if (!order) {
+      return;
+    }
+    const ids = Array.from(new Set([order.id, ...selectedMergeIds]));
+    if (ids.length < 2) {
+      Alert.alert('Select orders', 'Check at least one more order to merge.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await apiService.post(`/admin/orders/${order.id}/merge`, {
+        orderIds: ids,
+      });
+      const detail = applyOrder(response.data?.data || {});
+      setOrder(detail);
+      syncMergeSelection(detail);
+      Alert.alert(
+        'Merged',
+        String(
+          response.data?.message ||
+            'Orders merged. Verify the DTDC address below, then ship.',
+        ),
+      );
+    } catch (err) {
+      Alert.alert('Merge failed', getApiError(err, 'Could not merge orders.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const undoMergeOrders = async () => {
+    if (!order) {
+      return;
+    }
+    Alert.alert(
+      'Undo merge',
+      'Split these orders again? You can re-select and merge later.',
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Undo merge',
+          style: 'destructive',
+          onPress: async () => {
+            setSaving(true);
+            try {
+              const response = await apiService.post(
+                `/admin/orders/${order.id}/merge-undo`,
+              );
+              const detail = applyOrder(response.data?.data || {});
+              setOrder(detail);
+              syncMergeSelection(detail);
+              Alert.alert('Undone', 'Orders are separate again.');
+            } catch (err) {
+              Alert.alert(
+                'Undo failed',
+                getApiError(err, 'Could not undo merge.'),
+              );
+            } finally {
+              setSaving(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const advanceStatus = async (next: AdminOrderStatus) => {
@@ -431,7 +674,9 @@ const AdminOrderDetailsScreen = () => {
         status: next,
       });
       const payload = response.data?.data || {};
-      setOrder(applyOrder(payload));
+      const detail = applyOrder(payload);
+      setOrder(detail);
+      syncMergeSelection(detail);
       if (next === 'Shipped') {
         const awb = String(
           payload?.dtdc?.awb || payload?.courierAwb || '',
@@ -470,7 +715,9 @@ const AdminOrderDetailsScreen = () => {
       const response = await apiService.post(
         `/admin/orders/${order.id}/dtdc-book`,
       );
-      setOrder(applyOrder(response.data?.data || {}));
+      const detail = applyOrder(response.data?.data || {});
+      setOrder(detail);
+      syncMergeSelection(detail);
       Alert.alert(
         response.data?.success ? 'DTDC booked' : 'DTDC booking failed',
         String(response.data?.message || ''),
@@ -494,7 +741,9 @@ const AdminOrderDetailsScreen = () => {
       const response = await apiService.post(
         `/admin/orders/${order.id}/dtdc-sync`,
       );
-      setOrder(applyOrder(response.data?.data || {}));
+      const detail = applyOrder(response.data?.data || {});
+      setOrder(detail);
+      syncMergeSelection(detail);
       Alert.alert(
         response.data?.success ? 'Tracking synced' : 'Tracking sync failed',
         String(response.data?.message || ''),
@@ -531,7 +780,9 @@ const AdminOrderDetailsScreen = () => {
                   isUndo: true,
                 },
               );
-              setOrder(applyOrder(response.data?.data || {}));
+              const detail = applyOrder(response.data?.data || {});
+              setOrder(detail);
+              syncMergeSelection(detail);
               Alert.alert(
                 'Status Reverted',
                 `Order status is now "${prev}". Devotee's order tracking has been updated.`,
@@ -877,17 +1128,31 @@ const AdminOrderDetailsScreen = () => {
 
           <View style={styles.card}>
             <View style={styles.cardHeaderRow}>
-              <Text style={styles.cardLabel}>Delivery address</Text>
-              {fullAddress ? (
-                <TouchableOpacity
-                  style={styles.copyAddressBtn}
-                  onPress={() => copyToClipboard(fullAddress, 'Full address')}
-                  activeOpacity={0.7}
-                  hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                  <Text style={styles.copyAddressIcon}>📋</Text>
-                  <Text style={styles.copyAddressText}>Copy Full Address</Text>
-                </TouchableOpacity>
-              ) : null}
+              <Text style={[styles.cardLabel, styles.cardLabelInline]}>
+                Order form address
+              </Text>
+              <View style={styles.headerActions}>
+                {!editingAddress ? (
+                  <TouchableOpacity
+                    style={styles.editAddressBtn}
+                    onPress={startEditAddress}
+                    activeOpacity={0.7}
+                    disabled={saving}
+                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    <Text style={styles.editAddressText}>EDIT</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {fullAddress && !editingAddress ? (
+                  <TouchableOpacity
+                    style={styles.copyAddressBtn}
+                    onPress={() => copyToClipboard(fullAddress, 'Full address')}
+                    activeOpacity={0.7}
+                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    <Text style={styles.copyAddressIcon}>📋</Text>
+                    <Text style={styles.copyAddressText}>Copy</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
             </View>
             <DetailRow
               label="Full name"
@@ -904,14 +1169,81 @@ const AdminOrderDetailsScreen = () => {
               />
             ) : null}
             <EmailDetailRow label="Email" value={delivery.email} />
-            <DetailRow label="Address" value={delivery.address} />
-            <DetailRow label="Region" value={delivery.region} />
-            <DetailRow label="City" value={delivery.city} />
-            <DetailRow label="State" value={delivery.state} />
-            <DetailRow label="PIN code" value={delivery.pinCode} />
-            {fullAddress ? (
-              <DetailRow label="Full address" value={fullAddress} />
-            ) : null}
+            {editingAddress ? (
+              <View style={styles.editAddressBox}>
+                <Text style={styles.editFieldLabel}>Address</Text>
+                <TextInput
+                  style={[styles.editInput, styles.editInputMultiline]}
+                  value={editAddress}
+                  onChangeText={setEditAddress}
+                  multiline
+                  textAlignVertical="top"
+                  placeholder="Street / full address"
+                  placeholderTextColor={Colors.placeholder}
+                />
+                <Text style={styles.editFieldLabel}>Region</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editRegion}
+                  onChangeText={setEditRegion}
+                  placeholder="Region (optional)"
+                  placeholderTextColor={Colors.placeholder}
+                />
+                <Text style={styles.editFieldLabel}>City</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editCity}
+                  onChangeText={setEditCity}
+                  placeholder="City"
+                  placeholderTextColor={Colors.placeholder}
+                />
+                <Text style={styles.editFieldLabel}>State</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editState}
+                  onChangeText={setEditState}
+                  placeholder="State"
+                  placeholderTextColor={Colors.placeholder}
+                />
+                <Text style={styles.editFieldLabel}>PIN code</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editPin}
+                  onChangeText={setEditPin}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  placeholder="6-digit PIN"
+                  placeholderTextColor={Colors.placeholder}
+                />
+                <View style={styles.editActionsRow}>
+                  <TouchableOpacity
+                    style={styles.cancelEditBtn}
+                    onPress={cancelEditAddress}
+                    disabled={saving}>
+                    <Text style={styles.cancelEditText}>CANCEL</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.saveEditBtn}
+                    onPress={() => void saveDeliveryAddress()}
+                    disabled={saving}>
+                    <Text style={styles.saveEditText}>
+                      {saving ? 'SAVING...' : 'SAVE ADDRESS'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <>
+                <DetailRow label="Address" value={delivery.address} />
+                <DetailRow label="Region" value={delivery.region} />
+                <DetailRow label="City" value={delivery.city} />
+                <DetailRow label="State" value={delivery.state} />
+                <DetailRow label="PIN code" value={delivery.pinCode} />
+                {fullAddress ? (
+                  <DetailRow label="Full address" value={fullAddress} />
+                ) : null}
+              </>
+            )}
             {delivery.gothram ? (
               <DetailRow label="Gothram" value={delivery.gothram} />
             ) : null}
@@ -919,6 +1251,158 @@ const AdminOrderDetailsScreen = () => {
               <DetailRow label="Nakshatram" value={delivery.nakshatram} />
             ) : null}
           </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardLabel}>Saved addresses</Text>
+            <Text style={styles.historyHint}>
+              From this devotee’s saved / profile addresses. Copy if the order
+              form address is wrong — then use EDIT on the order form address
+              above to paste and save.
+            </Text>
+            {(order.savedAddresses || []).length === 0 ? (
+              <Text style={styles.savedEmpty}>No saved addresses for this user.</Text>
+            ) : (
+              (order.savedAddresses || []).map((item, index) => (
+                <View key={item.id || `saved-${index}`} style={styles.savedRow}>
+                  <View style={styles.savedCopy}>
+                    <Text style={styles.savedHead}>
+                      {item.source === 'profile' ? 'Profile' : 'Saved'}
+                      {item.createdAt
+                        ? ` · ${formatWhen(item.createdAt)}`
+                        : ''}
+                    </Text>
+                    <Text selectable={true} style={styles.savedAddress}>
+                      {item.address}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.copyAddressBtn}
+                    onPress={() =>
+                      copyToClipboard(item.address, 'Saved address')
+                    }
+                    activeOpacity={0.7}
+                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    <Text style={styles.copyAddressIcon}>📋</Text>
+                    <Text style={styles.copyAddressText}>Copy</Text>
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
+          </View>
+
+          {(order.merge?.candidates || []).length > 1 ||
+          order.merge?.isMerged ? (
+            <View style={styles.card}>
+              <Text style={styles.cardLabel}>Merge orders (same devotee)</Text>
+              <Text style={styles.historyHint}>
+                Check the orders to pack together. PIN codes must match. After
+                merge, verify the DTDC address, then mark Shipped (one AWB for
+                all). Status updates apply to every merged order on the user
+                app.
+              </Text>
+
+              {(order.merge?.candidates || []).map(item => {
+                const checked = selectedMergeIds.includes(item.id);
+                const isCurrent = item.id === order.id;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.mergeRow,
+                      checked ? styles.mergeRowChecked : null,
+                    ]}
+                    activeOpacity={0.85}
+                    disabled={saving || isCurrent || Boolean(order.merge?.isMerged)}
+                    onPress={() => toggleMergeId(item.id)}>
+                    <View
+                      style={[
+                        styles.checkbox,
+                        checked ? styles.checkboxOn : null,
+                      ]}>
+                      <Text style={styles.checkboxMark}>
+                        {checked ? '✓' : ''}
+                      </Text>
+                    </View>
+                    <View style={styles.mergeCopy}>
+                      <Text style={styles.mergeHead}>
+                        {item.orderNo}
+                        {isCurrent ? ' · this order' : ''}
+                        {item.pinCode ? ` · PIN ${item.pinCode}` : ' · PIN ?'}
+                      </Text>
+                      <Text style={styles.mergeProduct} numberOfLines={2}>
+                        {item.product}
+                        {item.quantity && item.quantity > 1
+                          ? ` ×${item.quantity}`
+                          : ''}
+                      </Text>
+                      {item.address ? (
+                        <Text style={styles.mergeAddr} numberOfLines={2}>
+                          {item.address}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+
+              {order.merge?.isMerged ? (
+                <>
+                  <Text style={styles.mergeSummaryLabel}>Merged items</Text>
+                  <Text style={styles.mergeSummary}>
+                    {order.merge.itemsSummary ||
+                      (order.merge.members || [])
+                        .map(m => m.product)
+                        .join(' + ')}
+                  </Text>
+                  {order.merge.dtdcAddress ? (
+                    <View style={styles.dtdcPreviewBox}>
+                      <Text style={styles.mergeSummaryLabel}>
+                        Address sent to DTDC (verify)
+                      </Text>
+                      <Text style={styles.dtdcPreviewName}>
+                        {order.merge.dtdcAddress.fullName || '—'}
+                      </Text>
+                      <Text selectable={true} style={styles.dtdcPreviewAddr}>
+                        {order.merge.dtdcAddress.address || '—'}
+                      </Text>
+                      {order.merge.dtdcAddress.pinCode ? (
+                        <Text style={styles.dtdcPreviewPin}>
+                          PIN {order.merge.dtdcAddress.pinCode}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {order.merge.canUndo ? (
+                    <TouchableOpacity
+                      style={[styles.undoBtn, saving && styles.btnDisabled]}
+                      disabled={saving}
+                      activeOpacity={0.8}
+                      onPress={() => void undoMergeOrders()}>
+                      <Text style={styles.undoBtnText}>UNDO MERGE</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <Text style={styles.historyHint}>
+                      Undo merge is locked after Shipped / DTDC booking.
+                    </Text>
+                  )}
+                </>
+              ) : (
+                <TouchableOpacity
+                  style={[
+                    styles.mergeBtn,
+                    (saving || selectedMergeIds.length < 2) &&
+                      styles.btnDisabled,
+                  ]}
+                  disabled={saving || selectedMergeIds.length < 2}
+                  activeOpacity={0.85}
+                  onPress={() => void mergeSelectedOrders()}>
+                  <Text style={styles.mergeBtnText}>
+                    {saving ? 'MERGING...' : 'MERGE SELECTED ORDERS'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : null}
 
           {order.status === 'Shipped' ||
           order.status === 'Delivered' ||
@@ -1106,6 +1590,213 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 10,
+  },
+  cardLabelInline: {
+    marginBottom: 0,
+    flex: 1,
+    marginRight: 8,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  editAddressBtn: {
+    borderWidth: 1,
+    borderColor: Colors.leafGreen,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  editAddressText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.leafGreen,
+  },
+  editAddressBox: {
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  editFieldLabel: {
+    marginTop: 10,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+  },
+  editInput: {
+    marginTop: 6,
+    backgroundColor: Colors.cream,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  editInputMultiline: {
+    minHeight: 88,
+  },
+  editActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14,
+  },
+  cancelEditBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+  },
+  cancelEditText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.textSecondary,
+  },
+  saveEditBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: Colors.leafGreen,
+  },
+  saveEditText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.white,
+  },
+  savedEmpty: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  savedRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderTopWidth: 1,
+    borderTopColor: Colors.cardBorder,
+    paddingTop: 10,
+    marginTop: 10,
+    gap: 8,
+  },
+  savedCopy: {
+    flex: 1,
+  },
+  savedHead: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+    marginBottom: 4,
+  },
+  savedAddress: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: Colors.textPrimary,
+  },
+  mergeRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    borderRadius: 12,
+    padding: 10,
+    marginTop: 8,
+    backgroundColor: Colors.cream,
+  },
+  mergeRowChecked: {
+    borderColor: Colors.leafGreen,
+    backgroundColor: '#F3F8F0',
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: Colors.sacredBrown,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+    backgroundColor: Colors.white,
+  },
+  checkboxOn: {
+    backgroundColor: Colors.leafGreen,
+    borderColor: Colors.leafGreen,
+  },
+  checkboxMark: {
+    color: Colors.white,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  mergeCopy: {flex: 1, marginLeft: 10},
+  mergeHead: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  mergeProduct: {
+    marginTop: 2,
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  mergeAddr: {
+    marginTop: 2,
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 17,
+  },
+  mergeSummaryLabel: {
+    marginTop: 14,
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: Colors.leafGreen,
+  },
+  mergeSummary: {
+    marginTop: 4,
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+    lineHeight: 20,
+  },
+  dtdcPreviewBox: {
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.templeGold,
+    backgroundColor: '#FEF3C7',
+  },
+  dtdcPreviewName: {
+    marginTop: 4,
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  dtdcPreviewAddr: {
+    marginTop: 4,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: Colors.textPrimary,
+  },
+  dtdcPreviewPin: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.leafGreen,
+  },
+  mergeBtn: {
+    marginTop: 14,
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.sacredBrown,
+  },
+  mergeBtnText: {
+    color: Colors.white,
+    fontWeight: '800',
+    fontSize: 13.5,
   },
   copyAddressBtn: {
     flexDirection: 'row',

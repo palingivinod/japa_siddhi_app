@@ -25,6 +25,13 @@ import {TranslationKey} from '../../i18n/en';
 import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
 import {pickCroppedPhoto} from '../../services/cropPhoto';
 import {resolveMediaUrl} from '../../services/profilePhoto';
+import {
+  formatPreferDatesList,
+  hasPastPreferDate,
+  hasUpcomingPreferDate,
+  parsePreferDates,
+  preferDatesInclude,
+} from '../../utils/preferDates';
 
 export type SevaDonationItem = {
   id: string;
@@ -151,15 +158,19 @@ const manualEffectiveDate = (devotee: ManualDevotee): string => {
 const manualBucket = (devotee: ManualDevotee): 'upcoming' | 'past' =>
   manualEffectiveDate(devotee) >= istDateStamp(Date.now()) ? 'upcoming' : 'past';
 
-/** Prefer date, else payment day — same rule as admin seva-donations effectiveDateExpr. */
+/** Prefer date (first / only), else payment day — used for Homam single-date sort. */
 const donationEffectiveDate = (item: SevaDonationItem): string => {
-  const preferred = String(item.preferDate || '').trim().slice(0, 10);
-  if (preferred) {
-    return preferred;
+  const dates = parsePreferDates(item.preferDate);
+  if (dates.length) {
+    return dates[0];
   }
   return String(item.donatedAt || '').trim().slice(0, 10);
 };
 
+/**
+ * Anna multi-date: a row can count in Upcoming and/or Past when it has dates
+ * in both (e.g. today = past, tomorrow = upcoming).
+ */
 const countDonationBuckets = (
   rows: SevaDonationItem[],
   today: string,
@@ -167,14 +178,16 @@ const countDonationBuckets = (
   let upcoming = 0;
   let past = 0;
   for (const row of rows) {
-    const day = donationEffectiveDate(row);
-    if (!day) {
-      past += 1;
-      continue;
-    }
-    if (day >= today) {
+    const donated = String(row.donatedAt || '').trim().slice(0, 10);
+    const up = hasUpcomingPreferDate(row.preferDate, today, donated);
+    const pastDay = hasPastPreferDate(row.preferDate, today, donated);
+    if (up) {
       upcoming += 1;
-    } else {
+    }
+    if (pastDay) {
+      past += 1;
+    }
+    if (!up && !pastDay) {
       past += 1;
     }
   }
@@ -285,11 +298,16 @@ const handleWhatsApp = (mobile?: string) => {
 };
 
 /**
- * Formats a date string to DD.MM.YYYY (e.g., 07.11.2026)
+ * Formats prefer date(s). Multi-day lists become "11 Dec 2026, 12 Dec 2026".
+ * Single dates stay DD.MM.YYYY for existing admin cards.
  */
 const formatPreferDate = (raw?: string | null): string => {
   if (!raw) return '';
-  const str = String(raw).trim();
+  const multi = parsePreferDates(raw);
+  if (multi.length > 1) {
+    return formatPreferDatesList(raw);
+  }
+  const str = multi[0] || String(raw).trim();
   if (!str) return '';
 
   // Already DD.MM.YYYY
@@ -490,11 +508,13 @@ const AdminSevaDetailListScreen = () => {
     try {
       const params = new URLSearchParams();
       params.append('type', sevaType);
-      // Nithya Homam: always load the full filtered set, then bucket Upcoming/Past
-      // locally so tab numbers always match the cards (payment-month filter included).
+      // Homam + Anna: load full set, then bucket Upcoming/Past locally so
+      // multi prefer-dates (Anna) and payment-month (Homam) stay consistent.
       params.append(
         'scope',
-        sevaType === 'NITHYA_HOMAM' ? 'all' : activeTab,
+        sevaType === 'NITHYA_HOMAM' || sevaType === 'ANNADANAM'
+          ? 'all'
+          : activeTab,
       );
       if (preferDateFilter) {
         params.append('preferDate', preferDateFilter);
@@ -508,22 +528,43 @@ const AdminSevaDetailListScreen = () => {
 
       const res = await apiService.get(`/admin/seva-donations?${params.toString()}`);
       const data = res.data?.data || {};
-      const allRows: SevaDonationItem[] = data.items || [];
+      let allRows: SevaDonationItem[] = data.items || [];
       const today = String(data.today || istDateStamp(Date.now())).slice(0, 10);
 
-      if (sevaType === 'NITHYA_HOMAM') {
+      // Prefer-date filter must match any selected day in a multi-date list.
+      if (
+        sevaType === 'ANNADANAM' &&
+        preferDateFilter &&
+        preferDateFilter !== '__none__' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(preferDateFilter)
+      ) {
+        allRows = allRows.filter(row =>
+          preferDatesInclude(row.preferDate, preferDateFilter),
+        );
+      }
+
+      if (sevaType === 'NITHYA_HOMAM' || sevaType === 'ANNADANAM') {
         const bucketed = countDonationBuckets(allRows, today);
         setCounts(bucketed);
         if (activeTab === 'upcoming') {
           setItems(
-            allRows.filter(row => donationEffectiveDate(row) >= today),
+            allRows.filter(row =>
+              hasUpcomingPreferDate(
+                row.preferDate,
+                today,
+                String(row.donatedAt || '').slice(0, 10),
+              ),
+            ),
           );
         } else if (activeTab === 'past') {
           setItems(
-            allRows.filter(row => {
-              const day = donationEffectiveDate(row);
-              return !day || day < today;
-            }),
+            allRows.filter(row =>
+              hasPastPreferDate(
+                row.preferDate,
+                today,
+                String(row.donatedAt || '').slice(0, 10),
+              ),
+            ),
           );
         } else {
           setItems(allRows);
@@ -993,12 +1034,12 @@ const AdminSevaDetailListScreen = () => {
       if (activeTab !== 'all' && manualBucket(devotee) !== activeTab) {
         return false;
       }
-      const preferred = String(devotee.preferDate || '').trim().slice(0, 10);
+      const preferred = String(devotee.preferDate || '').trim();
       if (preferDateFilter === '__none__') {
         return !preferred;
       }
       if (preferDateFilter) {
-        return preferred === preferDateFilter;
+        return preferDatesInclude(preferred, preferDateFilter);
       }
       return true;
     });
@@ -1772,7 +1813,11 @@ const AdminSevaDetailListScreen = () => {
         {items.map(item => {
           const isUpcoming =
             item.preferDate &&
-            new Date(item.preferDate) > new Date(new Date().toDateString());
+            hasUpcomingPreferDate(
+              item.preferDate,
+              istDateStamp(Date.now()),
+              String(item.donatedAt || '').slice(0, 10),
+            );
           const gothram = remarkField(item.remarks, 'Gothram');
           const nakshatram = remarkField(item.remarks, 'Nakshatram');
           const comments = remarkField(item.remarks, 'Comments');
