@@ -79,6 +79,7 @@ export type RootStackParamList = {
         title?: string;
       }
     | undefined;
+  AdminHomamMasterList: undefined;
   GeneralAnnadanam: undefined;
   JapaAnnadanam: undefined;
   PaymentConfirmation: any;

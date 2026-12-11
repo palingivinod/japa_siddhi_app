@@ -10268,6 +10268,48 @@ router.post('/seva-donations/:id/reply', async (req: Request, res: Response) => 
   }
 });
 
+/** Unique Homam payers (one card per user) — Admin More → Homam Master List. */
+router.get('/homam-master-list', async (req: Request, res: Response) => {
+  try {
+    const search = String(req.query.search || req.query.q || '').trim();
+    const {
+      listHomamMaster,
+      ensureHomamMasterListTable,
+    } = await import('./homamMasterList.service');
+    await ensureHomamMasterListTable();
+    const users = await listHomamMaster(search);
+    return res.json({
+      success: true,
+      data: {
+        users,
+        total: users.length,
+      },
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load Homam master list.',
+    });
+  }
+});
+
+router.post('/homam-master-list/backfill', async (_req: Request, res: Response) => {
+  try {
+    const {backfillHomamMasterList} = await import('./homamMasterList.service');
+    const result = await backfillHomamMasterList();
+    return res.json({
+      success: true,
+      message: `Synced ${result.inserted} new devotee(s) from ${result.scanned} payer(s).`,
+      data: result,
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to backfill Homam master list.',
+    });
+  }
+});
+
 router.post('/seva-donations/notify', async (req: Request, res: Response) => {
   try {
     const sevaType = String(req.body?.sevaType || 'NITHYA_HOMAM').trim().toUpperCase();
@@ -10317,7 +10359,7 @@ router.post('/seva-donations/notify', async (req: Request, res: Response) => {
       // Nithya Homam and Anna Santharpana each get their own type so the app can
       // show the red card + updates list for just that seva.
       actionType:
-        sevaType === 'NITHYA_HOMAM'
+        sevaType === 'NITHYA_HOMAM' || sevaType === 'HOMAM_MASTER'
           ? 'NITHYA_HOMAM_ANNOUNCEMENT'
           : sevaType === 'ANNADANAM'
             ? 'ANNADANAM_ANNOUNCEMENT'
@@ -10340,7 +10382,9 @@ router.post('/seva-donations/notify', async (req: Request, res: Response) => {
           title,
           message,
           campaignName:
-            sevaType === 'NITHYA_HOMAM' ? 'nithya_homam' : 'seva_announcement',
+            sevaType === 'NITHYA_HOMAM' || sevaType === 'HOMAM_MASTER'
+              ? 'nithya_homam'
+              : 'seva_announcement',
         });
       } catch (waErr: any) {
         console.warn(

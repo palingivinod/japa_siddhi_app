@@ -43,6 +43,11 @@ const MORE_LINKS_RAW: MoreLink[] = [
     sub: 'Birthdays and occasions',
   },
   {
+    title: 'Homam Master List',
+    route: 'AdminHomamMasterList',
+    sub: 'All unique Homam payers (no duplicates) · message with media',
+  },
+  {
     title: 'Homam out of app',
     route: 'AdminOutOfApp',
     params: {type: 'HOMAM', title: 'Homam out of app'},

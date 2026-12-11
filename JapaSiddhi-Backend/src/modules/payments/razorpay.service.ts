@@ -439,6 +439,22 @@ export const recordRazorpayPayment = async (payment: RazorpayPayment) => {
     }
   }
 
+  // Homam Master List: first payment adds the devotee; later months only refresh last_paid.
+  if (userId && specificType === 'NITHYA_HOMAM') {
+    try {
+      const {upsertHomamMasterFromPayment} = await import(
+        '../admin/homamMasterList.service'
+      );
+      await upsertHomamMasterFromPayment({
+        userId,
+        paidAt: istStamp(payment.created_at),
+        amount,
+      });
+    } catch (masterErr) {
+      console.warn('Could not update Homam master list on payment:', masterErr);
+    }
+  }
+
   const sevaLabel =
     specificType === 'ANNADANAM'
       ? 'Anna Santharpana'
