@@ -1955,7 +1955,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     fontSize: 18,
     lineHeight: 28,
-    fontWeight: '800',
+    // A touch bolder for Daily Activities / Our Services only (not tile titles).
+    fontWeight: '900',
+    fontFamily: Platform.OS === 'android' ? 'sans-serif-medium' : undefined,
     color: Colors.leafGreen,
     includeFontPadding: true,
   },

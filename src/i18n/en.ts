@@ -419,7 +419,7 @@ const en = {
   ramakotiRegisterNote:
     'Note: Every month, 2–3 books will be sent as you near completion of the book, or at the end of every month you can register again for Ramakoti books.',
   tileHomaBhasma: 'Homa Bhasmam',
-  tileHomaBhasmaSub: 'Request havan bhasmam',
+  tileHomaBhasmaSub: 'Request Dhaarana Bhasmam',
   homaBhasma: 'Homa Bhasmam',
   homaBhasmaDesc:
     'You will receive the holy havan bhasmam free of charge. It will remove all the negative energy and acts as a powerful spiritual shield that wards off evil forces entering into the body.',

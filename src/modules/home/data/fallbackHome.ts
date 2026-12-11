@@ -54,7 +54,7 @@ const fallbackHome: HomeResponse = {
     {
       id: 6,
       title: 'Homa Bhasmam',
-      description: 'Request havan bhasma',
+      description: 'Request Dhaarana Bhasmam',
       icon: 'homa_bhasma',
       route: 'HOMA_BHASMA',
     },

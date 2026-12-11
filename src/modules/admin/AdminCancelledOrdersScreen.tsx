@@ -458,7 +458,7 @@ const AdminCancelledOrdersScreen = () => {
                   <TouchableOpacity
                     style={styles.detailsBtn}
                     onPress={() =>
-                      navigation.navigate('AdminOrderDetails', {id: order.id})
+                      navigation.navigate('AdminOrderDetails', {orderId: order.id})
                     }
                     activeOpacity={0.85}>
                     <Text style={styles.detailsBtnText}>VIEW FULL DETAILS</Text>

@@ -345,7 +345,9 @@ const EmailDetailRow = ({
 const AdminOrderDetailsScreen = () => {
   const route = useRoute<any>();
   const {t} = useLanguage();
-  const orderId = String(route.params?.orderId || '');
+  const orderId = String(
+    route.params?.orderId || route.params?.id || '',
+  );
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
