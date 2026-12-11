@@ -8,7 +8,7 @@ import {
   parsePreferDates,
   serializePreferDates,
 } from '../../../utils/preferDates';
-import DatePickerModal from '../../common/DatePickerModal';
+import MultiDateCalendarModal from '../../common/MultiDateCalendarModal';
 import {RATE_PER_PERSON} from './AnnadanamMembersSelector';
 
 type Props = {
@@ -18,41 +18,31 @@ type Props = {
   persons?: number;
 };
 
-const stampOf = (selected: Date): string => {
-  const month = String(selected.getMonth() + 1).padStart(2, '0');
-  const day = String(selected.getDate()).padStart(2, '0');
-  return `${selected.getFullYear()}-${month}-${day}`;
-};
-
 /**
  * Multi prefer-date picker for General / Japa Anna Santharpana.
- * Tap "Add day" repeatedly; chips remove a day. Shows clear day/cost math.
+ * Opens a calendar; devotee taps multiple days, then Done.
  */
 const PreferDatesSelector = ({dates, onChangeDates, persons = 0}: Props) => {
   const {t} = useLanguage();
-  const [showDate, setShowDate] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(false);
   const sorted = useMemo(() => parsePreferDates(dates.join(',')), [dates]);
   const days = sorted.length;
   const perDay = Math.max(0, persons) * RATE_PER_PERSON;
   const total = perDay * days;
 
-  const addDate = (selected: Date) => {
-    const next = stampOf(selected);
-    onChangeDates(serializePreferDates([...sorted, next]).split(',').filter(Boolean));
-    setShowDate(false);
-  };
-
   const removeDate = (iso: string) => {
     onChangeDates(sorted.filter(d => d !== iso));
   };
 
-  const pickerValue = sorted.length
-    ? new Date(
-        Number(sorted[sorted.length - 1].slice(0, 4)),
-        Number(sorted[sorted.length - 1].slice(5, 7)) - 1,
-        Number(sorted[sorted.length - 1].slice(8, 10)),
-      )
-    : new Date();
+  const applyDates = (next: string[]) => {
+    onChangeDates(serializePreferDates(next).split(',').filter(Boolean));
+    setShowCalendar(false);
+  };
+
+  const summary =
+    sorted.length === 0
+      ? t('selectPreferDates') || t('selectDate') || 'Select prefer dates'
+      : sorted.map(formatPreferDateLabel).join(', ');
 
   return (
     <View style={styles.wrap}>
@@ -61,16 +51,24 @@ const PreferDatesSelector = ({dates, onChangeDates, persons = 0}: Props) => {
       </Text>
       <Text style={styles.hint}>
         {t('preferDatesMultiHint') ||
-          'You can select multiple days. Tap Add day for each date you want.'}
+          'Tap to open the calendar and select one or more dates.'}
       </Text>
 
-      <View style={styles.chipRow}>
-        {sorted.length === 0 ? (
-          <Text style={styles.empty}>
-            {t('selectPreferDates') || t('selectDate') || 'Select dates'}
-          </Text>
-        ) : (
-          sorted.map(iso => (
+      <TouchableOpacity
+        style={styles.field}
+        onPress={() => setShowCalendar(true)}
+        activeOpacity={0.85}>
+        <Text
+          style={[styles.fieldText, sorted.length === 0 && styles.fieldPlaceholder]}
+          numberOfLines={3}>
+          {summary}
+        </Text>
+        <Text style={styles.fieldChevron}>▾</Text>
+      </TouchableOpacity>
+
+      {sorted.length > 0 ? (
+        <View style={styles.chipRow}>
+          {sorted.map(iso => (
             <TouchableOpacity
               key={iso}
               style={styles.chip}
@@ -79,18 +77,9 @@ const PreferDatesSelector = ({dates, onChangeDates, persons = 0}: Props) => {
               <Text style={styles.chipText}>{formatPreferDateLabel(iso)}</Text>
               <Text style={styles.chipRemove}>×</Text>
             </TouchableOpacity>
-          ))
-        )}
-      </View>
-
-      <TouchableOpacity
-        style={styles.addBtn}
-        onPress={() => setShowDate(true)}
-        activeOpacity={0.85}>
-        <Text style={styles.addBtnText}>
-          {t('addPreferDay') || '+ ADD DAY'}
-        </Text>
-      </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
 
       {persons > 0 && days > 0 ? (
         <View style={styles.calcCard}>
@@ -115,12 +104,11 @@ const PreferDatesSelector = ({dates, onChangeDates, persons = 0}: Props) => {
         </Text>
       ) : null}
 
-      <DatePickerModal
-        visible={showDate}
-        value={pickerValue}
-        minimumDate={new Date()}
-        onCancel={() => setShowDate(false)}
-        onConfirm={addDate}
+      <MultiDateCalendarModal
+        visible={showCalendar}
+        dates={sorted}
+        onCancel={() => setShowCalendar(false)}
+        onConfirm={applyDates}
       />
     </View>
   );
@@ -142,17 +130,39 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
   },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    minHeight: 48,
+  },
+  fieldText: {
+    flex: 1,
+    color: Colors.sacredBrown,
+    fontWeight: '700',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  fieldPlaceholder: {
+    color: Colors.placeholder,
+    fontWeight: '600',
+  },
+  fieldChevron: {
+    marginLeft: 8,
+    color: Colors.sacredBrown,
+    fontSize: 16,
+    fontWeight: '700',
+  },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    minHeight: 36,
-    marginBottom: 10,
-  },
-  empty: {
-    color: Colors.placeholder,
-    fontSize: 14,
-    paddingVertical: 8,
+    marginTop: 10,
   },
   chip: {
     flexDirection: 'row',
@@ -175,20 +185,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: 16,
     lineHeight: 18,
-  },
-  addBtn: {
-    alignSelf: 'flex-start',
-    borderWidth: 1.5,
-    borderColor: Colors.sacredBrown,
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    backgroundColor: Colors.white,
-  },
-  addBtnText: {
-    color: Colors.sacredBrown,
-    fontWeight: '800',
-    fontSize: 13,
   },
   calcCard: {
     marginTop: 12,

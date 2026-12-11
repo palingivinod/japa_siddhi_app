@@ -1,0 +1,176 @@
+import React, {useEffect, useMemo, useState} from 'react';
+import {
+  Modal,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {Calendar, DateData} from 'react-native-calendars';
+
+import Colors from '../../theme/colors';
+import {parsePreferDates} from '../../utils/preferDates';
+
+type Props = {
+  visible: boolean;
+  dates: string[];
+  minimumDate?: string;
+  onCancel: () => void;
+  onConfirm: (dates: string[]) => void;
+};
+
+const todayStamp = (): string => {
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+};
+
+/**
+ * Bottom-sheet calendar where the devotee taps days to toggle multi-select,
+ * then Done to apply. Native DateTimePicker only allows one day at a time.
+ */
+const MultiDateCalendarModal: React.FC<Props> = ({
+  visible,
+  dates,
+  minimumDate,
+  onCancel,
+  onConfirm,
+}) => {
+  const minDate = minimumDate || todayStamp();
+  const [draft, setDraft] = useState<string[]>(() => parsePreferDates(dates));
+
+  useEffect(() => {
+    if (visible) {
+      setDraft(parsePreferDates(dates));
+    }
+  }, [visible, dates]);
+
+  const markedDates = useMemo(() => {
+    const marks: Record<
+      string,
+      {
+        selected: boolean;
+        selectedColor: string;
+        selectedTextColor: string;
+      }
+    > = {};
+    draft.forEach(iso => {
+      marks[iso] = {
+        selected: true,
+        selectedColor: Colors.leafGreen,
+        selectedTextColor: Colors.white,
+      };
+    });
+    return marks;
+  }, [draft]);
+
+  const toggleDay = (day: DateData) => {
+    const iso = day.dateString;
+    if (iso < minDate) {
+      return;
+    }
+    setDraft(prev => {
+      if (prev.includes(iso)) {
+        return prev.filter(d => d !== iso);
+      }
+      return parsePreferDates([...prev, iso].join(','));
+    });
+  };
+
+  if (!visible) {
+    return null;
+  }
+
+  return (
+    <Modal transparent animationType="slide" onRequestClose={onCancel}>
+      <View style={styles.backdrop}>
+        <TouchableOpacity
+          style={styles.dismissArea}
+          activeOpacity={1}
+          onPress={onCancel}
+        />
+        <View style={styles.sheet}>
+          <View style={styles.header}>
+            <TouchableOpacity onPress={onCancel} hitSlop={12}>
+              <Text style={styles.cancel}>Cancel</Text>
+            </TouchableOpacity>
+            <Text style={styles.title}>
+              {draft.length
+                ? `${draft.length} day${draft.length === 1 ? '' : 's'} selected`
+                : 'Select dates'}
+            </Text>
+            <TouchableOpacity
+              onPress={() => onConfirm(draft)}
+              hitSlop={12}>
+              <Text style={styles.done}>Done</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.hint}>Tap dates to select or unselect</Text>
+          <Calendar
+            current={draft[0] || minDate}
+            minDate={minDate}
+            markedDates={markedDates}
+            onDayPress={toggleDay}
+            enableSwipeMonths
+            theme={{
+              backgroundColor: Colors.white,
+              calendarBackground: Colors.white,
+              textSectionTitleColor: Colors.textSecondary,
+              selectedDayBackgroundColor: Colors.leafGreen,
+              selectedDayTextColor: Colors.white,
+              todayTextColor: Colors.templeGold,
+              dayTextColor: Colors.sacredBrown,
+              textDisabledColor: Colors.placeholder,
+              arrowColor: Colors.sacredBrown,
+              monthTextColor: Colors.sacredBrown,
+              textDayFontWeight: '600',
+              textMonthFontWeight: '800',
+              textDayHeaderFontWeight: '700',
+            }}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+export default MultiDateCalendarModal;
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'flex-end',
+  },
+  dismissArea: {flex: 1},
+  sheet: {
+    backgroundColor: Colors.white,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingBottom: 28,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.cardBorder,
+  },
+  cancel: {fontSize: 16, fontWeight: '600', color: Colors.placeholder},
+  title: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+  },
+  done: {fontSize: 16, fontWeight: '800', color: Colors.templeGold},
+  hint: {
+    textAlign: 'center',
+    color: Colors.textSecondary,
+    fontSize: 12.5,
+    marginTop: 10,
+    marginBottom: 4,
+  },
+});

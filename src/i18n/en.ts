@@ -797,7 +797,7 @@ const en = {
   selectPreferDate: 'Select a prefer date.',
   selectPreferDates: 'Select prefer dates',
   preferDatesMultiHint:
-    'You can select multiple days. Tap Add day for each date you want.',
+    'Tap to open the calendar and select one or more dates at once.',
   addPreferDay: '+ ADD DAY',
   perDay: 'per day',
   dayOne: 'day',
