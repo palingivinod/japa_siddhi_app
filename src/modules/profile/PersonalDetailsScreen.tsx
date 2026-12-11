@@ -774,11 +774,11 @@ const styles = StyleSheet.create({
   },
   addressNote: {
     color: '#D32F2F',
-    fontSize: 12.5,
+    fontSize: 15,
     fontWeight: '700',
     marginTop: -2,
     marginBottom: 10,
-    lineHeight: 18,
+    lineHeight: 21,
     includeFontPadding: true,
   },
 });

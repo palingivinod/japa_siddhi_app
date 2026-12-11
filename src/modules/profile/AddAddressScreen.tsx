@@ -299,7 +299,7 @@ const AddAddressScreen = () => {
 
             <Text style={styles.redNote}>
               {t('flatDoorStreetAreaNote') ||
-                'Note: Please enter flat no, door no, street and area name'}
+                'Note: Please enter flat no, door no, street, area name and once recheck again before order\nIf these details are missing from the address your order will not be dispatched.'}
             </Text>
 
             <Text style={styles.fieldLabel}>
@@ -507,10 +507,11 @@ const styles = StyleSheet.create({
   },
   redNote: {
     color: Colors.error,
-    fontSize: 12.5,
+    fontSize: 15,
     fontWeight: '700',
     marginTop: 6,
     marginBottom: 4,
+    lineHeight: 21,
   },
   btnWrap: {
     marginTop: 22,

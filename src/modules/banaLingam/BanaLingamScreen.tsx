@@ -711,11 +711,11 @@ const styles = StyleSheet.create({
   },
   addressRedNote: {
     color: '#D32F2F',
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '700',
     marginTop: -8,
     marginBottom: 14,
-    lineHeight: 17,
+    lineHeight: 21,
   },
   sankalpSection: {
     marginBottom: 16,

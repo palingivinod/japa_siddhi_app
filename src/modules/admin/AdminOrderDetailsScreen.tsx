@@ -1235,7 +1235,6 @@ const AdminOrderDetailsScreen = () => {
             ) : (
               <>
                 <DetailRow label="Address" value={delivery.address} />
-                <DetailRow label="Region" value={delivery.region} />
                 <DetailRow label="City" value={delivery.city} />
                 <DetailRow label="State" value={delivery.state} />
                 <DetailRow label="PIN code" value={delivery.pinCode} />

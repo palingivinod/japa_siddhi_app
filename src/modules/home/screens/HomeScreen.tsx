@@ -1153,7 +1153,7 @@ const HomeScreen = () => {
                         ]}>
                         <AppIcon
                           name={card.icon}
-                          size={36}
+                          size={40}
                           color={Colors.sacredBrown}
                         />
                       </View>
@@ -1221,7 +1221,7 @@ const HomeScreen = () => {
                         ]}>
                         <AppIcon
                           name={otherCard.icon}
-                          size={36}
+                          size={40}
                           color={Colors.sacredBrown}
                         />
                       </View>
@@ -1272,7 +1272,7 @@ const HomeScreen = () => {
                     ]}>
                     <AppIcon
                       name={ordersActivityCard.icon}
-                      size={36}
+                      size={40}
                       color={Colors.sacredBrown}
                     />
                   </View>
@@ -1339,7 +1339,7 @@ const HomeScreen = () => {
                       ]}>
                       <AppIcon
                         name={item.icon}
-                        size={36}
+                        size={40}
                         color={Colors.sacredBrown}
                       />
                     </View>
@@ -1981,12 +1981,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: 6,
-    minHeight: 40,
+    minHeight: 44,
   },
   tileIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -2001,15 +2001,15 @@ const styles = StyleSheet.create({
   tileFreeLabel: {
     flex: 1,
     flexShrink: 1,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: '800',
     color: Colors.leafGreen,
     includeFontPadding: false,
   },
   tileTitle: {
-    fontSize: 14,
-    lineHeight: 18,
+    fontSize: 16,
+    lineHeight: 20,
     fontWeight: '800',
     color: Colors.sacredBrown,
     includeFontPadding: false,
@@ -2018,8 +2018,8 @@ const styles = StyleSheet.create({
   tileSub: {
     marginTop: 3,
     color: Colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 14,
+    lineHeight: 18,
     includeFontPadding: false,
     paddingBottom: 1,
   },
@@ -2037,8 +2037,8 @@ const styles = StyleSheet.create({
   activityIcon: {marginBottom: 0},
   activityDateInTile: {
     flexShrink: 1,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: '800',
     color: Colors.leafGreen,
   },
@@ -2075,8 +2075,8 @@ const styles = StyleSheet.create({
   tileNoticeText: {
     marginTop: 3,
     color: '#B3261E',
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: '700',
     includeFontPadding: false,
     paddingBottom: 1,
@@ -2084,8 +2084,8 @@ const styles = StyleSheet.create({
   tileOos: {
     marginTop: 3,
     color: '#B45309',
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: '700',
     includeFontPadding: false,
     paddingBottom: 2,

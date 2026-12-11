@@ -1033,7 +1033,7 @@ const en = {
   clickHereForSavedAddresses: 'Click here for saved addresses',
   addNewAddress: 'Add Address',
   flatDoorStreetAreaNote:
-    'Note: Please enter flat no, door no, street and area name',
+    'Note: Please enter flat no, door no, street, area name and once recheck again before order\nIf these details are missing from the address your order will not be dispatched.',
   houseFlatDoorStreet: 'Flat / Door / House No. & Street',
   areaLandmark: 'Area / Landmark / Colony',
   pinCodeMandatory: 'PIN code is mandatory (6 digits)',
