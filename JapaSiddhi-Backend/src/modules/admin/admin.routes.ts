@@ -4053,13 +4053,16 @@ const mapOrderRow = (row: any) => {
 };
 
 const parseRemarkLine = (remarks: string, label: string) => {
-  const match = String(remarks || '')
+  // Prefer the last match so a later edit (often appended) wins over stale
+  // pipe-separated values from the original checkout remarks.
+  const matches = String(remarks || '')
     .split(/\r?\n|\s*\|\s*/)
     .map(line => line.trim())
-    .find(line => line.toLowerCase().startsWith(`${label.toLowerCase()}:`));
-  if (!match) {
+    .filter(line => line.toLowerCase().startsWith(`${label.toLowerCase()}:`));
+  if (!matches.length) {
     return '';
   }
+  const match = matches[matches.length - 1];
   return match.slice(label.length + 1).trim();
 };
 
@@ -4082,6 +4085,36 @@ const parseAddressParts = (fullAddress: string) => {
   return {city: '', state: '', pinCode};
 };
 
+/** Drop trailing city / state / PIN that are already stored as separate fields. */
+const stripTrailingGeoFromAddress = (
+  address: string,
+  city: string,
+  state: string,
+  pin: string,
+) => {
+  let s = String(address || '').trim().replace(/,+\s*$/, '');
+  const dropOnce = (value: string) => {
+    const v = String(value || '').trim();
+    if (!v || v.length < 2) {
+      return;
+    }
+    const esc = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const next = s
+      .replace(new RegExp(`(?:,\\s*)+${esc}\\s*$`, 'i'), '')
+      .trim()
+      .replace(/,+\s*$/, '');
+    if (next !== s) {
+      s = next;
+    }
+  };
+  dropOnce(pin);
+  dropOnce(state);
+  // City may appear twice (e.g. "karim Nagar, Karim Nagar").
+  dropOnce(city);
+  dropOnce(city);
+  return s.replace(/,\s*,/g, ',').trim();
+};
+
 export const mapOrderDetail = (row: any) => {
   const base = mapOrderRow(row);
   const remarks = String(row.remarks || '');
@@ -4097,13 +4130,13 @@ export const mapOrderDetail = (row: any) => {
     parseRemarkLine(remarks, 'Mobile') ||
     row.customerMobile ||
     '';
-  const deliveryAddress =
+  const rawDeliveryAddress =
     row.claimAddress ||
     row.banaAddress ||
     parseRemarkLine(remarks, 'Address') ||
     '';
   // Never fall back to profile city/state (those defaulted to Hyderabad/Telangana).
-  const fromAddress = parseAddressParts(deliveryAddress);
+  const fromAddress = parseAddressParts(rawDeliveryAddress);
   const deliveryCity =
     row.claimCity ||
     row.banaCityName ||
@@ -4132,10 +4165,24 @@ export const mapOrderDetail = (row: any) => {
     fromAddress.pinCode ||
     (profilePin && profilePin !== '000000' ? profilePin : '') ||
     '';
+  // Street line only — drop trailing city/state/PIN already shown as fields
+  // (checkout often dumps the full one-line address into Address).
+  const deliveryAddress = stripTrailingGeoFromAddress(
+    rawDeliveryAddress,
+    deliveryCity,
+    deliveryState,
+    deliveryPin,
+  );
+  // Region is optional locality only — never fall back to profile.region when
+  // that column was misused to store the full street address.
+  const remarkRegion = parseRemarkLine(remarks, 'Region');
   const deliveryRegion =
-    parseRemarkLine(remarks, 'Region') ||
-    String(row.profileRegion || '').trim() ||
-    '';
+    remarkRegion &&
+    remarkRegion.toLowerCase() !== deliveryAddress.toLowerCase() &&
+    !deliveryAddress.toLowerCase().includes(remarkRegion.toLowerCase()) &&
+    remarkRegion.toLowerCase() !== deliveryCity.toLowerCase()
+      ? remarkRegion
+      : '';
   const email = row.customerEmail || row.banaEmail || '';
   const mobile = [row.customerMobileCode, row.customerMobile]
     .filter(Boolean)
@@ -4585,27 +4632,35 @@ const loadSavedAddressesForUser = async (userId: number) => {
   return out;
 };
 
-/** Upsert or remove a "Label: value" line inside order remarks. */
+/** Upsert or remove a "Label: value" segment inside order remarks.
+ *  Checkout remarks are often one line joined by " | "; older edits used
+ *  newlines. Split on both so Address/City/State/PIN actually update. */
 const upsertRemarkLine = (remarks: string, label: string, value: string) => {
-  const lines = String(remarks || '')
-    .split(/\r?\n/)
+  const raw = String(remarks || '');
+  const usePipe = /\s\|\s/.test(raw);
+  const parts = raw
+    .split(/\r?\n|\s*\|\s*/)
     .map(line => line.trim())
     .filter(Boolean);
-  const prefix = `${label}:`;
-  const idx = lines.findIndex(line =>
-    line.toLowerCase().startsWith(prefix.toLowerCase()),
-  );
+  const prefix = `${label}:`.toLowerCase();
   const cleaned = String(value || '').trim();
-  if (!cleaned) {
-    if (idx >= 0) {
-      lines.splice(idx, 1);
+  let replaced = false;
+  const next: string[] = [];
+  for (const line of parts) {
+    if (line.toLowerCase().startsWith(prefix)) {
+      if (!replaced && cleaned) {
+        next.push(`${label}: ${cleaned}`);
+        replaced = true;
+      }
+      // Drop duplicate / cleared labels.
+      continue;
     }
-  } else if (idx >= 0) {
-    lines[idx] = `${label}: ${cleaned}`;
-  } else {
-    lines.push(`${label}: ${cleaned}`);
+    next.push(line);
   }
-  return lines.join('\n');
+  if (!replaced && cleaned) {
+    next.push(`${label}: ${cleaned}`);
+  }
+  return next.join(usePipe ? ' | ' : '\n');
 };
 
 router.get('/orders/:id', async (req: Request, res: Response) => {
@@ -4774,15 +4829,14 @@ router.put('/orders/:id/delivery-address', async (req: Request, res: Response) =
       return res.status(400).json({success: false, message: 'Invalid order id.'});
     }
 
-    const address = String(req.body?.address ?? '').trim();
+    const rawAddress = String(req.body?.address ?? '').trim();
     const city = String(req.body?.city ?? '').trim();
     const state = String(req.body?.state ?? '').trim();
     const pinCode = String(req.body?.pinCode ?? req.body?.pin_code ?? '')
       .replace(/\D/g, '')
       .slice(0, 6);
-    const region = String(req.body?.region ?? '').trim();
 
-    if (!address) {
+    if (!rawAddress) {
       return res.status(400).json({
         success: false,
         message: 'Address is required.',
@@ -4810,10 +4864,13 @@ router.put('/orders/:id/delivery-address', async (req: Request, res: Response) =
     }
 
     const row = existing[0];
-    const parsed = parseAddressParts(address);
+    const parsed = parseAddressParts(rawAddress);
     const nextCity = city || parsed.city || '';
     const nextState = state || parsed.state || '';
     const nextPin = pinCode || parsed.pinCode || '';
+    const address =
+      stripTrailingGeoFromAddress(rawAddress, nextCity, nextState, nextPin) ||
+      rawAddress;
 
     if (Number(row.claimCount || 0) > 0) {
       await mysql.query(
@@ -4873,9 +4930,8 @@ router.put('/orders/:id/delivery-address', async (req: Request, res: Response) =
     if (nextPin) {
       remarks = upsertRemarkLine(remarks, 'PIN', nextPin);
     }
-    if (region) {
-      remarks = upsertRemarkLine(remarks, 'Region', region);
-    }
+    // Region is not edited from admin order form — clear stale dumps.
+    remarks = upsertRemarkLine(remarks, 'Region', '');
 
     await mysql.query(
       `

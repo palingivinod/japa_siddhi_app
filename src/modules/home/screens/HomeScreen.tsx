@@ -1153,7 +1153,7 @@ const HomeScreen = () => {
                         ]}>
                         <AppIcon
                           name={card.icon}
-                          size={40}
+                          size={38}
                           color={Colors.sacredBrown}
                         />
                       </View>
@@ -1221,7 +1221,7 @@ const HomeScreen = () => {
                         ]}>
                         <AppIcon
                           name={otherCard.icon}
-                          size={40}
+                          size={38}
                           color={Colors.sacredBrown}
                         />
                       </View>
@@ -1272,7 +1272,7 @@ const HomeScreen = () => {
                     ]}>
                     <AppIcon
                       name={ordersActivityCard.icon}
-                      size={40}
+                      size={38}
                       color={Colors.sacredBrown}
                     />
                   </View>
@@ -1339,7 +1339,7 @@ const HomeScreen = () => {
                       ]}>
                       <AppIcon
                         name={item.icon}
-                        size={40}
+                        size={38}
                         color={Colors.sacredBrown}
                       />
                     </View>
@@ -1981,12 +1981,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: 6,
-    minHeight: 44,
+    minHeight: 42,
   },
   tileIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -2008,8 +2008,8 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   tileTitle: {
-    fontSize: 16,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 19,
     fontWeight: '800',
     color: Colors.sacredBrown,
     includeFontPadding: false,

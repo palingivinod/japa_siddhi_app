@@ -35,8 +35,8 @@ const TABS: Array<{
 const BottomTabs: React.FC<Props> = ({active}) => {
   const navigation = useNavigation<any>();
   const {t} = useLanguage();
-  // Extra room so Telugu descenders (e.g. రివార్డ్స్) are not clipped.
-  const bottomPadding = Math.max(useBottomNavPad(), 10) + 4;
+  // Keep a little inset for safe area / Telugu descenders, without a large empty strip.
+  const bottomPadding = Math.max(useBottomNavPad(), 4);
 
   return (
     <View style={[styles.bar, {paddingBottom: bottomPadding}]}>
@@ -77,14 +77,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     borderTopWidth: 1,
     borderTopColor: Colors.cardBorder,
-    paddingTop: 8,
-    paddingBottom: 12,
+    paddingTop: 6,
+    paddingBottom: 4,
   },
   item: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
-    paddingBottom: 2,
+    gap: 2,
+    paddingBottom: 0,
   },
   iconWrap: {
     width: 40,
@@ -110,13 +110,13 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 11,
-    lineHeight: 18,
+    lineHeight: 14,
     fontWeight: '700',
     color: Colors.leafGreen,
     includeFontPadding: false,
     textAlign: 'center',
     paddingHorizontal: 2,
-    paddingBottom: 3,
+    paddingBottom: 0,
   },
   active: {
     color: Colors.templeGold,

@@ -355,7 +355,6 @@ const AdminOrderDetailsScreen = () => {
   const [editCity, setEditCity] = useState('');
   const [editState, setEditState] = useState('');
   const [editPin, setEditPin] = useState('');
-  const [editRegion, setEditRegion] = useState('');
   const [selectedMergeIds, setSelectedMergeIds] = useState<string[]>([]);
 
   const mapMerge = (raw: any): OrderDetail['merge'] => {
@@ -544,7 +543,6 @@ const AdminOrderDetailsScreen = () => {
     setEditCity(String(d.city || '').trim());
     setEditState(String(d.state || '').trim());
     setEditPin(String(d.pinCode || '').trim());
-    setEditRegion(String(d.region || '').trim());
     setEditingAddress(true);
   };
 
@@ -570,7 +568,6 @@ const AdminOrderDetailsScreen = () => {
           city: editCity.trim(),
           state: editState.trim(),
           pinCode: editPin.trim(),
-          region: editRegion.trim(),
         },
       );
       const detail = applyOrder(response.data?.data || {});
@@ -958,11 +955,9 @@ const AdminOrderDetailsScreen = () => {
 
   const delivery = order?.delivery || {};
   const addressText = String(delivery.address || '').trim();
-  // Always add the region, city, state and pincode that the address text does
-  // not already contain; anything already written is not repeated.
+  // City / state / PIN only — region removed from this form (was dumping street).
   const addressLines = joinUniqueParts([
     addressText,
-    delivery.region,
     delivery.city,
     delivery.state,
     delivery.pinCode,
@@ -1178,15 +1173,7 @@ const AdminOrderDetailsScreen = () => {
                   onChangeText={setEditAddress}
                   multiline
                   textAlignVertical="top"
-                  placeholder="Street / full address"
-                  placeholderTextColor={Colors.placeholder}
-                />
-                <Text style={styles.editFieldLabel}>Region</Text>
-                <TextInput
-                  style={styles.editInput}
-                  value={editRegion}
-                  onChangeText={setEditRegion}
-                  placeholder="Region (optional)"
+                  placeholder="Street / landmark only"
                   placeholderTextColor={Colors.placeholder}
                 />
                 <Text style={styles.editFieldLabel}>City</Text>
