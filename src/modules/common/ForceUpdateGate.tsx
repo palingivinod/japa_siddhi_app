@@ -109,20 +109,34 @@ const ForceUpdateGate = ({children}: {children: React.ReactNode}) => {
         </TouchableOpacity>
         {notes ? (
           <View style={styles.notesBox}>
-            <Text style={styles.sectionTitle}>{notes.fixedTitle}</Text>
-            {notes.fixed.map((item, index) => (
-              <View key={`fixed-${index}`} style={styles.bulletRow}>
-                <Text style={styles.bulletDot}>•</Text>
-                <Text style={styles.bulletText}>{item}</Text>
-              </View>
-            ))}
-            <Text style={[styles.sectionTitle, styles.sectionGap]}>{notes.newTitle}</Text>
-            {notes.features.map((item, index) => (
-              <View key={`new-${index}`} style={styles.bulletRow}>
-                <Text style={styles.bulletDot}>•</Text>
-                <Text style={styles.bulletText}>{item}</Text>
-              </View>
-            ))}
+            {notes.fixed.length > 0 ? (
+              <>
+                <Text style={styles.sectionTitle}>{notes.fixedTitle}</Text>
+                {notes.fixed.map((item, index) => (
+                  <View key={`fixed-${index}`} style={styles.bulletRow}>
+                    <Text style={styles.bulletDot}>•</Text>
+                    <Text style={styles.bulletText}>{item}</Text>
+                  </View>
+                ))}
+              </>
+            ) : null}
+            {notes.features.length > 0 ? (
+              <>
+                <Text
+                  style={[
+                    styles.sectionTitle,
+                    notes.fixed.length > 0 ? styles.sectionGap : null,
+                  ]}>
+                  {notes.newTitle}
+                </Text>
+                {notes.features.map((item, index) => (
+                  <View key={`new-${index}`} style={styles.bulletRow}>
+                    <Text style={styles.bulletDot}>•</Text>
+                    <Text style={styles.bulletText}>{item}</Text>
+                  </View>
+                ))}
+              </>
+            ) : null}
           </View>
         ) : null}
       </ScrollView>

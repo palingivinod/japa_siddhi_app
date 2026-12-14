@@ -6,7 +6,7 @@ const titleCase = (value: string) =>
     .toLowerCase()
     .replace(/\b[a-z]/g, letter => letter.toUpperCase());
 
-/** Clean district labels like "Spsr Nellore" → "Nellore" when useful for city field. */
+/** Clean locality / district labels for the city field. */
 const cleanCityName = (raw: string) => {
   let value = String(raw || '').trim();
   if (!value) {
@@ -15,10 +15,25 @@ const cleanCityName = (raw: string) => {
   value = value
     .replace(/\bSpsr\b/gi, '')
     .replace(/\bSri Potti Sriramulu\b/gi, '')
+    // Drop India Post office-type suffixes: "Araku RS" → "Araku".
+    .replace(/\b(S\.?O\.?|B\.?O\.?|H\.?O\.?|R\.?S\.?|G\.?P\.?O\.?)\b/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
   return titleCase(value);
 };
+
+/**
+ * City for DTDC / forms = post-office locality when available.
+ * Using District first wrongly mapped 531151 → Visakhapatnam instead of Araku.
+ */
+const cityFromPostalOffice = (office: {
+  Name?: string;
+  District?: string;
+  name?: string;
+  district?: string;
+}) =>
+  cleanCityName(String(office.Name || office.name || '').trim()) ||
+  cleanCityName(String(office.District || office.district || '').trim());
 
 type PostalLookup = {
   Status?: string;
@@ -61,9 +76,7 @@ const lookupFromPostalPincodeIn = async (
       return null;
     }
     const stateName = titleCase(String(office.State || '').trim());
-    const cityName = cleanCityName(
-      String(office.District || office.Name || '').trim(),
-    );
+    const cityName = cityFromPostalOffice(office);
     if (!stateName || !cityName) {
       return null;
     }
@@ -103,9 +116,9 @@ const lookupFromDharunFallback = async (
     const stateName = titleCase(
       String(data.state || office?.state || '').trim(),
     );
-    const cityName = cleanCityName(
-      String(data.district || office?.district || office?.name || '').trim(),
-    );
+    const cityName =
+      cityFromPostalOffice(office || {}) ||
+      cleanCityName(String(data.district || '').trim());
     if (!stateName || !cityName) {
       return null;
     }
