@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,6 +14,7 @@ import {
 import {useRoute} from '@react-navigation/native';
 
 import {useLanguage} from '../../../i18n/LanguageContext';
+import {logEngagement} from '../../../services/engagement';
 import {playIntroVideo} from '../../../services/introVideos';
 import {resolveMediaUrl} from '../../../services/profilePhoto';
 import apiService, {getApiError} from '../../../services/apiService';
@@ -35,6 +36,8 @@ type ActivityDetail = {
   linkUrl: string;
   /** Button name chosen by the admin (or the card's default). Empty with no link. */
   linkLabel: string;
+  /** Admin save stamp — used for per-version analytics. */
+  version: string;
 };
 
 /** Used when the server did not send the media list (older responses). */
@@ -71,6 +74,7 @@ const ActivityDetailScreen = () => {
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState<string>('');
   const [viewerUri, setViewerUri] = useState<string | null>(null);
+  const postOpenLogged = useRef(false);
 
   const cardName =
     activityKey === 'homam' ? t('tileHomamActivity') : t('tileAnnadanam');
@@ -91,6 +95,7 @@ const ActivityDetailScreen = () => {
       if (!row) {
         throw new Error(t('activityNoData'));
       }
+      const version = String(row.version || '').trim();
       setItem({
         key: String(row.key || activityKey),
         hasData: Boolean(row.hasData),
@@ -101,7 +106,17 @@ const ActivityDetailScreen = () => {
         media: mediaFromRow(row),
         linkUrl: String(row.linkUrl || ''),
         linkLabel: String(row.linkLabel || ''),
+        version,
       });
+      // Per-version analytics for Daily Activities (Anna Home page).
+      if (!postOpenLogged.current && version) {
+        postOpenLogged.current = true;
+        logEngagement(
+          'ACTIVITY_POST_OPEN',
+          `${activityKey}|${version}`.slice(0, 60),
+          'home',
+        );
+      }
     } catch (err) {
       setItem(null);
       setError(getApiError(err, 'Could not load this page.'));

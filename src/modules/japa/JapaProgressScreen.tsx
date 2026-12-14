@@ -1,15 +1,24 @@
 import React, {useCallback, useMemo, useRef, useState} from 'react';
-import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
+import {
+  ActivityIndicator,
+  Clipboard,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import {
   useFocusEffect,
   useNavigation,
   useRoute,
 } from '@react-navigation/native';
 
+import {PLAYSTORE_URL} from '../../constants/app';
 import {shortWeekday} from '../../i18n/calendar';
 import {useLanguage} from '../../i18n/LanguageContext';
 import apiService from '../../services/apiService';
 import {getJapaDraft} from '../../services/japaDraft';
+import {shareWithLogo} from '../../services/shareWithLogo';
 import Colors from '../../theme/colors';
 import {dailyPlansForDays} from '../../utils/dailyGoal';
 import {istIsoDate, shiftIsoDate} from '../../utils/dateUtils';
@@ -408,6 +417,36 @@ const JapaProgressScreen = () => {
     });
   };
 
+  const onShareProgress = async () => {
+    const weekLines = weekly.length
+      ? weekly
+          .map(
+            item =>
+              `${shortWeekday(t, item.day)} • ${Number(item.count).toLocaleString()}`,
+          )
+          .join('\n')
+      : '';
+    const message = [
+      `Japa Progress — Japa Siddhi`,
+      mantraLabel ? `${t('mantra') || 'Mantra'}: ${mantraLabel}` : '',
+      `${t('today') || 'Today'}: ${today.toLocaleString()}`,
+      `${t('goalLabel') || 'Goal'}: ${goal.toLocaleString()}`,
+      `${t('dailyGoal') || 'Daily goal'}: ${percent}%`,
+      weekLines
+        ? `\n${t('thisWeek') || 'This week'}:\n${weekLines}`
+        : '',
+      `\n${t('joinMeOnJapaSiddhi') || 'Join me on Japa Siddhi:'}\n${PLAYSTORE_URL}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    (Clipboard as {setString?: (value: string) => void}).setString?.(message);
+    try {
+      await shareWithLogo(message, {title: 'Japa Progress'});
+    } catch {
+      // Text already copied if the share sheet is dismissed.
+    }
+  };
+
   const maxWeeklyCount = useMemo(
     () =>
       Math.max(
@@ -440,11 +479,24 @@ const JapaProgressScreen = () => {
               </Text>
             </View>
           ) : null}
-          {mantraLabel ? (
-            <Text style={styles.mantraName} numberOfLines={2}>
-              {mantraLabel}
-            </Text>
-          ) : null}
+          <View style={styles.topRow}>
+            {mantraLabel ? (
+              <Text style={styles.mantraName} numberOfLines={2}>
+                {mantraLabel}
+              </Text>
+            ) : (
+              <View style={styles.mantraNameSpacer} />
+            )}
+            <TouchableOpacity
+              onPress={() => void onShareProgress()}
+              hitSlop={{top: 10, bottom: 10, left: 8, right: 4}}
+              activeOpacity={0.7}
+              style={styles.shareBtn}>
+              <Text style={styles.shareBtnText}>
+                {t('share') || 'Share'}
+              </Text>
+            </TouchableOpacity>
+          </View>
       <View style={styles.stats}>
         <View style={styles.stat}>
               <Text style={styles.label}>{t('today')}</Text>
@@ -625,11 +677,28 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 13,
   },
-  mantraName: {
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
     marginBottom: 10,
+  },
+  mantraName: {
+    flex: 1,
     fontSize: 15,
     fontWeight: '700',
     color: Colors.sacredBrown,
+  },
+  mantraNameSpacer: {flex: 1},
+  shareBtn: {
+    paddingVertical: 4,
+    paddingHorizontal: 2,
+  },
+  shareBtnText: {
+    color: Colors.leafGreen,
+    fontWeight: '800',
+    fontSize: 14,
   },
   stats: {flexDirection: 'row', gap: 10, marginBottom: 16},
   stat: {

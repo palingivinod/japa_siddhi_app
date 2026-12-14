@@ -12,6 +12,8 @@ export const ENGAGEMENT_TYPES = [
   'HOMAM_UPDATES_OPEN',
   // Home "Our Activities" cards (ref_id = annasantharpana | homam | other).
   'ACTIVITY_OPEN',
+  // Per-post / per-version open (ref_id = feed|id e.g. homam|abc or annasantharpana|updatedAt).
+  'ACTIVITY_POST_OPEN',
 ] as const;
 export type EngagementType = (typeof ENGAGEMENT_TYPES)[number];
 
@@ -425,12 +427,140 @@ export const getAnnadanamAnalytics = async () => {
   };
 };
 
-/** Members who tapped each Home "Our Activities" card (Anna Santharpana / Homam). */
+const ACTIVITY_FEED_TABLE: Record<string, string> = {
+  other: 'other_spiritual_posts',
+  homam: 'homam_activity_posts',
+};
+
+type ActivityPostRow = {
+  id: string;
+  title: string;
+  today: Counts;
+  week: Counts;
+  all: Counts;
+};
+
+/** Parse ref_id "feed|postOrVersion" into parts. */
+const parseActivityPostRef = (
+  refId: string,
+): {feed: string; postId: string} | null => {
+  const raw = String(refId || '').trim();
+  const bar = raw.indexOf('|');
+  if (bar <= 0 || bar >= raw.length - 1) {
+    return null;
+  }
+  const feed = raw.slice(0, bar).trim();
+  const postId = raw.slice(bar + 1).trim();
+  if (!feed || !postId) {
+    return null;
+  }
+  return {feed, postId};
+};
+
+const loadFeedPostTitles = async (
+  feed: 'homam' | 'other',
+  ids: string[],
+): Promise<Map<string, string>> => {
+  const out = new Map<string, string>();
+  const unique = [...new Set(ids.map(id => String(id || '').trim()).filter(Boolean))];
+  if (!unique.length) {
+    return out;
+  }
+  const table = ACTIVITY_FEED_TABLE[feed];
+  if (!table) {
+    return out;
+  }
+  try {
+    const placeholders = unique.map(() => '?').join(',');
+    const rows = await mysql.query<any[]>(
+      `
+      SELECT id, IFNULL(NULLIF(TRIM(title), ''), '') AS title
+      FROM ${table}
+      WHERE id IN (${placeholders})
+      `,
+      unique,
+    );
+    for (const row of rows || []) {
+      const id = String(row.id || '').trim();
+      if (id) {
+        out.set(id, String(row.title || '').trim());
+      }
+    }
+  } catch {
+    // Table may not exist yet on older DBs.
+  }
+  return out;
+};
+
+const loadAnnaActivityMeta = async (): Promise<{
+  version: string;
+  title: string;
+}> => {
+  try {
+    const rows = await mysql.query<any[]>(
+      `
+      SELECT
+        IFNULL(updated_at, '') AS version,
+        IFNULL(NULLIF(TRIM(title), ''), '') AS title,
+        translations
+      FROM app_activities
+      WHERE activity_key = 'annasantharpana'
+      LIMIT 1
+      `,
+    );
+    const row = rows?.[0];
+    let title = String(row?.title || '').trim();
+    if (!title && row?.translations) {
+      try {
+        const parsed =
+          typeof row.translations === 'string'
+            ? JSON.parse(row.translations)
+            : row.translations;
+        title = String(
+          parsed?.en?.title || parsed?.te?.title || parsed?.hi?.title || '',
+        ).trim();
+      } catch {
+        // Keep empty title.
+      }
+    }
+    return {
+      version: String(row?.version || '').trim(),
+      title: title || 'Anna Santharpana',
+    };
+  } catch {
+    return {version: '', title: 'Anna Santharpana'};
+  }
+};
+
+const titleForActivityPost = (
+  feed: string,
+  postId: string,
+  titles: Map<string, string>,
+  annaMeta: {version: string; title: string},
+): string => {
+  if (feed === 'annasantharpana') {
+    if (annaMeta.version && postId === annaMeta.version) {
+      return annaMeta.title || 'Anna Santharpana';
+    }
+    return `Earlier update · ${postId}`;
+  }
+  const named = titles.get(postId);
+  if (named) {
+    return named;
+  }
+  return `Post ${postId.slice(0, 12)}`;
+};
+
+/**
+ * Members who tapped each Home "Our Activities" card, plus per-post /
+ * per-version opens. Anna also includes notification message opens.
+ */
 export const getActivityAnalytics = async () => {
   await ensureTable();
   const w = windows();
   const keys = ['annasantharpana', 'homam', 'other'] as const;
-  const out: Record<string, Record<WindowKey, Counts>> = {};
+
+  const cardTotals: Record<string, Record<WindowKey, Counts>> = {};
   for (const key of keys) {
     const perWindow: Record<WindowKey, Counts> = {
       today: zero(),
@@ -451,9 +581,121 @@ export const getActivityAnalytics = async () => {
         members: Number(rows?.[0]?.members || 0),
       };
     }
-    out[key] = perWindow;
+    cardTotals[key] = perWindow;
   }
-  return out;
+
+  const perWindowMaps: Record<WindowKey, Map<string, Counts>> = {
+    today: new Map(),
+    week: new Map(),
+    all: new Map(),
+  };
+  for (const windowKey of WINDOW_KEYS) {
+    try {
+      const rows = await mysql.query<any[]>(
+        `
+        SELECT ref_id AS refId, COUNT(*) AS opens, COUNT(DISTINCT user_id) AS members
+        FROM engagement_events
+        WHERE event_type = 'ACTIVITY_POST_OPEN'
+          AND ref_id IS NOT NULL
+          AND created_at >= ?
+        GROUP BY ref_id
+        `,
+        [w[windowKey]],
+      );
+      for (const row of rows || []) {
+        const refId = String(row.refId || '').trim();
+        if (!refId) {
+          continue;
+        }
+        perWindowMaps[windowKey].set(refId, {
+          opens: Number(row.opens || 0),
+          members: Number(row.members || 0),
+        });
+      }
+    } catch {
+      // Column / table edge cases — leave empty.
+    }
+  }
+
+  const refsByFeed: Record<(typeof keys)[number], string[]> = {
+    annasantharpana: [],
+    homam: [],
+    other: [],
+  };
+  for (const refId of perWindowMaps.all.keys()) {
+    const parsed = parseActivityPostRef(refId);
+    if (!parsed) {
+      continue;
+    }
+    if (parsed.feed === 'annasantharpana') {
+      refsByFeed.annasantharpana.push(refId);
+    } else if (parsed.feed === 'homam') {
+      refsByFeed.homam.push(refId);
+    } else if (parsed.feed === 'other') {
+      refsByFeed.other.push(refId);
+    }
+  }
+
+  const [homamTitles, otherTitles, annaMeta, annaAnnouncements] =
+    await Promise.all([
+      loadFeedPostTitles(
+        'homam',
+        refsByFeed.homam
+          .map(ref => parseActivityPostRef(ref)?.postId || '')
+          .filter(Boolean),
+      ),
+      loadFeedPostTitles(
+        'other',
+        refsByFeed.other
+          .map(ref => parseActivityPostRef(ref)?.postId || '')
+          .filter(Boolean),
+      ),
+      loadAnnaActivityMeta(),
+      getAnnadanamAnalytics().catch(() => ({
+        devoteesMessaged: 0,
+        devoteesOpened: 0,
+        messages: [] as any[],
+      })),
+    ]);
+
+  const buildPosts = (feed: (typeof keys)[number]): ActivityPostRow[] => {
+    const titleMap =
+      feed === 'homam' ? homamTitles : feed === 'other' ? otherTitles : new Map();
+    const items = refsByFeed[feed].map(refId => {
+      const parsed = parseActivityPostRef(refId)!;
+      return {
+        id: refId,
+        title: titleForActivityPost(
+          parsed.feed,
+          parsed.postId,
+          titleMap,
+          annaMeta,
+        ),
+        today: perWindowMaps.today.get(refId) || zero(),
+        week: perWindowMaps.week.get(refId) || zero(),
+        all: perWindowMaps.all.get(refId) || zero(),
+      };
+    });
+    items.sort((a, b) => b.all.opens - a.all.opens);
+    return items;
+  };
+
+  return {
+    annasantharpana: {
+      ...cardTotals.annasantharpana,
+      posts: buildPosts('annasantharpana'),
+      messages: annaAnnouncements.messages || [],
+      devoteesOpened: Number(annaAnnouncements.devoteesOpened || 0),
+    },
+    homam: {
+      ...cardTotals.homam,
+      posts: buildPosts('homam'),
+    },
+    other: {
+      ...cardTotals.other,
+      posts: buildPosts('other'),
+    },
+  };
 };
 
 export const TOP_CHANTERS_PUSH_KEY_PREFIX = 'top_chanters_push_';

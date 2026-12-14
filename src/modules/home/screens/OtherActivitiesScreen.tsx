@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -19,6 +19,7 @@ import {
   OtherPost,
 } from '../../../services/activities';
 import {getApiError} from '../../../services/apiService';
+import {logEngagement} from '../../../services/engagement';
 import {playIntroVideo} from '../../../services/introVideos';
 import {resolveMediaUrl} from '../../../services/profilePhoto';
 import Colors from '../../../theme/colors';
@@ -44,12 +45,29 @@ const OtherActivitiesScreen = () => {
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState('');
   const [viewerUri, setViewerUri] = useState<string | null>(null);
+  const postOpensLogged = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      setPosts(await fetchFeedPosts(feed));
+      const rows = await fetchFeedPosts(feed);
+      setPosts(rows);
+      // Per-post analytics: one open per visible post when the list is shown.
+      if (!postOpensLogged.current && rows.length) {
+        postOpensLogged.current = true;
+        for (const post of rows) {
+          const id = String(post.id || '').trim();
+          if (!id) {
+            continue;
+          }
+          logEngagement(
+            'ACTIVITY_POST_OPEN',
+            `${feed}|${id}`.slice(0, 60),
+            'home',
+          );
+        }
+      }
     } catch (err) {
       setPosts([]);
       setError(getApiError(err, 'Could not load this page.'));

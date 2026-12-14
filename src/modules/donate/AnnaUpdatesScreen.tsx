@@ -66,8 +66,10 @@ const AnnaUpdatesScreen = () => {
     try {
       const rows = await fetchAnnaUpdates();
       setItems(rows);
-      // Mark read only after they are on screen; unread dots stay for this visit.
-      if (rows.some(row => !row.isRead)) {
+      // Always record an open for admin analytics when messages are on screen.
+      // Do not gate on isRead: backend may auto-flip is_read after 2 days
+      // without setting user_opened, which left analytics stuck at 0.
+      if (rows.length) {
         await markAnnaUpdatesRead();
       }
     } catch {

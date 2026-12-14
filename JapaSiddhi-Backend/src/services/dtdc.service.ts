@@ -341,14 +341,20 @@ export const bookConsignment = async (
     const success = Boolean(row?.success) || clean(json?.status) === 'OK';
     const awb = clean(row?.reference_number);
     if (!success || !awb) {
+      const reason = clean(row?.reason || row?.error);
+      const detail = clean(row?.message || row?.event_description);
+      // Prefer human detail ("Special destination not enabled…") over bare
+      // codes like WRONG_INPUT so admin can act on it.
+      const error =
+        reason && detail && reason !== detail
+          ? `${reason}: ${detail}`
+          : detail || reason || 'DTDC booking did not return an AWB';
       return {
         ok: false,
         awb: '',
         customerReferenceNumber: clean(input.customerReferenceNumber),
         raw: json,
-        error:
-          clean(row?.reason || row?.message || row?.error) ||
-          'DTDC booking did not return an AWB',
+        error,
       };
     }
     return {
