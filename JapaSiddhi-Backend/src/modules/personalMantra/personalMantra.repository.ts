@@ -4,7 +4,29 @@ import mysql from '../../database/mysql';
 
 
 class PersonalMantraRepository {
+  private wideNameReady = false;
 
+  /** Own mantra may be up to 250 characters (was 200 / app-capped at 80). */
+  private async ensureWideMantraName() {
+    if (this.wideNameReady) {
+      return;
+    }
+    this.wideNameReady = true;
+    try {
+      await mysql.query(
+        `ALTER TABLE user_personal_mantras MODIFY mantra_name VARCHAR(250) NOT NULL`,
+      );
+    } catch {
+      // Already wide, SQLite, or no ALTER privilege — keep going.
+    }
+    try {
+      await mysql.query(
+        `ALTER TABLE japa_goals MODIFY goal_name VARCHAR(250) NOT NULL`,
+      );
+    } catch {
+      // Same as above.
+    }
+  }
 
   async create(
     userId: number,
@@ -18,7 +40,7 @@ class PersonalMantraRepository {
       audioUrl?: string | null;
     },
   ): Promise<number> {
-
+    await this.ensureWideMantraName();
 
     const result =
       await mysql.query<ResultSetHeader>(
@@ -48,9 +70,11 @@ class PersonalMantraRepository {
         `,
         [
           userId,
-          data.mantraName,
+          String(data.mantraName || '').trim().slice(0, 250),
           data.deityName ?? null,
-          data.mantraText,
+          String(data.mantraText || data.mantraName || '')
+            .trim()
+            .slice(0, 250),
           data.transliteration ?? null,
           data.preferredJapaCount,
           data.imageUrl ?? null,
@@ -158,7 +182,16 @@ class PersonalMantraRepository {
     userId: number,
     data: any,
   ): Promise<void> {
+    await this.ensureWideMantraName();
 
+    const nextName =
+      data.mantraName == null
+        ? null
+        : String(data.mantraName).trim().slice(0, 250) || null;
+    const nextText =
+      data.mantraText == null
+        ? null
+        : String(data.mantraText).trim().slice(0, 250) || null;
 
     await mysql.query(
       `
@@ -187,9 +220,9 @@ class PersonalMantraRepository {
       AND user_id = ?
       `,
       [
-        data.mantraName ?? null,
+        nextName,
         data.deityName ?? null,
-        data.mantraText ?? null,
+        nextText,
         data.transliteration ?? null,
         data.preferredJapaCount ?? null,
         data.imageUrl ?? null,

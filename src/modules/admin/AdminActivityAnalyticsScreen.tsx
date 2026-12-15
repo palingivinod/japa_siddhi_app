@@ -204,7 +204,9 @@ const AdminActivityAnalyticsScreen = () => {
           <Text style={styles.section}>Each post</Text>
           {posts.length === 0 ? (
             <Text style={styles.empty}>
-              Per-post counts start after the app update that records them.
+              No posts yet for this tab. Homam / Other list live feed posts
+              here; Anna lists the current Home content version. Tap counts
+              rise after members open them on an updated app.
             </Text>
           ) : null}
           {posts.map(post => (

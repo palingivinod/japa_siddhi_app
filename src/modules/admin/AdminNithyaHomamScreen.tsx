@@ -13,6 +13,28 @@ import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminHomamItem} from './adminData';
+import {formatPaymentUtr} from './paymentDisplay';
+
+const formatEnrollmentDate = (raw?: string) => {
+  if (!raw) {
+    return '—';
+  }
+  try {
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) {
+      return String(raw).slice(0, 16);
+    }
+    return d.toLocaleString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return String(raw).slice(0, 16);
+  }
+};
 
 const AdminNithyaHomamScreen = () => {
   const [items, setItems] = useState<AdminHomamItem[]>([]);
@@ -32,7 +54,8 @@ const AdminNithyaHomamScreen = () => {
           code: row.code || `NH${row.id}`,
           name: row.name || 'Devotee',
           mobile: row.mobile || '',
-          utr: row.utr || '',
+          utr: row.utr || row.transactionId || row.paymentId || '',
+          createdAt: row.createdAt || row.donatedAt || '',
           stage: row.stage || 'Pending verification',
           status:
             row.status === 'Inactive'
@@ -137,8 +160,11 @@ const AdminNithyaHomamScreen = () => {
               {item.mobile ? ` • ${item.mobile}` : ''}
             </Text>
             <Text style={styles.meta}>Status: {item.stage}</Text>
-            <Text style={styles.utr}>
-              UTR: {item.utr || 'Not provided'}
+            <Text style={styles.utr} selectable>
+              UTR: {formatPaymentUtr(item)}
+            </Text>
+            <Text style={styles.meta}>
+              Date: {formatEnrollmentDate(item.createdAt)}
             </Text>
             <View style={styles.actions}>
               {item.status !== 'Active' ? (

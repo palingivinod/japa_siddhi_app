@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS japa_goals (
 
     personal_mantra_id BIGINT UNSIGNED DEFAULT NULL,
 
-    goal_name VARCHAR(200) NOT NULL,
+    goal_name VARCHAR(250) NOT NULL,
 
     target_count BIGINT NOT NULL,
 

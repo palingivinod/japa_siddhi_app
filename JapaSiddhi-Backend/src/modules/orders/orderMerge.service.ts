@@ -474,7 +474,8 @@ export const syncCourierFieldsToMergeGroup = async (
       courier_booked_at AS courierBookedAt,
       courier_last_synced_at AS courierLastSyncedAt,
       courier_error AS courierError,
-      courier_raw_status AS courierRawStatus
+      courier_raw_status AS courierRawStatus,
+      shipping_channel AS shippingChannel
     FROM orders WHERE id = ? LIMIT 1
     `,
     [primaryOrderId],
@@ -495,6 +496,7 @@ export const syncCourierFieldsToMergeGroup = async (
       courier_last_synced_at = ?,
       courier_error = ?,
       courier_raw_status = ?,
+      shipping_channel = COALESCE(?, shipping_channel, 'DTDC'),
       updated_at = CURRENT_TIMESTAMP
     WHERE merge_group_id = ? OR id = ?
     `,
@@ -507,6 +509,7 @@ export const syncCourierFieldsToMergeGroup = async (
       row.courierLastSyncedAt,
       row.courierError,
       row.courierRawStatus,
+      row.shippingChannel || 'DTDC',
       groupId,
       primaryOrderId,
     ],

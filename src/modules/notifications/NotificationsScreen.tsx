@@ -769,6 +769,12 @@ const NotificationsScreen = () => {
                   null;
                 const noteAudio = resolveMediaUrl(rawAudio);
                 const cleanLink = extractNotificationLink(item, subject, bodyLine);
+                const linkLabel = String(
+                  extra.linkLabel || extra.linkName || '',
+                ).trim();
+                const linkDisplay =
+                  linkLabel ||
+                  (cleanLink ? cleanLink.replace(/^https?:\/\//i, '') : '');
                 const linkAlreadyInBody =
                   cleanLink &&
                   (String(subject || '').toLowerCase().includes(cleanLink.toLowerCase()) ||
@@ -823,7 +829,7 @@ const NotificationsScreen = () => {
                             Alert.alert('Link Error', 'Unable to open link in browser.');
                           });
                         }}>
-                        {cleanLink}
+                        {linkDisplay}
                       </Text>
                     ) : null}
                     {cleanLink ? (
@@ -835,7 +841,9 @@ const NotificationsScreen = () => {
                             Alert.alert('Link Error', 'Unable to open link in browser.');
                           });
                         }}>
-                        <Text style={styles.openLinkBtnText}>🔗 Open Link</Text>
+                        <Text style={styles.openLinkBtnText}>
+                          🔗 {linkLabel || 'Open Link'}
+                        </Text>
                       </TouchableOpacity>
                     ) : null}
                     {isLingamAdviceNotification(item) ? (

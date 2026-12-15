@@ -15,6 +15,7 @@ import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import DatePickerModal from '../common/DatePickerModal';
+import {formatPaymentUtr} from './paymentDisplay';
 
 type Period = 'today' | 'week' | 'month';
 
@@ -29,6 +30,9 @@ type PaymentItem = {
   categoryLabel: string;
   preferDate: string;
   donatedAt: string;
+  transactionId?: string;
+  utr?: string;
+  remarks?: string;
 };
 
 type CategoryOption = {id: string; label: string};
@@ -271,11 +275,13 @@ const AdminPaymentDetailScreen = () => {
             </View>
 
             <Text style={styles.meta}>Purpose: {item.purpose || '—'}</Text>
-            {item.donatedAt ? (
-              <Text style={styles.meta}>
-                Paid: {formatDisplayDate(item.donatedAt)}
-              </Text>
-            ) : null}
+            <Text style={styles.meta} selectable>
+              UTR: {formatPaymentUtr(item)}
+            </Text>
+            <Text style={styles.meta}>
+              Date:{' '}
+              {item.donatedAt ? formatDisplayDate(item.donatedAt) : '—'}
+            </Text>
 
             <View style={styles.phoneRow}>
               <Text style={styles.phoneText}>Phone: {item.phone || '—'}</Text>

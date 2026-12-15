@@ -152,6 +152,8 @@ const AdminDashboardScreen = () => {
                 ? 'Schedule Google Meet & live classes'
                 : item.title === 'Order History'
                 ? 'All shipped & delivered orders archive & search'
+                : item.title === 'Out of DTDC'
+                ? 'Shipped outside DTDC — mark Delivered when handed over'
                 : item.title === 'Cancelled Orders'
                 ? 'All devotee and admin cancelled orders archive & search'
                 : item.title === 'Notification Analytics'

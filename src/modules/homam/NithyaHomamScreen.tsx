@@ -63,65 +63,87 @@ const NithyaHomamScreen = () => {
       } else {
         setLoading(true);
       }
-      fetchHomamUpdates()
-        .then(rows => {
+
+      const load = async () => {
+        let nextEnrollment: EnrollmentState | null = cached?.enrollment ?? null;
+        let nextUpdatesTotal = 0;
+
+        try {
+          const rows = await fetchHomamUpdates();
           if (active) {
+            nextUpdatesTotal = rows.length;
             setUpdatesTotal(rows.length);
             setUpdatesUnread(rows.filter(row => !row.isRead).length);
           }
-        })
-        .catch(() => undefined);
-      apiService
-        .get('/donations/homam-status')
-        .then(response => {
-          if (!active) {
-            return;
-          }
-          const statusRow = response.data?.data || null;
-          let next: EnrollmentState | null = null;
-          if (!statusRow?.id) {
-            next = null;
-          } else {
-            const payment = String(statusRow.paymentStatus || '').toUpperCase();
-            const orderStatus = String(statusRow.orderStatus || '').toUpperCase();
-            if (orderStatus === 'INACTIVE' || orderStatus === 'CANCELLED') {
-              next = {
-                code: statusRow.code || `NH${statusRow.id}`,
-                status: 'Inactive',
-                stage: 'Inactive',
-              };
-            } else if (payment === 'SUCCESS' || orderStatus === 'ACTIVE') {
-              next = {
-                code: statusRow.code || `NH${statusRow.id}`,
-                status: 'Active',
-                stage: 'Verified',
-              };
+        } catch {
+          // Keep prior counts when offline.
+        }
+
+        try {
+          const response = await apiService.get('/donations/homam-status');
+          if (active) {
+            const statusRow = response.data?.data || null;
+            let next: EnrollmentState | null = null;
+            if (!statusRow?.id) {
+              next = null;
             } else {
-              next = {
-                code: statusRow.code || `NH${statusRow.id}`,
-                status: 'Pending',
-                stage: 'Pending verification',
-              };
+              const payment = String(
+                statusRow.paymentStatus || '',
+              ).toUpperCase();
+              const orderStatus = String(
+                statusRow.orderStatus || '',
+              ).toUpperCase();
+              if (orderStatus === 'INACTIVE' || orderStatus === 'CANCELLED') {
+                next = {
+                  code: statusRow.code || `NH${statusRow.id}`,
+                  status: 'Inactive',
+                  stage: 'Inactive',
+                };
+              } else if (payment === 'SUCCESS' || orderStatus === 'ACTIVE') {
+                next = {
+                  code: statusRow.code || `NH${statusRow.id}`,
+                  status: 'Active',
+                  stage: 'Verified',
+                };
+              } else {
+                next = {
+                  code: statusRow.code || `NH${statusRow.id}`,
+                  status: 'Pending',
+                  stage: 'Pending verification',
+                };
+              }
             }
+            nextEnrollment = next;
+            setEnrollment(next);
+            hasEnrollmentRef.current = true;
+            setReadCache('homam:status', {enrollment: next}, READ_TTL_MS);
           }
-          setEnrollment(next);
-          hasEnrollmentRef.current = true;
-          setReadCache('homam:status', {enrollment: next}, READ_TTL_MS);
-        })
-        .catch(() => {
+        } catch {
           if (active && !hasEnrollmentRef.current) {
             setEnrollment(null);
+            nextEnrollment = null;
           }
-        })
-        .finally(() => {
+        } finally {
           if (active) {
             setLoading(false);
           }
-        });
+        }
+
+        // Enrolled + Homam updates → open updates only (never the enroll UI).
+        if (
+          active &&
+          nextEnrollment?.status === 'Active' &&
+          nextUpdatesTotal > 0
+        ) {
+          navigation.replace('HomamUpdates', {source: 'services'});
+        }
+      };
+
+      void load();
       return () => {
         active = false;
       };
-    }, []),
+    }, [navigation]),
   );
 
   return (

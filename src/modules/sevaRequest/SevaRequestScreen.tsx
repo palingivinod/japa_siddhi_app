@@ -43,6 +43,7 @@ import {
   alternatePhonePayload,
   emptyAlternatePhone,
   isAlternatePhoneValid,
+  isAlternateSameAsPrimary,
   saveAlternatePhoneForAddress,
   useAlternatePhonePrefill,
 } from '../../utils/alternatePhone';
@@ -410,6 +411,10 @@ const SevaRequestScreen = () => {
     }
     if (!isAlternatePhoneValid(alternate)) {
       Alert.alert(screenTitle, t('alternatePhoneInvalid'));
+      return;
+    }
+    if (isAlternateSameAsPrimary(mobile, alternate)) {
+      Alert.alert(screenTitle, t('alternatePhoneSameAsPrimary'));
       return;
     }
     if (

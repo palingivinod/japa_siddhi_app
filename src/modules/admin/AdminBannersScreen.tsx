@@ -166,6 +166,7 @@ const AdminBannersScreen = () => {
   const [videoUrl, setVideoUrl] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [linkLabel, setLinkLabel] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
@@ -198,6 +199,7 @@ const AdminBannersScreen = () => {
           videoUrl: String(row.videoUrl || ''),
           audioUrl: String(row.audioUrl || ''),
           linkUrl: String(row.linkUrl || ''),
+          linkLabel: String(row.linkLabel || '').trim(),
           translations:
             row.translations && typeof row.translations === 'object'
               ? row.translations
@@ -349,6 +351,7 @@ const AdminBannersScreen = () => {
     setVideoUrl('');
     setAudioUrl('');
     setLinkUrl('');
+    setLinkLabel('');
   };
 
   const pickAndUploadImage = async () => {
@@ -540,6 +543,7 @@ const AdminBannersScreen = () => {
     setVideoUrl(item.videoUrl || '');
     setAudioUrl(item.audioUrl || '');
     setLinkUrl(item.linkUrl || '');
+    setLinkLabel(item.linkLabel || '');
     setModuleName(item.module || 'Home');
     const scheduled = item.status === 'Scheduled' || Boolean(item.startsAt);
     setScheduleOn(scheduled);
@@ -634,6 +638,7 @@ const AdminBannersScreen = () => {
       videoUrl,
       audioUrl,
       linkUrl: link,
+      linkLabel: link ? linkLabel.trim() : '',
       module: moduleName,
       status: scheduleOn
         ? 'Scheduled'
@@ -967,6 +972,15 @@ const AdminBannersScreen = () => {
                 </View>
               ) : null}
 
+              <Text style={styles.label}>Link name (optional)</Text>
+              <TextInput
+                style={styles.input}
+                value={linkLabel}
+                onChangeText={setLinkLabel}
+                maxLength={60}
+                placeholder="e.g. Learn more / Open page"
+                placeholderTextColor={Colors.placeholder}
+              />
               <Text style={styles.label}>Link</Text>
               <TextInput
                 style={styles.input}

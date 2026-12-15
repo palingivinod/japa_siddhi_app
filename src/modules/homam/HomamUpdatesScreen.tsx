@@ -18,8 +18,9 @@ import {resolveMediaUrl} from '../../services/profilePhoto';
 import Colors from '../../theme/colors';
 import InlineVideoPlayer from '../common/InlineVideoPlayer';
 import ScreenLayout from '../common/ScreenLayout';
+import {filterVisibleSevaUpdates} from '../../services/sevaUpdateVisibility';
 import {
-  fetchHomamUpdates,
+  fetchHomamUpdatesRaw,
   HomamUpdate,
   markHomamUpdatesRead,
 } from './homamUpdates';
@@ -71,7 +72,8 @@ const HomamUpdatesScreen = () => {
     setLoading(true);
     setFailed(false);
     try {
-      const rows = await fetchHomamUpdates();
+      const raw = await fetchHomamUpdatesRaw();
+      const rows = filterVisibleSevaUpdates(raw);
       setItems(rows);
       // Admin analytics: opened from the Services card or from a notification.
       if (!openLogged.current) {
@@ -82,10 +84,8 @@ const HomamUpdatesScreen = () => {
           route.params?.source === 'notification' ? 'notification' : 'services',
         );
       }
-      // Always record an open for admin analytics when messages are on screen.
-      // Do not gate on isRead: backend may auto-flip is_read after 2 days
-      // without setting user_opened, which left analytics stuck at 0.
-      if (rows.length) {
+      // Mark from full inbox list so expired/hidden messages still count as opened.
+      if (raw.length) {
         void markHomamUpdatesRead();
       }
     } catch {
@@ -206,7 +206,9 @@ const HomamUpdatesScreen = () => {
                     activeOpacity={0.85}
                     onPress={() => void openLink(item.linkUrl)}>
                     <Text style={styles.linkText} numberOfLines={1}>
-                      🔗 {item.linkUrl.replace(/^https?:\/\//i, '')}
+                      🔗{' '}
+                      {item.linkLabel ||
+                        item.linkUrl.replace(/^https?:\/\//i, '')}
                     </Text>
                   </TouchableOpacity>
                 ) : null}

@@ -103,6 +103,7 @@ const ADMIN_CONTROL_ITEMS_RAW: Array<{
   {title: 'Order Blocked Users', route: 'AdminOrderBlockedUsers'},
   {title: 'Order History', route: 'AdminOrderHistory'},
   {title: 'Orders', route: 'AdminOrders'},
+  {title: 'Out of DTDC', route: 'AdminOutOfDtdcOrders'},
   {title: 'Payments', route: 'AdminPayments'},
   {title: 'Seva Hub Stock', route: 'AdminProducts'},
   {title: 'Support Tickets', route: 'AdminSupport'},
@@ -148,6 +149,7 @@ export type AdminBanner = {
   videoUrl?: string;
   audioUrl?: string;
   linkUrl?: string;
+  linkLabel?: string;
   translations?: Record<
     string,
     {title?: string; subtitle?: string; description?: string}
@@ -247,6 +249,8 @@ export type AdminHomamItem = {
   status: AdminHomamStatus;
   mobile?: string;
   utr?: string;
+  /** Enrollment / payment submitted time (ISO or SQL datetime). */
+  createdAt?: string;
 };
 
 export type AdminTicketStatus = 'Open' | 'In progress' | 'Solved' | 'Pending' | 'Resolved';

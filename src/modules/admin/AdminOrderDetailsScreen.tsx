@@ -140,6 +140,8 @@ type OrderDetail = {
   courierLastSyncedAt?: string;
   courierError?: string;
   courierRawStatus?: string;
+  /** '' | DTDC | OUT_OF_DTDC — set after Shipped when admin chooses channel. */
+  shippingChannel?: '' | 'DTDC' | 'OUT_OF_DTDC';
   /** Present only when Shopify sync is switched on in the backend. */
   shopify?: {
     enabled?: boolean;
@@ -438,6 +440,22 @@ const AdminOrderDetailsScreen = () => {
       courierLastSyncedAt: data.courierLastSyncedAt || '',
       courierError: String(data.courierError || data.dtdc?.error || '').trim(),
       courierRawStatus: String(data.courierRawStatus || '').trim(),
+      shippingChannel: (() => {
+        const raw = String(data.shippingChannel || '')
+          .trim()
+          .toUpperCase()
+          .replace(/[\s-]+/g, '_');
+        if (raw === 'DTDC') {
+          return 'DTDC' as const;
+        }
+        if (raw === 'OUT_OF_DTDC') {
+          return 'OUT_OF_DTDC' as const;
+        }
+        if (String(data.courierAwb || data.dtdc?.awb || '').trim()) {
+          return 'DTDC' as const;
+        }
+        return '' as const;
+      })(),
       delivery: data.delivery || {},
       savedAddresses: Array.isArray(data.savedAddresses)
         ? data.savedAddresses
@@ -677,20 +695,9 @@ const AdminOrderDetailsScreen = () => {
       setOrder(detail);
       syncMergeSelection(detail);
       if (next === 'Shipped') {
-        const awb = String(
-          payload?.dtdc?.awb || payload?.courierAwb || '',
-        ).trim();
-        const dtdcError = String(payload?.dtdc?.error || '').trim();
-        const booked = payload?.dtdc?.booked;
         Alert.alert(
           'Status updated',
-          booked === false || dtdcError
-            ? `Order ${order.orderNo} marked Shipped, but DTDC booking failed${
-                dtdcError ? `: ${dtdcError}` : '.'
-              } Use Retry DTDC book below.`
-            : awb
-              ? `Order ${order.orderNo} shipped to DTDC.\nAWB: ${awb}`
-              : `Order ${order.orderNo} is now Shipped.`,
+          `Order ${order.orderNo} is now Shipped.\n\nChoose Sent to DTDC or Sent to out of DTDC below (buttons on this screen — not a popup).`,
         );
       } else {
         Alert.alert('Status updated', `Order is now ${next}.`);
@@ -718,13 +725,42 @@ const AdminOrderDetailsScreen = () => {
       setOrder(detail);
       syncMergeSelection(detail);
       Alert.alert(
-        response.data?.success ? 'DTDC booked' : 'DTDC booking failed',
+        response.data?.success ? 'Sent to DTDC' : 'DTDC booking failed',
         String(response.data?.message || ''),
       );
     } catch (err) {
       Alert.alert(
         'DTDC booking failed',
         getApiError(err, 'Could not book DTDC consignment.'),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const markOutOfDtdc = async () => {
+    if (!order) {
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await apiService.post(
+        `/admin/orders/${order.id}/ship-out-of-dtdc`,
+      );
+      const detail = applyOrder(response.data?.data || {});
+      setOrder(detail);
+      syncMergeSelection(detail);
+      Alert.alert(
+        'Out of DTDC',
+        String(
+          response.data?.message ||
+            'Order marked Sent to out of DTDC. Open Out of DTDC from the dashboard to update Delivered.',
+        ),
+      );
+    } catch (err) {
+      Alert.alert(
+        'Update failed',
+        getApiError(err, 'Could not mark out of DTDC.'),
       );
     } finally {
       setSaving(false);
@@ -916,6 +952,12 @@ const AdminOrderDetailsScreen = () => {
       };
     }
     if (order.status === 'Shipped') {
+      // Wait for DTDC / out-of-DTDC choice before offering Delivered here.
+      // Out-of-DTDC and DTDC orders can mark Delivered; pending choice cannot.
+      const channel = order.shippingChannel || '';
+      if (!channel && !order.courierAwb) {
+        return null;
+      }
       return {
         title: saving ? t('updating') : `✓ ${t('markAsDelivered')}`,
         onPress: () => advanceStatus('Delivered'),
@@ -1392,81 +1434,161 @@ const AdminOrderDetailsScreen = () => {
             </View>
           ) : null}
 
-          {order.status === 'Shipped' ||
-          order.status === 'Delivered' ||
-          order.courierAwb ||
-          order.courierError ? (
+          {order.status === 'Shipped' &&
+          !order.shippingChannel &&
+          !order.courierAwb ? (
             <View style={styles.card}>
-              <Text style={styles.cardLabel}>DTDC consignment</Text>
+              <Text style={styles.cardLabel}>Shipping channel</Text>
+              <Text style={styles.historyHint}>
+                Order is Shipped for the devotee. Choose how it goes out — no
+                popup, use the buttons below.
+              </Text>
+              <TouchableOpacity
+                style={[
+                  styles.shipChannelBtn,
+                  styles.shipChannelDtdc,
+                  saving && styles.btnDisabled,
+                ]}
+                disabled={saving}
+                activeOpacity={0.85}
+                onPress={() => void retryDtdcBook()}>
+                <Text style={styles.shipChannelBtnText}>
+                  {saving ? 'SENDING...' : 'SENT TO DTDC'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.shipChannelBtn,
+                  styles.shipChannelOut,
+                  saving && styles.btnDisabled,
+                ]}
+                disabled={saving}
+                activeOpacity={0.85}
+                onPress={() => void markOutOfDtdc()}>
+                <Text style={styles.shipChannelBtnText}>
+                  {saving ? 'SAVING...' : 'SENT TO OUT OF DTDC'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {(order.shippingChannel === 'OUT_OF_DTDC' ||
+            order.shippingChannel === 'DTDC' ||
+            order.courierAwb ||
+            order.courierError ||
+            (order.status === 'Delivered' &&
+              (order.courierAwb || order.shippingChannel))) ? (
+            <View style={styles.card}>
+              <Text style={styles.cardLabel}>
+                {order.shippingChannel === 'OUT_OF_DTDC'
+                  ? 'Out of DTDC'
+                  : 'DTDC consignment'}
+              </Text>
               <DetailRow
-                label="Courier"
-                value={order.courierName || (order.courierAwb ? 'DTDC' : '—')}
-              />
-              <DetailRow label="AWB number" value={order.courierAwb || '—'} />
-              <DetailRow
-                label="Courier status"
+                label="Channel"
                 value={
-                  order.courierRawStatus || order.courierStatus || '—'
+                  order.shippingChannel === 'OUT_OF_DTDC'
+                    ? 'Out of DTDC'
+                    : order.shippingChannel === 'DTDC' || order.courierAwb
+                      ? 'DTDC'
+                      : '—'
                 }
               />
-              <DetailRow
-                label="Booked at"
-                value={formatWhen(order.courierBookedAt)}
-              />
-              <DetailRow
-                label="Last synced"
-                value={formatWhen(order.courierLastSyncedAt)}
-              />
-              {order.courierError ? (
-                <DetailRow label="DTDC error" value={order.courierError} />
-              ) : null}
-              {order.courierAwb || order.courierTrackingUrl ? (
-                <TouchableOpacity
-                  style={styles.trackLinkBtn}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    const awb = String(order.courierAwb || '').trim();
-                    const url = awb
-                      ? `https://www.dtdc.com/track-your-shipment/?awb=${encodeURIComponent(awb)}`
-                      : String(order.courierTrackingUrl || '').trim();
-                    if (!url) {
-                      Alert.alert('Link error', 'Unable to open DTDC tracking.');
-                      return;
+              {order.shippingChannel !== 'OUT_OF_DTDC' ? (
+                <>
+                  <DetailRow
+                    label="Courier"
+                    value={
+                      order.courierName || (order.courierAwb ? 'DTDC' : '—')
                     }
-                    Linking.openURL(url).catch(() => {
-                      Alert.alert('Link error', 'Unable to open DTDC tracking.');
-                    });
-                  }}>
-                  <Text style={styles.trackLinkText}>Open DTDC tracking link</Text>
-                </TouchableOpacity>
-              ) : null}
-              {(order.status === 'Shipped' || order.status === 'Delivered') &&
-              !order.courierAwb ? (
-                <TouchableOpacity
-                  style={[
-                    styles.undoBtn,
-                    styles.shopifyResendBtn,
-                    saving && styles.btnDisabled,
-                  ]}
-                  disabled={saving}
-                  activeOpacity={0.8}
-                  onPress={retryDtdcBook}>
-                  <Text style={styles.undoBtnText}>Retry DTDC book</Text>
-                </TouchableOpacity>
-              ) : null}
-              {order.courierAwb ? (
-                <TouchableOpacity
-                  style={[
-                    styles.undoBtn,
-                    styles.shopifyResendBtn,
-                    saving && styles.btnDisabled,
-                  ]}
-                  disabled={saving}
-                  activeOpacity={0.8}
-                  onPress={syncDtdcTracking}>
-                  <Text style={styles.undoBtnText}>Refresh DTDC tracking</Text>
-                </TouchableOpacity>
-              ) : null}
+                  />
+                  <DetailRow
+                    label="AWB number"
+                    value={order.courierAwb || '—'}
+                  />
+                  <DetailRow
+                    label="Courier status"
+                    value={
+                      order.courierRawStatus || order.courierStatus || '—'
+                    }
+                  />
+                  <DetailRow
+                    label="Booked at"
+                    value={formatWhen(order.courierBookedAt)}
+                  />
+                  <DetailRow
+                    label="Last synced"
+                    value={formatWhen(order.courierLastSyncedAt)}
+                  />
+                  {order.courierError ? (
+                    <DetailRow label="DTDC error" value={order.courierError} />
+                  ) : null}
+                  {order.courierAwb || order.courierTrackingUrl ? (
+                    <TouchableOpacity
+                      style={styles.trackLinkBtn}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        const awb = String(order.courierAwb || '').trim();
+                        const url = awb
+                          ? `https://www.dtdc.com/track-your-shipment/?awb=${encodeURIComponent(awb)}`
+                          : String(order.courierTrackingUrl || '').trim();
+                        if (!url) {
+                          Alert.alert(
+                            'Link error',
+                            'Unable to open DTDC tracking.',
+                          );
+                          return;
+                        }
+                        Linking.openURL(url).catch(() => {
+                          Alert.alert(
+                            'Link error',
+                            'Unable to open DTDC tracking.',
+                          );
+                        });
+                      }}>
+                      <Text style={styles.trackLinkText}>
+                        Open DTDC tracking link
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {(order.status === 'Shipped' ||
+                    order.status === 'Delivered') &&
+                  !order.courierAwb &&
+                  order.shippingChannel !== 'OUT_OF_DTDC' ? (
+                    <TouchableOpacity
+                      style={[
+                        styles.undoBtn,
+                        styles.shopifyResendBtn,
+                        saving && styles.btnDisabled,
+                      ]}
+                      disabled={saving}
+                      activeOpacity={0.8}
+                      onPress={retryDtdcBook}>
+                      <Text style={styles.undoBtnText}>Retry DTDC book</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {order.courierAwb ? (
+                    <TouchableOpacity
+                      style={[
+                        styles.undoBtn,
+                        styles.shopifyResendBtn,
+                        saving && styles.btnDisabled,
+                      ]}
+                      disabled={saving}
+                      activeOpacity={0.8}
+                      onPress={syncDtdcTracking}>
+                      <Text style={styles.undoBtnText}>
+                        Refresh DTDC tracking
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </>
+              ) : (
+                <Text style={styles.historyHint}>
+                  Manual / non-DTDC shipment. Update to Delivered when done
+                  (also listed under Out of DTDC).
+                </Text>
+              )}
             </View>
           ) : null}
 
@@ -1956,6 +2078,25 @@ const styles = StyleSheet.create({
   },
   shopifyResendBtn: {
     marginBottom: 0,
+  },
+  shipChannelBtn: {
+    marginTop: 10,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shipChannelDtdc: {
+    backgroundColor: Colors.sacredBrown,
+  },
+  shipChannelOut: {
+    backgroundColor: Colors.leafGreen,
+  },
+  shipChannelBtnText: {
+    color: Colors.white,
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
   btnDisabled: {
     opacity: 0.6,

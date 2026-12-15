@@ -32,6 +32,7 @@ import {
   alternatePhonePayload,
   emptyAlternatePhone,
   isAlternatePhoneValid,
+  isAlternateSameAsPrimary,
   saveAlternatePhoneForAddress,
   useAlternatePhonePrefill,
 } from '../../utils/alternatePhone';
@@ -169,6 +170,16 @@ const ChallengeRewardDeliveryScreen = () => {
     }
     if (!isAlternatePhoneValid(alternate)) {
       Alert.alert(t('required'), t('alternatePhoneInvalid'));
+      return;
+    }
+    if (
+      isAlternateSameAsPrimary(
+        mobile,
+        alternate,
+        mobileCountry.callingCode,
+      )
+    ) {
+      Alert.alert(t('required'), t('alternatePhoneSameAsPrimary'));
       return;
     }
     if (!isValidPin(pinCode)) {

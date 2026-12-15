@@ -120,6 +120,9 @@ export const ensureOrderCourierColumns = async (): Promise<void> => {
     'ALTER TABLE orders ADD COLUMN courier_error TEXT NULL',
     'ALTER TABLE orders ADD COLUMN IF NOT EXISTS courier_raw_status TEXT NULL',
     'ALTER TABLE orders ADD COLUMN courier_raw_status TEXT NULL',
+    // DTDC vs manual / out-of-DTDC after Shipped (NULL = not chosen yet).
+    'ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_channel VARCHAR(20) NULL',
+    'ALTER TABLE orders ADD COLUMN shipping_channel VARCHAR(20) NULL',
   ];
   for (const sql of alters) {
     try {
@@ -129,6 +132,22 @@ export const ensureOrderCourierColumns = async (): Promise<void> => {
     }
   }
   courierColumnsReady = true;
+};
+
+export type ShippingChannel = 'DTDC' | 'OUT_OF_DTDC' | '';
+
+export const normalizeShippingChannel = (value: unknown): ShippingChannel => {
+  const raw = String(value || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+  if (raw === 'DTDC') {
+    return 'DTDC';
+  }
+  if (raw === 'OUT_OF_DTDC' || raw === 'OUTSIDE_DTDC' || raw === 'NON_DTDC') {
+    return 'OUT_OF_DTDC';
+  }
+  return '';
 };
 
 export type OrderCourierFields = {
@@ -478,6 +497,7 @@ export const bookOrderShipment = async (
       courier_last_synced_at = CURRENT_TIMESTAMP,
       courier_error = NULL,
       courier_raw_status = 'Booked',
+      shipping_channel = 'DTDC',
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
     `,

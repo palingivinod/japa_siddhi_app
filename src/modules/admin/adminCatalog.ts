@@ -90,6 +90,13 @@ export const ADMIN_FRAMES: AdminFrame[] = [
     status: 'done',
   },
   {
+    id: '13b',
+    title: 'Out of DTDC',
+    route: 'AdminOutOfDtdcOrders',
+    status: 'done',
+    notes: 'Shipped outside DTDC; admin marks Delivered manually',
+  },
+  {
     id: '14',
     title: 'Order Details',
     route: 'AdminOrderDetails',

@@ -19,6 +19,7 @@ import {playIntroVideo} from '../../../services/introVideos';
 import {resolveMediaUrl} from '../../../services/profilePhoto';
 import apiService, {getApiError} from '../../../services/apiService';
 import Colors from '../../../theme/colors';
+import {markAnnaUpdatesRead} from '../../donate/annaUpdates';
 import FullScreenImage from '../../common/FullScreenImage';
 import InlineVideoPlayer from '../../common/InlineVideoPlayer';
 import ScreenLayout from '../../common/ScreenLayout';
@@ -116,6 +117,11 @@ const ActivityDetailScreen = () => {
           `${activityKey}|${version}`.slice(0, 60),
           'home',
         );
+        // Home Anna page open also counts as opening Anna notification messages
+        // for admin "Opened" analytics (same devotee expectation).
+        if (activityKey === 'annasantharpana') {
+          void markAnnaUpdatesRead();
+        }
       }
     } catch (err) {
       setItem(null);

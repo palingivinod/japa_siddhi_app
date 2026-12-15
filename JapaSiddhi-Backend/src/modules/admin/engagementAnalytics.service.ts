@@ -492,6 +492,43 @@ const loadFeedPostTitles = async (
   return out;
 };
 
+/** Latest live feed posts so admin "Each post" is not blank before opens exist. */
+const loadCurrentFeedPosts = async (
+  feed: 'homam' | 'other',
+): Promise<Array<{refId: string; title: string}>> => {
+  const table = ACTIVITY_FEED_TABLE[feed];
+  if (!table) {
+    return [];
+  }
+  try {
+    const rows = await mysql.query<any[]>(
+      `
+      SELECT
+        id,
+        IFNULL(NULLIF(TRIM(title), ''), '') AS title,
+        IFNULL(created_at, '') AS createdAt
+      FROM ${table}
+      ORDER BY created_at DESC, id DESC
+      LIMIT 20
+      `,
+    );
+    const out: Array<{refId: string; title: string}> = [];
+    for (const row of rows || []) {
+      const id = String(row.id || '').trim();
+      if (!id) {
+        continue;
+      }
+      const title =
+        String(row.title || '').trim() ||
+        `Post ${String(row.createdAt || id).slice(0, 16)}`;
+      out.push({refId: `${feed}|${id}`.slice(0, 60), title});
+    }
+    return out;
+  } catch {
+    return [];
+  }
+};
+
 const loadAnnaActivityMeta = async (): Promise<{
   version: string;
   title: string;
@@ -636,27 +673,69 @@ export const getActivityAnalytics = async () => {
     }
   }
 
-  const [homamTitles, otherTitles, annaMeta, annaAnnouncements] =
-    await Promise.all([
-      loadFeedPostTitles(
-        'homam',
-        refsByFeed.homam
-          .map(ref => parseActivityPostRef(ref)?.postId || '')
-          .filter(Boolean),
-      ),
-      loadFeedPostTitles(
-        'other',
-        refsByFeed.other
-          .map(ref => parseActivityPostRef(ref)?.postId || '')
-          .filter(Boolean),
-      ),
-      loadAnnaActivityMeta(),
-      getAnnadanamAnalytics().catch(() => ({
-        devoteesMessaged: 0,
-        devoteesOpened: 0,
-        messages: [] as any[],
-      })),
-    ]);
+  const [
+    currentHomam,
+    currentOther,
+    annaMeta,
+    annaAnnouncements,
+  ] = await Promise.all([
+    loadCurrentFeedPosts('homam'),
+    loadCurrentFeedPosts('other'),
+    loadAnnaActivityMeta(),
+    getAnnadanamAnalytics().catch(() => ({
+      devoteesMessaged: 0,
+      devoteesOpened: 0,
+      messages: [] as any[],
+    })),
+  ]);
+
+  // Seed live posts/versions so "Each post" lists content even at 0 opens.
+  for (const post of currentHomam) {
+    if (!refsByFeed.homam.includes(post.refId)) {
+      refsByFeed.homam.push(post.refId);
+    }
+  }
+  for (const post of currentOther) {
+    if (!refsByFeed.other.includes(post.refId)) {
+      refsByFeed.other.push(post.refId);
+    }
+  }
+  if (annaMeta.version) {
+    const annaRef = `annasantharpana|${annaMeta.version}`.slice(0, 60);
+    if (!refsByFeed.annasantharpana.includes(annaRef)) {
+      refsByFeed.annasantharpana.push(annaRef);
+    }
+  }
+
+  const seededTitles = new Map<string, string>();
+  for (const post of [...currentHomam, ...currentOther]) {
+    const parsed = parseActivityPostRef(post.refId);
+    if (parsed) {
+      seededTitles.set(parsed.postId, post.title);
+    }
+  }
+
+  const [homamTitles, otherTitles] = await Promise.all([
+    loadFeedPostTitles(
+      'homam',
+      refsByFeed.homam
+        .map(ref => parseActivityPostRef(ref)?.postId || '')
+        .filter(Boolean),
+    ),
+    loadFeedPostTitles(
+      'other',
+      refsByFeed.other
+        .map(ref => parseActivityPostRef(ref)?.postId || '')
+        .filter(Boolean),
+    ),
+  ]);
+  for (const [id, title] of seededTitles) {
+    if (!homamTitles.has(id)) {
+      // May belong to either feed; set on both maps is fine for lookup by id.
+      otherTitles.set(id, otherTitles.get(id) || title);
+      homamTitles.set(id, homamTitles.get(id) || title);
+    }
+  }
 
   const buildPosts = (feed: (typeof keys)[number]): ActivityPostRow[] => {
     const titleMap =

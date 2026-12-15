@@ -733,6 +733,16 @@ export const deliverAdminNotification = async (input: {
       extractedUrl = `https://${extractedUrl}`;
     }
   }
+  const linkLabel = extractedUrl
+    ? String(
+        (input as any).linkLabel ||
+          input.extraData?.linkLabel ||
+          input.extraData?.linkName ||
+          '',
+      )
+        .trim()
+        .slice(0, 60)
+    : '';
 
   const tokensByLang: Record<string, string[]> = {};
   let inboxCreated = 0;
@@ -779,6 +789,7 @@ export const deliverAdminNotification = async (input: {
         ...(imageUrl ? {imageUrl} : {}),
         ...(videoUrl ? {videoUrl} : {}),
         ...(extractedUrl ? {url: extractedUrl, link: extractedUrl} : {}),
+        ...(linkLabel ? {linkLabel, linkName: linkLabel} : {}),
         ...(Object.keys(cleanTranslations).length ? {translations: cleanTranslations} : {}),
         ...(input.extraData || {}),
       };
@@ -826,6 +837,7 @@ export const deliverAdminNotification = async (input: {
         mantraName: subject,
         ...(imageUrl ? {imageUrl} : {}),
         ...(extractedUrl ? {url: extractedUrl, link: extractedUrl} : {}),
+        ...(linkLabel ? {linkLabel, linkName: linkLabel} : {}),
       },
       Boolean(input.bypassHours),
     );
@@ -1142,7 +1154,13 @@ export const flushDueAdminNotifications = async () => {
       }
 
       const userIds = parseRecipientIds(job.recipientIds);
-      let queuedExtra: {videoUrl?: string; audioUrl?: string; url?: string} = {};
+      let queuedExtra: {
+        videoUrl?: string;
+        audioUrl?: string;
+        url?: string;
+        linkLabel?: string;
+        linkName?: string;
+      } = {};
       try {
         queuedExtra = job.extraJson ? JSON.parse(String(job.extraJson)) : {};
       } catch {
@@ -1156,6 +1174,11 @@ export const flushDueAdminNotifications = async () => {
       ].includes(String(job.actionType || ''))
         ? String(job.actionType)
         : '';
+      const queuedLinkLabel = String(
+        queuedExtra.linkLabel || queuedExtra.linkName || '',
+      )
+        .trim()
+        .slice(0, 60);
       const result = await deliverAdminNotification({
         title: job.title,
         message: job.message,
@@ -1166,13 +1189,17 @@ export const flushDueAdminNotifications = async () => {
         imageUrl: job.imageUrl || null,
         videoUrl: queuedExtra.videoUrl || null,
         url: queuedExtra.url || null,
+        linkLabel: queuedLinkLabel || undefined,
         ...(queuedActionType ? {actionType: queuedActionType} : {}),
         extraData: {
           ...(queuedExtra.audioUrl ? {audioUrl: queuedExtra.audioUrl} : {}),
+          ...(queuedLinkLabel
+            ? {linkLabel: queuedLinkLabel, linkName: queuedLinkLabel}
+            : {}),
           broadcastId: job.id,
           queuedId: job.id,
         },
-      });
+      } as any);
       await mysql.query(
         `
         UPDATE admin_notification_queue
@@ -1318,6 +1345,8 @@ export const sendAdminNotification = async (input: {
   url?: string | null;
   link?: string | null;
   linkUrl?: string | null;
+  /** Optional button text for the link; empty → show the raw URL. */
+  linkLabel?: string | null;
   extraData?: Record<string, any>;
   /** Skip 7 AM–10 PM IST quiet hours (DOB wishes, live class, etc.). */
   bypassHours?: boolean;
@@ -1398,12 +1427,20 @@ export const sendAdminNotification = async (input: {
     const queuedAudioUrl = String(input.extraData?.audioUrl || '').trim();
     const queuedLinkUrl =
       String(input.url || input.link || input.linkUrl || '').trim();
+    const queuedLinkLabel = queuedLinkUrl
+      ? String(input.linkLabel || input.extraData?.linkLabel || '')
+          .trim()
+          .slice(0, 60)
+      : '';
     const queuedExtraJson =
       videoUrl || queuedAudioUrl || queuedLinkUrl
         ? JSON.stringify({
             ...(videoUrl ? {videoUrl} : {}),
             ...(queuedAudioUrl ? {audioUrl: queuedAudioUrl} : {}),
             ...(queuedLinkUrl ? {url: queuedLinkUrl} : {}),
+            ...(queuedLinkLabel
+              ? {linkLabel: queuedLinkLabel, linkName: queuedLinkLabel}
+              : {}),
           })
         : null;
 
@@ -1497,6 +1534,9 @@ export const sendAdminNotification = async (input: {
     console.warn('admin_notification_queue insert failed on sendNow:', err);
   }
 
+  const sendLinkLabel = String(input.linkLabel || input.extraData?.linkLabel || '')
+    .trim()
+    .slice(0, 60);
   const deliveryInput = {
     title,
     message,
@@ -1509,8 +1549,12 @@ export const sendAdminNotification = async (input: {
     videoUrl,
     url: input.url || input.link || input.linkUrl,
     link: input.url || input.link || input.linkUrl,
+    linkLabel: sendLinkLabel || undefined,
     extraData: {
       ...(input.extraData || {}),
+      ...(sendLinkLabel
+        ? {linkLabel: sendLinkLabel, linkName: sendLinkLabel}
+        : {}),
       ...(queueId ? {broadcastId: queueId, queuedId: queueId} : {}),
     },
   };

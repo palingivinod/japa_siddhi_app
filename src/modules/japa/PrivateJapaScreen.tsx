@@ -280,7 +280,7 @@ const PrivateJapaScreen = () => {
         const goalRes = await apiService.post('/japa-goals', {
           mantraType: 'PERSONAL',
           personalMantraId,
-          goalName: name.slice(0, 80),
+          goalName: name.slice(0, 250),
           targetCount: finalGoal,
           dailyTarget: finalDailyTarget,
           days: remDays,
@@ -378,13 +378,14 @@ const PrivateJapaScreen = () => {
             }}
             onBlur={() => setShowSuggestions(false)}
             onChangeText={text => {
-              setMantra(text);
+              setMantra(text.slice(0, 250));
               setMessage('');
             }}
             placeholder={t('keptPrivateReports')}
         placeholderTextColor={Colors.placeholder}
             underlineColorAndroid="transparent"
             autoCorrect={false}
+            maxLength={250}
             blurOnSubmit
             textAlignVertical="center"
           />

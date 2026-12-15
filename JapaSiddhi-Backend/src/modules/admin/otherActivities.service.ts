@@ -33,9 +33,13 @@ export type OtherPost = {
   mediaType: OtherMediaType;
   mediaUrl: string;
   linkUrl: string;
+  /** Button text on the member app; empty → show the raw URL. */
+  linkLabel: string;
   createdAt: string;
   dateLabel: string;
 };
+
+const MAX_LINK_LABEL = 60;
 
 const MONTHS_SHORT = [
   'Jan',
@@ -89,7 +93,7 @@ const ensureTable = async (feed: ActivityFeedKey) => {
       )
     `);
   }
-  // Older deploys may lack link_url / title; add if missing.
+  // Older deploys may lack link_url / title / link_label; add if missing.
   try {
     await mysql.query(`ALTER TABLE ${table} ADD COLUMN link_url TEXT`);
   } catch {
@@ -97,6 +101,11 @@ const ensureTable = async (feed: ActivityFeedKey) => {
   }
   try {
     await mysql.query(`ALTER TABLE ${table} ADD COLUMN title TEXT`);
+  } catch {
+    // Column already exists.
+  }
+  try {
+    await mysql.query(`ALTER TABLE ${table} ADD COLUMN link_label TEXT`);
   } catch {
     // Column already exists.
   }
@@ -135,13 +144,15 @@ const toPost = (row: any): OtherPost => {
   const mediaType = (MEDIA_TYPES as readonly string[]).includes(mediaTypeRaw)
     ? (mediaTypeRaw as OtherMediaType)
     : 'text';
+  const linkUrl = str(row.linkUrl);
   return {
     id: String(row.id),
     title: str(row.title),
     description: str(row.description),
     mediaType,
     mediaUrl: str(row.mediaUrl),
-    linkUrl: str(row.linkUrl),
+    linkUrl,
+    linkLabel: linkUrl ? str(row.linkLabel).slice(0, MAX_LINK_LABEL) : '',
     createdAt: str(row.createdAt),
     dateLabel: dateLabelOf(str(row.createdAt)),
   };
@@ -156,7 +167,7 @@ export const listFeedPosts = async (
   const rows = await mysql.query<any[]>(
     `
     SELECT id, title, description, media_type AS mediaType, media_url AS mediaUrl,
-           link_url AS linkUrl, created_at AS createdAt
+           link_url AS linkUrl, link_label AS linkLabel, created_at AS createdAt
     FROM ${table}
     ORDER BY created_at DESC
     LIMIT ${MAX_OTHER_POSTS}
@@ -197,6 +208,7 @@ type NewPostInput = {
   title?: unknown;
   description?: unknown;
   linkUrl?: unknown;
+  linkLabel?: unknown;
 };
 
 /**
@@ -233,6 +245,9 @@ export const addFeedPosts = async (
     const title = str(item?.title).slice(0, 200);
     const description = str(item?.description).slice(0, 2000);
     const linkUrl = normalizeLink(str(item?.linkUrl));
+    const linkLabel = linkUrl
+      ? str(item?.linkLabel).slice(0, MAX_LINK_LABEL)
+      : '';
 
     if (mediaUrl && (MEDIA_TYPES as readonly string[]).includes(mediaType)) {
       // Keep image / video / audio.
@@ -263,6 +278,7 @@ export const addFeedPosts = async (
       title,
       description,
       linkUrl,
+      linkLabel,
     };
   });
 
@@ -276,8 +292,8 @@ export const addFeedPosts = async (
     await mysql.query(
       `
       INSERT INTO ${table}
-        (id, title, description, media_type, media_url, link_url, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+        (id, title, description, media_type, media_url, link_url, link_label, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         id,
@@ -286,6 +302,7 @@ export const addFeedPosts = async (
         post.mediaType,
         post.mediaUrl,
         post.linkUrl,
+        post.linkLabel,
         createdAt,
       ],
     );
@@ -302,7 +319,12 @@ export const addFeedPosts = async (
 export const updateFeedPost = async (
   feed: ActivityFeedKey,
   id: string,
-  patch: {title?: unknown; description?: unknown; linkUrl?: unknown},
+  patch: {
+    title?: unknown;
+    description?: unknown;
+    linkUrl?: unknown;
+    linkLabel?: unknown;
+  },
 ): Promise<OtherPost[]> => {
   await ensureTable(feed);
   const table = TABLE_BY_FEED[feed];
@@ -316,7 +338,7 @@ export const updateFeedPost = async (
   const existing = await mysql.query<any[]>(
     `
     SELECT id, title, description, media_type AS mediaType, media_url AS mediaUrl,
-           link_url AS linkUrl, created_at AS createdAt
+           link_url AS linkUrl, link_label AS linkLabel, created_at AS createdAt
     FROM ${table}
     WHERE id = ?
     LIMIT 1
@@ -342,6 +364,12 @@ export const updateFeedPost = async (
     patch.linkUrl !== undefined
       ? normalizeLink(str(patch.linkUrl))
       : str(row.linkUrl);
+  const linkLabel = linkUrl
+    ? (patch.linkLabel !== undefined
+        ? str(patch.linkLabel)
+        : str(row.linkLabel)
+      ).slice(0, MAX_LINK_LABEL)
+    : '';
   const mediaUrl = str(row.mediaUrl);
 
   if (!title && !description && !linkUrl && !mediaUrl) {
@@ -355,10 +383,10 @@ export const updateFeedPost = async (
   await mysql.query(
     `
     UPDATE ${table}
-    SET title = ?, description = ?, link_url = ?
+    SET title = ?, description = ?, link_url = ?, link_label = ?
     WHERE id = ?
     `,
-    [title, description, linkUrl, postId],
+    [title, description, linkUrl, linkLabel, postId],
   );
 
   return listFeedPosts(feed);
@@ -381,7 +409,12 @@ export const getOtherSummary = () => getFeedSummary('other');
 export const addOtherPosts = (items: unknown) => addFeedPosts('other', items);
 export const updateOtherPost = (
   id: string,
-  patch: {title?: unknown; description?: unknown; linkUrl?: unknown},
+  patch: {
+    title?: unknown;
+    description?: unknown;
+    linkUrl?: unknown;
+    linkLabel?: unknown;
+  },
 ) => updateFeedPost('other', id, patch);
 export const deleteOtherPost = (id: string) => deleteFeedPost('other', id);
 
@@ -390,6 +423,11 @@ export const getHomamSummary = () => getFeedSummary('homam');
 export const addHomamPosts = (items: unknown) => addFeedPosts('homam', items);
 export const updateHomamPost = (
   id: string,
-  patch: {title?: unknown; description?: unknown; linkUrl?: unknown},
+  patch: {
+    title?: unknown;
+    description?: unknown;
+    linkUrl?: unknown;
+    linkLabel?: unknown;
+  },
 ) => updateFeedPost('homam', id, patch);
 export const deleteHomamPost = (id: string) => deleteFeedPost('homam', id);

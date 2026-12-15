@@ -138,6 +138,8 @@ const AdminDobDetailsScreen = () => {
 
   const [message, setMessage] = useState('');
   const [title, setTitle] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkLabel, setLinkLabel] = useState('');
   const [schedule, setSchedule] = useState<'Now' | 'Later'>('Now');
   const [scheduledAt, setScheduledAt] = useState(defaultLater);
   const [showScheduleDate, setShowScheduleDate] = useState(false);
@@ -150,6 +152,8 @@ const AdminDobDetailsScreen = () => {
     setSelectedIds({});
     setMessage('');
     setTitle('');
+    setLinkUrl('');
+    setLinkLabel('');
     setSchedule('Now');
   }, [period, specificDate]);
 
@@ -280,11 +284,20 @@ const AdminDobDetailsScreen = () => {
 
     setSending(true);
     try {
+      const cleanedLink = linkUrl.trim()
+        ? /^https?:\/\//i.test(linkUrl.trim())
+          ? linkUrl.trim()
+          : `https://${linkUrl.trim()}`
+        : '';
       const response = await apiService.post('/admin/dob-details/notify', {
         type: openType,
         userIds,
         title: (title.trim() || DEFAULT_TITLES[openType]).trim(),
         message: text,
+        linkUrl: cleanedLink || undefined,
+        linkLabel: cleanedLink
+          ? linkLabel.trim() || undefined
+          : undefined,
         schedule,
         scheduledAt:
           schedule === 'Later' ? toScheduleStamp(scheduledAt) : undefined,
@@ -304,6 +317,8 @@ const AdminDobDetailsScreen = () => {
         }`,
       );
       setMessage('');
+      setLinkUrl('');
+      setLinkLabel('');
       setSchedule('Now');
       setScheduledAt(defaultLater());
     } catch (err) {
@@ -499,6 +514,31 @@ const AdminDobDetailsScreen = () => {
                         placeholderTextColor={Colors.placeholder}
                         multiline
                         textAlignVertical="top"
+                      />
+
+                      <Text style={[styles.monthLabel, styles.dateLabel]}>
+                        Link name (optional)
+                      </Text>
+                      <TextInput
+                        style={styles.input}
+                        value={linkLabel}
+                        onChangeText={setLinkLabel}
+                        maxLength={60}
+                        placeholder="e.g. Open blessing page"
+                        placeholderTextColor={Colors.placeholder}
+                      />
+                      <Text style={[styles.monthLabel, styles.dateLabel]}>
+                        Link (optional)
+                      </Text>
+                      <TextInput
+                        style={styles.input}
+                        value={linkUrl}
+                        onChangeText={setLinkUrl}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        keyboardType="url"
+                        placeholder="https://example.com"
+                        placeholderTextColor={Colors.placeholder}
                       />
 
                       <Text style={[styles.monthLabel, styles.dateLabel]}>

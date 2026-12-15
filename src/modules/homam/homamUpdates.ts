@@ -12,6 +12,7 @@ export type HomamUpdate = {
   videoUrl: string;
   audioUrl: string;
   linkUrl: string;
+  linkLabel: string;
   isRead: boolean;
   createdAt: string;
 };
@@ -29,10 +30,22 @@ const mapRows = (rows: any[]): HomamUpdate[] =>
       videoUrl: text(row.videoUrl || extra.videoUrl),
       audioUrl: text(extra.audioUrl),
       linkUrl: text(extra.url || extra.link),
+      linkLabel: text(extra.linkLabel || extra.linkName),
       isRead: Number(row.isRead) === 1 || row.isRead === true,
       createdAt: text(row.sentAt || row.createdAt),
     };
   });
+
+/** All Homam messages for this devotee (no 48h / day filter). */
+export const fetchHomamUpdatesRaw = async (): Promise<HomamUpdate[]> => {
+  const response = await apiService.get('/notifications', {
+    params: {actionType: HOMAM_ACTION_TYPE, limit: 50},
+  });
+  const rows: any[] = Array.isArray(response.data?.data)
+    ? response.data.data
+    : [];
+  return mapRows(rows);
+};
 
 /**
  * Messages sent to this devotee, newest first.
@@ -40,13 +53,7 @@ const mapRows = (rows: any[]): HomamUpdate[] =>
  * from that update time.
  */
 export const fetchHomamUpdates = async (): Promise<HomamUpdate[]> => {
-  const response = await apiService.get('/notifications', {
-    params: {actionType: HOMAM_ACTION_TYPE, limit: 50},
-  });
-  const rows: any[] = Array.isArray(response.data?.data)
-    ? response.data.data
-    : [];
-  return filterVisibleSevaUpdates(mapRows(rows));
+  return filterVisibleSevaUpdates(await fetchHomamUpdatesRaw());
 };
 
 /**

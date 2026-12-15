@@ -32,6 +32,7 @@ import {
   parsePreferDates,
   preferDatesInclude,
 } from '../../utils/preferDates';
+import {formatPaymentUtr} from './paymentDisplay';
 
 export type SevaDonationItem = {
   id: string;
@@ -481,6 +482,7 @@ const AdminSevaDetailListScreen = () => {
   const [homamVideoUrl, setHomamVideoUrl] = useState('');
   const [homamAudioUrl, setHomamAudioUrl] = useState('');
   const [homamLinkUrl, setHomamLinkUrl] = useState('');
+  const [homamLinkLabel, setHomamLinkLabel] = useState('');
   const [homamUploading, setHomamUploading] = useState<
     '' | 'image' | 'video' | 'audio'
   >('');
@@ -1253,6 +1255,9 @@ const AdminSevaDetailListScreen = () => {
             ? homamLinkUrl.trim()
             : `https://${homamLinkUrl.trim()}`
           : undefined,
+        linkLabel: homamLinkUrl.trim()
+          ? homamLinkLabel.trim() || undefined
+          : undefined,
         schedule: broadcastSchedule,
         scheduledAt:
           broadcastSchedule === 'Later'
@@ -1290,6 +1295,7 @@ const AdminSevaDetailListScreen = () => {
       setHomamVideoUrl('');
       setHomamAudioUrl('');
       setHomamLinkUrl('');
+      setHomamLinkLabel('');
       setBroadcastSchedule('Now');
       setBroadcastScheduledAt(defaultLater());
       setSelectedIds({});
@@ -1848,7 +1854,7 @@ const AdminSevaDetailListScreen = () => {
                     {item.donorName || 'Devotee'}
                   </Text>
                   <Text selectable style={styles.donatedAtText}>
-                    Donated: {formatDisplayDate(item.donatedAt)}
+                    Date: {formatDisplayDate(item.donatedAt) || '—'}
                     {!canNotify
                       ? ` · ${t('noAppAccountLabel') || 'no app account'}`
                       : ''}
@@ -1859,6 +1865,13 @@ const AdminSevaDetailListScreen = () => {
                     ₹{item.amount}
                   </Text>
                 </View>
+              </View>
+
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>UTR:</Text>
+                <Text selectable style={styles.detailValue}>
+                  {formatPaymentUtr(item)}
+                </Text>
               </View>
 
               {/* Prefer Date Badge */}
@@ -2175,6 +2188,14 @@ const AdminSevaDetailListScreen = () => {
                     </View>
                   ))}
                 </View>
+                <TextInput
+                  style={[styles.broadcastInput, styles.homamLinkInput]}
+                  value={homamLinkLabel}
+                  onChangeText={setHomamLinkLabel}
+                  maxLength={60}
+                  placeholder="Link name, e.g. Watch video (optional)"
+                  placeholderTextColor={Colors.placeholder}
+                />
                 <TextInput
                   style={[styles.broadcastInput, styles.homamLinkInput]}
                   value={homamLinkUrl}

@@ -17,6 +17,7 @@ import {
   alternatePhonePayload,
   emptyAlternatePhone,
   isAlternatePhoneValid,
+  isAlternateSameAsPrimary,
   saveAlternatePhoneForAddress,
   useAlternatePhonePrefill,
 } from '../../utils/alternatePhone';
@@ -304,6 +305,10 @@ const BanaLingamScreen = () => {
     }
     if (!isAlternatePhoneValid(alternate)) {
       Alert.alert(t('baanalingamSeva'), t('alternatePhoneInvalid'));
+      return;
+    }
+    if (isAlternateSameAsPrimary(mobile, alternate)) {
+      Alert.alert(t('baanalingamSeva'), t('alternatePhoneSameAsPrimary'));
       return;
     }
     if (!purpose) {

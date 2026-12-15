@@ -13,6 +13,8 @@ export type OtherPost = {
   mediaType: 'image' | 'video' | 'audio' | 'text';
   mediaUrl: string;
   linkUrl: string;
+  /** Button text; empty → show the raw URL. */
+  linkLabel: string;
   dateLabel: string;
 };
 
@@ -57,6 +59,7 @@ export const fetchFeedPosts = async (
           : 'text',
       mediaUrl: String(row.mediaUrl || ''),
       linkUrl: String(row.linkUrl || ''),
+      linkLabel: String(row.linkLabel || '').trim(),
       dateLabel: String(row.dateLabel || ''),
     }));
 };

@@ -96,6 +96,7 @@ const AdminHomamMasterListScreen = () => {
   const [videoUrl, setVideoUrl] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [linkLabel, setLinkLabel] = useState('');
   const [uploading, setUploading] = useState<'image' | 'video' | 'audio' | ''>(
     '',
   );
@@ -285,6 +286,7 @@ const AdminHomamMasterListScreen = () => {
             ? linkUrl.trim()
             : `https://${linkUrl.trim()}`
           : undefined,
+        linkLabel: linkUrl.trim() ? linkLabel.trim() || undefined : undefined,
         schedule: 'Now',
       });
       Alert.alert(
@@ -297,6 +299,7 @@ const AdminHomamMasterListScreen = () => {
       setVideoUrl('');
       setAudioUrl('');
       setLinkUrl('');
+      setLinkLabel('');
       setSelectedIds({});
     } catch (err) {
       Alert.alert('Send Failed', getApiError(err, 'Could not send message.'));
@@ -535,6 +538,14 @@ const AdminHomamMasterListScreen = () => {
               </View>
             ))}
           </View>
+          <TextInput
+            style={styles.input}
+            value={linkLabel}
+            onChangeText={setLinkLabel}
+            maxLength={60}
+            placeholder="Link name, e.g. Watch video (optional)"
+            placeholderTextColor={Colors.placeholder}
+          />
           <TextInput
             style={styles.input}
             value={linkUrl}

@@ -104,7 +104,7 @@ class PersonalMantraService {
             AND personal_mantra_id = ?
             AND status = 'ACTIVE'
           `,
-          [nextName.slice(0, 80), userId, id],
+          [nextName.slice(0, 250), userId, id],
         );
       } catch (err) {
         console.warn('Could not sync personal mantra name to japa goals:', err);

@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS user_personal_mantras (
 
     user_id BIGINT UNSIGNED NOT NULL,
 
-    mantra_name VARCHAR(200) NOT NULL,
+    mantra_name VARCHAR(250) NOT NULL,
 
     deity_name VARCHAR(100) DEFAULT NULL,
 

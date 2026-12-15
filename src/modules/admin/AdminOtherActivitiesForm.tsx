@@ -30,6 +30,7 @@ type LivePost = {
   mediaType: MediaKind;
   mediaUrl: string;
   linkUrl: string;
+  linkLabel: string;
   dateLabel: string;
 };
 
@@ -41,6 +42,7 @@ type Draft = {
   title: string;
   description: string;
   linkUrl: string;
+  linkLabel: string;
 };
 
 const DEFAULT_MAX_VISIBLE = 4;
@@ -99,6 +101,7 @@ const toLivePosts = (raw: unknown): LivePost[] =>
               : 'text',
           mediaUrl: String(row.mediaUrl || ''),
           linkUrl: String(row.linkUrl || ''),
+          linkLabel: String(row.linkLabel || '').trim(),
           dateLabel: String(row.dateLabel || ''),
         }))
     : [];
@@ -152,10 +155,12 @@ const AdminOtherActivitiesForm = ({
   const [standaloneTitle, setStandaloneTitle] = useState('');
   const [standaloneDescription, setStandaloneDescription] = useState('');
   const [standaloneLink, setStandaloneLink] = useState('');
+  const [standaloneLinkLabel, setStandaloneLinkLabel] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editLink, setEditLink] = useState('');
+  const [editLinkLabel, setEditLinkLabel] = useState('');
   const uploading = uploadingKind !== '';
 
   const applyServerData = useCallback((data: any) => {
@@ -267,6 +272,7 @@ const AdminOtherActivitiesForm = ({
         const sharedTitle = standaloneTitle.trim();
         const sharedDescription = standaloneDescription.trim();
         const sharedLink = standaloneLink.trim();
+        const sharedLinkLabel = standaloneLinkLabel.trim();
         setDrafts(prev => [
           ...prev,
           ...uploaded.map((url, index) => ({
@@ -276,6 +282,7 @@ const AdminOtherActivitiesForm = ({
             title: sharedTitle,
             description: sharedDescription,
             linkUrl: sharedLink,
+            linkLabel: sharedLinkLabel,
           })),
         ]);
       }
@@ -285,7 +292,7 @@ const AdminOtherActivitiesForm = ({
 
   const updateDraft = (
     key: string,
-    field: 'title' | 'description' | 'linkUrl',
+    field: 'title' | 'description' | 'linkUrl' | 'linkLabel',
     value: string,
   ) =>
     setDrafts(prev =>
@@ -309,6 +316,7 @@ const AdminOtherActivitiesForm = ({
     setEditTitle(post.title);
     setEditDescription(post.description);
     setEditLink(post.linkUrl);
+    setEditLinkLabel(post.linkLabel);
   };
 
   const cancelEdit = () => {
@@ -316,6 +324,7 @@ const AdminOtherActivitiesForm = ({
     setEditTitle('');
     setEditDescription('');
     setEditLink('');
+    setEditLinkLabel('');
   };
 
   const saveEdit = async () => {
@@ -342,6 +351,7 @@ const AdminOtherActivitiesForm = ({
           title: editTitle.trim(),
           description: editDescription.trim(),
           linkUrl: editLink.trim(),
+          linkLabel: editLink.trim() ? editLinkLabel.trim() : '',
         },
       );
       applyServerData(response.data?.data || {});
@@ -368,24 +378,29 @@ const AdminOtherActivitiesForm = ({
       title: string;
       description: string;
       linkUrl: string;
+      linkLabel: string;
     }> = [];
     // Standalone text/link goes on top (newest) when posted with media.
     if (standaloneReady) {
+      const link = standaloneLink.trim();
       posts.push({
         mediaType: 'text',
         mediaUrl: '',
         title: standaloneTitle.trim(),
         description: standaloneDescription.trim(),
-        linkUrl: standaloneLink.trim(),
+        linkUrl: link,
+        linkLabel: link ? standaloneLinkLabel.trim() : '',
       });
     }
     drafts.forEach(item => {
+      const link = item.linkUrl.trim();
       posts.push({
         mediaType: item.mediaType,
         mediaUrl: item.mediaUrl,
         title: item.title.trim(),
         description: item.description.trim(),
-        linkUrl: item.linkUrl.trim(),
+        linkUrl: link,
+        linkLabel: link ? item.linkLabel.trim() : '',
       });
     });
 
@@ -397,6 +412,7 @@ const AdminOtherActivitiesForm = ({
       applyServerData(response.data?.data || {});
       setDrafts([]);
       setStandaloneTitle('');
+      setStandaloneLinkLabel('');
       setStandaloneDescription('');
       setStandaloneLink('');
       Alert.alert(
@@ -532,7 +548,16 @@ const AdminOtherActivitiesForm = ({
                     placeholder="Description (optional)"
                     placeholderTextColor={Colors.placeholder}
                   />
-                  <Text style={styles.editLabel}>4. Link</Text>
+                  <Text style={styles.editLabel}>4. Link name (optional)</Text>
+                  <TextInput
+                    style={styles.inputSingle}
+                    value={editLinkLabel}
+                    onChangeText={setEditLinkLabel}
+                    maxLength={60}
+                    placeholder="e.g. Watch video / Enroll here"
+                    placeholderTextColor={Colors.placeholder}
+                  />
+                  <Text style={styles.editLabel}>5. Link</Text>
                   <TextInput
                     style={styles.inputSingle}
                     value={editLink}
@@ -624,7 +649,19 @@ const AdminOtherActivitiesForm = ({
             placeholderTextColor={Colors.placeholder}
           />
 
-          <Text style={styles.fieldLabel}>4. Link (optional)</Text>
+          <Text style={styles.fieldLabel}>4. Link name (optional)</Text>
+          <TextInput
+            style={styles.inputSingle}
+            value={standaloneLinkLabel}
+            onChangeText={setStandaloneLinkLabel}
+            maxLength={60}
+            placeholder="e.g. Watch video / Enroll here"
+            placeholderTextColor={Colors.placeholder}
+          />
+          <Text style={styles.hint}>
+            Users see this name on the link. Leave empty to show the URL itself.
+          </Text>
+          <Text style={styles.fieldLabel}>5. Link (optional)</Text>
           <TextInput
             style={styles.inputSingle}
             value={standaloneLink}
@@ -678,7 +715,18 @@ const AdminOtherActivitiesForm = ({
                 placeholder="Description (optional)"
                 placeholderTextColor={Colors.placeholder}
               />
-              <Text style={styles.fieldLabel}>4. Link</Text>
+              <Text style={styles.fieldLabel}>4. Link name (optional)</Text>
+              <TextInput
+                style={styles.inputSingle}
+                value={item.linkLabel}
+                onChangeText={value =>
+                  updateDraft(item.key, 'linkLabel', value)
+                }
+                maxLength={60}
+                placeholder="e.g. Watch video / Enroll here"
+                placeholderTextColor={Colors.placeholder}
+              />
+              <Text style={styles.fieldLabel}>5. Link</Text>
               <TextInput
                 style={styles.inputSingle}
                 value={item.linkUrl}

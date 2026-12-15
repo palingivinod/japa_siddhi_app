@@ -12,6 +12,7 @@ export type AnnaUpdate = {
   videoUrl: string;
   audioUrl: string;
   linkUrl: string;
+  linkLabel: string;
   isRead: boolean;
   createdAt: string;
 };
@@ -29,10 +30,22 @@ const mapRows = (rows: any[]): AnnaUpdate[] =>
       videoUrl: text(row.videoUrl || extra.videoUrl),
       audioUrl: text(extra.audioUrl),
       linkUrl: text(extra.url || extra.link),
+      linkLabel: text(extra.linkLabel || extra.linkName),
       isRead: Number(row.isRead) === 1 || row.isRead === true,
       createdAt: text(row.sentAt || row.createdAt),
     };
   });
+
+/** All Anna Santharpana messages for this devotee (no 48h / day filter). */
+export const fetchAnnaUpdatesRaw = async (): Promise<AnnaUpdate[]> => {
+  const response = await apiService.get('/notifications', {
+    params: {actionType: ANNA_ACTION_TYPE, limit: 50},
+  });
+  const rows: any[] = Array.isArray(response.data?.data)
+    ? response.data.data
+    : [];
+  return mapRows(rows);
+};
 
 /**
  * Messages sent to this devotee, newest first.
@@ -40,13 +53,7 @@ const mapRows = (rows: any[]): AnnaUpdate[] =>
  * from that update time.
  */
 export const fetchAnnaUpdates = async (): Promise<AnnaUpdate[]> => {
-  const response = await apiService.get('/notifications', {
-    params: {actionType: ANNA_ACTION_TYPE, limit: 50},
-  });
-  const rows: any[] = Array.isArray(response.data?.data)
-    ? response.data.data
-    : [];
-  return filterVisibleSevaUpdates(mapRows(rows));
+  return filterVisibleSevaUpdates(await fetchAnnaUpdatesRaw());
 };
 
 /**

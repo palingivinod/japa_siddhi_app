@@ -30,6 +30,26 @@ export const isAlternatePhoneValid = (value: AlternatePhoneValue): boolean => {
   return isValidProfileMobile(code, digits);
 };
 
+/**
+ * True when alternative matches the primary number (same country + digits).
+ * Primary country defaults to India (+91) when the form has no country picker.
+ */
+export const isAlternateSameAsPrimary = (
+  primaryMobile: string,
+  alternate: AlternatePhoneValue,
+  primaryCallingCode?: string,
+): boolean => {
+  const primaryDigits = digitsOnly(primaryMobile);
+  const altDigits = digitsOnly(alternate.mobile);
+  if (!primaryDigits || !altDigits) {
+    return false;
+  }
+  const primaryCode =
+    String(primaryCallingCode || '91').replace(/\D/g, '') || '91';
+  const altCode = alternate.country.callingCode.replace(/\D/g, '') || '91';
+  return primaryCode === altCode && primaryDigits === altDigits;
+};
+
 /** Autopay / Add Address: empty is allowed; otherwise must be valid. */
 export const isAlternatePhoneOptionalValid = (
   value: AlternatePhoneValue,

@@ -42,6 +42,7 @@ import {
   alternatePhonePayload,
   emptyAlternatePhone,
   isAlternatePhoneValid,
+  isAlternateSameAsPrimary,
   saveAlternatePhoneForAddress,
   useAlternatePhonePrefill,
 } from '../../utils/alternatePhone';
@@ -241,6 +242,10 @@ const RamakotiBooksScreen = () => {
     }
     if (!isAlternatePhoneValid(alternate)) {
       Alert.alert(t('ramakotiSeva'), t('alternatePhoneInvalid'));
+      return;
+    }
+    if (isAlternateSameAsPrimary(mobile, alternate)) {
+      Alert.alert(t('ramakotiSeva'), t('alternatePhoneSameAsPrimary'));
       return;
     }
     if (!address.trim()) {

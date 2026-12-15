@@ -141,6 +141,7 @@ import AdminOrdersScreen from '../modules/admin/AdminOrdersScreen';
 import AdminCancelledOrdersScreen from '../modules/admin/AdminCancelledOrdersScreen';
 import AdminOrderHistoryScreen from '../modules/admin/AdminOrderHistoryScreen';
 import AdminOrderBlockedUsersScreen from '../modules/admin/AdminOrderBlockedUsersScreen';
+import AdminOutOfDtdcOrdersScreen from '../modules/admin/AdminOutOfDtdcOrdersScreen';
 import AdminOrderDetailsScreen from '../modules/admin/AdminOrderDetailsScreen';
 import AdminProductsScreen from '../modules/admin/AdminProductsScreen';
 import AdminYantrasScreen from '../modules/admin/AdminYantrasScreen';
@@ -538,6 +539,7 @@ export type RootStackParamList = {
   AdminCancelledOrders: undefined;
   AdminOrderHistory: undefined;
   AdminOrderBlockedUsers: undefined;
+  AdminOutOfDtdcOrders: undefined;
   AdminAutopayRequests: undefined;
   AdminSeva: undefined;
   AdminSevaDetailList:
@@ -765,6 +767,9 @@ const ProtectedAdminCancelledOrders = withAdminAuth(AdminCancelledOrdersScreen);
 const ProtectedAdminOrderHistory = withAdminAuth(AdminOrderHistoryScreen);
 const ProtectedAdminOrderBlockedUsers = withAdminAuth(
   AdminOrderBlockedUsersScreen,
+);
+const ProtectedAdminOutOfDtdcOrders = withAdminAuth(
+  AdminOutOfDtdcOrdersScreen,
 );
 const ProtectedAdminAutopayRequests = withAdminAuth(AdminAutopayRequestsScreen);
 const ProtectedAdminSeva = withAdminAuth(AdminSevaScreen);
@@ -1167,6 +1172,10 @@ const AppNavigator = () => {
         <Stack.Screen
           name="AdminOrderBlockedUsers"
           component={ProtectedAdminOrderBlockedUsers}
+        />
+        <Stack.Screen
+          name="AdminOutOfDtdcOrders"
+          component={ProtectedAdminOutOfDtdcOrders}
         />
         <Stack.Screen
           name="AdminAutopayRequests"

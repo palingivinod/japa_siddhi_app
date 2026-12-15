@@ -1013,6 +1013,8 @@ const en = {
   alternatePhoneDeliveryNote: 'For smooth and seamless delivery',
   alternatePhoneInvalid: 'Enter a valid alternative phone number.',
   alternatePhoneRequired: 'Alternative phone number is required.',
+  alternatePhoneSameAsPrimary:
+    'Primary number and Alternative number Not same',
   alternatePhoneRowLabel: 'Alternative mobile',
   comments: 'Comments',
   tellUsMore: 'Tell us more',

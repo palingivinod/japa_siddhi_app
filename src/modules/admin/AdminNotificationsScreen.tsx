@@ -185,6 +185,7 @@ const AdminNotificationsScreen = () => {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
+  const [linkLabel, setLinkLabel] = useState('');
   const [rewards, setRewards] = useState<
     Array<{id: string; name: string; imageUrl?: string | null}>
   >([]);
@@ -666,8 +667,14 @@ const AdminNotificationsScreen = () => {
         url: extractedLink || undefined,
         link: extractedLink || undefined,
         linkUrl: extractedLink || undefined,
+        linkLabel: extractedLink
+          ? linkLabel.trim() || undefined
+          : undefined,
         extraData: {
           ...(extractedLink ? {url: extractedLink, link: extractedLink} : {}),
+          ...(extractedLink && linkLabel.trim()
+            ? {linkLabel: linkLabel.trim(), linkName: linkLabel.trim()}
+            : {}),
           ...(audioUrl ? {audioUrl} : {}),
         },
       });
@@ -722,6 +729,7 @@ const AdminNotificationsScreen = () => {
       setSchedule('Now');
       setScheduledAt(defaultLater());
       setLinkUrl('');
+      setLinkLabel('');
       clearMedia();
       if (selectedMode) {
         setSelectedUsers([]);
@@ -849,13 +857,22 @@ const AdminNotificationsScreen = () => {
       />
 
       <Field
+        label="Link name (optional)"
+        value={linkLabel}
+        onChangeText={setLinkLabel}
+        placeholder="e.g. Open donation page / Watch video"
+      />
+      <Text style={styles.linkFieldHint}>
+        Users see this name on the link button. Leave empty to show the URL.
+      </Text>
+      <Field
         label="Link / Website URL (optional)"
         value={linkUrl}
         onChangeText={setLinkUrl}
         placeholder="e.g. https://japasiddhi.com/payments/ or https://..."
       />
       <Text style={styles.linkFieldHint}>
-        Devotees will see this clickable link clearly with an "🔗 Open Link" button.
+        Devotees will see this clickable link on the notification.
       </Text>
 
       <View style={styles.divider} />

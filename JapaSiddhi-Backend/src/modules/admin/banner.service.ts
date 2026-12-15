@@ -108,6 +108,7 @@ const ensureBannersTable = async () => {
     'video_url',
     'audio_url',
     'link_url',
+    'link_label',
   ]) {
     try {
       await mysql.query(`ALTER TABLE app_banners ADD COLUMN ${column} TEXT`);
@@ -205,6 +206,7 @@ const BANNER_COLUMNS = `
   video_url AS videoUrl,
   audio_url AS audioUrl,
   link_url AS linkUrl,
+  link_label AS linkLabel,
   button_text AS buttonText,
   status,
   sort_order AS sortOrder,
@@ -283,6 +285,7 @@ const localizeBanner = (row: any, lang?: string) => {
     videoUrl: row.videoUrl || row.video_url || '',
     audioUrl: row.audioUrl || row.audio_url || '',
     linkUrl: row.linkUrl || row.link_url || '',
+    linkLabel: String(row.linkLabel || row.link_label || '').trim(),
     buttonText: row.buttonText || row.button_text || 'Explore',
     status,
     sortOrder: Number(row.sortOrder ?? row.sort_order ?? 0),
@@ -335,6 +338,7 @@ export const createBanner = async (input: {
   videoUrl?: string;
   audioUrl?: string;
   linkUrl?: string;
+  linkLabel?: string;
   buttonText?: string;
   status?: string;
   startsAt?: string | null;
@@ -360,13 +364,17 @@ export const createBanner = async (input: {
       : input.translations
         ? String(input.translations)
         : null;
+  const linkUrl = String(input.linkUrl || '').trim();
+  const linkLabel = linkUrl
+    ? String(input.linkLabel || '').trim().slice(0, 60)
+    : '';
 
   const result = await mysql.query<ResultSetHeader>(
     `
     INSERT INTO app_banners (
       title, subtitle, module_name, image_url, button_text, status, sort_order, translations, starts_at, expires_at,
-      description, video_url, audio_url, link_url
-    ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+      description, video_url, audio_url, link_url, link_label
+    ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
     [
       title,
@@ -381,7 +389,8 @@ export const createBanner = async (input: {
       String(input.description || '').trim() || null,
       String(input.videoUrl || '').trim() || null,
       String(input.audioUrl || '').trim() || null,
-      String(input.linkUrl || '').trim() || null,
+      linkUrl || null,
+      linkLabel || null,
     ],
   );
 
@@ -408,6 +417,7 @@ export const updateBanner = async (
     videoUrl?: string;
     audioUrl?: string;
     linkUrl?: string;
+    linkLabel?: string;
     buttonText?: string;
     status?: string;
     startsAt?: string | null;
@@ -444,6 +454,15 @@ export const updateBanner = async (
           ? String(input.translations)
           : null;
 
+  const nextLinkUrl =
+    input.linkUrl !== undefined ? String(input.linkUrl).trim() : undefined;
+  const nextLinkLabel =
+    input.linkLabel !== undefined
+      ? nextLinkUrl === ''
+        ? ''
+        : String(input.linkLabel || '').trim().slice(0, 60)
+      : undefined;
+
   await mysql.query(
     `
     UPDATE app_banners
@@ -461,6 +480,7 @@ export const updateBanner = async (
       video_url = COALESCE(?, video_url),
       audio_url = COALESCE(?, audio_url),
       link_url = COALESCE(?, link_url),
+      link_label = COALESCE(?, link_label),
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
     `,
@@ -484,7 +504,8 @@ export const updateBanner = async (
       input.description !== undefined ? String(input.description).trim() : null,
       input.videoUrl !== undefined ? String(input.videoUrl).trim() : null,
       input.audioUrl !== undefined ? String(input.audioUrl).trim() : null,
-      input.linkUrl !== undefined ? String(input.linkUrl).trim() : null,
+      nextLinkUrl !== undefined ? nextLinkUrl : null,
+      nextLinkLabel !== undefined ? nextLinkLabel : null,
       id,
     ],
   );

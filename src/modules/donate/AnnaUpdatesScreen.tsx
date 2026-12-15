@@ -17,7 +17,12 @@ import {resolveMediaUrl} from '../../services/profilePhoto';
 import Colors from '../../theme/colors';
 import InlineVideoPlayer from '../common/InlineVideoPlayer';
 import ScreenLayout from '../common/ScreenLayout';
-import {AnnaUpdate, fetchAnnaUpdates, markAnnaUpdatesRead} from './annaUpdates';
+import {
+  AnnaUpdate,
+  fetchAnnaUpdatesRaw,
+  markAnnaUpdatesRead,
+} from './annaUpdates';
+import {filterVisibleSevaUpdates} from '../../services/sevaUpdateVisibility';
 
 const MONTHS = [
   'Jan',
@@ -64,12 +69,12 @@ const AnnaUpdatesScreen = () => {
     setLoading(true);
     setFailed(false);
     try {
-      const rows = await fetchAnnaUpdates();
+      // Mark opens from the full inbox list. Display still uses the 48h filter —
+      // otherwise expired messages never set user_opened and admin stayed at 0.
+      const raw = await fetchAnnaUpdatesRaw();
+      const rows = filterVisibleSevaUpdates(raw);
       setItems(rows);
-      // Always record an open for admin analytics when messages are on screen.
-      // Do not gate on isRead: backend may auto-flip is_read after 2 days
-      // without setting user_opened, which left analytics stuck at 0.
-      if (rows.length) {
+      if (raw.length) {
         await markAnnaUpdatesRead();
       }
     } catch {
@@ -190,7 +195,9 @@ const AnnaUpdatesScreen = () => {
                     activeOpacity={0.85}
                     onPress={() => openLink(item.linkUrl)}>
                     <Text style={styles.linkText} numberOfLines={1}>
-                      🔗 {item.linkUrl.replace(/^https?:\/\//i, '')}
+                      🔗{' '}
+                      {item.linkLabel ||
+                        item.linkUrl.replace(/^https?:\/\//i, '')}
                     </Text>
                   </TouchableOpacity>
                 ) : null}

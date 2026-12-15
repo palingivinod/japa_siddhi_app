@@ -30,6 +30,7 @@ type BannerDetail = {
   videoUrl: string;
   audioUrl: string;
   linkUrl: string;
+  linkLabel: string;
 };
 
 /**
@@ -74,6 +75,7 @@ const BannerDetailScreen = () => {
         videoUrl: String(row.videoUrl || ''),
         audioUrl: String(row.audioUrl || ''),
         linkUrl: String(row.linkUrl || ''),
+        linkLabel: String(row.linkLabel || '').trim(),
       });
     } catch (err: any) {
       setBanner(null);
@@ -218,7 +220,9 @@ const BannerDetailScreen = () => {
               activeOpacity={0.85}
               onPress={() => void openLink(banner.linkUrl)}>
               <Text style={styles.linkText} numberOfLines={1}>
-                🔗 {banner.linkUrl.replace(/^https?:\/\//i, '')}
+                🔗{' '}
+                {banner.linkLabel ||
+                  banner.linkUrl.replace(/^https?:\/\//i, '')}
               </Text>
             </TouchableOpacity>
           ) : null}

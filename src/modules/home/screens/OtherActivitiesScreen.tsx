@@ -187,9 +187,9 @@ const OtherActivitiesScreen = () => {
                   activeOpacity={0.85}
                   onPress={() => void openLink(post.linkUrl)}>
                   <Text style={styles.linkText} numberOfLines={1}>
-                    {feed === 'homam'
-                      ? 'Enroll here'
-                      : `🔗 ${post.linkUrl.replace(/^https?:\/\//i, '')}`}
+                    🔗{' '}
+                    {post.linkLabel ||
+                      post.linkUrl.replace(/^https?:\/\//i, '')}
                   </Text>
                 </TouchableOpacity>
               ) : null}

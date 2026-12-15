@@ -853,7 +853,7 @@ const ChantScreen = () => {
   };
 
   const saveMantraName = async () => {
-    const next = mantraDraft.trim().slice(0, 80);
+    const next = mantraDraft.trim().slice(0, 250);
     const chip = selected;
     if (!chip?.own) {
       setEditingMantra(false);
@@ -1097,7 +1097,7 @@ const ChantScreen = () => {
     }
     const chip = selectedRef.current;
     if (chip?.own) {
-      return `My Japa · ${chip.name.slice(0, 80)}`;
+      return `My Japa · ${chip.name.slice(0, 250)}`;
     }
     return undefined;
   };
@@ -1613,21 +1613,30 @@ const ChantScreen = () => {
           <View style={styles.selectedMantraContainer}>
             {editingMantra && selected.own ? (
               <TextInput
-                style={styles.mantraEditInput}
+                style={[
+                  styles.mantraEditInput,
+                  mantraDraft.trim().length > 80
+                    ? styles.mantraTextLong
+                    : null,
+                ]}
                 value={mantraDraft}
                 onChangeText={setMantraDraft}
                 autoFocus
-                maxLength={80}
+                maxLength={250}
+                multiline
                 returnKeyType="done"
                 onSubmitEditing={saveMantraName}
               />
             ) : (
               <Text
-                style={styles.selectedMantraText}
-                numberOfLines={1}
-                ellipsizeMode="tail">
+                style={[
+                  styles.selectedMantraText,
+                  mantraLabel(selected).length > 80
+                    ? styles.mantraTextLong
+                    : null,
+                ]}>
                 {mantraLabel(selected)}
-      </Text>
+              </Text>
             )}
             <View style={styles.mantraActions}>
               {selected.own ? (
@@ -1998,7 +2007,7 @@ const styles = StyleSheet.create({
   },
   selectedMantraContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginBottom: 6,
     paddingHorizontal: 4,
@@ -2012,6 +2021,12 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     includeFontPadding: true,
   },
+  /** Long own mantras (over 80 chars) use a smaller type so the full text fits. */
+  mantraTextLong: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+  },
   mantraEditInput: {
     flex: 1,
     fontSize: 17,
@@ -2024,6 +2039,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     paddingHorizontal: 10,
     paddingVertical: 4,
+    minHeight: 40,
+    maxHeight: 120,
+    textAlignVertical: 'top',
   },
   mantraActions: {
     flexDirection: 'row',

@@ -103,6 +103,8 @@ const HomeScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   // Unread Nithya Homam messages from the admin (0 for everyone else).
   const [homamUnread, setHomamUnread] = useState(0);
+  // Active Nithya Homam enrollment — Daily Activities Homam posts move to Our Services.
+  const [homamEnrolledActive, setHomamEnrolledActive] = useState(false);
   // Unread Anna Santharpana messages from the admin (0 for everyone else).
   const [annaUnread, setAnnaUnread] = useState(0);
 
@@ -628,6 +630,41 @@ const HomeScreen = () => {
           setAnnaUnread(count);
         }
       });
+      // Prefer cached Homam status so the Home cards do not flash the wrong badge.
+      const cached = getReadCache<{enrollment: {status?: string} | null}>(
+        'homam:status',
+      );
+      if (cached) {
+        setHomamEnrolledActive(cached.enrollment?.status === 'Active');
+      }
+      apiService
+        .get('/donations/homam-status')
+        .then(response => {
+          if (!active) {
+            return;
+          }
+          const statusRow = response.data?.data || null;
+          let enrolled = false;
+          if (statusRow?.id) {
+            const payment = String(statusRow.paymentStatus || '').toUpperCase();
+            const orderStatus = String(
+              statusRow.orderStatus || '',
+            ).toUpperCase();
+            if (
+              orderStatus !== 'INACTIVE' &&
+              orderStatus !== 'CANCELLED' &&
+              (payment === 'SUCCESS' || orderStatus === 'ACTIVE')
+            ) {
+              enrolled = true;
+            }
+          }
+          setHomamEnrolledActive(enrolled);
+        })
+        .catch(() => {
+          if (active && !cached) {
+            setHomamEnrolledActive(false);
+          }
+        });
       return () => {
         active = false;
       };
@@ -820,6 +857,13 @@ const HomeScreen = () => {
         : activityCards.find(item => item.key === key);
     // Counts every tap (admin: Our Activities Analytics).
     logEngagement('ACTIVITY_OPEN', key, 'home');
+    // Enrolled devotees see Homam Daily Activities posts on Our Services instead.
+    if (key === 'homam' && homamEnrolledActive) {
+      Alert.alert(card?.title || t('ourActivities'), t('activityNoData'), [
+        {text: t('ok') || 'OK'},
+      ]);
+      return;
+    }
     if (!info.hasData) {
       Alert.alert(card?.title || t('ourActivities'), t('activityNoData'), [
         {text: t('ok') || 'OK'},
@@ -834,6 +878,30 @@ const HomeScreen = () => {
       return;
     }
     navigation.navigate('ActivityDetail', {activityKey: key});
+  };
+
+  const openNithyaHomamFromServices = () => {
+    // Not enrolled → always the enroll screen.
+    if (!homamEnrolledActive) {
+      navigation.navigate('NithyaHomam');
+      return;
+    }
+    const homamInfo = activities.homam;
+    // Enrolled + admin Homam messages → updates only (no enroll UI).
+    if (homamUnread > 0) {
+      navigation.navigate('HomamUpdates', {source: 'services'});
+      return;
+    }
+    // Enrolled + Daily Activities Homam posts → show that feed on Services path.
+    if (homamInfo.hasData) {
+      setSeenVersions(prev => ({...prev, homam: homamInfo.version}));
+      void markActivitySeen('homam', homamInfo.version);
+      logEngagement('ACTIVITY_OPEN', 'homam', 'services');
+      navigation.navigate('OtherActivities', {feed: 'homam'});
+      return;
+    }
+    // Enrolled but no Homam data yet → status / enroll screen.
+    navigation.navigate('NithyaHomam');
   };
 
   const handleBannerStartJapa = () => {
@@ -1162,8 +1230,14 @@ const HomeScreen = () => {
           <View style={[styles.grid, styles.activityGrid]}>
             {activityCards.map(card => {
               const info = activities[card.key];
+              // Enrolled: Homam Daily Activities notice/data lives on Our Services.
+              const hideHomamForEnrolled =
+                card.key === 'homam' && homamEnrolledActive;
               const isNew =
-                info.hasData && seenVersions[card.key] !== info.version;
+                !hideHomamForEnrolled &&
+                info.hasData &&
+                seenVersions[card.key] !== info.version;
+              const dateLabel = hideHomamForEnrolled ? '' : info.dateLabel;
               return (
                 <View key={card.key} style={styles.activityCol}>
                   <TouchableOpacity
@@ -1191,11 +1265,11 @@ const HomeScreen = () => {
                           color={Colors.sacredBrown}
                         />
                       </View>
-                      {info.dateLabel ? (
+                      {dateLabel ? (
                         <Text
                           style={styles.activityDateInTile}
                           numberOfLines={2}>
-                          {info.dateLabel}
+                          {dateLabel}
                         </Text>
                       ) : null}
                     </View>
@@ -1329,14 +1403,27 @@ const HomeScreen = () => {
               const outOfStock =
                 isSevaStockRoute(item.route) &&
                 !isSevaOfferingInStock(sevaStock, item.route);
+              const homamActivityNew =
+                item.route === 'NithyaHomam' &&
+                homamEnrolledActive &&
+                activities.homam.hasData &&
+                seenVersions.homam !== activities.homam.version;
               // Red card + badge = unread admin messages for that seva.
+              // Enrolled: also surface Daily Activities Homam posts here.
               const sevaUnread =
                 item.route === 'NithyaHomam'
                   ? homamUnread
                   : item.route === 'Donate'
                     ? annaUnread
                     : 0;
-              const noticeCount = sevaUnread > 0 ? sevaUnread : 0;
+              const noticeCount =
+                sevaUnread + (homamActivityNew ? 1 : 0) > 0
+                  ? sevaUnread + (homamActivityNew ? 1 : 0)
+                  : 0;
+              const servicesSub =
+                item.route === 'NithyaHomam' && homamEnrolledActive
+                  ? t('activityHomamSub')
+                  : item.sub;
               return (
                 <TouchableOpacity
                   key={item.route}
@@ -1359,6 +1446,10 @@ const HomeScreen = () => {
                         onAlreadyOrderedOk: () =>
                           navigation.navigate('SevaHub'),
                       });
+                      return;
+                    }
+                    if (item.route === 'NithyaHomam') {
+                      openNithyaHomamFromServices();
                       return;
                     }
                     navigation.navigate(item.route);
@@ -1403,7 +1494,7 @@ const HomeScreen = () => {
                     </Text>
                   ) : (
                     <Text style={styles.tileSub} numberOfLines={3}>
-                      {item.sub}
+                      {servicesSub}
                     </Text>
                   )}
                 </TouchableOpacity>

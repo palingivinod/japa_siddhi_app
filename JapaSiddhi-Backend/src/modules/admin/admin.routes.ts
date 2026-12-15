@@ -2896,6 +2896,9 @@ router.post('/notifications/send', async (req: Request, res: Response) => {
       videoUrl: videoUrl || undefined,
       url: req.body?.url || req.body?.link || req.body?.linkUrl || undefined,
       link: req.body?.url || req.body?.link || req.body?.linkUrl || undefined,
+      linkLabel:
+        String(req.body?.linkLabel || req.body?.linkName || '').trim() ||
+        undefined,
       extraData: {
         ...(req.body?.extraData && typeof req.body.extraData === 'object'
           ? req.body.extraData
@@ -3199,11 +3202,33 @@ router.put('/annadanam-features/:id', async (req: Request, res: Response) => {
   }
 });
 
+const resolveDonationUtr = (row: {
+  transactionId?: unknown;
+  paymentId?: unknown;
+  utr?: unknown;
+  remarks?: unknown;
+}) => {
+  const direct = String(
+    row.utr || row.transactionId || row.paymentId || '',
+  ).trim();
+  if (direct) {
+    return direct;
+  }
+  const remarks = String(row.remarks || '');
+  const utrMatch = remarks.match(/UTR:\s*([A-Z0-9]+)/i);
+  if (utrMatch?.[1]) {
+    return utrMatch[1].trim();
+  }
+  const txnMatch = remarks.match(
+    /(?:Txn(?:\s*ID)?|Transaction(?:\s*ID)?):\s*([A-Z0-9]+)/i,
+  );
+  return txnMatch?.[1]?.trim() || '';
+};
+
 const mapHomamEnrollment = (row: any) => {
   const statusRaw = String(row.orderStatus || '').toUpperCase();
   const paymentRaw = String(row.paymentStatus || '').toUpperCase();
   const remarks = String(row.remarks || '');
-  const utrMatch = remarks.match(/UTR:\s*([A-Z0-9]+)/i);
   const mobileMatch = remarks.match(/Mobile:\s*([^|]+)/i);
   const nameFromRemarks = remarks.match(/Name:\s*([^|]+)/i);
 
@@ -3226,7 +3251,11 @@ const mapHomamEnrollment = (row: any) => {
     code: `NH${row.id}`,
     name: row.customerName || nameFromRemarks?.[1]?.trim() || 'Devotee',
     mobile: mobileMatch?.[1]?.trim() || '',
-    utr: utrMatch?.[1]?.trim() || '',
+    utr: resolveDonationUtr({
+      transactionId: row.paymentId,
+      paymentId: row.paymentId,
+      remarks,
+    }),
     remarks,
     stage,
     status,
@@ -3244,6 +3273,7 @@ router.get('/homam-enrollments', async (_req: Request, res: Response) => {
         o.order_number AS orderNumber,
         o.payment_status AS paymentStatus,
         o.order_status AS orderStatus,
+        o.payment_id AS paymentId,
         o.remarks,
         o.created_at AS createdAt,
         IFNULL(u.full_name, 'Devotee') AS customerName
@@ -3458,6 +3488,7 @@ router.post('/banners', async (req: Request, res: Response) => {
       videoUrl: req.body?.videoUrl,
       audioUrl: req.body?.audioUrl,
       linkUrl: req.body?.linkUrl,
+      linkLabel: req.body?.linkLabel || req.body?.linkName,
       buttonText: req.body?.buttonText,
       status: req.body?.status || 'Active',
       startsAt: req.body?.startsAt,
@@ -3522,6 +3553,7 @@ router.put('/banners/:id', async (req: Request, res: Response) => {
       videoUrl: req.body?.videoUrl,
       audioUrl: req.body?.audioUrl,
       linkUrl: req.body?.linkUrl,
+      linkLabel: req.body?.linkLabel || req.body?.linkName,
       buttonText: req.body?.buttonText,
       status: req.body?.status,
       startsAt: req.body?.startsAt,
@@ -4035,6 +4067,25 @@ const mapOrderRow = (row: any) => {
     courierTrackingUrl: String(
       row.courierTrackingUrl || row.courier_tracking_url || '',
     ).trim(),
+    shippingChannel: (() => {
+      const raw = String(
+        row.shippingChannel || row.shipping_channel || '',
+      )
+        .trim()
+        .toUpperCase()
+        .replace(/[\s-]+/g, '_');
+      if (raw === 'DTDC') {
+        return 'DTDC';
+      }
+      if (raw === 'OUT_OF_DTDC' || raw === 'OUTSIDE_DTDC' || raw === 'NON_DTDC') {
+        return 'OUT_OF_DTDC';
+      }
+      // Legacy: AWB already booked counts as DTDC.
+      if (String(row.courierAwb || row.courier_awb || '').trim()) {
+        return 'DTDC';
+      }
+      return '';
+    })(),
     courierBookedAt:
       cleanTimestamp(row.courierBookedAt || row.courier_booked_at) || '',
     courierLastSyncedAt:
@@ -4246,6 +4297,7 @@ export const orderDetailSelect = `
     o.courier_last_synced_at AS courierLastSyncedAt,
     o.courier_error AS courierError,
     o.courier_raw_status AS courierRawStatus,
+    o.shipping_channel AS shippingChannel,
     o.created_at AS createdAt,
     o.updated_at AS updatedAt,
     IFNULL(u.full_name, 'Devotee') AS customerName,
@@ -4663,6 +4715,70 @@ const upsertRemarkLine = (remarks: string, label: string, value: string) => {
   return next.join(usePipe ? ' | ' : '\n');
 };
 
+/** Shipped orders sent outside DTDC (admin list). Must be before /orders/:id. */
+router.get('/orders/out-of-dtdc', async (req: Request, res: Response) => {
+  try {
+    await ensureOrderCancelColumns();
+    await ensureOrderDetailJoins();
+    await ensureOrderDeletedColumn();
+    try {
+      const {ensureOrderCourierColumns} = await import(
+        '../orders/orderShipping.service'
+      );
+      await ensureOrderCourierColumns();
+    } catch {
+      // best-effort
+    }
+
+    let hasDeletedCol = false;
+    try {
+      await mysql.query('SELECT deleted_from_orders FROM orders LIMIT 1');
+      hasDeletedCol = true;
+    } catch {
+      hasDeletedCol = false;
+    }
+
+    const includeDelivered =
+      String(req.query.includeDelivered || '') === '1' ||
+      String(req.query.includeDelivered || '').toLowerCase() === 'true';
+
+    const whereParts: string[] = [
+      `UPPER(IFNULL(o.shipping_channel, '')) = 'OUT_OF_DTDC'`,
+    ];
+    if (includeDelivered) {
+      whereParts.push(
+        `UPPER(REPLACE(REPLACE(IFNULL(o.order_status, ''), '-', '_'), ' ', '_')) IN ('SHIPPED', 'DELIVERED')`,
+      );
+    } else {
+      whereParts.push(
+        `UPPER(REPLACE(REPLACE(IFNULL(o.order_status, ''), '-', '_'), ' ', '_')) = 'SHIPPED'`,
+      );
+    }
+    if (hasDeletedCol) {
+      whereParts.push('COALESCE(o.deleted_from_orders, 0) = 0');
+    }
+
+    const rows = await mysql.query<any[]>(
+      `
+      ${orderDetailSelect}
+      WHERE ${whereParts.join(' AND ')}
+      ORDER BY o.updated_at DESC, o.id DESC
+      LIMIT 500
+      `,
+    );
+
+    return res.json({
+      success: true,
+      data: (rows || []).map((row: any) => mapOrderDetail(row)),
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load out-of-DTDC orders.',
+    });
+  }
+});
+
 router.get('/orders/:id', async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -4672,6 +4788,14 @@ router.get('/orders/:id', async (req: Request, res: Response) => {
     await ensureOrderDetailJoins();
     await ensureOrderCancelColumns();
     await ensureOrderUserReceivedColumn();
+    try {
+      const {ensureOrderCourierColumns} = await import(
+        '../orders/orderShipping.service'
+      );
+      await ensureOrderCourierColumns();
+    } catch {
+      // Best-effort courier / shipping_channel columns.
+    }
     try {
       const orderRepository = (await import('../orders/order.repository'))
         .default;
@@ -5196,28 +5320,8 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
     }
 
     let dtdcBook: any = null;
-    // Packing → Shipped: create DTDC consignment automatically (once for merge).
-    if (nextStatus === 'SHIPPED' && prevStatus !== 'SHIPPED' && !isUndo) {
-      try {
-        const {bookOrderShipment} = await import(
-          '../orders/orderShipping.service'
-        );
-        dtdcBook = await bookOrderShipment(id);
-        if (!dtdcBook?.ok) {
-          console.warn(
-            '[dtdc] book on SHIPPED failed',
-            id,
-            dtdcBook?.error,
-          );
-        }
-      } catch (err) {
-        console.warn('[dtdc] book on SHIPPED threw', id, err);
-        dtdcBook = {
-          ok: false,
-          error: err instanceof Error ? err.message : String(err),
-        };
-      }
-    }
+    // Packing → Shipped: do NOT auto-book DTDC. Admin chooses
+    // "Sent to DTDC" or "Sent to out of DTDC" on the order screen.
 
     // Undo away from Shipped (or leave Shipped): cancel open AWB when leaving shipped lane.
     if (
@@ -5250,6 +5354,7 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
             courier_status = NULL,
             courier_raw_status = NULL,
             courier_error = NULL,
+            shipping_channel = NULL,
             updated_at = CURRENT_TIMESTAMP
           WHERE id IN (${placeholders})
           `,
@@ -5316,18 +5421,11 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
       }
     }
 
-    const bookedOk = nextStatus === 'SHIPPED' ? Boolean(dtdcBook?.ok) : undefined;
     const mergeNote =
       memberIds.length > 1 ? ` (${memberIds.length} merged orders)` : '';
     const message =
-      nextStatus === 'SHIPPED' && dtdcBook
-        ? dtdcBook.ok
-          ? dtdcBook.skipped
-            ? `Order status updated${mergeNote}. DTDC AWB already exists.`
-            : `Order shipped${mergeNote} and booked with DTDC. AWB ${dtdcBook.awb}.`
-          : `Order marked Shipped${mergeNote}, but DTDC booking failed: ${
-              dtdcBook.error || 'unknown error'
-            }`
+      nextStatus === 'SHIPPED' && !isUndo
+        ? `Order marked Shipped${mergeNote}. Choose Sent to DTDC or Sent to out of DTDC.`
         : `Order status updated${mergeNote}.`;
 
     return res.json({
@@ -5339,7 +5437,7 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
         merge,
         dtdc: dtdcBook
           ? {
-              booked: bookedOk,
+              booked: Boolean(dtdcBook?.ok),
               awb: dtdcBook.awb || detail.courierAwb || '',
               trackingUrl:
                 dtdcBook.trackingUrl || detail.courierTrackingUrl || '',
@@ -5357,7 +5455,7 @@ router.put('/orders/:id/status', async (req: Request, res: Response) => {
   }
 });
 
-/** Retry DTDC booking for an already-SHIPPED order missing an AWB. */
+/** Book DTDC for an already-SHIPPED order ("Sent to DTDC"). */
 router.post('/orders/:id/dtdc-book', async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -5391,12 +5489,45 @@ router.post('/orders/:id/dtdc-book', async (req: Request, res: Response) => {
       [id],
     );
     const detail = mapOrderDetail(rows[0]);
+
+    // Refresh devotee notification with AWB when booking succeeds.
+    if (booked.ok) {
+      try {
+        const {getMergeMemberIds} = await import('../orders/orderMerge.service');
+        const memberIds = await getMergeMemberIds(id);
+        for (const memberId of memberIds) {
+          const memberRows = await mysql.query<any[]>(
+            `${orderDetailSelect} WHERE o.id = ? LIMIT 1`,
+            [memberId],
+          );
+          if (!memberRows?.length) {
+            continue;
+          }
+          const memberDetail = mapOrderDetail(memberRows[0]);
+          await notifyUserOrderStatus({
+            orderId: memberDetail.id,
+            userId: memberDetail.userId,
+            orderNo: memberDetail.orderNo,
+            product: memberDetail.product,
+            orderType: memberDetail.orderType,
+            remarks: memberDetail.remarks,
+            dbStatus: 'SHIPPED',
+            courierAwb: booked.awb || memberDetail.courierAwb || '',
+            courierTrackingUrl:
+              booked.trackingUrl || memberDetail.courierTrackingUrl || '',
+          });
+        }
+      } catch (err) {
+        console.warn('[dtdc] notify after book failed', id, err);
+      }
+    }
+
     return res.status(booked.ok ? 200 : 502).json({
       success: booked.ok,
       message: booked.ok
         ? booked.skipped
           ? 'DTDC AWB already present.'
-          : `DTDC booked. AWB ${booked.awb}.`
+          : `Sent to DTDC. AWB ${booked.awb}.`
         : booked.error || 'DTDC booking failed.',
       data: {
         ...detail,
@@ -5413,6 +5544,105 @@ router.post('/orders/:id/dtdc-book', async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: error?.message || 'Unable to book DTDC consignment.',
+    });
+  }
+});
+
+/**
+ * Mark a SHIPPED order as sent outside DTDC (manual courier / hand delivery).
+ * Order stays Shipped for the devotee; appears under admin "Out of DTDC".
+ */
+router.post('/orders/:id/ship-out-of-dtdc', async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) {
+      return res.status(400).json({success: false, message: 'Invalid order id.'});
+    }
+    const {ensureOrderCourierColumns} = await import(
+      '../orders/orderShipping.service'
+    );
+    await ensureOrderCourierColumns();
+
+    const existing = await mysql.query<any[]>(
+      `
+      SELECT
+        id,
+        order_status AS orderStatus,
+        courier_awb AS courierAwb,
+        shipping_channel AS shippingChannel
+      FROM orders
+      WHERE id = ?
+      LIMIT 1
+      `,
+      [id],
+    );
+    if (!existing?.length) {
+      return res.status(404).json({success: false, message: 'Order not found.'});
+    }
+    const status = String(existing[0].orderStatus || '')
+      .trim()
+      .toUpperCase();
+    if (status !== 'SHIPPED') {
+      return res.status(400).json({
+        success: false,
+        message: 'Mark the order Shipped first, then choose out of DTDC.',
+      });
+    }
+    if (String(existing[0].courierAwb || '').trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'This order already has a DTDC AWB. Use DTDC tracking instead.',
+      });
+    }
+
+    let memberIds = [id];
+    try {
+      const {getMergeMemberIds, ensureOrderMergeColumns} = await import(
+        '../orders/orderMerge.service'
+      );
+      await ensureOrderMergeColumns();
+      memberIds = await getMergeMemberIds(id);
+    } catch {
+      memberIds = [id];
+    }
+    const placeholders = memberIds.map(() => '?').join(',');
+    await mysql.query(
+      `
+      UPDATE orders
+      SET
+        shipping_channel = 'OUT_OF_DTDC',
+        courier_name = 'OUT_OF_DTDC',
+        courier_status = 'SHIPPED',
+        courier_error = NULL,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id IN (${placeholders})
+      `,
+      memberIds,
+    );
+
+    await ensureOrderDetailJoins();
+    const rows = await mysql.query<any[]>(
+      `${orderDetailSelect} WHERE o.id = ? LIMIT 1`,
+      [id],
+    );
+    const detail = mapOrderDetail(rows[0]);
+    let merge: any = null;
+    try {
+      const {buildMergePayload} = await import('../orders/orderMerge.service');
+      merge = await buildMergePayload(id);
+    } catch {
+      merge = null;
+    }
+
+    return res.json({
+      success: true,
+      message: 'Order marked Sent to out of DTDC. It appears under Out of DTDC.',
+      data: {...detail, merge},
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to mark out of DTDC.',
     });
   }
 });
@@ -6138,6 +6368,11 @@ router.get('/payment-reports/details', async (req: Request, res: Response) => {
           '',
         donatedAt: String(row.donatedAt || ''),
         transactionId: String(row.transactionId || ''),
+        utr: resolveDonationUtr({
+          transactionId: row.transactionId,
+          remarks,
+        }),
+        remarks,
         paymentStatus: String(row.paymentStatus || ''),
       };
     });
@@ -6270,8 +6505,8 @@ router.get('/payment-reports/export', async (req: Request, res: Response) => {
       {header: 'Payment Status', key: 'paymentStatus', width: 16},
       {header: 'Donation Status', key: 'donationStatus', width: 16},
       {header: 'Method', key: 'paymentMethod', width: 14},
-      {header: 'Txn ID', key: 'transactionId', width: 28},
-      {header: 'Donated At', key: 'donatedAt', width: 22},
+      {header: 'UTR / Txn ID', key: 'utr', width: 28},
+      {header: 'Payment Date', key: 'donatedAt', width: 22},
     ];
     (donations || []).forEach((row: any, index: number) =>
       detailSheet.addRow({
@@ -6287,7 +6522,10 @@ router.get('/payment-reports/export', async (req: Request, res: Response) => {
         paymentStatus: row.paymentStatus,
         donationStatus: row.donationStatus,
         paymentMethod: row.paymentMethod,
-        transactionId: row.transactionId,
+        utr: resolveDonationUtr({
+          transactionId: row.transactionId,
+          remarks: row.remarks,
+        }),
         donatedAt: row.donatedAt,
       }),
     );
@@ -6895,6 +7133,12 @@ router.post('/dob-details/notify', async (req: Request, res: Response) => {
             ? 'Happy Vardhanti'
             : 'Happy Anniversary';
     const title = String(req.body?.title || '').trim() || defaultTitle;
+    const linkUrl = String(req.body?.linkUrl || req.body?.url || '').trim();
+    const linkLabel = linkUrl
+      ? String(req.body?.linkLabel || req.body?.linkName || '')
+          .trim()
+          .slice(0, 60)
+      : '';
 
     const {sendAdminNotification} = await import('./adminNotification.service');
     const result = await sendAdminNotification({
@@ -6906,6 +7150,12 @@ router.post('/dob-details/notify', async (req: Request, res: Response) => {
       userIds,
       bypassHours: true,
       actionType: 'DOB_WISH',
+      url: linkUrl || undefined,
+      link: linkUrl || undefined,
+      linkLabel: linkLabel || undefined,
+      extraData: linkLabel
+        ? {linkLabel, linkName: linkLabel}
+        : undefined,
     });
 
     let whatsappResult: any = null;
@@ -7506,8 +7756,8 @@ router.get('/reports/export', async (req: Request, res: Response) => {
         {header: 'Payment Status', key: 'paymentStatus', width: 16},
         {header: 'Donation Status', key: 'donationStatus', width: 16},
         {header: 'Method', key: 'paymentMethod', width: 14},
-        {header: 'Txn ID', key: 'transactionId', width: 28},
-        {header: 'Donated At', key: 'donatedAt', width: 22},
+        {header: 'UTR / Txn ID', key: 'utr', width: 28},
+        {header: 'Payment Date', key: 'donatedAt', width: 22},
       ];
       (rows || []).forEach((row: any, index: number) =>
         sheet.addRow({
@@ -7523,7 +7773,10 @@ router.get('/reports/export', async (req: Request, res: Response) => {
           paymentStatus: row.paymentStatus,
           donationStatus: row.donationStatus,
           paymentMethod: row.paymentMethod,
-          transactionId: row.transactionId,
+          utr: resolveDonationUtr({
+            transactionId: row.transactionId,
+            remarks: row.remarks,
+          }),
           donatedAt: row.donatedAt,
         }),
       );
@@ -7666,8 +7919,8 @@ router.get('/reports/export', async (req: Request, res: Response) => {
         {header: 'Person Name', key: 'personName', width: 22},
         {header: 'Amount (₹)', key: 'amount', width: 14},
         {header: 'Comments / Remarks', key: 'remarks', width: 35},
-        {header: 'Txn ID', key: 'transactionId', width: 26},
-        {header: 'Donated At', key: 'donatedAt', width: 20},
+        {header: 'UTR / Txn ID', key: 'utr', width: 26},
+        {header: 'Payment Date', key: 'donatedAt', width: 20},
         {header: 'Admin Reply', key: 'adminReply', width: 30},
         {header: 'Replied At', key: 'adminRepliedAt', width: 18},
       ];
@@ -7694,7 +7947,10 @@ router.get('/reports/export', async (req: Request, res: Response) => {
           personName: row.personName || '',
           amount: row.amount || 0,
           remarks: row.remarks || '',
-          transactionId: row.transactionId || '',
+          utr: resolveDonationUtr({
+            transactionId: row.transactionId,
+            remarks: row.remarks,
+          }),
           donatedAt: row.donatedAt || '',
           adminReply: row.adminReply || '',
           adminRepliedAt: row.adminRepliedAt || '',
@@ -9928,6 +10184,10 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
     }
     for (const row of rows || []) {
       delete row.postalCode;
+      row.utr = resolveDonationUtr({
+        transactionId: row.transactionId,
+        remarks: row.remarks,
+      });
     }
 
     // Compute counts for tabs (respect month / prefer-date filters so admin sees that month clearly).
@@ -10380,6 +10640,11 @@ router.post('/seva-donations/notify', async (req: Request, res: Response) => {
     const videoUrl = String(req.body?.videoUrl || '').trim();
     const audioUrl = String(req.body?.audioUrl || '').trim();
     const linkUrl = String(req.body?.linkUrl || req.body?.url || '').trim();
+    const linkLabel = linkUrl
+      ? String(req.body?.linkLabel || req.body?.linkName || '')
+          .trim()
+          .slice(0, 60)
+      : '';
     const userIds: number[] = Array.isArray(req.body?.userIds)
       ? Array.from<number>(
           new Set(
@@ -10424,7 +10689,11 @@ router.post('/seva-donations/notify', async (req: Request, res: Response) => {
       videoUrl: videoUrl || undefined,
       url: linkUrl || undefined,
       link: linkUrl || undefined,
-      extraData: audioUrl ? {audioUrl} : undefined,
+      linkLabel: linkLabel || undefined,
+      extraData: {
+        ...(audioUrl ? {audioUrl} : {}),
+        ...(linkLabel ? {linkLabel, linkName: linkLabel} : {}),
+      },
     });
 
     let whatsappResult: any = null;
