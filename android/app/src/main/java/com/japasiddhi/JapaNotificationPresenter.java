@@ -15,6 +15,8 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.drawable.IconCompat;
 import com.google.firebase.messaging.RemoteMessage;
 import me.leolin.shortcutbadger.ShortcutBadger;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -178,14 +180,27 @@ public final class JapaNotificationPresenter {
         return null;
       }
       stream = connection.getInputStream();
+      byte[] bytes = readLimited(stream, MAX_IMAGE_BYTES);
+      if (bytes == null) {
+        return null;
+      }
+      // Read only the picture size first (no pixels allocated yet).
+      BitmapFactory.Options bounds = new BitmapFactory.Options();
+      bounds.inJustDecodeBounds = true;
+      BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+      if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+        return null;
+      }
+      // Decode already shrunk, so a large photo never fills memory at full size.
+      int maxEdge = 1280;
       BitmapFactory.Options options = new BitmapFactory.Options();
       options.inPreferredConfig = Bitmap.Config.ARGB_8888;
-      Bitmap decoded = BitmapFactory.decodeStream(stream, null, options);
+      options.inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, maxEdge);
+      Bitmap decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
       if (decoded == null) {
         return null;
       }
       // Keep tray memory reasonable on low-end devices.
-      int maxEdge = 1280;
       int w = decoded.getWidth();
       int h = decoded.getHeight();
       if (w > maxEdge || h > maxEdge) {
@@ -212,6 +227,32 @@ public final class JapaNotificationPresenter {
         connection.disconnect();
       }
     }
+  }
+
+  /** Largest power-of-two step that keeps the longest edge at or above maxEdge / 2. */
+  private static int sampleSizeFor(int width, int height, int maxEdge) {
+    int longest = Math.max(width, height);
+    int sample = 1;
+    while (longest / sample > maxEdge) {
+      sample *= 2;
+    }
+    return sample;
+  }
+
+  /** Reads the whole stream, or returns null when it is larger than maxBytes. */
+  private static byte[] readLimited(InputStream in, int maxBytes) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] buffer = new byte[8192];
+    int total = 0;
+    int read;
+    while ((read = in.read(buffer)) != -1) {
+      total += read;
+      if (total > maxBytes) {
+        return null;
+      }
+      out.write(buffer, 0, read);
+    }
+    return out.toByteArray();
   }
 
   /** japasiddhi://notify?actionType=...&mantraId=... */

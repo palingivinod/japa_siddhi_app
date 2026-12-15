@@ -8,6 +8,10 @@ import {
 } from './bookingDeepLinks';
 import {parseSamuhikaMantraDeepLink} from '../utils/samuhikaDeepLink';
 import {navigateTo} from './navigationRef';
+import {
+  openSharedNotification,
+  parseSharedNotificationSlug,
+} from './sharedNotificationLink';
 
 type PushLike = Record<string, any> | null | undefined;
 
@@ -37,6 +41,17 @@ export const openFromNotificationPayload = async (raw: PushLike) => {
   const notificationId = str(
     data.notificationId || data.id || data.highlightId,
   );
+
+  // Calendar task reminder (local or server push) → that day on the calendar.
+  if (action === 'CALENDAR_TASK') {
+    const taskDate = str(data.taskDate);
+    if (taskDate && /^\d{4}-\d{2}-\d{2}$/.test(taskDate)) {
+      navigateTo('CalendarDay', {date: taskDate});
+    } else {
+      navigateTo('Calendar');
+    }
+    return;
+  }
 
   // Best-effort mark-as-read when we have an inbox id or matching action.
   if (notificationId && /^\d+$/.test(notificationId)) {
@@ -479,6 +494,12 @@ const openMonthlySupportLink = (raw: string) => {
 export const bindNotifyDeepLinks = () => {
   const handle = (url: string | null) => {
     const raw = String(url || '');
+    // Shared admin notification link: japasiddhi://shared-notification/<id>
+    const sharedSlug = parseSharedNotificationSlug(raw);
+    if (sharedSlug) {
+      openSharedNotification(sharedSlug).catch(() => undefined);
+      return;
+    }
     if (raw.startsWith('japasiddhi://payment/success') || raw.startsWith('japasiddhi://payment/failure')) {
       const failed = raw.startsWith('japasiddhi://payment/failure');
       if (!acceptPaymentResult(failed ? 'failure' : 'success')) {

@@ -79,6 +79,10 @@ import PersonalDetailsScreen from '../modules/profile/PersonalDetailsScreen';
 import AddAddressScreen from '../modules/profile/AddAddressScreen';
 import SpiritualDetailsScreen from '../modules/profile/SpiritualDetailsScreen';
 import SettingsScreen from '../modules/profile/SettingsScreen';
+import SharedNotificationScreen from '../modules/notifications/SharedNotificationScreen';
+import CalendarScreen from '../modules/calendar/CalendarScreen';
+import CalendarDayScreen from '../modules/calendar/CalendarDayScreen';
+import CalendarTaskScreen from '../modules/calendar/CalendarTaskScreen';
 import AboutAppScreen from '../modules/profile/AboutAppScreen';
 import AvailableRewardsScreen from '../modules/profile/AvailableRewardsScreen';
 import TransactionHistoryScreen from '../modules/profile/TransactionHistoryScreen';
@@ -333,6 +337,7 @@ export type RootStackParamList = {
     | {persons?: number; suggestPersons?: boolean}
     | undefined;
   MilestoneNotifications: undefined;
+  SharedNotification: {slug: string} | undefined;
   MilestoneRewardSelect: {target?: number} | undefined;
   MilestoneRewardAddress:
     | {target?: number; rewardId?: number; rewardName?: string}
@@ -390,6 +395,9 @@ export type RootStackParamList = {
     | undefined;
   SpiritualDetails: {profile?: any} | undefined;
   Settings: undefined;
+  Calendar: {date?: string} | undefined;
+  CalendarDay: {date: string};
+  CalendarTask: {date: string; clientId?: string; time?: string};
   AboutApp: undefined;
   AvailableRewards: undefined;
   Rewards: undefined;
@@ -698,6 +706,10 @@ const ProtectedPersonal = withAuth(PersonalDetailsScreen);
 const ProtectedAddAddress = withAuth(AddAddressScreen);
 const ProtectedSpiritual = withAuth(SpiritualDetailsScreen);
 const ProtectedSettings = withAuth(SettingsScreen);
+const ProtectedSharedNotification = withAuth(SharedNotificationScreen);
+const ProtectedCalendar = withAuth(CalendarScreen);
+const ProtectedCalendarDay = withAuth(CalendarDayScreen);
+const ProtectedCalendarTask = withAuth(CalendarTaskScreen);
 const ProtectedAboutApp = withAuth(AboutAppScreen);
 const ProtectedAvailableRewards = withAuth(AvailableRewardsScreen);
 const ProtectedBanaLingam = withAuth(BanaLingamScreen);
@@ -1013,6 +1025,13 @@ const AppNavigator = () => {
         <Stack.Screen name="AddAddress" component={ProtectedAddAddress} />
         <Stack.Screen name="SpiritualDetails" component={ProtectedSpiritual} />
         <Stack.Screen name="Settings" component={ProtectedSettings} />
+        <Stack.Screen
+          name="SharedNotification"
+          component={ProtectedSharedNotification}
+        />
+        <Stack.Screen name="Calendar" component={ProtectedCalendar} />
+        <Stack.Screen name="CalendarDay" component={ProtectedCalendarDay} />
+        <Stack.Screen name="CalendarTask" component={ProtectedCalendarTask} />
         <Stack.Screen name="AboutApp" component={ProtectedAboutApp} />
         <Stack.Screen
           name="AvailableRewards"

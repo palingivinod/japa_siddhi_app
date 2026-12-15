@@ -220,7 +220,20 @@ export const clearSession = async () => {
     userScopedKey('last_chanted_japa'),
     // Offline copy of Your Japas cards (display only).
     userScopedKey('japa_cards_offline_v1'),
+    // Calendar tasks + their sync cursor (calendarTasks.ts).
+    userScopedKey('calendar_tasks_v1'),
+    userScopedKey('calendar_sync_cursor_v1'),
   ]);
+  // Drop this devotee's local task reminders so the next sign-in never sees
+  // them. Imported lazily because calendarTasks itself depends on session.
+  try {
+    const {cancelAllTaskReminders} = await import('./calendarReminders');
+    await cancelAllTaskReminders();
+    const {resetCalendarCache} = await import('./calendarTasks');
+    resetCalendarCache();
+  } catch {
+    // Signing out must never fail because of calendar cleanup.
+  }
   memoryUser = null;
   notify(null);
   const keys = [

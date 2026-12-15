@@ -292,6 +292,12 @@ const ProfileViewScreen = () => {
         onPress={() => navigation.navigate('PersonalDetails', {profile})}
       />
       <MenuCard
+        emoji="☑️"
+        title={t('calTitle')}
+        subtitle={t('calProfileSub')}
+        onPress={() => navigation.navigate('Calendar')}
+      />
+      <MenuCard
         icon="notificationsPhoto"
         title={t('notifications')}
         onPress={() => navigation.navigate('Notifications')}

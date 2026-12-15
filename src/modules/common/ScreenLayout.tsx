@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -10,7 +10,6 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 
 import {useTabSwipe} from '../../navigation/useTabSwipe';
 import Colors from '../../theme/colors';
-import {useBottomNavPad} from '../../utils/safeArea';
 import AppHeader from './AppHeader';
 import BottomTabs, {TabKey} from './BottomTabs';
 
@@ -36,8 +35,8 @@ const ScreenLayout: React.FC<Props> = ({
   // WhatsApp-style swipe only on main tab roots (not nested pages with back)
   const swipeEnabled = Boolean(tab) && !back;
   const tabSwipe = useTabSwipe(tab || 'Home', swipeEnabled);
-  const bottomPad = useBottomNavPad();
 
+  // Bottom system-nav inset comes from SafeAreaView edges (includes bottom).
   const body = (
     <View style={styles.body}>
       <AppHeader title={title} showBack={back} showBell={showBell} />
@@ -46,7 +45,7 @@ const ScreenLayout: React.FC<Props> = ({
           style={styles.scroll}
           contentContainerStyle={[
             styles.content,
-            {paddingBottom: (tab ? 160 : 140) + bottomPad},
+            {paddingBottom: tab ? 160 : 140},
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -56,7 +55,7 @@ const ScreenLayout: React.FC<Props> = ({
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.fill, !tab ? {paddingBottom: bottomPad} : null]}>
+        <View style={styles.fill}>
           {children}
         </View>
       )}
@@ -66,7 +65,7 @@ const ScreenLayout: React.FC<Props> = ({
   return (
     <SafeAreaView
       style={styles.container}
-      edges={['top', 'left', 'right']}
+      edges={['top', 'left', 'right', 'bottom']}
       {...(swipeEnabled ? tabSwipe.panHandlers : {})}>
       {/* KAV only on iOS — Android uses windowSoftInputMode=adjustPan */}
       {Platform.OS === 'ios' ? (

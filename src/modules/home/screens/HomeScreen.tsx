@@ -66,9 +66,23 @@ import {
   resolveProfilePhone,
 } from '../../../utils/profilePhone';
 import {syncAppBadgeWithServer} from '../../../services/appBadge';
+import {localIsoToday} from '../../../services/calendarDates';
+import {
+  listTasks,
+  subscribeTasks,
+} from '../../../services/calendarTasks';
+import {CalendarTask} from '../../../services/calendarTypes';
+import {formatClock} from '../../calendar/calendarLabels';
 
 const WHATSAPP_GROUP_URL =
   'https://chat.whatsapp.com/BC0GCM0K5UREZsYSonKFmo?s=cl&p=a&iam=2';
+const PENDING_COLOR = '#E65100';
+const PENDING_BG = '#FFF1DE';
+const PENDING_BORDER = '#FFD3A1';
+const DONE_COLOR = '#2E7D32';
+const DONE_BG = '#E6F4E8';
+const DONE_BORDER = '#B9DDBE';
+
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const {t, tt, language} = useLanguage();
@@ -77,6 +91,7 @@ const HomeScreen = () => {
   const [lifetime, setLifetime] = useState(0);
   const [streak, setStreak] = useState(0);
   const [challenge, setChallenge] = useState<any>(null);
+  const [todayTasks, setTodayTasks] = useState<CalendarTask[]>([]);
   // "Our Activities" cards: date + content flag from the server, and the
   // version of each card this member has already opened.
   const [activities, setActivities] = useState(EMPTY_ACTIVITIES);
@@ -729,9 +744,28 @@ const HomeScreen = () => {
     }, [loadActivities]),
   );
 
+  const refreshTodayTasks = useCallback(async () => {
+    const iso = localIsoToday();
+    const all = await listTasks();
+    setTodayTasks(
+      all
+        .filter(task => task.taskDate === iso)
+        .sort((a, b) => String(a.taskTime).localeCompare(String(b.taskTime))),
+    );
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshTodayTasks().catch(() => undefined);
+      return subscribeTasks(() => {
+        refreshTodayTasks().catch(() => undefined);
+      });
+    }, [refreshTodayTasks]),
+  );
+
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([load(), loadActivities()]);
+    await Promise.all([load(), loadActivities(), refreshTodayTasks()]);
     setRefreshing(false);
   };
 
@@ -862,7 +896,7 @@ const HomeScreen = () => {
   return (
     <SafeAreaView
       style={styles.container}
-      edges={['top', 'left', 'right']}
+      edges={['top', 'left', 'right', 'bottom']}
       {...tabSwipe.panHandlers}>
       <View style={styles.body}>
         <AppHeader
@@ -1377,6 +1411,45 @@ const HomeScreen = () => {
             })}
           </View>
 
+          {/* Today's To Do tasks above Panchangam when any exist. */}
+          {todayTasks.length > 0 ? (
+            <View style={styles.homeTasksCard}>
+              <Text style={styles.homeTasksTitle}>
+                {t('calDayTasksHeading')}
+              </Text>
+              {todayTasks.map(task => (
+                <TouchableOpacity
+                  key={task.clientId}
+                  style={[
+                    styles.homeTaskRow,
+                    task.isDone
+                      ? styles.homeTaskRowDone
+                      : styles.homeTaskRowPending,
+                  ]}
+                  activeOpacity={0.75}
+                  onPress={() =>
+                    navigation.navigate('CalendarDay', {
+                      date: task.taskDate,
+                    })
+                  }>
+                  <Text
+                    style={[
+                      styles.homeTaskLine,
+                      task.isDone && styles.homeTaskLineDone,
+                    ]}>
+                    {t('calTaskForTime', {
+                      title: task.title,
+                      time: formatClock(task.taskTime, t, language),
+                    })}
+                  </Text>
+                  {task.isDone ? (
+                    <Text style={styles.homeTaskDoneBadge}>{t('calDone')}</Text>
+                  ) : null}
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+
           {/* After all Our Services tiles */}
           <Animated.View
             style={[
@@ -1481,6 +1554,56 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.cardBorder,
     marginBottom: 14,
+  },
+  homeTasksCard: {
+    backgroundColor: Colors.white,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 12,
+    marginBottom: 12,
+  },
+  homeTasksTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+    marginBottom: 8,
+  },
+  homeTaskRow: {
+    borderRadius: 10,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  homeTaskRowPending: {
+    backgroundColor: PENDING_BG,
+    borderColor: PENDING_BORDER,
+    borderLeftColor: PENDING_COLOR,
+  },
+  homeTaskRowDone: {
+    backgroundColor: DONE_BG,
+    borderColor: DONE_BORDER,
+    borderLeftColor: DONE_COLOR,
+  },
+  homeTaskLine: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+    paddingRight: 8,
+  },
+  homeTaskLineDone: {
+    textDecorationLine: 'line-through',
+    color: DONE_COLOR,
+  },
+  homeTaskDoneBadge: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: DONE_COLOR,
   },
   panchangCardWrapper: {
     backgroundColor: '#FFFDF7',

@@ -4,7 +4,6 @@ import {useNavigation} from '@react-navigation/native';
 import {useLanguage} from '../../i18n/LanguageContext';
 import {TranslationKey} from '../../i18n';
 import Colors from '../../theme/colors';
-import {useBottomNavPad} from '../../utils/safeArea';
 
 export type TabKey =
   | 'Home'
@@ -35,11 +34,10 @@ const TABS: Array<{
 const BottomTabs: React.FC<Props> = ({active}) => {
   const navigation = useNavigation<any>();
   const {t} = useLanguage();
-  // Keep a little inset for safe area / Telugu descenders, without a large empty strip.
-  const bottomPadding = Math.max(useBottomNavPad(), 4);
-
+  // System nav inset is handled by parent SafeAreaView (bottom edge).
+  // Slightly compact tab bar height (icons + labels stay readable).
   return (
-    <View style={[styles.bar, {paddingBottom: bottomPadding}]}>
+    <View style={[styles.bar, {paddingBottom: 10}]}>
       {TABS.map(tab => {
         const isActive =
           tab.tabKey === active ||
@@ -77,8 +75,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     borderTopWidth: 1,
     borderTopColor: Colors.cardBorder,
-    paddingTop: 6,
-    paddingBottom: 4,
+    paddingTop: 5,
+    paddingBottom: 8,
   },
   item: {
     flex: 1,
@@ -87,9 +85,9 @@ const styles = StyleSheet.create({
     paddingBottom: 0,
   },
   iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -97,26 +95,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3E2C6',
   },
   emoji: {
-    fontSize: 24,
-    lineHeight: 30,
+    fontSize: 20,
+    lineHeight: 24,
     textAlign: 'center',
     includeFontPadding: false,
     opacity: 0.9,
   },
   emojiActive: {
-    fontSize: 26,
-    lineHeight: 32,
+    fontSize: 22,
+    lineHeight: 26,
     opacity: 1,
   },
   label: {
-    fontSize: 11,
+    fontSize: 10,
     lineHeight: 14,
     fontWeight: '700',
     color: Colors.leafGreen,
     includeFontPadding: false,
     textAlign: 'center',
     paddingHorizontal: 2,
-    paddingBottom: 0,
+    paddingBottom: 1,
   },
   active: {
     color: Colors.templeGold,

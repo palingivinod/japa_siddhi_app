@@ -11,6 +11,7 @@ import { startNotificationReminderScheduler } from './modules/notification/notif
 import { startPanchangDailyScheduler } from './modules/festival/panchangDailyCache';
 import { startFestivalCalendarSync } from './modules/festival/festivalCalendar';
 import { startTopChantersScheduler } from './modules/japa/topChanters.service';
+import { startCalendarTaskReminderScheduler } from './modules/calendarTask/calendarTask.reminder.service';
 import { startShopifySyncScheduler } from './modules/shopify/shopify.service';
 import { syncRecentRazorpayDonations, startRazorpayCatchUpScheduler } from './modules/payments/razorpay.service';
 import { startDtdcTrackingScheduler } from './modules/orders/orderShipping.service';
@@ -37,6 +38,7 @@ server.listen(PORT, '0.0.0.0', async () => {
     startPanchangDailyScheduler();
     startFestivalCalendarSync();
     startTopChantersScheduler();
+    startCalendarTaskReminderScheduler();
     try {
         startShopifySyncScheduler();
     } catch (error) {

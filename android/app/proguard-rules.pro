@@ -8,3 +8,17 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# R8 is on for release. Library AARs ship their own consumer rules.
+# Keep this app's modules, the FCM service, and autolinked package list.
+-keep class com.japasiddhi.** { *; }
+-keep class com.facebook.react.PackageList { *; }
+
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

@@ -9,6 +9,7 @@ import {authLangPack} from './authLangPack';
 import {aboutLangPack} from './aboutLangPack';
 import {uiLangPack} from './uiLangPack';
 import {userFlowLangPack} from './userFlowLangPack';
+import {calLangPack} from './calLangPack';
 
 
 /** Hindi */
@@ -2217,6 +2218,81 @@ export const te: TranslationDict = {
   monthNov: 'నవంబర్',
   monthDec: 'డిసెంబర్',
 
+  // To Do List
+  calTitle: 'టు డూ లిస్ట్',
+  calProfileSub: 'తేదీ వారీ పనులు, రిమైండర్లు',
+  calToday: 'ఈ రోజు',
+  calPanchangam: 'పంచాంగం',
+  calPanchangamSample: 'నమూనా',
+  calTasks: 'పనులు',
+  calAddTask: 'పని చేర్చు',
+  calEditTask: 'పనిని సవరించు',
+  calTaskName: 'పని',
+  calTaskNameHint: 'మీరు ఏమి చేయాలి?',
+  calTaskNotes: 'గమనికలు (ఐచ్ఛికం)',
+  calTaskTime: 'సమయం',
+  calRemindMe: 'నాకు గుర్తు చేయి',
+  calRemindAtTime: 'సరైన సమయానికి',
+  calRemindMinutes: '{{n}} నిమిషాల ముందు',
+  calRemindHour: '1 గంట ముందు',
+  calRemindDay: '1 రోజు ముందు',
+  calNoTasks:
+    'ఈ రోజుకు పనులు లేవు. ప్రణాళిక వేయడానికి "పని చేర్చు" నొక్కండి.',
+  calDayTasksHeading: 'ఈ రోజు మీ పనులు',
+  calTaskForTime: '{{time}} కి {{title}} ఉంది',
+  calSaveTask: 'సేవ్ చేయి',
+  calTitleRequired: 'దయచేసి పని పేరు నమోదు చేయండి.',
+  calDeleteTitle: 'పనిని తొలగించాలా?',
+  calDeleteMsg: 'ఈ పని మీ టు డూ లిస్ట్ నుండి తొలగించబడుతుంది.',
+  calMarkDone: 'పూర్తయినట్లు గుర్తించు',
+  calMarkUndone: 'పూర్తి కాలేదని గుర్తించు',
+  calOfflineNote:
+    'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. పనులు ఈ ఫోన్‌లో సేవ్ అవుతాయి, ఆన్‌లైన్‌కు వచ్చాక సింక్ అవుతాయి.',
+  calUnsynced: '{{n}} సింక్ కోసం వేచి ఉన్నాయి',
+  calReminderSoonTitle: '{{n}} నిమిషాల్లో పని',
+  calReminderHourTitle: '{{n}} గంటలో పని',
+  calReminderDayTitle: 'రేపు పని',
+  calReminderNowTitle: 'పని సమయం అయింది',
+  calReminderPermission:
+    'మీ పనుల రిమైండర్లు పొందడానికి నోటిఫికేషన్లను అనుమతించండి.',
+  calExactAlarmTitle: 'ఖచ్చితమైన రిమైండర్లను అనుమతించండి',
+  calExactAlarmMsg:
+    'మీరు ఎంచుకున్న సమయానికే నోటిఫికేషన్ రావాలంటే Japa Siddhi కోసం Alarms & reminders ను ఆన్ చేయండి.',
+  calExactAlarmOpen: 'సెట్టింగ్స్ తెరవండి',
+  calSwipeHint:
+    'తర్వాతి రోజుకు ఎడమవైపు, మునుపటి రోజుకు కుడివైపు స్వైప్ చేయండి.',
+  calSwipeMonthHint:
+    'తర్వాతి నెలకు ఎడమవైపు, మునుపటి నెలకు కుడివైపు స్వైప్ చేయండి.',
+  calTaskCount: '{{n}} పనులు',
+  calOneTask: '1 పని',
+  calPrevYear: 'మునుపటి సంవత్సరం',
+  calNextYear: 'తర్వాతి సంవత్సరం',
+  calPrevMonth: 'మునుపటి నెల',
+  calNextMonth: 'తర్వాతి నెల',
+  calPickMonthYear: 'నెల మరియు సంవత్సరం ఎంచుకోండి',
+  calChannelName: 'టు డూ లిస్ట్ రిమైండర్లు',
+  calYear: 'సంవత్సరం',
+  calTypeYear: 'లేదా సంవత్సరాన్ని టైప్ చేయండి (1 నుండి 9999)',
+  calMonth: 'నెల',
+  calTapHint:
+    'ఏదైనా తేదీని నొక్కితే ఆ రోజు పనులు, పంచాంగం, టైమ్‌లైన్ కనిపిస్తాయి.',
+  calTimeline: 'టైమ్‌లైన్',
+  calPrevDay: 'మునుపటి రోజు',
+  calNextDay: 'తర్వాతి రోజు',
+  calTapToAdd: 'పని చేర్చడానికి ఖాళీ గంటను నొక్కండి',
+  calTaskDate: 'తేదీ',
+  calDone: 'పూర్తయింది',
+  calDeleteTask: 'పనిని తొలగించు',
+  calStatusPending:
+    'ఈ ఫోన్‌లో సేవ్ అయింది. ఆన్‌లైన్‌లో ఉన్నప్పుడు సింక్ అవుతుంది.',
+  calStatusSynced: 'సేవ్ అయి, మీ ఖాతాకు సింక్ అయింది.',
+  calTaskMissing: 'ఈ పని ఇప్పుడు అందుబాటులో లేదు.',
+  calAllTasksTitle: 'ఈ రోజు పనులు',
+  calPartMorning: 'ఉదయం',
+  calPartNoon: 'మధ్యాహ్నం',
+  calPartEvening: 'సాయంత్రం',
+  calPartNight: 'రాత్రి',
+
   // Common Festivals
   festivalNavaratri: 'నవరాత్రి',
   festivalMahaShivaratri: 'మహా శివరాత్రి',
@@ -2414,6 +2490,7 @@ export const dictionaries: Record<string, TranslationDict> = {
     ...aboutLangPack.hi,
     ...uiLangPack.hi,
     ...userFlowLangPack.hi,
+    ...calLangPack.hi,
   } as TranslationDict,
   te: {
     ...te,
@@ -2428,6 +2505,7 @@ export const dictionaries: Record<string, TranslationDict> = {
     ...aboutLangPack.kn,
     ...uiLangPack.kn,
     ...userFlowLangPack.kn,
+    ...calLangPack.kn,
   } as TranslationDict,
   ta: {
     ...ta,
@@ -2435,6 +2513,7 @@ export const dictionaries: Record<string, TranslationDict> = {
     ...aboutLangPack.ta,
     ...uiLangPack.ta,
     ...userFlowLangPack.ta,
+    ...calLangPack.ta,
   } as TranslationDict,
   ml: {
     ...ml,
@@ -2442,6 +2521,7 @@ export const dictionaries: Record<string, TranslationDict> = {
     ...aboutLangPack.ml,
     ...uiLangPack.ml,
     ...userFlowLangPack.ml,
+    ...calLangPack.ml,
   } as TranslationDict,
   mr: {
     ...mr,
@@ -2449,6 +2529,7 @@ export const dictionaries: Record<string, TranslationDict> = {
     ...aboutLangPack.mr,
     ...uiLangPack.mr,
     ...userFlowLangPack.mr,
+    ...calLangPack.mr,
   } as TranslationDict,
   bn: {
     ...bn,
@@ -2456,6 +2537,7 @@ export const dictionaries: Record<string, TranslationDict> = {
     ...aboutLangPack.bn,
     ...uiLangPack.bn,
     ...userFlowLangPack.bn,
+    ...calLangPack.bn,
   } as TranslationDict,
   or: {
     ...or,
@@ -2463,6 +2545,7 @@ export const dictionaries: Record<string, TranslationDict> = {
     ...aboutLangPack.or,
     ...uiLangPack.or,
     ...userFlowLangPack.or,
+    ...calLangPack.or,
   } as TranslationDict,
 };
 
