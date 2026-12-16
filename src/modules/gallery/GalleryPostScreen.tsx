@@ -16,8 +16,17 @@ import AudioRecorderPlayer from 'react-native-audio-recorder-player';
 
 import {useLanguage} from '../../i18n/LanguageContext';
 import {getApiError} from '../../services/apiService';
-import {GalleryPost, loadUserGallery} from '../../services/galleryApi';
-import {downloadGalleryPost} from '../../services/galleryDownload';
+import {
+  galleryPostFiles,
+  galleryPostLinks,
+  GalleryFile,
+  GalleryPost,
+  loadUserGallery,
+} from '../../services/galleryApi';
+import {
+  downloadGalleryFile,
+  downloadGalleryPost,
+} from '../../services/galleryDownload';
 import Colors from '../../theme/colors';
 import FullScreenImage from '../common/FullScreenImage';
 import InlineVideoPlayer from '../common/InlineVideoPlayer';
@@ -36,7 +45,9 @@ const GalleryPostScreen = () => {
   const [error, setError] = useState('');
   const [rawError, setRawError] = useState<any>(null);
   const [fullImage, setFullImage] = useState(false);
+  const [fullUri, setFullUri] = useState('');
   const [playing, setPlaying] = useState(false);
+  const [playingUrl, setPlayingUrl] = useState('');
   const [audioBusy, setAudioBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -48,6 +59,7 @@ const GalleryPostScreen = () => {
     }
     playerRef.current.removePlayBackListener();
     setPlaying(false);
+    setPlayingUrl('');
   }, []);
 
   const load = useCallback(async () => {
@@ -58,9 +70,8 @@ const GalleryPostScreen = () => {
       const catalog = await loadUserGallery();
       const next = (catalog.posts || []).find(item => item.id === postId) || null;
       setPost(next);
-      if (next?.kind === 'image') {
-        setFullImage(true);
-      }
+      setFullImage(false);
+      setFullUri('');
     } catch (err: any) {
       setRawError(err);
       setError(getApiError(err, t('galleryLoadFailed')));
@@ -84,18 +95,22 @@ const GalleryPostScreen = () => {
     };
   }, [stopAudio]);
 
-  const toggleAudio = async () => {
-    if (!post?.mediaUrl || audioBusy) {
+  const toggleAudio = async (url: string) => {
+    if (!url || audioBusy) {
       return;
     }
     setAudioBusy(true);
     try {
-      if (playing) {
+      if (playing && playingUrl === url) {
         await stopAudio();
         return;
       }
-      await playerRef.current.startPlayer(post.mediaUrl);
+      if (playing) {
+        await stopAudio();
+      }
+      await playerRef.current.startPlayer(url);
       setPlaying(true);
+      setPlayingUrl(url);
       playerRef.current.addPlayBackListener(meta => {
         const current = Number(meta.currentPosition || 0);
         const duration = Number(meta.duration || 0);
@@ -111,13 +126,22 @@ const GalleryPostScreen = () => {
     }
   };
 
-  const onDownload = async () => {
+  const onDownload = async (file?: GalleryFile) => {
     if (!post || downloading) {
       return;
     }
     setDownloading(true);
     try {
-      await downloadGalleryPost(post);
+      if (file) {
+        await downloadGalleryFile({
+          url: file.url,
+          kind: file.kind,
+          title: post.title,
+          fileName: file.fileName,
+        });
+      } else {
+        await downloadGalleryPost(post);
+      }
     } catch (err: any) {
       Alert.alert(
         t('galleryDownload'),
@@ -125,6 +149,14 @@ const GalleryPostScreen = () => {
       );
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const openLink = async (url: string) => {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert(t('galleryLink'), t('galleryLinkFailed'));
     }
   };
 
@@ -140,78 +172,124 @@ const GalleryPostScreen = () => {
         <Text style={styles.empty}>{t('galleryPostMissing')}</Text>
       ) : (
         <ScrollView contentContainerStyle={styles.body}>
-          {post.kind === 'image' ? (
-            <TouchableOpacity
-              activeOpacity={0.95}
-              onPress={() => setFullImage(true)}>
-              <Image
-                source={{uri: post.mediaUrl}}
-                style={{width: width - 32, height: Math.min(height * 0.62, 520)}}
-                resizeMode="contain"
-              />
-              <Text style={styles.hint}>{t('galleryTapFull')}</Text>
-            </TouchableOpacity>
-          ) : null}
-          {post.kind === 'video' ? (
-            <InlineVideoPlayer
-              uri={post.mediaUrl}
-              height={Math.min(height * 0.55, 420)}
-            />
-          ) : null}
-          {post.kind === 'audio' ? (
-            <TouchableOpacity
-              style={styles.audioCard}
-              activeOpacity={0.85}
-              onPress={() => void toggleAudio()}>
-              {audioBusy ? (
-                <ActivityIndicator color={Colors.templeGold} />
-              ) : (
-                <Text style={styles.audioIcon}>{playing ? '❚❚' : '▶'}</Text>
-              )}
-              <Text style={styles.audioLabel}>
-                {playing ? t('galleryPauseAudio') : t('galleryPlayAudio')}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
+          {galleryPostFiles(post)
+            .filter(file => file.kind === 'image')
+            .map(file => (
+              <TouchableOpacity
+                key={file.url}
+                activeOpacity={0.95}
+                onPress={() => {
+                  setFullUri(file.url);
+                  setFullImage(true);
+                }}>
+                <Image
+                  source={{uri: file.url}}
+                  style={{
+                    width: width - 32,
+                    height: Math.min(height * 0.62, 520),
+                  }}
+                  resizeMode="contain"
+                />
+                <Text style={styles.hint}>{t('galleryTapFull')}</Text>
+              </TouchableOpacity>
+            ))}
+          {galleryPostFiles(post)
+            .filter(file => file.kind === 'video')
+            .map(file => (
+              <View key={file.url} style={styles.mediaBlock}>
+                <InlineVideoPlayer
+                  uri={file.url}
+                  height={Math.min(height * 0.55, 420)}
+                />
+              </View>
+            ))}
+          {galleryPostFiles(post)
+            .filter(file => file.kind === 'audio')
+            .map(file => {
+              const active = playing && playingUrl === file.url;
+              return (
+                <TouchableOpacity
+                  key={file.url}
+                  style={styles.audioCard}
+                  activeOpacity={0.85}
+                  onPress={() => void toggleAudio(file.url)}>
+                  {audioBusy && playingUrl === file.url ? (
+                    <ActivityIndicator color={Colors.templeGold} />
+                  ) : (
+                    <Text style={styles.audioIcon}>{active ? '❚❚' : '▶'}</Text>
+                  )}
+                  <Text style={styles.audioLabel}>
+                    {active ? t('galleryPauseAudio') : t('galleryPlayAudio')}
+                  </Text>
+                  {file.fileName ? (
+                    <Text style={styles.fileName}>{file.fileName}</Text>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
           {post.title ? <Text style={styles.title}>{post.title}</Text> : null}
           {post.description ? (
             <Text style={styles.desc}>{post.description}</Text>
           ) : null}
-          {post.linkUrl ? (
+          {galleryPostLinks(post).map(link => (
             <TouchableOpacity
+              key={link.url}
               style={styles.linkBtn}
               activeOpacity={0.85}
-              onPress={async () => {
-                try {
-                  await Linking.openURL(post.linkUrl);
-                } catch {
-                  Alert.alert(t('galleryLink'), t('galleryLinkFailed'));
-                }
-              }}>
-              <Text style={styles.linkText}>
-                {post.linkLabel || post.linkUrl}
-              </Text>
+              onPress={() => void openLink(link.url)}>
+              <Text style={styles.linkText}>{link.label || link.url}</Text>
+            </TouchableOpacity>
+          ))}
+          {galleryPostFiles(post)
+            .filter(file => file.kind === 'document')
+            .map(file => (
+              <View key={file.url} style={styles.docCard}>
+                <Text style={styles.docTitle}>
+                  {file.fileName || t('galleryDocument')}
+                </Text>
+                <View style={styles.docActions}>
+                  <TouchableOpacity
+                    style={styles.docBtn}
+                    onPress={() => void openLink(file.url)}>
+                    <Text style={styles.docBtnText}>
+                      {t('galleryOpenDocument')}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.docBtn}
+                    disabled={downloading}
+                    onPress={() => void onDownload(file)}>
+                    <Text style={styles.docBtnText}>{t('galleryDownload')}</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          {galleryPostFiles(post).length ? (
+            <TouchableOpacity
+              style={styles.downloadBtn}
+              activeOpacity={0.85}
+              disabled={downloading}
+              onPress={() => void onDownload()}>
+              {downloading ? (
+                <ActivityIndicator color={Colors.white} />
+              ) : (
+                <Text style={styles.downloadText}>{t('galleryDownload')}</Text>
+              )}
             </TouchableOpacity>
           ) : null}
-          <TouchableOpacity
-            style={styles.downloadBtn}
-            activeOpacity={0.85}
-            disabled={downloading}
-            onPress={() => void onDownload()}>
-            {downloading ? (
-              <ActivityIndicator color={Colors.white} />
-            ) : (
-              <Text style={styles.downloadText}>{t('galleryDownload')}</Text>
-            )}
-          </TouchableOpacity>
         </ScrollView>
       )}
-      {post?.kind === 'image' ? (
+      {fullUri ? (
         <FullScreenImage
-          uri={post.mediaUrl}
+          uri={fullUri}
           visible={fullImage}
           onClose={() => setFullImage(false)}
-          onDownload={() => void onDownload()}
+          onDownload={() => {
+            const file = post
+              ? galleryPostFiles(post).find(item => item.url === fullUri)
+              : undefined;
+            void onDownload(file);
+          }}
           downloadLabel={
             downloading ? t('galleryDownloading') : t('galleryDownload')
           }
@@ -308,4 +386,34 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: 16,
   },
+  mediaBlock: {width: '100%', marginTop: 12},
+  fileName: {
+    marginTop: 8,
+    color: Colors.lightGold,
+    fontWeight: '700',
+  },
+  docCard: {
+    width: '100%',
+    marginTop: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    backgroundColor: Colors.white,
+    padding: 12,
+  },
+  docTitle: {
+    color: Colors.sacredBrown,
+    fontWeight: '800',
+    fontSize: 15,
+  },
+  docActions: {flexDirection: 'row', gap: 8, marginTop: 10},
+  docBtn: {
+    flex: 1,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.templeGold,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  docBtnText: {color: Colors.templeGold, fontWeight: '800'},
 });

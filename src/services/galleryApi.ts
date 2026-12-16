@@ -2,10 +2,25 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import apiService from './apiService';
 
-export type GalleryKind = 'image' | 'video' | 'audio';
+export type GalleryKind = 'image' | 'video' | 'audio' | 'link' | 'document';
+
+export type GalleryFileKind = 'image' | 'video' | 'audio' | 'document';
+
+export type GalleryFile = {
+  kind: GalleryFileKind;
+  url: string;
+  fileName: string;
+  mimeType: string;
+};
+
+export type GalleryLink = {
+  url: string;
+  label: string;
+};
 
 export type GalleryCategory = {
   id: string;
+  parentId: string;
   title: string;
   description: string;
   iconUrl: string;
@@ -22,6 +37,8 @@ export type GalleryPost = {
   description: string;
   linkUrl: string;
   linkLabel: string;
+  files: GalleryFile[];
+  links: GalleryLink[];
   createdAt: string;
 };
 
@@ -42,15 +59,82 @@ const emptyCatalog = (): GalleryCatalog => ({
 const asCatalog = (raw: any): GalleryCatalog => ({
   updatedAt: raw?.updatedAt,
   indexUrl: raw?.indexUrl,
-  categories: Array.isArray(raw?.categories) ? raw.categories : [],
-  posts: Array.isArray(raw?.posts)
-    ? raw.posts.map((item: any) => ({
+  categories: Array.isArray(raw?.categories)
+    ? raw.categories.map((item: any) => ({
         ...item,
-        linkUrl: String(item?.linkUrl || '').trim(),
-        linkLabel: String(item?.linkLabel || '').trim(),
+        parentId: String(item?.parentId || '').trim(),
       }))
     : [],
+  posts: Array.isArray(raw?.posts) ? raw.posts.map(normalizePost) : [],
 });
+
+const fileKindOf = (value: unknown, url: string): GalleryFileKind | '' => {
+  if (
+    value === 'image' ||
+    value === 'video' ||
+    value === 'audio' ||
+    value === 'document'
+  ) {
+    return value;
+  }
+  return url ? 'image' : '';
+};
+
+const normalizePost = (item: any): GalleryPost => {
+  const listed = Array.isArray(item?.files) ? item.files : [];
+  let files: GalleryFile[] = listed
+    .map((file: any) => {
+      const url = String(file?.url || '').trim();
+      const kind = fileKindOf(file?.kind, url);
+      if (!url || !kind) {
+        return null;
+      }
+      return {
+        kind,
+        url,
+        fileName: String(file?.fileName || kind).trim() || kind,
+        mimeType: String(file?.mimeType || '').trim(),
+      };
+    })
+    .filter(Boolean) as GalleryFile[];
+  const mediaUrl = String(item?.mediaUrl || '').trim();
+  if (!files.length && mediaUrl) {
+    const kind = fileKindOf(item?.kind, mediaUrl) || 'image';
+    files = [{kind, url: mediaUrl, fileName: kind, mimeType: ''}];
+  }
+  const listedLinks = Array.isArray(item?.links) ? item.links : [];
+  let links: GalleryLink[] = listedLinks
+    .map((link: any) => ({
+      url: String(link?.url || link?.linkUrl || '').trim(),
+      label: String(link?.label || link?.linkLabel || '').trim(),
+    }))
+    .filter((link: GalleryLink) => link.url);
+  const linkUrl = String(item?.linkUrl || '').trim();
+  if (!links.length && linkUrl) {
+    links = [{url: linkUrl, label: String(item?.linkLabel || '').trim()}];
+  }
+  const media = files.find(
+    file => file.kind === 'image' || file.kind === 'video' || file.kind === 'audio',
+  );
+  const kind: GalleryKind = media
+    ? media.kind
+    : files.some(file => file.kind === 'document')
+      ? 'document'
+      : 'link';
+  return {
+    id: String(item?.id || ''),
+    categoryId: String(item?.categoryId || ''),
+    kind,
+    mediaUrl: media?.url || '',
+    title: String(item?.title || '').trim(),
+    description: String(item?.description || '').trim(),
+    linkUrl: links[0]?.url || '',
+    linkLabel: links[0]?.label || '',
+    files,
+    links,
+    createdAt: String(item?.createdAt || ''),
+  };
+};
 
 const rememberIndexUrl = async (url?: string) => {
   const next = String(url || '').trim();
@@ -111,12 +195,14 @@ export const loadAdminGallery = async (): Promise<GalleryCatalog> => {
 export const createAdminGalleryCategory = async (payload: {
   title: string;
   description: string;
+  parentId?: string;
   icon?: {uri: string; type: string; fileName: string} | null;
   image?: {uri: string; type: string; fileName: string} | null;
 }) => {
   const formData = new FormData();
   formData.append('title', payload.title || '');
   formData.append('description', payload.description || '');
+  formData.append('parentId', payload.parentId || '');
   if (payload.icon?.uri) {
     formData.append('icon', {
       uri: payload.icon.uri,
@@ -144,27 +230,36 @@ export const deleteAdminGalleryCategory = async (id: string) => {
   return catalog;
 };
 
+const appendGalleryFiles = (
+  formData: FormData,
+  files: {uri: string; type: string; fileName: string; kind: string}[],
+) => {
+  files.forEach(file => {
+    formData.append('files', {
+      uri: file.uri,
+      type: file.type || 'application/octet-stream',
+      name: file.fileName || 'gallery-file',
+    } as any);
+  });
+  formData.append('kinds', JSON.stringify(files.map(file => file.kind)));
+};
+
 export const createAdminGalleryPost = async (payload: {
   categoryId: string;
-  kind: GalleryKind;
   title: string;
   description: string;
-  linkUrl: string;
-  linkLabel: string;
-  media: {uri: string; type: string; fileName: string};
+  links: GalleryLink[];
+  files?: {uri: string; type: string; fileName: string; kind: GalleryFileKind}[];
 }) => {
+  const links = (payload.links || []).filter(link => String(link.url || '').trim());
   const formData = new FormData();
   formData.append('categoryId', payload.categoryId);
-  formData.append('kind', payload.kind);
   formData.append('title', payload.title || '');
   formData.append('description', payload.description || '');
-  formData.append('linkUrl', payload.linkUrl || '');
-  formData.append('linkLabel', payload.linkLabel || '');
-  formData.append('media', {
-    uri: payload.media.uri,
-    type: payload.media.type || 'application/octet-stream',
-    name: payload.media.fileName || 'gallery-file',
-  } as any);
+  formData.append('links', JSON.stringify(links));
+  formData.append('linkUrl', links[0]?.url || '');
+  formData.append('linkLabel', links[0]?.label || '');
+  appendGalleryFiles(formData, payload.files || []);
   const response = await apiService.post('/admin/gallery/posts', formData);
   const catalog = asCatalog(response.data?.data?.catalog || response.data?.data);
   await rememberIndexUrl(catalog.indexUrl);
@@ -173,26 +268,21 @@ export const createAdminGalleryPost = async (payload: {
 
 export const updateAdminGalleryPost = async (payload: {
   id: string;
-  kind: GalleryKind;
   title: string;
   description: string;
-  linkUrl: string;
-  linkLabel: string;
-  media?: {uri: string; type: string; fileName: string} | null;
+  links: GalleryLink[];
+  files?: {uri: string; type: string; fileName: string; kind: GalleryFileKind}[];
+  removeUrls?: string[];
 }) => {
+  const links = (payload.links || []).filter(link => String(link.url || '').trim());
   const formData = new FormData();
-  formData.append('kind', payload.kind);
   formData.append('title', payload.title || '');
   formData.append('description', payload.description || '');
-  formData.append('linkUrl', payload.linkUrl || '');
-  formData.append('linkLabel', payload.linkLabel || '');
-  if (payload.media?.uri) {
-    formData.append('media', {
-      uri: payload.media.uri,
-      type: payload.media.type || 'application/octet-stream',
-      name: payload.media.fileName || 'gallery-file',
-    } as any);
-  }
+  formData.append('links', JSON.stringify(links));
+  formData.append('linkUrl', links[0]?.url || '');
+  formData.append('linkLabel', links[0]?.label || '');
+  formData.append('removeUrls', JSON.stringify(payload.removeUrls || []));
+  appendGalleryFiles(formData, payload.files || []);
   const response = await apiService.put(
     `/admin/gallery/posts/${payload.id}`,
     formData,
@@ -209,8 +299,37 @@ export const deleteAdminGalleryPost = async (id: string) => {
   return catalog;
 };
 
+export const galleryPostFiles = (post: GalleryPost) =>
+  Array.isArray(post.files) ? post.files : [];
+
+export const galleryPostLinks = (post: GalleryPost) =>
+  Array.isArray(post.links) && post.links.length
+    ? post.links
+    : post.linkUrl
+      ? [{url: post.linkUrl, label: post.linkLabel || ''}]
+      : [];
+
+export const hasGalleryMedia = (post: GalleryPost) =>
+  galleryPostFiles(post).some(
+    file => file.kind === 'image' || file.kind === 'video' || file.kind === 'audio',
+  ) || Boolean(String(post.mediaUrl || '').trim());
+
+export const galleryCoverFile = (post: GalleryPost) =>
+  galleryPostFiles(post).find(file => file.kind === 'image') || null;
+
 export const categoryCover = (category: GalleryCategory) =>
   category.imageUrl || category.iconUrl || '';
 
 export const categoryLabel = (category: GalleryCategory, fallback: string) =>
   category.title || fallback;
+
+export const isTopLevelCategory = (category: GalleryCategory) =>
+  !String(category.parentId || '').trim();
+
+export const childCategories = (
+  categories: GalleryCategory[],
+  parentId: string,
+) =>
+  categories.filter(
+    item => String(item.parentId || '').trim() === String(parentId || '').trim(),
+  );

@@ -36,6 +36,20 @@ const AUDIO_TYPES = new Set([
   'audio/webm',
 ]);
 
+const DOCUMENT_TYPES = new Set([
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain',
+  'application/rtf',
+  'text/rtf',
+  'application/octet-stream',
+]);
+
 const LOCAL_UPLOADS = path.join(process.cwd(), 'uploads');
 
 const canUseDir = (dir: string): boolean => {
@@ -377,12 +391,13 @@ const galleryPostUploader = multer({
     if (
       IMAGE_TYPES.has(file.mimetype) ||
       VIDEO_TYPES.has(file.mimetype) ||
-      AUDIO_TYPES.has(file.mimetype)
+      AUDIO_TYPES.has(file.mimetype) ||
+      DOCUMENT_TYPES.has(file.mimetype)
     ) {
       cb(null, true);
       return;
     }
-    cb(new Error('Gallery posts allow an image, video, or audio file'));
+    cb(new Error('Gallery posts allow a photo, video, audio, or document file'));
   },
 });
 
@@ -395,7 +410,11 @@ export const handleGalleryCategoryUpload = wrapUpload(
 );
 
 export const handleGalleryPostUpload = wrapUpload(
-  galleryPostUploader.single('media'),
+  galleryPostUploader.fields([
+    {name: 'files', maxCount: 20},
+    {name: 'media', maxCount: 1},
+    {name: 'documents', maxCount: 10},
+  ]),
   'Gallery post must be 40 MB or smaller',
 );
 

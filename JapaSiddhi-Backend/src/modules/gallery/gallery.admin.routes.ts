@@ -40,12 +40,13 @@ router.post('/categories', async (req: Request, res: Response, next) => {
       const data = await createGalleryCategory({
         title: req.body?.title,
         description: req.body?.description,
+        parentId: req.body?.parentId,
         iconFile: files.icon?.[0],
         imageFile: files.image?.[0],
       });
       return res.json({
         success: true,
-        message: 'Category added.',
+        message: req.body?.parentId ? 'Subcategory added.' : 'Category added.',
         data,
       });
     } catch (error: any) {
@@ -83,14 +84,21 @@ router.post('/posts', async (req: Request, res: Response, next) => {
       return;
     }
     try {
+      const uploaded = filesOf(req);
       const data = await createGalleryPost({
         categoryId: req.body?.categoryId,
         title: req.body?.title,
         description: req.body?.description,
         linkUrl: req.body?.linkUrl,
         linkLabel: req.body?.linkLabel,
+        links: req.body?.links,
         kind: req.body?.kind,
-        file: (req as any).file,
+        kinds: req.body?.kinds,
+        files: [
+          ...(uploaded.files || []),
+          ...(uploaded.media || []),
+          ...(uploaded.documents || []),
+        ],
       });
       return res.json({
         success: true,
@@ -116,14 +124,22 @@ router.put('/posts/:id', async (req: Request, res: Response, next) => {
       return;
     }
     try {
+      const uploaded = filesOf(req);
       const data = await updateGalleryPost({
         postId: String(req.params.id || ''),
         title: req.body?.title,
         description: req.body?.description,
         linkUrl: req.body?.linkUrl,
         linkLabel: req.body?.linkLabel,
+        links: req.body?.links,
         kind: req.body?.kind,
-        file: (req as any).file,
+        kinds: req.body?.kinds,
+        removeUrls: req.body?.removeUrls,
+        files: [
+          ...(uploaded.files || []),
+          ...(uploaded.media || []),
+          ...(uploaded.documents || []),
+        ],
       });
       return res.json({
         success: true,

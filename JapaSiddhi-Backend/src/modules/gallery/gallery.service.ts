@@ -12,10 +12,25 @@ import {
 
 const INDEX_PATH = 'gallery/index.json';
 
-export type GalleryKind = 'image' | 'video' | 'audio';
+export type GalleryKind = 'image' | 'video' | 'audio' | 'link' | 'document';
+
+export type GalleryFileKind = 'image' | 'video' | 'audio' | 'document';
+
+export type GalleryFile = {
+  kind: GalleryFileKind;
+  url: string;
+  fileName: string;
+  mimeType: string;
+};
+
+export type GalleryLink = {
+  url: string;
+  label: string;
+};
 
 export type GalleryCategory = {
   id: string;
+  parentId: string;
   title: string;
   description: string;
   iconUrl: string;
@@ -32,6 +47,8 @@ export type GalleryPost = {
   description: string;
   linkUrl: string;
   linkLabel: string;
+  files: GalleryFile[];
+  links: GalleryLink[];
   createdAt: string;
 };
 
@@ -61,6 +78,114 @@ const normalizeLink = (value: unknown) => {
   return `https://${raw}`;
 };
 
+const parseJson = (value: unknown) => {
+  if (Array.isArray(value)) {
+    return value;
+  }
+  const raw = text(value);
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const normalizeLinks = (
+  rawLinks: unknown,
+  linkUrl?: unknown,
+  linkLabel?: unknown,
+): GalleryLink[] => {
+  const fromList = parseJson(rawLinks)
+    .map((item: any) => ({
+      url: normalizeLink(item?.url ?? item?.linkUrl),
+      label: text(item?.label ?? item?.linkLabel),
+    }))
+    .filter(item => item.url);
+  if (fromList.length) {
+    return fromList;
+  }
+  const url = normalizeLink(linkUrl);
+  if (!url) {
+    return [];
+  }
+  return [{url, label: text(linkLabel)}];
+};
+
+const fileKind = (value: unknown, mediaUrl = ''): GalleryFileKind | '' => {
+  if (value === 'image' || value === 'video' || value === 'audio' || value === 'document') {
+    return value;
+  }
+  return mediaUrl ? 'image' : '';
+};
+
+const normalizeFiles = (item: any): GalleryFile[] => {
+  const listed = Array.isArray(item?.files) ? item.files : [];
+  const files = listed
+    .map((file: any) => {
+      const url = text(file?.url);
+      const kind = fileKind(file?.kind, url);
+      if (!url || !kind) {
+        return null;
+      }
+      return {
+        kind,
+        url,
+        fileName: text(file?.fileName) || kind,
+        mimeType: text(file?.mimeType),
+      };
+    })
+    .filter(Boolean) as GalleryFile[];
+  if (files.length) {
+    return files;
+  }
+  const mediaUrl = text(item?.mediaUrl);
+  const kind = fileKind(item?.kind, mediaUrl);
+  if (!mediaUrl || !kind) {
+    return [];
+  }
+  return [
+    {
+      kind,
+      url: mediaUrl,
+      fileName: kind,
+      mimeType: '',
+    },
+  ];
+};
+
+const primaryFromFiles = (
+  files: GalleryFile[],
+  _links: GalleryLink[],
+): {kind: GalleryKind; mediaUrl: string} => {
+  const media = files.find(
+    file => file.kind === 'image' || file.kind === 'video' || file.kind === 'audio',
+  );
+  if (media) {
+    return {kind: media.kind, mediaUrl: media.url};
+  }
+  if (files.some(file => file.kind === 'document')) {
+    return {kind: 'document', mediaUrl: ''};
+  }
+  return {kind: 'link', mediaUrl: ''};
+};
+
+const postFileUrls = (post: GalleryPost) => {
+  const urls = new Set<string>();
+  if (post.mediaUrl) {
+    urls.add(post.mediaUrl);
+  }
+  for (const file of post.files || []) {
+    if (file.url) {
+      urls.add(file.url);
+    }
+  }
+  return [...urls];
+};
+
 const emptyCatalog = (): GalleryCatalog => ({
   updatedAt: new Date().toISOString(),
   categories: [],
@@ -83,24 +208,31 @@ const normalizeCatalog = (raw: any): GalleryCatalog => {
     updatedAt: text(raw?.updatedAt) || new Date().toISOString(),
     categories: categories.map((item: any) => ({
       id: text(item?.id),
+      parentId: text(item?.parentId),
       title: text(item?.title),
       description: text(item?.description),
       iconUrl: text(item?.iconUrl),
       imageUrl: text(item?.imageUrl),
       createdAt: text(item?.createdAt) || new Date().toISOString(),
     })),
-    posts: posts.map((item: any) => ({
-      id: text(item?.id),
-      categoryId: text(item?.categoryId),
-      kind:
-        item?.kind === 'video' || item?.kind === 'audio' ? item.kind : 'image',
-      mediaUrl: text(item?.mediaUrl),
-      title: text(item?.title),
-      description: text(item?.description),
-      linkUrl: normalizeLink(item?.linkUrl),
-      linkLabel: text(item?.linkLabel),
-      createdAt: text(item?.createdAt) || new Date().toISOString(),
-    })),
+    posts: posts.map((item: any) => {
+      const files = normalizeFiles(item);
+      const links = normalizeLinks(item?.links, item?.linkUrl, item?.linkLabel);
+      const primary = primaryFromFiles(files, links);
+      return {
+        id: text(item?.id),
+        categoryId: text(item?.categoryId),
+        kind: primary.kind,
+        mediaUrl: primary.mediaUrl,
+        title: text(item?.title),
+        description: text(item?.description),
+        linkUrl: links[0]?.url || '',
+        linkLabel: links[0]?.label || '',
+        files,
+        links,
+        createdAt: text(item?.createdAt) || new Date().toISOString(),
+      };
+    }),
   };
 };
 
@@ -146,14 +278,27 @@ const uploadGalleryFile = async (opts: {
 export const createGalleryCategory = async (opts: {
   title?: string;
   description?: string;
+  parentId?: string;
   iconFile?: Express.Multer.File;
   imageFile?: Express.Multer.File;
 }) => {
   assertStorage();
   const title = text(opts.title);
   const description = text(opts.description);
+  const parentId = text(opts.parentId);
   if (!title && !description && !opts.iconFile && !opts.imageFile) {
     throw fail('Add a title, description, icon, or image for this category.');
+  }
+
+  const existing = await loadGalleryCatalog();
+  if (parentId) {
+    const parent = existing.categories.find(item => item.id === parentId);
+    if (!parent) {
+      throw fail('Category not found.', 404);
+    }
+    if (parent.parentId) {
+      throw fail('A subcategory cannot hold another subcategory.');
+    }
   }
 
   const id = randomUUID();
@@ -176,8 +321,19 @@ export const createGalleryCategory = async (opts: {
   }
 
   const catalog = await loadGalleryCatalog();
+  if (parentId) {
+    const parent = catalog.categories.find(item => item.id === parentId);
+    if (!parent) {
+      throw fail('Category not found.', 404);
+    }
+    if (parent.parentId) {
+      throw fail('A subcategory cannot hold another subcategory.');
+    }
+  }
+
   const category: GalleryCategory = {
     id,
+    parentId,
     title,
     description,
     iconUrl,
@@ -197,18 +353,44 @@ export const deleteGalleryCategory = async (categoryId: string) => {
   if (!category) {
     throw fail('Category not found.', 404);
   }
-  const posts = catalog.posts.filter(item => item.categoryId === id);
-  await deleteUrlQuietly(category.iconUrl);
-  await deleteUrlQuietly(category.imageUrl);
-  for (const post of posts) {
-    await deleteUrlQuietly(post.mediaUrl);
+
+  const removeIds = new Set<string>([id]);
+  if (!category.parentId) {
+    for (const item of catalog.categories) {
+      if (item.parentId === id) {
+        removeIds.add(item.id);
+      }
+    }
   }
-  catalog.categories = catalog.categories.filter(item => item.id !== id);
-  catalog.posts = catalog.posts.filter(item => item.categoryId !== id);
+
+  for (const item of catalog.categories) {
+    if (!removeIds.has(item.id)) {
+      continue;
+    }
+    await deleteUrlQuietly(item.iconUrl);
+    await deleteUrlQuietly(item.imageUrl);
+  }
+  for (const post of catalog.posts) {
+    if (!removeIds.has(post.categoryId)) {
+      continue;
+    }
+    for (const url of postFileUrls(post)) {
+      await deleteUrlQuietly(url);
+    }
+  }
+
+  catalog.categories = catalog.categories.filter(item => !removeIds.has(item.id));
+  catalog.posts = catalog.posts.filter(item => !removeIds.has(item.categoryId));
   return saveGalleryCatalog(catalog);
 };
 
-const kindFromMime = (mime: string, requested: string): GalleryKind => {
+const DOCUMENT_EXT = /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|rtf)$/i;
+
+const kindFromMime = (
+  mime: string,
+  requested: string,
+  fileName = '',
+): GalleryFileKind => {
   const type = String(mime || '').toLowerCase();
   if (type.startsWith('video/')) {
     return 'video';
@@ -219,10 +401,66 @@ const kindFromMime = (mime: string, requested: string): GalleryKind => {
   if (type.startsWith('image/')) {
     return 'image';
   }
-  if (requested === 'video' || requested === 'audio' || requested === 'image') {
+  if (
+    type === 'application/pdf' ||
+    type.includes('officedocument') ||
+    type.includes('msword') ||
+    type.includes('ms-excel') ||
+    type.includes('ms-powerpoint') ||
+    type === 'text/plain' ||
+    type === 'application/rtf' ||
+    DOCUMENT_EXT.test(fileName)
+  ) {
+    return 'document';
+  }
+  if (
+    requested === 'video' ||
+    requested === 'audio' ||
+    requested === 'image' ||
+    requested === 'document'
+  ) {
     return requested;
   }
-  throw fail('Choose an image, video, or audio file.');
+  throw fail('Choose a photo, video, audio, or document file.');
+};
+
+const uploadPostFiles = async (
+  postId: string,
+  files: Express.Multer.File[],
+  kinds: string[],
+) => {
+  const uploaded: GalleryFile[] = [];
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index];
+    if (!file?.path) {
+      continue;
+    }
+    const kind = kindFromMime(
+      file.mimetype,
+      text(kinds[index]),
+      file.originalname || file.filename,
+    );
+    const url = await uploadGalleryFile({
+      localPath: file.path,
+      filename: `posts/${postId}/${file.filename}`,
+      contentType: file.mimetype,
+    });
+    uploaded.push({
+      kind,
+      url,
+      fileName: text(file.originalname) || file.filename,
+      mimeType: text(file.mimetype),
+    });
+  }
+  return uploaded;
+};
+
+const discardLocalFiles = (files: Express.Multer.File[]) => {
+  for (const file of files) {
+    if (file?.path) {
+      deleteLocalUploadQuietly(file.path);
+    }
+  }
 };
 
 export const createGalleryPost = async (opts: {
@@ -231,42 +469,54 @@ export const createGalleryPost = async (opts: {
   description?: string;
   linkUrl?: string;
   linkLabel?: string;
+  links?: unknown;
   kind?: string;
+  kinds?: unknown;
   file?: Express.Multer.File;
+  files?: Express.Multer.File[];
 }) => {
   assertStorage();
   const categoryId = text(opts.categoryId);
-  const file = opts.file;
+  const incoming = [
+    ...(opts.files || []),
+    ...(opts.file?.path ? [opts.file] : []),
+  ];
+  const title = text(opts.title);
+  const description = text(opts.description);
+  const links = normalizeLinks(opts.links, opts.linkUrl, opts.linkLabel);
   if (!categoryId) {
+    discardLocalFiles(incoming);
     throw fail('Choose a category.');
   }
-  if (!file?.path) {
-    throw fail('Choose an image, video, or audio file.');
+  if (!incoming.length && !title && !description && !links.length) {
+    throw fail('Add a title, description, link, photo, video, audio, or document.');
   }
 
   const catalog = await loadGalleryCatalog();
   if (!catalog.categories.some(item => item.id === categoryId)) {
-    deleteLocalUploadQuietly(file.path);
+    discardLocalFiles(incoming);
     throw fail('Category not found.', 404);
   }
 
-  const kind = kindFromMime(file.mimetype, text(opts.kind));
   const id = randomUUID();
-  const mediaUrl = await uploadGalleryFile({
-    localPath: file.path,
-    filename: `posts/${id}/${file.filename}`,
-    contentType: file.mimetype,
-  });
+  const kinds = parseJson(opts.kinds).map((item: unknown) => text(item));
+  if (!kinds.length && opts.kind) {
+    kinds.push(text(opts.kind));
+  }
+  const files = await uploadPostFiles(id, incoming, kinds);
+  const primary = primaryFromFiles(files, links);
 
   const post: GalleryPost = {
     id,
     categoryId,
-    kind,
-    mediaUrl,
-    title: text(opts.title),
-    description: text(opts.description),
-    linkUrl: normalizeLink(opts.linkUrl),
-    linkLabel: normalizeLink(opts.linkUrl) ? text(opts.linkLabel) : '',
+    kind: primary.kind,
+    mediaUrl: primary.mediaUrl,
+    title,
+    description,
+    linkUrl: links[0]?.url || '',
+    linkLabel: links[0]?.label || '',
+    files,
+    links,
     createdAt: new Date().toISOString(),
   };
   catalog.posts = [post, ...catalog.posts];
@@ -280,41 +530,62 @@ export const updateGalleryPost = async (opts: {
   description?: string;
   linkUrl?: string;
   linkLabel?: string;
+  links?: unknown;
   kind?: string;
+  kinds?: unknown;
   file?: Express.Multer.File;
+  files?: Express.Multer.File[];
+  removeUrls?: unknown;
 }) => {
   assertStorage();
   const id = text(opts.postId);
+  const incoming = [
+    ...(opts.files || []),
+    ...(opts.file?.path ? [opts.file] : []),
+  ];
   const catalog = await loadGalleryCatalog();
   const index = catalog.posts.findIndex(item => item.id === id);
   if (index < 0) {
-    if (opts.file?.path) {
-      deleteLocalUploadQuietly(opts.file.path);
-    }
+    discardLocalFiles(incoming);
     throw fail('Post not found.', 404);
   }
 
   const current = catalog.posts[index];
-  let mediaUrl = current.mediaUrl;
-  let kind = current.kind;
-  if (opts.file?.path) {
-    kind = kindFromMime(opts.file.mimetype, text(opts.kind) || current.kind);
-    mediaUrl = await uploadGalleryFile({
-      localPath: opts.file.path,
-      filename: `posts/${id}/${opts.file.filename}`,
-      contentType: opts.file.mimetype,
-    });
-    await deleteUrlQuietly(current.mediaUrl);
+  const removeUrls = new Set(
+    parseJson(opts.removeUrls).map((item: unknown) => text(item)).filter(Boolean),
+  );
+  const kept = (current.files || []).filter(file => {
+    if (!removeUrls.has(file.url)) {
+      return true;
+    }
+    return false;
+  });
+  for (const url of removeUrls) {
+    await deleteUrlQuietly(url);
   }
+
+  const kinds = parseJson(opts.kinds).map((item: unknown) => text(item));
+  if (!kinds.length && opts.kind) {
+    kinds.push(text(opts.kind));
+  }
+  const added = await uploadPostFiles(id, incoming, kinds);
+  const files = [...kept, ...added];
+  const links =
+    opts.links !== undefined || opts.linkUrl !== undefined
+      ? normalizeLinks(opts.links, opts.linkUrl, opts.linkLabel)
+      : current.links || [];
+  const primary = primaryFromFiles(files, links);
 
   const post: GalleryPost = {
     ...current,
-    kind,
-    mediaUrl,
+    kind: primary.kind,
+    mediaUrl: primary.mediaUrl,
     title: text(opts.title),
     description: text(opts.description),
-    linkUrl: normalizeLink(opts.linkUrl),
-    linkLabel: normalizeLink(opts.linkUrl) ? text(opts.linkLabel) : '',
+    linkUrl: links[0]?.url || '',
+    linkLabel: links[0]?.label || '',
+    files,
+    links,
   };
   catalog.posts[index] = post;
   const saved = await saveGalleryCatalog(catalog);
@@ -329,7 +600,9 @@ export const deleteGalleryPost = async (postId: string) => {
   if (!post) {
     throw fail('Post not found.', 404);
   }
-  await deleteUrlQuietly(post.mediaUrl);
+  for (const url of postFileUrls(post)) {
+    await deleteUrlQuietly(url);
+  }
   catalog.posts = catalog.posts.filter(item => item.id !== id);
   return saveGalleryCatalog(catalog);
 };

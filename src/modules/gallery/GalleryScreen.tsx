@@ -14,6 +14,7 @@ import {
   categoryCover,
   categoryLabel,
   GalleryCategory,
+  isTopLevelCategory,
   loadUserGallery,
 } from '../../services/galleryApi';
 import {getApiError} from '../../services/apiService';
@@ -35,7 +36,7 @@ const GalleryScreen = () => {
     setLoading(true);
     try {
       const catalog = await loadUserGallery();
-      setCategories(catalog.categories || []);
+      setCategories((catalog.categories || []).filter(isTopLevelCategory));
     } catch (err: any) {
       setRawError(err);
       setError(getApiError(err, t('galleryLoadFailed')));

@@ -277,6 +277,62 @@ export const pickAudioFiles = async (limit: number): Promise<PickedMedia[]> => {
   }
 };
 
+const DOCUMENT_PICK_TYPES = [
+  types.pdf,
+  types.doc,
+  types.docx,
+  types.xls,
+  types.xlsx,
+  types.ppt,
+  types.pptx,
+  types.plainText,
+];
+
+/** Several documents from the device (at most `limit`). */
+export const pickGalleryDocuments = async (
+  limit: number,
+): Promise<PickedMedia[]> => {
+  const max = Math.max(1, Math.min(10, Math.floor(limit)));
+  try {
+    const results = await pick({
+      type: DOCUMENT_PICK_TYPES,
+      allowMultiSelection: max > 1,
+    });
+    const picked: PickedMedia[] = [];
+    for (const file of (results || []).slice(0, max)) {
+      if (!file?.uri) {
+        continue;
+      }
+      const fileName = String(file.name || 'document.pdf');
+      const mimeType = String(file.type || 'application/octet-stream');
+      let uri = file.uri;
+      try {
+        const copies = await keepLocalCopy({
+          files: [{uri: file.uri, fileName}],
+          destination: 'cachesDirectory',
+        });
+        const local = copies?.[0];
+        if (
+          local &&
+          (local as any).status === 'success' &&
+          (local as any).localUri
+        ) {
+          uri = String((local as any).localUri);
+        }
+      } catch {
+        // Use the original content URI if local copy is unavailable.
+      }
+      picked.push({uri, type: mimeType, fileName});
+    }
+    return picked;
+  } catch (error) {
+    if (isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED) {
+      return [];
+    }
+    throw error;
+  }
+};
+
 export const pickSupportScreenshot = (): Promise<PickedMedia | null> =>
   new Promise((resolve, reject) => {
     let settled = false;

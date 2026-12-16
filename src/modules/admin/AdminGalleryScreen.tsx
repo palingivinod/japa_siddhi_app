@@ -20,6 +20,7 @@ import {
   createAdminGalleryCategory,
   deleteAdminGalleryCategory,
   GalleryCategory,
+  isTopLevelCategory,
   loadAdminGallery,
 } from '../../services/galleryApi';
 import type {PickedPhoto} from '../../services/profilePhoto';
@@ -39,7 +40,7 @@ const AdminGalleryScreen = () => {
     setLoading(true);
     try {
       const catalog = await loadAdminGallery();
-      setCategories(catalog.categories || []);
+      setCategories((catalog.categories || []).filter(isTopLevelCategory));
     } catch (err: any) {
       Alert.alert('Gallery', getApiError(err, 'Could not load gallery.'));
     } finally {
@@ -93,7 +94,7 @@ const AdminGalleryScreen = () => {
         icon,
         image,
       });
-      setCategories(catalog.categories || []);
+      setCategories((catalog.categories || []).filter(isTopLevelCategory));
       setTitle('');
       setDescription('');
       setIcon(null);
@@ -108,7 +109,7 @@ const AdminGalleryScreen = () => {
   const removeCategory = (category: GalleryCategory) => {
     Alert.alert(
       'Delete category',
-      'This removes the category and every post inside it.',
+      'This removes the category, its subcategories, and every post inside them.',
       [
         {text: 'Cancel', style: 'cancel'},
         {
@@ -117,7 +118,9 @@ const AdminGalleryScreen = () => {
           onPress: async () => {
             try {
               const catalog = await deleteAdminGalleryCategory(category.id);
-              setCategories(catalog.categories || []);
+              setCategories(
+                (catalog.categories || []).filter(isTopLevelCategory),
+              );
             } catch (err: any) {
               Alert.alert(
                 'Delete failed',
@@ -134,8 +137,8 @@ const AdminGalleryScreen = () => {
     <AdminScreenLayout title="Galary" tab="AdminDashboard">
       <Text style={styles.heading}>Galary</Text>
       <Text style={styles.sub}>
-        Create a category, then open it to add image, video, or audio posts.
-        Title, description, icon, and image are optional.
+        Create a category, then open it to add subcategories or image, video,
+        and audio posts. Title, description, icon, and image are optional.
       </Text>
 
       <Text style={styles.label}>Title (optional)</Text>
@@ -222,7 +225,7 @@ const AdminGalleryScreen = () => {
                       {category.description}
                     </Text>
                   ) : null}
-                  <Text style={styles.open}>Open to add posts</Text>
+                  <Text style={styles.open}>Open to add subcategories or posts</Text>
                 </View>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => removeCategory(category)}>
