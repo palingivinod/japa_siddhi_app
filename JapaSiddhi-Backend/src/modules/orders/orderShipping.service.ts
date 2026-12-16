@@ -18,6 +18,136 @@ import orderRepository from './order.repository';
 
 const clean = (value: unknown) => String(value ?? '').trim();
 
+/**
+ * DTDC refused the PIN / destination (ODA, not enabled, not serviceable).
+ * Our own missing-PIN / missing-phone checks are not this case.
+ */
+export const isDtdcLocationNotServiceable = (raw: unknown): boolean => {
+  const text = clean(raw).toLowerCase();
+  if (!text) {
+    return false;
+  }
+  if (text.includes('missing or invalid for dtdc')) {
+    return false;
+  }
+  const needles = [
+    'not serviceable',
+    'not servicable',
+    'non serviceable',
+    'nonserviceable',
+    'unserviceable',
+    'serviceability',
+    'special destination',
+    'destination not enabled',
+    'destination not serv',
+    'pincode not',
+    'pin code not',
+    'pin not service',
+    'location not',
+    'not covered',
+    'out of delivery',
+    'out of service',
+    'oda',
+    'embargo',
+    'not deliverable',
+    'cannot deliver',
+    'no service available',
+  ];
+  return needles.some(item => text.includes(item));
+};
+
+export type DtdcBookErrorKind = 'missing' | 'not_deliverable' | 'other';
+
+/** Clear admin text: missing field, not deliverable address, or other DTDC error. */
+export const describeDtdcBookError = (
+  raw: unknown,
+): {
+  kind: DtdcBookErrorKind;
+  message: string;
+  locationNotServiceable: boolean;
+} => {
+  const original = clean(raw) || 'DTDC booking failed';
+  const text = original.toLowerCase();
+
+  if (
+    text.includes('api key') ||
+    text.includes('dtdc_api_key') ||
+    text.includes('customer_code') ||
+    text.includes('dtdc api keys')
+  ) {
+    return {
+      kind: 'missing',
+      message: 'DTDC API keys are missing.',
+      locationNotServiceable: false,
+    };
+  }
+  if (text.includes('dtdc_origin_phone') || text.includes('origin phone')) {
+    return {
+      kind: 'missing',
+      message: 'DTDC origin phone is missing on the server.',
+      locationNotServiceable: false,
+    };
+  }
+  if (
+    (text.includes('mobile') || text.includes('phone')) &&
+    (text.includes('missing') || text.includes('invalid'))
+  ) {
+    return {
+      kind: 'missing',
+      message: 'Delivery mobile number is missing.',
+      locationNotServiceable: false,
+    };
+  }
+  if (
+    (text.includes('pin') || text.includes('pincode')) &&
+    (text.includes('missing') ||
+      text.includes('invalid for dtdc') ||
+      text.includes('invalid pin'))
+  ) {
+    return {
+      kind: 'missing',
+      message: 'Delivery PIN code is missing.',
+      locationNotServiceable: false,
+    };
+  }
+  if (
+    (text.includes('city') || text.includes('state')) &&
+    text.includes('missing')
+  ) {
+    return {
+      kind: 'missing',
+      message: 'Delivery city / state is missing.',
+      locationNotServiceable: false,
+    };
+  }
+  if (text.includes('address') && text.includes('missing')) {
+    return {
+      kind: 'missing',
+      message: 'Delivery address is missing.',
+      locationNotServiceable: false,
+    };
+  }
+
+  if (isDtdcLocationNotServiceable(original)) {
+    const extra =
+      original &&
+      !/^this address is not deliverable by dtdc/i.test(original)
+        ? `\nDTDC: ${original}`
+        : '';
+    return {
+      kind: 'not_deliverable',
+      message: `This address is not deliverable by DTDC.${extra}`,
+      locationNotServiceable: true,
+    };
+  }
+
+  return {
+    kind: 'other',
+    message: original,
+    locationNotServiceable: false,
+  };
+};
+
 const digitsPhone = (value: unknown) => {
   let digits = clean(value).replace(/\D/g, '');
   if (digits.length === 12 && digits.startsWith('91')) {
@@ -340,6 +470,8 @@ export type BookOrderResult = {
   awb: string;
   trackingUrl: string;
   error?: string;
+  errorKind?: DtdcBookErrorKind;
+  locationNotServiceable?: boolean;
 };
 
 /**
@@ -386,17 +518,28 @@ export const bookOrderShipment = async (
     return {ok: true, skipped: true, awb: existingAwb, trackingUrl};
   }
 
-  if (!isDtdcConfigured()) {
-    const error = 'DTDC API keys are not configured';
+  const failBook = async (raw: string) => {
+    const described = describeDtdcBookError(raw);
     await mysql.query(
       `
       UPDATE orders
       SET courier_error = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
       `,
-      [error, bookOrderId],
+      [described.message, bookOrderId],
     );
-    return {ok: false, awb: '', trackingUrl: '', error};
+    return {
+      ok: false as const,
+      awb: '',
+      trackingUrl: '',
+      error: described.message,
+      errorKind: described.kind,
+      locationNotServiceable: described.locationNotServiceable,
+    };
+  };
+
+  if (!isDtdcConfigured()) {
+    return failBook('DTDC API keys are not configured');
   }
 
   let description = clean(row.itemName) || 'Japa Siddhi order';
@@ -412,40 +555,16 @@ export const bookOrderShipment = async (
 
   const dest = resolveDestination(row);
   if (!dest.phone || dest.phone.length < 10) {
-    const error = 'Delivery mobile number is missing or invalid for DTDC booking';
-    await mysql.query(
-      `
-      UPDATE orders
-      SET courier_error = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-      `,
-      [error, bookOrderId],
-    );
-    return {ok: false, awb: '', trackingUrl: '', error};
+    return failBook('Delivery mobile number is missing');
   }
   if (!/^\d{6}$/.test(dest.pincode)) {
-    const error = 'Delivery PIN code is missing or invalid for DTDC booking';
-    await mysql.query(
-      `
-      UPDATE orders
-      SET courier_error = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-      `,
-      [error, bookOrderId],
-    );
-    return {ok: false, awb: '', trackingUrl: '', error};
+    return failBook('Delivery PIN code is missing');
   }
   if (!dest.city || !dest.state) {
-    const error = 'Delivery city/state is missing for DTDC booking';
-    await mysql.query(
-      `
-      UPDATE orders
-      SET courier_error = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-      `,
-      [error, bookOrderId],
-    );
-    return {ok: false, awb: '', trackingUrl: '', error};
+    return failBook('Delivery city/state is missing');
+  }
+  if (!clean(dest.addressLine1)) {
+    return failBook('Delivery address is missing');
   }
 
   const booked = await bookConsignment({
@@ -472,16 +591,7 @@ export const bookOrderShipment = async (
   });
 
   if (!booked.ok || !booked.awb) {
-    const error = booked.error || 'DTDC booking failed';
-    await mysql.query(
-      `
-      UPDATE orders
-      SET courier_error = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-      `,
-      [error, bookOrderId],
-    );
-    return {ok: false, awb: '', trackingUrl: '', error};
+    return failBook(booked.error || 'DTDC booking failed');
   }
 
   const trackingUrl = buildDtdcPublicTrackUrl(booked.awb);

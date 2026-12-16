@@ -5478,9 +5478,11 @@ router.post('/orders/:id/dtdc-book', async (req: Request, res: Response) => {
         message: 'Book DTDC only after the order is marked Shipped.',
       });
     }
-    const {bookOrderShipment, ensureOrderCourierColumns} = await import(
-      '../orders/orderShipping.service'
-    );
+    const {
+      bookOrderShipment,
+      ensureOrderCourierColumns,
+      describeDtdcBookError,
+    } = await import('../orders/orderShipping.service');
     await ensureOrderCourierColumns();
     const booked = await bookOrderShipment(id);
     await ensureOrderDetailJoins();
@@ -5489,6 +5491,15 @@ router.post('/orders/:id/dtdc-book', async (req: Request, res: Response) => {
       [id],
     );
     const detail = mapOrderDetail(rows[0]);
+    const described = booked.ok
+      ? null
+      : describeDtdcBookError(booked.error);
+    const locationNotServiceable = Boolean(
+      described?.locationNotServiceable ||
+        (booked as any).locationNotServiceable,
+    );
+    const errorKind = described?.kind || (booked as any).errorKind || '';
+    const failMessage = described?.message || booked.error || 'DTDC booking failed.';
 
     // Refresh devotee notification with AWB when booking succeeds.
     if (booked.ok) {
@@ -5528,15 +5539,17 @@ router.post('/orders/:id/dtdc-book', async (req: Request, res: Response) => {
         ? booked.skipped
           ? 'DTDC AWB already present.'
           : `Sent to DTDC. AWB ${booked.awb}.`
-        : booked.error || 'DTDC booking failed.',
+        : failMessage,
       data: {
         ...detail,
         dtdc: {
           booked: booked.ok,
           awb: booked.awb,
           trackingUrl: booked.trackingUrl,
-          error: booked.error || '',
+          error: booked.ok ? '' : failMessage,
           skipped: Boolean(booked.skipped),
+          locationNotServiceable,
+          errorKind,
         },
       },
     });

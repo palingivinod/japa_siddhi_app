@@ -34,6 +34,7 @@ import {CalendarTask} from '../../services/calendarTypes';
 import Colors from '../../theme/colors';
 import ScreenLayout from '../common/ScreenLayout';
 import {DAY_KEYS, MONTH_KEYS, formatClock} from './calendarLabels';
+import DayLotus from './DayLotus';
 import {useSwipeNav} from './useSwipeNav';
 
 const YEAR_MIN = 1;
@@ -395,7 +396,7 @@ const CalendarScreen = () => {
             const isToday = cell.iso === today;
             const stats = statsByDate.get(cell.iso);
             const count = stats ? stats.count : 0;
-            const allDone = stats ? stats.open === 0 : false;
+            const doneCount = stats ? stats.count - stats.open : 0;
             return (
               <TouchableOpacity
                 key={cell.iso}
@@ -417,13 +418,14 @@ const CalendarScreen = () => {
                     {cell.day}
                   </Text>
                   {count > 0 ? (
-                    <View
-                      style={[
-                        styles.cellDot,
-                        allDone ? styles.cellDotDone : styles.cellDotOpen,
-                        isSelected && styles.cellDotSelected,
-                      ]}
-                    />
+                    <View style={styles.cellLotus}>
+                      <DayLotus
+                        total={count}
+                        done={doneCount}
+                        size={16}
+                        onGold={isSelected}
+                      />
+                    </View>
                   ) : null}
                 </View>
               </TouchableOpacity>
@@ -438,7 +440,28 @@ const CalendarScreen = () => {
 
       <View style={styles.dayTasksCard}>
         <View style={styles.dayTasksHeader}>
-          <Text style={styles.dayTasksTitle}>{t('calDayTasksHeading')}</Text>
+          <View style={styles.dayLotusHead}>
+            {selectedTasks.length > 0 ? (
+              <DayLotus
+                total={selectedTasks.length}
+                done={selectedTasks.filter(task => task.isDone).length}
+                size={44}
+              />
+            ) : null}
+            <View style={styles.dayLotusCopy}>
+              <Text style={styles.dayTasksTitle}>{t('calDayTasksHeading')}</Text>
+              {selectedTasks.length > 0 ? (
+                <Text style={styles.dayLotusMeta}>
+                  {selectedTasks.every(task => task.isDone)
+                    ? t('calLotusBloomed')
+                    : t('calLotusDone', {
+                        done: selectedTasks.filter(task => task.isDone).length,
+                        total: selectedTasks.length,
+                      })}
+                </Text>
+              ) : null}
+            </View>
+          </View>
           <TouchableOpacity style={styles.addChip} onPress={addTask}>
             <Text style={styles.addChipText}>{t('calAddTask')}</Text>
           </TouchableOpacity>
@@ -555,14 +578,15 @@ const styles = StyleSheet.create({
   grid: {flexDirection: 'row', flexWrap: 'wrap'},
   cellWrap: {width: '14.2857%', alignItems: 'center', paddingVertical: 2},
   cell: {
-    width: 38,
-    height: 42,
+    width: 40,
+    height: 50,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'transparent',
   },
+  cellLotus: {marginTop: 1},
   cellToday: {borderColor: Colors.templeGold},
   cellSelected: {backgroundColor: Colors.templeGold, borderColor: Colors.templeGold},
   cellText: {fontSize: 14, fontWeight: '600', color: Colors.sacredBrown},
@@ -609,12 +633,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  dayTasksTitle: {
+  dayLotusHead: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: 8,
+  },
+  dayLotusCopy: {flex: 1, paddingLeft: 8},
+  dayTasksTitle: {
     fontSize: 14,
     fontWeight: '800',
     color: Colors.sacredBrown,
-    paddingRight: 8,
+  },
+  dayLotusMeta: {
+    marginTop: 2,
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.leafGreen,
   },
   addChip: {
     backgroundColor: Colors.templeGold,

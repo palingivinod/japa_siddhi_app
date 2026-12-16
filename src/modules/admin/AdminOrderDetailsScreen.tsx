@@ -21,6 +21,108 @@ import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminOrderStatus} from './adminData';
 
+type DtdcFailKind = 'missing' | 'not_deliverable' | 'other';
+
+const describeDtdcFail = (
+  raw: unknown,
+  flaggedLocation?: boolean,
+  kindFromServer?: string,
+): {kind: DtdcFailKind; title: string; message: string} => {
+  const original = String(raw || '').trim() || 'DTDC booking failed.';
+  const text = original.toLowerCase();
+  const serverKind = String(kindFromServer || '').trim();
+
+  const missingMessage = (() => {
+    if (
+      text.includes('api key') ||
+      text.includes('dtdc_api_key') ||
+      text.includes('customer_code') ||
+      text.includes('dtdc api keys')
+    ) {
+      return 'DTDC API keys are missing.';
+    }
+    if (text.includes('dtdc_origin_phone') || text.includes('origin phone')) {
+      return 'DTDC origin phone is missing on the server.';
+    }
+    if (
+      (text.includes('mobile') || text.includes('phone')) &&
+      (text.includes('missing') || text.includes('invalid'))
+    ) {
+      return 'Delivery mobile number is missing.';
+    }
+    if (
+      (text.includes('pin') || text.includes('pincode')) &&
+      (text.includes('missing') ||
+        text.includes('invalid for dtdc') ||
+        text.includes('invalid pin'))
+    ) {
+      return 'Delivery PIN code is missing.';
+    }
+    if (
+      (text.includes('city') || text.includes('state')) &&
+      text.includes('missing')
+    ) {
+      return 'Delivery city / state is missing.';
+    }
+    if (text.includes('address') && text.includes('missing')) {
+      return 'Delivery address is missing.';
+    }
+    return '';
+  })();
+
+  if (serverKind === 'missing' || missingMessage) {
+    return {
+      kind: 'missing',
+      title: 'Missing for DTDC',
+      message: missingMessage || original,
+    };
+  }
+
+  const locationNeedles = [
+    'not serviceable',
+    'not servicable',
+    'non serviceable',
+    'nonserviceable',
+    'unserviceable',
+    'serviceability',
+    'special destination',
+    'destination not enabled',
+    'destination not serv',
+    'pincode not',
+    'pin code not',
+    'pin not service',
+    'location not',
+    'not covered',
+    'out of delivery',
+    'out of service',
+    'oda',
+    'embargo',
+    'not deliverable',
+    'cannot deliver',
+    'no service available',
+  ];
+  const isLocation =
+    Boolean(flaggedLocation) ||
+    serverKind === 'not_deliverable' ||
+    locationNeedles.some(item => text.includes(item));
+  if (isLocation) {
+    const body = text.includes('not deliverable by dtdc')
+      ? original
+      : `This address is not deliverable by DTDC.\n\nDTDC: ${original}`;
+    return {
+      kind: 'not_deliverable',
+      title: 'Not deliverable by DTDC',
+      message: body,
+    };
+  }
+
+  return {
+    kind: 'other',
+    title: 'DTDC booking failed',
+    message: original,
+  };
+};
+
 const adminStatus = (raw: string): AdminOrderStatus => {
   if (raw === 'Delivered') return 'Delivered';
   if (raw === 'Shipped') return 'Shipped';
@@ -724,21 +826,33 @@ const AdminOrderDetailsScreen = () => {
       const detail = applyOrder(response.data?.data || {});
       setOrder(detail);
       syncMergeSelection(detail);
-      Alert.alert(
-        response.data?.success ? 'Sent to DTDC' : 'DTDC booking failed',
-        String(response.data?.message || ''),
+      if (response.data?.success) {
+        Alert.alert('Sent to DTDC', String(response.data?.message || ''));
+        return;
+      }
+      promptOutOfDtdcIfLocation(
+        String(response.data?.message || 'DTDC booking failed.'),
+        Boolean(response.data?.data?.dtdc?.locationNotServiceable),
+        String(response.data?.data?.dtdc?.errorKind || ''),
       );
-    } catch (err) {
-      Alert.alert(
-        'DTDC booking failed',
+    } catch (err: any) {
+      const payload = err?.response?.data;
+      if (payload?.data) {
+        const detail = applyOrder(payload.data);
+        setOrder(detail);
+        syncMergeSelection(detail);
+      }
+      promptOutOfDtdcIfLocation(
         getApiError(err, 'Could not book DTDC consignment.'),
+        Boolean(payload?.data?.dtdc?.locationNotServiceable),
+        String(payload?.data?.dtdc?.errorKind || ''),
       );
     } finally {
       setSaving(false);
     }
   };
 
-  const markOutOfDtdc = async () => {
+  const markOutOfDtdc = async (fromLocationPrompt = false) => {
     if (!order) {
       return;
     }
@@ -759,12 +873,39 @@ const AdminOrderDetailsScreen = () => {
       );
     } catch (err) {
       Alert.alert(
-        'Update failed',
+        fromLocationPrompt ? 'Could not send to out of DTDC' : 'Update failed',
         getApiError(err, 'Could not mark out of DTDC.'),
       );
     } finally {
       setSaving(false);
     }
+  };
+
+  const promptOutOfDtdcIfLocation = (
+    message: string,
+    locationNotServiceable?: boolean,
+    errorKind?: string,
+  ) => {
+    const described = describeDtdcFail(
+      message,
+      locationNotServiceable,
+      errorKind,
+    );
+    if (described.kind === 'not_deliverable') {
+      Alert.alert(
+        described.title,
+        `${described.message}\n\nDo you want to push this order to out of DTDC?`,
+        [
+          {text: 'Cancel', style: 'cancel'},
+          {
+            text: 'Send',
+            onPress: () => void markOutOfDtdc(true),
+          },
+        ],
+      );
+      return;
+    }
+    Alert.alert(described.title, described.message);
   };
 
   const syncDtdcTracking = async () => {

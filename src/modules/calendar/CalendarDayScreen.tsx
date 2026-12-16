@@ -36,6 +36,7 @@ import {translatePanchangValue} from '../../services/panchangTerms';
 import Colors from '../../theme/colors';
 import ScreenLayout from '../common/ScreenLayout';
 import {dayLabel, formatClock, formatHourLabel} from './calendarLabels';
+import DayLotus from './DayLotus';
 import {useSwipeNav} from './useSwipeNav';
 
 const PENDING_COLOR = '#E65100';
@@ -214,6 +215,22 @@ const CalendarDayScreen = () => {
             {/* Tasks summary first (before Panchangam) when this day has any. */}
             {dayTasksSorted.length > 0 ? (
               <View style={styles.dayTasksCard}>
+                <View style={styles.dayLotusHero}>
+                  <DayLotus
+                    total={dayTasksSorted.length}
+                    done={dayTasksSorted.filter(task => task.isDone).length}
+                    size={128}
+                  />
+                  <Text style={styles.dayLotusMeta}>
+                    {dayTasksSorted.every(task => task.isDone)
+                      ? t('calLotusBloomed')
+                      : t('calLotusDone', {
+                          done: dayTasksSorted.filter(task => task.isDone)
+                            .length,
+                          total: dayTasksSorted.length,
+                        })}
+                  </Text>
+                </View>
                 <Text style={styles.dayTasksTitle}>
                   {t('calDayTasksHeading')}
                 </Text>
@@ -425,6 +442,16 @@ const styles = StyleSheet.create({
     borderColor: Colors.cardBorder,
     padding: 12,
     marginBottom: 12,
+  },
+  dayLotusHero: {
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  dayLotusMeta: {
+    marginTop: 4,
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.leafGreen,
   },
   dayTasksTitle: {
     fontSize: 14,
