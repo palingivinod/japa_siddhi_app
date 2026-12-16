@@ -6,6 +6,7 @@ import {
   deleteGalleryCategory,
   deleteGalleryPost,
   loadGalleryCatalog,
+  updateGalleryPost,
 } from './gallery.service';
 
 const router = Router();
@@ -98,6 +99,37 @@ router.post('/posts', async (req: Request, res: Response, next) => {
       return res.status(error?.statusCode || 500).json({
         success: false,
         message: error?.message || 'Could not add gallery post.',
+      });
+    }
+  });
+});
+
+router.put('/posts/:id', async (req: Request, res: Response, next) => {
+  const {handleGalleryPostUpload} = await import(
+    '../../middleware/upload.middleware'
+  );
+  handleGalleryPostUpload(req, res, async err => {
+    if (err) {
+      next(err);
+      return;
+    }
+    try {
+      const data = await updateGalleryPost({
+        postId: String(req.params.id || ''),
+        title: req.body?.title,
+        description: req.body?.description,
+        kind: req.body?.kind,
+        file: (req as any).file,
+      });
+      return res.json({
+        success: true,
+        message: 'Gallery post updated.',
+        data,
+      });
+    } catch (error: any) {
+      return res.status(error?.statusCode || 500).json({
+        success: false,
+        message: error?.message || 'Could not update gallery post.',
       });
     }
   });

@@ -16,6 +16,7 @@ import AudioRecorderPlayer from 'react-native-audio-recorder-player';
 import {useLanguage} from '../../i18n/LanguageContext';
 import {getApiError} from '../../services/apiService';
 import {GalleryPost, loadUserGallery} from '../../services/galleryApi';
+import {downloadGalleryPost} from '../../services/galleryDownload';
 import Colors from '../../theme/colors';
 import FullScreenImage from '../common/FullScreenImage';
 import InlineVideoPlayer from '../common/InlineVideoPlayer';
@@ -36,6 +37,7 @@ const GalleryPostScreen = () => {
   const [fullImage, setFullImage] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [audioBusy, setAudioBusy] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   const stopAudio = useCallback(async () => {
     try {
@@ -108,6 +110,23 @@ const GalleryPostScreen = () => {
     }
   };
 
+  const onDownload = async () => {
+    if (!post || downloading) {
+      return;
+    }
+    setDownloading(true);
+    try {
+      await downloadGalleryPost(post);
+    } catch (err: any) {
+      Alert.alert(
+        t('galleryDownload'),
+        err?.message || t('galleryDownloadFailed'),
+      );
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const screenTitle = post?.title || t('galary');
 
   return (
@@ -157,6 +176,17 @@ const GalleryPostScreen = () => {
           {post.description ? (
             <Text style={styles.desc}>{post.description}</Text>
           ) : null}
+          <TouchableOpacity
+            style={styles.downloadBtn}
+            activeOpacity={0.85}
+            disabled={downloading}
+            onPress={() => void onDownload()}>
+            {downloading ? (
+              <ActivityIndicator color={Colors.white} />
+            ) : (
+              <Text style={styles.downloadText}>{t('galleryDownload')}</Text>
+            )}
+          </TouchableOpacity>
         </ScrollView>
       )}
       {post?.kind === 'image' ? (
@@ -164,6 +194,11 @@ const GalleryPostScreen = () => {
           uri={post.mediaUrl}
           visible={fullImage}
           onClose={() => setFullImage(false)}
+          onDownload={() => void onDownload()}
+          downloadLabel={
+            downloading ? t('galleryDownloading') : t('galleryDownload')
+          }
+          downloading={downloading}
         />
       ) : null}
     </ScreenLayout>
@@ -225,5 +260,18 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     fontWeight: '600',
+  },
+  downloadBtn: {
+    marginTop: 18,
+    width: '100%',
+    backgroundColor: Colors.templeGold,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  downloadText: {
+    color: Colors.white,
+    fontWeight: '800',
+    fontSize: 16,
   },
 });

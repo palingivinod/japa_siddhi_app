@@ -159,6 +159,33 @@ export const createAdminGalleryPost = async (payload: {
   return catalog;
 };
 
+export const updateAdminGalleryPost = async (payload: {
+  id: string;
+  kind: GalleryKind;
+  title: string;
+  description: string;
+  media?: {uri: string; type: string; fileName: string} | null;
+}) => {
+  const formData = new FormData();
+  formData.append('kind', payload.kind);
+  formData.append('title', payload.title || '');
+  formData.append('description', payload.description || '');
+  if (payload.media?.uri) {
+    formData.append('media', {
+      uri: payload.media.uri,
+      type: payload.media.type || 'application/octet-stream',
+      name: payload.media.fileName || 'gallery-file',
+    } as any);
+  }
+  const response = await apiService.put(
+    `/admin/gallery/posts/${payload.id}`,
+    formData,
+  );
+  const catalog = asCatalog(response.data?.data?.catalog || response.data?.data);
+  await rememberIndexUrl(catalog.indexUrl);
+  return catalog;
+};
+
 export const deleteAdminGalleryPost = async (id: string) => {
   const response = await apiService.delete(`/admin/gallery/posts/${id}`);
   const catalog = asCatalog(response.data?.data || emptyCatalog());

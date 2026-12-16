@@ -255,6 +255,49 @@ export const createGalleryPost = async (opts: {
   return {post, catalog: saved};
 };
 
+export const updateGalleryPost = async (opts: {
+  postId?: string;
+  title?: string;
+  description?: string;
+  kind?: string;
+  file?: Express.Multer.File;
+}) => {
+  assertStorage();
+  const id = text(opts.postId);
+  const catalog = await loadGalleryCatalog();
+  const index = catalog.posts.findIndex(item => item.id === id);
+  if (index < 0) {
+    if (opts.file?.path) {
+      deleteLocalUploadQuietly(opts.file.path);
+    }
+    throw fail('Post not found.', 404);
+  }
+
+  const current = catalog.posts[index];
+  let mediaUrl = current.mediaUrl;
+  let kind = current.kind;
+  if (opts.file?.path) {
+    kind = kindFromMime(opts.file.mimetype, text(opts.kind) || current.kind);
+    mediaUrl = await uploadGalleryFile({
+      localPath: opts.file.path,
+      filename: `posts/${id}/${opts.file.filename}`,
+      contentType: opts.file.mimetype,
+    });
+    await deleteUrlQuietly(current.mediaUrl);
+  }
+
+  const post: GalleryPost = {
+    ...current,
+    kind,
+    mediaUrl,
+    title: text(opts.title),
+    description: text(opts.description),
+  };
+  catalog.posts[index] = post;
+  const saved = await saveGalleryCatalog(catalog);
+  return {post, catalog: saved};
+};
+
 export const deleteGalleryPost = async (postId: string) => {
   assertStorage();
   const id = text(postId);

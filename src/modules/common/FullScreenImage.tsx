@@ -20,10 +20,16 @@ const FullScreenImage = ({
   uri,
   visible,
   onClose,
+  onDownload,
+  downloadLabel,
+  downloading,
 }: {
   uri: string;
   visible: boolean;
   onClose: () => void;
+  onDownload?: () => void;
+  downloadLabel?: string;
+  downloading?: boolean;
 }) => {
   const {width, height} = useWindowDimensions();
   const [zoomed, setZoomed] = useState(false);
@@ -99,6 +105,18 @@ const FullScreenImage = ({
           accessibilityLabel="Close photo">
           <Text style={styles.closeText}>✕</Text>
         </TouchableOpacity>
+        {onDownload ? (
+          <TouchableOpacity
+            style={styles.download}
+            activeOpacity={0.8}
+            disabled={downloading}
+            onPress={onDownload}
+            accessibilityLabel={downloadLabel || 'Download'}>
+            <Text style={styles.downloadText}>
+              {downloading ? 'Saving…' : downloadLabel || 'Download'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
         <Text style={styles.hint}>
           {zoomed ? 'Tap photo to zoom out' : 'Tap photo to zoom in'}
         </Text>
@@ -124,6 +142,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeText: {color: '#fff', fontSize: 22, fontWeight: '700'},
+  download: {
+    position: 'absolute',
+    top: 40,
+    left: 16,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  downloadText: {color: '#fff', fontSize: 14, fontWeight: '700'},
   hint: {
     position: 'absolute',
     bottom: 36,

@@ -13,16 +13,26 @@ import {useFocusEffect, useRoute} from '@react-navigation/native';
 
 import Colors from '../../theme/colors';
 import {getApiError} from '../../services/apiService';
-import {pickCroppedPhoto} from '../../services/cropPhoto';
-import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
+import {pickAndCropPhotos, pickCroppedPhoto} from '../../services/cropPhoto';
+import {pickAudioFiles, pickGalleryVideos} from '../../services/mediaPick';
 import {
   createAdminGalleryPost,
   deleteAdminGalleryPost,
   GalleryKind,
   GalleryPost,
   loadAdminGallery,
+  updateAdminGalleryPost,
 } from '../../services/galleryApi';
 import AdminScreenLayout from './AdminScreenLayout';
+
+type PickedFile = {
+  uri: string;
+  type: string;
+  fileName: string;
+  kind: GalleryKind;
+};
+
+const MAX_BATCH = 20;
 
 const AdminGalleryCategoryScreen = () => {
   const route = useRoute<any>();
@@ -35,11 +45,8 @@ const AdminGalleryCategoryScreen = () => {
   const [kind, setKind] = useState<GalleryKind>('image');
   const [postTitle, setPostTitle] = useState('');
   const [postDesc, setPostDesc] = useState('');
-  const [media, setMedia] = useState<{
-    uri: string;
-    type: string;
-    fileName: string;
-  } | null>(null);
+  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [editing, setEditing] = useState<GalleryPost | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,43 +68,99 @@ const AdminGalleryCategoryScreen = () => {
     }, [load]),
   );
 
-  const pickMedia = async () => {
+  const resetForm = () => {
+    setPostTitle('');
+    setPostDesc('');
+    setFiles([]);
+    setEditing(null);
+    setKind('image');
+  };
+
+  const addFiles = (next: PickedFile[]) => {
+    if (!next.length) {
+      return;
+    }
+    setFiles(current => {
+      const room = Math.max(0, MAX_BATCH - current.length);
+      if (room === 0) {
+        Alert.alert('Gallery', `You can post up to ${MAX_BATCH} files at a time.`);
+        return current;
+      }
+      return [...current, ...next.slice(0, room)];
+    });
+  };
+
+  const pickPhotos = async (replace = false) => {
     try {
-      if (kind === 'image') {
-        const picked = await pickCroppedPhoto({
-          title: 'Gallery photo',
-          camera: 'Camera',
-          gallery: 'Gallery',
-          cancel: 'Cancel',
-        });
-        if (picked) {
-          setMedia(picked);
-        }
+      const picked = await pickAndCropPhotos(replace ? 1 : 10);
+      const mapped = picked.map(file => ({...file, kind: 'image' as const}));
+      if (replace) {
+        setFiles(mapped);
         return;
       }
-      if (kind === 'video') {
-        const picked = await pickFeedbackVideo();
-        if (picked) {
-          setMedia(picked);
-        }
+      addFiles(mapped);
+    } catch (err: any) {
+      Alert.alert('Media', err?.message || 'Could not pick photos.');
+    }
+  };
+
+  const pickOnePhoto = async (replace = false) => {
+    try {
+      const picked = await pickCroppedPhoto({
+        title: 'Gallery photo',
+        camera: 'Camera',
+        gallery: 'Gallery',
+        cancel: 'Cancel',
+      });
+      if (!picked) {
         return;
       }
-      const picked = await pickAudioFile();
-      if (picked) {
-        setMedia(picked);
+      const mapped = [{...picked, kind: 'image' as const}];
+      if (replace) {
+        setFiles(mapped);
+        return;
       }
+      addFiles(mapped);
+    } catch (err: any) {
+      Alert.alert('Media', err?.message || 'Could not pick this photo.');
+    }
+  };
+
+  const pickVideos = async (replace = false) => {
+    try {
+      const picked = await pickGalleryVideos(replace ? 1 : 10);
+      const mapped = picked.map(file => ({...file, kind: 'video' as const}));
+      if (replace) {
+        setFiles(mapped);
+        return;
+      }
+      addFiles(mapped);
+    } catch (err: any) {
+      Alert.alert('Media', err?.message || 'Could not pick videos.');
+    }
+  };
+
+  const pickAudios = async (replace = false) => {
+    try {
+      const picked = await pickAudioFiles(replace ? 1 : 10);
+      const mapped = picked.map(file => ({...file, kind: 'audio' as const}));
+      if (replace) {
+        setFiles(mapped);
+        return;
+      }
+      addFiles(mapped);
     } catch (err: any) {
       if (String(err?.message || '') === 'not_audio') {
         Alert.alert('Audio only', 'Please select an audio file.');
         return;
       }
-      Alert.alert('Media', err?.message || 'Could not pick this file.');
+      Alert.alert('Media', err?.message || 'Could not pick audio files.');
     }
   };
 
   const publish = async () => {
-    if (!media?.uri) {
-      Alert.alert('Post', 'Choose an image, video, or audio file.');
+    if (!editing && files.length === 0) {
+      Alert.alert('Post', 'Add photos, videos, or audio files first.');
       return;
     }
     if (saving) {
@@ -105,24 +168,49 @@ const AdminGalleryCategoryScreen = () => {
     }
     setSaving(true);
     try {
-      const catalog = await createAdminGalleryPost({
-        categoryId,
-        kind,
-        title: postTitle.trim(),
-        description: postDesc.trim(),
-        media,
-      });
+      let catalog;
+      if (editing) {
+        catalog = await updateAdminGalleryPost({
+          id: editing.id,
+          kind: files[0]?.kind || kind,
+          title: postTitle.trim(),
+          description: postDesc.trim(),
+          media: files[0] || null,
+        });
+      } else {
+        for (const file of files) {
+          catalog = await createAdminGalleryPost({
+            categoryId,
+            kind: file.kind,
+            title: postTitle.trim(),
+            description: postDesc.trim(),
+            media: file,
+          });
+        }
+      }
       setPosts(
-        (catalog.posts || []).filter(item => item.categoryId === categoryId),
+        (catalog?.posts || []).filter(item => item.categoryId === categoryId),
       );
-      setPostTitle('');
-      setPostDesc('');
-      setMedia(null);
+      resetForm();
     } catch (err: any) {
-      Alert.alert('Post', getApiError(err, 'Could not add this post.'));
+      Alert.alert(
+        'Post',
+        getApiError(
+          err,
+          editing ? 'Could not update this post.' : 'Could not add this post.',
+        ),
+      );
     } finally {
       setSaving(false);
     }
+  };
+
+  const startEdit = (post: GalleryPost) => {
+    setEditing(post);
+    setKind(post.kind);
+    setPostTitle(post.title || '');
+    setPostDesc(post.description || '');
+    setFiles([]);
   };
 
   const removePost = (post: GalleryPost) => {
@@ -139,6 +227,9 @@ const AdminGalleryCategoryScreen = () => {
                 item => item.categoryId === categoryId,
               ),
             );
+            if (editing?.id === post.id) {
+              resetForm();
+            }
           } catch (err: any) {
             Alert.alert(
               'Delete failed',
@@ -154,42 +245,113 @@ const AdminGalleryCategoryScreen = () => {
     <AdminScreenLayout title={title} tab="AdminGallery">
       <Text style={styles.heading}>{title}</Text>
       <Text style={styles.sub}>
-        Add an image, video, or audio post. Title and description are optional.
-        If you skip them, users see only the uploaded file.
+        {editing
+          ? 'Edit this post. Title and description are optional. Pick a new file only if you want to replace the current one.'
+          : 'Add photos, videos, and audio in one batch. Example: 1 photo, 1 video, and 2 audio files, then Post to gallery. Each file becomes its own post. Title and description are optional and apply to every file in this batch.'}
       </Text>
 
-      <View style={styles.kindRow}>
-        {(['image', 'video', 'audio'] as GalleryKind[]).map(item => (
+      {editing ? (
+        <>
+          <View style={styles.kindRow}>
+            {(['image', 'video', 'audio'] as GalleryKind[]).map(item => (
+              <TouchableOpacity
+                key={item}
+                style={[styles.kindBtn, kind === item && styles.kindBtnOn]}
+                onPress={() => {
+                  setKind(item);
+                  setFiles([]);
+                }}>
+                <Text
+                  style={[styles.kindText, kind === item && styles.kindTextOn]}>
+                  {item === 'image'
+                    ? 'Image'
+                    : item === 'video'
+                      ? 'Video'
+                      : 'Audio'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
           <TouchableOpacity
-            key={item}
-            style={[styles.kindBtn, kind === item && styles.kindBtnOn]}
+            style={styles.pickBtn}
             onPress={() => {
-              setKind(item);
-              setMedia(null);
+              if (kind === 'image') {
+                void pickOnePhoto(true);
+                return;
+              }
+              if (kind === 'video') {
+                void pickVideos(true);
+                return;
+              }
+              void pickAudios(true);
             }}>
-            <Text style={[styles.kindText, kind === item && styles.kindTextOn]}>
-              {item === 'image' ? 'Image' : item === 'video' ? 'Video' : 'Audio'}
+            <Text style={styles.pickText}>
+              {files.length ? 'Change file' : 'Replace file (optional)'}
             </Text>
           </TouchableOpacity>
-        ))}
-      </View>
+        </>
+      ) : (
+        <>
+          <TouchableOpacity
+            style={styles.pickBtn}
+            onPress={() => void pickPhotos()}>
+            <Text style={styles.pickText}>Add photos (crop each)</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.pickBtn, styles.pickBtnAlt]}
+            onPress={() => void pickOnePhoto()}>
+            <Text style={styles.pickText}>Add camera or one photo</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.pickBtn, styles.pickBtnAlt]}
+            onPress={() => void pickVideos()}>
+            <Text style={styles.pickText}>Add videos</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.pickBtn, styles.pickBtnAlt]}
+            onPress={() => void pickAudios()}>
+            <Text style={styles.pickText}>Add audio files</Text>
+          </TouchableOpacity>
+        </>
+      )}
 
-      <TouchableOpacity style={styles.pickBtn} onPress={() => void pickMedia()}>
-        <Text style={styles.pickText}>
-          {media
-            ? 'Change file'
-            : kind === 'image'
-              ? 'Pick and crop image'
-              : kind === 'video'
-                ? 'Pick video'
-                : 'Pick audio'}
-        </Text>
-      </TouchableOpacity>
-      {media && kind === 'image' ? (
-        <Image source={{uri: media.uri}} style={styles.preview} />
-      ) : null}
-      {media && kind !== 'image' ? (
-        <Text style={styles.fileName}>{media.fileName}</Text>
+      {files.length > 0 ? (
+        <View style={styles.batch}>
+          <Text style={styles.batchTitle}>
+            {files.length} file{files.length === 1 ? '' : 's'} ready to post
+          </Text>
+          {files.map((file, index) => (
+            <View key={`${file.uri}-${index}`} style={styles.batchRow}>
+              {file.kind === 'image' ? (
+                <Image source={{uri: file.uri}} style={styles.previewThumb} />
+              ) : (
+                <View style={[styles.previewThumb, styles.mediaThumb]}>
+                  <Text style={styles.mediaIcon}>
+                    {file.kind === 'video' ? '▶' : '♪'}
+                  </Text>
+                </View>
+              )}
+              <View style={styles.copy}>
+                <Text style={styles.cardTitle}>
+                  {file.kind === 'image'
+                    ? 'Photo'
+                    : file.kind === 'video'
+                      ? 'Video'
+                      : 'Audio'}
+                </Text>
+                <Text style={styles.fileName} numberOfLines={1}>
+                  {file.fileName}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() =>
+                  setFiles(current => current.filter((_, i) => i !== index))
+                }>
+                <Text style={styles.delete}>Remove</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
       ) : null}
 
       <Text style={styles.label}>Title (optional)</Text>
@@ -217,9 +379,18 @@ const AdminGalleryCategoryScreen = () => {
         {saving ? (
           <ActivityIndicator color={Colors.white} />
         ) : (
-          <Text style={styles.saveText}>Post to gallery</Text>
+          <Text style={styles.saveText}>
+            {editing ? 'Save changes' : 'Post to gallery'}
+          </Text>
         )}
       </TouchableOpacity>
+      {editing || files.length ? (
+        <TouchableOpacity style={styles.cancelBtn} onPress={resetForm}>
+          <Text style={styles.cancelText}>
+            {editing ? 'Cancel edit' : 'Clear selected files'}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
 
       <Text style={styles.section}>Posts</Text>
       {loading ? (
@@ -248,9 +419,14 @@ const AdminGalleryCategoryScreen = () => {
                 </Text>
               ) : null}
             </View>
-            <TouchableOpacity onPress={() => removePost(post)}>
-              <Text style={styles.delete}>Delete</Text>
-            </TouchableOpacity>
+            <View style={styles.actions}>
+              <TouchableOpacity onPress={() => startEdit(post)}>
+                <Text style={styles.edit}>Edit</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => removePost(post)}>
+                <Text style={styles.delete}>Delete</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ))
       )}
@@ -290,16 +466,32 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: 'center',
   },
+  pickBtnAlt: {marginTop: 8},
   pickText: {fontWeight: '800', color: Colors.sacredBrown},
-  preview: {
-    marginTop: 10,
-    width: '100%',
-    height: 180,
+  batch: {marginTop: 12},
+  batchTitle: {
+    color: Colors.sacredBrown,
+    fontWeight: '800',
+    marginBottom: 8,
+  },
+  batchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 8,
+    marginBottom: 8,
+  },
+  previewThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 10,
     backgroundColor: Colors.iconBackground,
   },
   fileName: {
-    marginTop: 8,
+    marginTop: 2,
     color: Colors.leafGreen,
     fontWeight: '700',
   },
@@ -327,6 +519,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   saveText: {color: Colors.white, fontWeight: '800', fontSize: 16},
+  cancelBtn: {
+    marginTop: 8,
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  cancelText: {color: Colors.leafGreen, fontWeight: '800'},
   section: {
     marginTop: 22,
     marginBottom: 10,
@@ -360,5 +558,7 @@ const styles = StyleSheet.create({
   copy: {flex: 1, marginHorizontal: 10},
   cardTitle: {color: Colors.sacredBrown, fontWeight: '800'},
   cardDesc: {marginTop: 2, color: Colors.leafGreen, fontWeight: '600'},
+  actions: {alignItems: 'flex-end', gap: 8},
+  edit: {color: Colors.templeGold, fontWeight: '800'},
   delete: {color: Colors.error, fontWeight: '800'},
 });
