@@ -5,6 +5,7 @@ import {
   Alert,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -1588,7 +1589,11 @@ const ChantScreen = () => {
                   : t('chooseMantra') || 'Choose Mantra'}
               </Text>
             </View>
-      <View style={styles.chipRow}>
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipRow}>
         {mantras.map(item => (
           <TouchableOpacity
                   key={item.key}
@@ -1602,12 +1607,13 @@ const ChantScreen = () => {
               style={[
                 styles.chipText,
                       selected?.key === item.key && styles.chipTextActive,
-              ]}>
+              ]}
+              numberOfLines={1}>
                     {mantraLabel(item)}
             </Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
           </View>
         ) : (
           <View style={styles.selectedMantraContainer}>
@@ -1970,9 +1976,10 @@ const styles = StyleSheet.create({
   },
   chipRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 8,
-    marginBottom: 14,
+    paddingRight: 8,
+    marginBottom: 8,
   },
   chip: {
     borderWidth: 1,

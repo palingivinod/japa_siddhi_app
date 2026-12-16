@@ -1,7 +1,11 @@
 import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  Clipboard,
+  Alert,
+  NativeModules,
+  Platform,
+  ScrollView,
+  Share,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -12,13 +16,13 @@ import {
   useNavigation,
   useRoute,
 } from '@react-navigation/native';
+import {captureRef} from 'react-native-view-shot';
 
 import {PLAYSTORE_URL} from '../../constants/app';
 import {shortWeekday} from '../../i18n/calendar';
 import {useLanguage} from '../../i18n/LanguageContext';
 import apiService from '../../services/apiService';
 import {getJapaDraft} from '../../services/japaDraft';
-import {shareWithLogo} from '../../services/shareWithLogo';
 import Colors from '../../theme/colors';
 import {dailyPlansForDays} from '../../utils/dailyGoal';
 import {istIsoDate, shiftIsoDate} from '../../utils/dateUtils';
@@ -78,6 +82,9 @@ const JapaProgressScreen = () => {
     todayCompletedCount: number;
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sharing, setSharing] = useState(false);
+  const shotRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
   const [hasLoaded, setHasLoaded] = useState(hasSeed);
   const [weekReady, setWeekReady] = useState(false);
   const hasLoadedRef = useRef(hasSeed);
@@ -418,32 +425,43 @@ const JapaProgressScreen = () => {
   };
 
   const onShareProgress = async () => {
-    const weekLines = weekly.length
-      ? weekly
-          .map(
-            item =>
-              `${shortWeekday(t, item.day)} • ${Number(item.count).toLocaleString()}`,
-          )
-          .join('\n')
-      : '';
-    const message = [
-      `Japa Progress — Japa Siddhi`,
-      mantraLabel ? `${t('mantra') || 'Mantra'}: ${mantraLabel}` : '',
-      `${t('today') || 'Today'}: ${today.toLocaleString()}`,
-      `${t('goalLabel') || 'Goal'}: ${goal.toLocaleString()}`,
-      `${t('dailyGoal') || 'Daily goal'}: ${percent}%`,
-      weekLines
-        ? `\n${t('thisWeek') || 'This week'}:\n${weekLines}`
-        : '',
-      `\n${t('joinMeOnJapaSiddhi') || 'Join me on Japa Siddhi:'}\n${PLAYSTORE_URL}`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-    (Clipboard as {setString?: (value: string) => void}).setString?.(message);
+    if (sharing) {
+      return;
+    }
+    setSharing(true);
     try {
-      await shareWithLogo(message, {title: 'Japa Progress'});
+      // Hide Share, scroll to the top, then capture the full progress block.
+      await new Promise<void>(resolve => {
+        setTimeout(() => resolve(), 160);
+      });
+      scrollRef.current?.scrollTo({y: 0, animated: false});
+      await new Promise<void>(resolve => {
+        setTimeout(() => resolve(), 50);
+      });
+      if (!shotRef.current) {
+        throw new Error('Capture unavailable');
+      }
+      const uri = String(
+        await captureRef(shotRef, {
+          format: 'png',
+          quality: 1,
+          result: 'tmpfile',
+        }),
+      );
+      const caption = `Japa Progress · Japa Siddhi\n${PLAYSTORE_URL}`;
+      if (Platform.OS === 'android' && NativeModules.AppShare?.shareImage) {
+        await NativeModules.AppShare.shareImage(uri, caption);
+        return;
+      }
+      await Share.share(
+        Platform.OS === 'ios'
+          ? {url: uri, message: caption}
+          : {title: caption, message: caption, url: uri},
+      );
     } catch {
-      // Text already copied if the share sheet is dismissed.
+      Alert.alert('Share', 'Could not share this screen. Please try again.');
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -461,7 +479,7 @@ const JapaProgressScreen = () => {
   const weekHasChants = weekly.some(item => Number(item.count) > 0);
 
   return (
-    <ScreenLayout title="Japa Progress" showBack tab="JapaHub">
+    <ScreenLayout title="Japa Progress" showBack tab="JapaHub" scroll={false}>
       {loading && !hasLoaded && !hasSeed ? (
         <View style={styles.loadingBox}>
           <ActivityIndicator size="large" color={Colors.templeGold} />
@@ -470,7 +488,13 @@ const JapaProgressScreen = () => {
           </Text>
         </View>
       ) : (
-        <>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.pageScroll}
+          contentContainerStyle={styles.pageContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          removeClippedSubviews={false}>
           {loading && weekReady ? (
             <View style={styles.refreshRow}>
               <ActivityIndicator size="small" color={Colors.templeGold} />
@@ -479,23 +503,24 @@ const JapaProgressScreen = () => {
               </Text>
             </View>
           ) : null}
+          <View ref={shotRef} style={styles.shotRoot} collapsable={false}>
           <View style={styles.topRow}>
             {mantraLabel ? (
-              <Text style={styles.mantraName} numberOfLines={2}>
-                {mantraLabel}
-              </Text>
+              <Text style={styles.mantraName}>{mantraLabel}</Text>
             ) : (
               <View style={styles.mantraNameSpacer} />
             )}
-            <TouchableOpacity
-              onPress={() => void onShareProgress()}
-              hitSlop={{top: 10, bottom: 10, left: 8, right: 4}}
-              activeOpacity={0.7}
-              style={styles.shareBtn}>
-              <Text style={styles.shareBtnText}>
-                {t('share') || 'Share'}
-              </Text>
-            </TouchableOpacity>
+            {sharing ? null : (
+              <TouchableOpacity
+                onPress={() => void onShareProgress()}
+                hitSlop={{top: 10, bottom: 10, left: 8, right: 4}}
+                activeOpacity={0.7}
+                style={styles.shareBtn}>
+                <Text style={styles.shareBtnText}>
+                  {t('share') || 'Share'}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
       <View style={styles.stats}>
         <View style={styles.stat}>
@@ -583,26 +608,15 @@ const JapaProgressScreen = () => {
 
                   return (
           <View key={`bar-${item.day}`} style={styles.col}>
-                      <View
+                      <Text
                         style={[
-                          styles.statusBadge,
+                          styles.statusMark,
                           isCompleted
-                            ? styles.statusBadgeCompleted
-                            : styles.statusBadgeNotCompleted,
+                            ? styles.statusTextCompleted
+                            : styles.statusTextNotCompleted,
                         ]}>
-                        <Text
-                          style={[
-                            styles.statusText,
-                            isCompleted
-                              ? styles.statusTextCompleted
-                              : styles.statusTextNotCompleted,
-                          ]}
-                          numberOfLines={1}>
-                          {isCompleted
-                            ? `✓ ${t('goalCompleted')}`
-                            : t('goalNotCompleted')}
-                        </Text>
-                      </View>
+                        {isCompleted ? '✓' : '·'}
+                      </Text>
                       <Text
                         style={[
                           styles.barCount,
@@ -631,13 +645,18 @@ const JapaProgressScreen = () => {
                 })}
               </View>
             )}
+              <View style={styles.legendRow}>
+                <Text style={styles.legendDone}>✓ {t('goalCompleted')}</Text>
+                <Text style={styles.legendOpen}>· {t('goalNotCompleted')}</Text>
+              </View>
       </View>
       <View style={styles.gap} />
           <OutlineButton
             title={t('japaAnalytics').toUpperCase()}
         onPress={() => navigation.navigate('AnalyticsHub')}
       />
-        </>
+          </View>
+        </ScrollView>
       )}
     </ScreenLayout>
   );
@@ -646,6 +665,16 @@ const JapaProgressScreen = () => {
 export default JapaProgressScreen;
 
 const styles = StyleSheet.create({
+  pageScroll: {
+    flex: 1,
+  },
+  pageContent: {
+    paddingBottom: 160,
+  },
+  shotRoot: {
+    backgroundColor: Colors.background,
+    paddingBottom: 8,
+  },
   loadingBox: {
     minHeight: 220,
     alignItems: 'center',
@@ -687,6 +716,7 @@ const styles = StyleSheet.create({
   mantraName: {
     flex: 1,
     fontSize: 15,
+    lineHeight: 22,
     fontWeight: '700',
     color: Colors.sacredBrown,
   },
@@ -793,6 +823,30 @@ const styles = StyleSheet.create({
   statusTextNotCompleted: {
     color: Colors.sacredBrown,
     fontWeight: '600',
+  },
+  statusMark: {
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 16,
+    marginTop: 10,
+  },
+  legendDone: {
+    color: '#2E7D32',
+    fontWeight: '800',
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  legendOpen: {
+    color: Colors.sacredBrown,
+    fontWeight: '700',
+    fontSize: 12,
+    lineHeight: 16,
   },
   barCount: {
     fontSize: 11,
