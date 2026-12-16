@@ -73,7 +73,6 @@ import {
 } from '../../../services/calendarTasks';
 import {CalendarTask} from '../../../services/calendarTypes';
 import {formatClock} from '../../calendar/calendarLabels';
-import DayLotus from '../../calendar/DayLotus';
 
 const WHATSAPP_GROUP_URL =
   'https://chat.whatsapp.com/BC0GCM0K5UREZsYSonKFmo?s=cl&p=a&iam=2';
@@ -1506,34 +1505,9 @@ const HomeScreen = () => {
           {/* Today's To Do tasks above Panchangam when any exist. */}
           {todayTasks.length > 0 ? (
             <View style={styles.homeTasksCard}>
-              <View style={styles.homeLotusRow}>
-                <View style={styles.homeLotusCopy}>
-                  <Text style={styles.homeTasksTitle}>
-                    {t('calDayTasksHeading')}
-                  </Text>
-                  <Text style={styles.homeLotusMeta}>
-                    {todayTasks.every(task => task.isDone)
-                      ? t('calLotusBloomed')
-                      : t('calLotusDone', {
-                          done: todayTasks.filter(task => task.isDone).length,
-                          total: todayTasks.length,
-                        })}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() =>
-                    navigation.navigate('CalendarDay', {
-                      date: todayTasks[0].taskDate,
-                    })
-                  }>
-                  <DayLotus
-                    total={todayTasks.length}
-                    done={todayTasks.filter(task => task.isDone).length}
-                    size={52}
-                  />
-                </TouchableOpacity>
-              </View>
+              <Text style={styles.homeTasksTitle}>
+                {t('calDayTasksHeading')}
+              </Text>
               {todayTasks.map(task => (
                 <TouchableOpacity
                   key={task.clientId}
@@ -1680,22 +1654,11 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 12,
   },
-  homeLotusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  homeLotusCopy: {flex: 1, paddingRight: 8},
   homeTasksTitle: {
     fontSize: 14,
     fontWeight: '800',
     color: Colors.sacredBrown,
-    marginBottom: 2,
-  },
-  homeLotusMeta: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.leafGreen,
+    marginBottom: 8,
   },
   homeTaskRow: {
     borderRadius: 10,

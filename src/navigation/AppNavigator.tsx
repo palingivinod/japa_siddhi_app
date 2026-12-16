@@ -75,6 +75,9 @@ import LifetimeAnalyticsScreen from '../modules/analytics/LifetimeAnalyticsScree
 import GoalAnalyticsScreen from '../modules/analytics/GoalAnalyticsScreen';
 import StreakAnalyticsScreen from '../modules/analytics/StreakAnalyticsScreen';
 import ProfileViewScreen from '../modules/profile/ProfileViewScreen';
+import GalleryScreen from '../modules/gallery/GalleryScreen';
+import GalleryCategoryScreen from '../modules/gallery/GalleryCategoryScreen';
+import GalleryPostScreen from '../modules/gallery/GalleryPostScreen';
 import PersonalDetailsScreen from '../modules/profile/PersonalDetailsScreen';
 import AddAddressScreen from '../modules/profile/AddAddressScreen';
 import SpiritualDetailsScreen from '../modules/profile/SpiritualDetailsScreen';
@@ -186,6 +189,8 @@ import AdminSevaDetailListScreen from '../modules/admin/AdminSevaDetailListScree
 import AdminHomamMasterListScreen from '../modules/admin/AdminHomamMasterListScreen';
 import AdminOutOfAppScreen from '../modules/admin/AdminOutOfAppScreen';
 import AdminMoreScreen from '../modules/admin/AdminMoreScreen';
+import AdminGalleryScreen from '../modules/admin/AdminGalleryScreen';
+import AdminGalleryCategoryScreen from '../modules/admin/AdminGalleryCategoryScreen';
 
 export type RootStackParamList = {
   Splash: undefined;
@@ -390,6 +395,9 @@ export type RootStackParamList = {
   GoalAnalytics: undefined;
   StreakAnalytics: undefined;
   Profile: undefined;
+  Gallery: undefined;
+  GalleryCategory: {categoryId: string; title?: string};
+  GalleryPost: {postId: string};
   PersonalDetails: {profile?: any} | undefined;
   AddAddress:
     | {returnTo?: string; editAddress?: string; selectedAddress?: string}
@@ -638,6 +646,8 @@ export type RootStackParamList = {
   AdminDobDetails: undefined;
   AdminRegionAnalytics: undefined;
   AdminMore: undefined;
+  AdminGallery: undefined;
+  AdminGalleryCategory: {categoryId: string; title?: string};
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -704,6 +714,9 @@ const ProtectedLifetimeAnalytics = withAuth(LifetimeAnalyticsScreen);
 const ProtectedGoalAnalytics = withAuth(GoalAnalyticsScreen);
 const ProtectedStreakAnalytics = withAuth(StreakAnalyticsScreen);
 const ProtectedProfile = withAuth(ProfileViewScreen);
+const ProtectedGallery = withAuth(GalleryScreen);
+const ProtectedGalleryCategory = withAuth(GalleryCategoryScreen);
+const ProtectedGalleryPost = withAuth(GalleryPostScreen);
 const ProtectedPersonal = withAuth(PersonalDetailsScreen);
 const ProtectedAddAddress = withAuth(AddAddressScreen);
 const ProtectedSpiritual = withAuth(SpiritualDetailsScreen);
@@ -827,6 +840,8 @@ const ProtectedAdminExportReports = withAdminAuth(AdminExportReportsScreen);
 const ProtectedAdminDobDetails = withAdminAuth(AdminDobDetailsScreen);
 const ProtectedAdminRegionAnalytics = withAdminAuth(AdminRegionAnalyticsScreen);
 const ProtectedAdminMore = withAdminAuth(AdminMoreScreen);
+const ProtectedAdminGallery = withAdminAuth(AdminGalleryScreen);
+const ProtectedAdminGalleryCategory = withAdminAuth(AdminGalleryCategoryScreen);
 
 const AppNavigator = () => {
   return (
@@ -1026,6 +1041,12 @@ const AppNavigator = () => {
           component={ProtectedStreakAnalytics}
         />
         <Stack.Screen name="Profile" component={ProtectedProfile} />
+        <Stack.Screen name="Gallery" component={ProtectedGallery} />
+        <Stack.Screen
+          name="GalleryCategory"
+          component={ProtectedGalleryCategory}
+        />
+        <Stack.Screen name="GalleryPost" component={ProtectedGalleryPost} />
         <Stack.Screen name="PersonalDetails" component={ProtectedPersonal} />
         <Stack.Screen name="AddAddress" component={ProtectedAddAddress} />
         <Stack.Screen name="SpiritualDetails" component={ProtectedSpiritual} />
@@ -1315,6 +1336,11 @@ const AppNavigator = () => {
           component={ProtectedAdminDobDetails}
         />
         <Stack.Screen name="AdminMore" component={ProtectedAdminMore} />
+        <Stack.Screen name="AdminGallery" component={ProtectedAdminGallery} />
+        <Stack.Screen
+          name="AdminGalleryCategory"
+          component={ProtectedAdminGalleryCategory}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );

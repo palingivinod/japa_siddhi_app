@@ -1,0 +1,122 @@
+import {Router, Request, Response} from 'express';
+
+import {
+  createGalleryCategory,
+  createGalleryPost,
+  deleteGalleryCategory,
+  deleteGalleryPost,
+  loadGalleryCatalog,
+} from './gallery.service';
+
+const router = Router();
+
+const filesOf = (req: Request) =>
+  ((req as any).files || {}) as Record<string, Express.Multer.File[]>;
+
+router.get('/', async (_req: Request, res: Response) => {
+  try {
+    const data = await loadGalleryCatalog();
+    return res.json({success: true, data});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Could not load gallery.',
+    });
+  }
+});
+
+router.post('/categories', async (req: Request, res: Response, next) => {
+  const {handleGalleryCategoryUpload} = await import(
+    '../../middleware/upload.middleware'
+  );
+  handleGalleryCategoryUpload(req, res, async err => {
+    if (err) {
+      next(err);
+      return;
+    }
+    try {
+      const files = filesOf(req);
+      const data = await createGalleryCategory({
+        title: req.body?.title,
+        description: req.body?.description,
+        iconFile: files.icon?.[0],
+        imageFile: files.image?.[0],
+      });
+      return res.json({
+        success: true,
+        message: 'Category added.',
+        data,
+      });
+    } catch (error: any) {
+      return res.status(error?.statusCode || 500).json({
+        success: false,
+        message: error?.message || 'Could not add category.',
+      });
+    }
+  });
+});
+
+router.delete('/categories/:id', async (req: Request, res: Response) => {
+  try {
+    const data = await deleteGalleryCategory(String(req.params.id || ''));
+    return res.json({
+      success: true,
+      message: 'Category removed.',
+      data,
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Could not remove category.',
+    });
+  }
+});
+
+router.post('/posts', async (req: Request, res: Response, next) => {
+  const {handleGalleryPostUpload} = await import(
+    '../../middleware/upload.middleware'
+  );
+  handleGalleryPostUpload(req, res, async err => {
+    if (err) {
+      next(err);
+      return;
+    }
+    try {
+      const data = await createGalleryPost({
+        categoryId: req.body?.categoryId,
+        title: req.body?.title,
+        description: req.body?.description,
+        kind: req.body?.kind,
+        file: (req as any).file,
+      });
+      return res.json({
+        success: true,
+        message: 'Gallery post added.',
+        data,
+      });
+    } catch (error: any) {
+      return res.status(error?.statusCode || 500).json({
+        success: false,
+        message: error?.message || 'Could not add gallery post.',
+      });
+    }
+  });
+});
+
+router.delete('/posts/:id', async (req: Request, res: Response) => {
+  try {
+    const data = await deleteGalleryPost(String(req.params.id || ''));
+    return res.json({
+      success: true,
+      message: 'Post removed.',
+      data,
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Could not remove post.',
+    });
+  }
+});
+
+export default router;

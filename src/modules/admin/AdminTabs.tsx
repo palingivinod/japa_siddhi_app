@@ -9,6 +9,7 @@ export type AdminTabKey =
   | 'AdminUsers'
   | 'AdminJapa'
   | 'AdminOrders'
+  | 'AdminGallery'
   | 'AdminMore';
 
 type TabItem = {
@@ -22,6 +23,7 @@ const TABS: TabItem[] = [
   {key: 'AdminUsers', label: 'Users', icon: '👥'},
   {key: 'AdminJapa', label: 'Japa', icon: '🕉️'},
   {key: 'AdminOrders', label: 'Orders', icon: '📦'},
+  {key: 'AdminGallery', label: 'Gallery', icon: '🖼️'},
   {key: 'AdminMore', label: 'More', icon: '☰'},
 ];
 
@@ -72,15 +74,15 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   icon: {
-    fontSize: 24,
-    lineHeight: 30,
+    fontSize: 20,
+    lineHeight: 26,
     color: Colors.leafGreen,
     marginBottom: 2,
     textAlign: 'center',
   },
   label: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 11,
+    lineHeight: 15,
     fontWeight: '700',
     color: Colors.leafGreen,
   },

@@ -341,6 +341,64 @@ export const handleTodoAudioUpload = wrapUpload(
   'Todo audio must be 20 MB or smaller',
 );
 
+const galleryDir = path.join(uploadsRoot, 'gallery');
+try {
+  ensureDir(galleryDir);
+} catch (error) {
+  console.warn('Could not pre-create gallery upload folder:', error);
+}
+
+const galleryImageStorage = multer.diskStorage({
+  destination: diskDestination(galleryDir),
+  filename: (_req, file, cb) => cb(null, makeFilename(file, '.jpg')),
+});
+
+const galleryMediaStorage = multer.diskStorage({
+  destination: diskDestination(galleryDir),
+  filename: (_req, file, cb) => cb(null, makeFilename(file, '.bin')),
+});
+
+const galleryCategoryUploader = multer({
+  storage: galleryImageStorage,
+  limits: {fileSize: 8 * 1024 * 1024},
+  fileFilter: (_req, file, cb) => {
+    if (IMAGE_TYPES.has(file.mimetype)) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error('Only JPEG, PNG, or WebP gallery images are allowed'));
+  },
+});
+
+const galleryPostUploader = multer({
+  storage: galleryMediaStorage,
+  limits: {fileSize: 40 * 1024 * 1024},
+  fileFilter: (_req, file, cb) => {
+    if (
+      IMAGE_TYPES.has(file.mimetype) ||
+      VIDEO_TYPES.has(file.mimetype) ||
+      AUDIO_TYPES.has(file.mimetype)
+    ) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error('Gallery posts allow an image, video, or audio file'));
+  },
+});
+
+export const handleGalleryCategoryUpload = wrapUpload(
+  galleryCategoryUploader.fields([
+    {name: 'icon', maxCount: 1},
+    {name: 'image', maxCount: 1},
+  ]),
+  'Gallery category image must be 8 MB or smaller',
+);
+
+export const handleGalleryPostUpload = wrapUpload(
+  galleryPostUploader.single('media'),
+  'Gallery post must be 40 MB or smaller',
+);
+
 export const publicPhotoPath = (filename: string) =>
   `/uploads/profiles/${filename}`;
 

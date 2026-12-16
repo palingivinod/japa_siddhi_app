@@ -25,6 +25,7 @@ import feedbackRoutes from './modules/feedback/feedback.routes';
 import challengeRoutes from './modules/challenge/challenge.routes';
 import reportRoutes from './modules/report/report.routes';
 import adminRoutes from './modules/admin/admin.routes';
+import galleryRoutes from './modules/gallery/gallery.routes';
 import bannerRoutes from './modules/banner/banner.routes';
 import activityRoutes from './modules/activity/activity.routes';
 import engagementRoutes from './modules/engagement/engagement.routes';
@@ -379,6 +380,10 @@ app.use(
 app.use(
   '/api/v1/admin',
   adminRoutes,
+);
+app.use(
+  '/api/v1/gallery',
+  galleryRoutes,
 );
 app.use(
   '/api/v1/banners',

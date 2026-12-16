@@ -15,11 +15,13 @@ import {
 import {ensureRegionColumn} from '../profile/profile.repository';
 import {getShopifyInfo, pushOrderToShopify} from '../shopify/shopify.service';
 import outOfAppRoutes from './outOfApp.routes';
+import galleryAdminRoutes from '../gallery/gallery.admin.routes';
 
 const router = Router();
 
 // Homam / Anna Santharpana "out of app" devotee lists (own table and APIs).
 router.use('/out-of-app', outOfAppRoutes);
+router.use('/gallery', galleryAdminRoutes);
 
 const adminOtpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
