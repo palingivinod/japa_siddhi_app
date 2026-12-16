@@ -242,7 +242,7 @@ const AdminGalleryCategoryScreen = () => {
   };
 
   return (
-    <AdminScreenLayout title={title} tab="AdminGallery">
+    <AdminScreenLayout title={title} tab="AdminDashboard">
       <Text style={styles.heading}>{title}</Text>
       <Text style={styles.sub}>
         {editing

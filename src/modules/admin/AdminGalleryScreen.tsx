@@ -131,8 +131,8 @@ const AdminGalleryScreen = () => {
   };
 
   return (
-    <AdminScreenLayout title="Gallery" tab="AdminGallery" showBack={false}>
-      <Text style={styles.heading}>Gallery</Text>
+    <AdminScreenLayout title="Galary" tab="AdminDashboard">
+      <Text style={styles.heading}>Galary</Text>
       <Text style={styles.sub}>
         Create a category, then open it to add image, video, or audio posts.
         Title, description, icon, and image are optional.
