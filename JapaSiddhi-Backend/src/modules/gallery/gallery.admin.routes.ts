@@ -87,6 +87,8 @@ router.post('/posts', async (req: Request, res: Response, next) => {
         categoryId: req.body?.categoryId,
         title: req.body?.title,
         description: req.body?.description,
+        linkUrl: req.body?.linkUrl,
+        linkLabel: req.body?.linkLabel,
         kind: req.body?.kind,
         file: (req as any).file,
       });
@@ -118,6 +120,8 @@ router.put('/posts/:id', async (req: Request, res: Response, next) => {
         postId: String(req.params.id || ''),
         title: req.body?.title,
         description: req.body?.description,
+        linkUrl: req.body?.linkUrl,
+        linkLabel: req.body?.linkLabel,
         kind: req.body?.kind,
         file: (req as any).file,
       });

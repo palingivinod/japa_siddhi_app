@@ -569,6 +569,8 @@ const en = {
   galleryDownload: 'Download',
   galleryDownloading: 'Downloading…',
   galleryDownloadFailed: 'Could not download this post.',
+  galleryLink: 'Link',
+  galleryLinkFailed: 'Could not open this link.',
   notifications: 'Notifications',
   recentNotifications: 'Recent notifications',
   clearAll: 'Clear all',

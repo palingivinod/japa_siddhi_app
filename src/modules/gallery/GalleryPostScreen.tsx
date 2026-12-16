@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -176,6 +177,22 @@ const GalleryPostScreen = () => {
           {post.description ? (
             <Text style={styles.desc}>{post.description}</Text>
           ) : null}
+          {post.linkUrl ? (
+            <TouchableOpacity
+              style={styles.linkBtn}
+              activeOpacity={0.85}
+              onPress={async () => {
+                try {
+                  await Linking.openURL(post.linkUrl);
+                } catch {
+                  Alert.alert(t('galleryLink'), t('galleryLinkFailed'));
+                }
+              }}>
+              <Text style={styles.linkText}>
+                {post.linkLabel || post.linkUrl}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             style={styles.downloadBtn}
             activeOpacity={0.85}
@@ -260,6 +277,23 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     fontWeight: '600',
+  },
+  linkBtn: {
+    marginTop: 12,
+    width: '100%',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.templeGold,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+  },
+  linkText: {
+    color: Colors.templeGold,
+    fontWeight: '800',
+    fontSize: 16,
+    textAlign: 'center',
   },
   downloadBtn: {
     marginTop: 18,

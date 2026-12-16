@@ -30,6 +30,8 @@ export type GalleryPost = {
   mediaUrl: string;
   title: string;
   description: string;
+  linkUrl: string;
+  linkLabel: string;
   createdAt: string;
 };
 
@@ -47,6 +49,17 @@ const fail = (message: string, statusCode = 400) => {
 };
 
 const text = (value: unknown) => String(value ?? '').trim();
+
+const normalizeLink = (value: unknown) => {
+  const raw = text(value);
+  if (!raw) {
+    return '';
+  }
+  if (/^https?:\/\//i.test(raw)) {
+    return raw;
+  }
+  return `https://${raw}`;
+};
 
 const emptyCatalog = (): GalleryCatalog => ({
   updatedAt: new Date().toISOString(),
@@ -84,6 +97,8 @@ const normalizeCatalog = (raw: any): GalleryCatalog => {
       mediaUrl: text(item?.mediaUrl),
       title: text(item?.title),
       description: text(item?.description),
+      linkUrl: normalizeLink(item?.linkUrl),
+      linkLabel: text(item?.linkLabel),
       createdAt: text(item?.createdAt) || new Date().toISOString(),
     })),
   };
@@ -214,6 +229,8 @@ export const createGalleryPost = async (opts: {
   categoryId?: string;
   title?: string;
   description?: string;
+  linkUrl?: string;
+  linkLabel?: string;
   kind?: string;
   file?: Express.Multer.File;
 }) => {
@@ -248,6 +265,8 @@ export const createGalleryPost = async (opts: {
     mediaUrl,
     title: text(opts.title),
     description: text(opts.description),
+    linkUrl: normalizeLink(opts.linkUrl),
+    linkLabel: normalizeLink(opts.linkUrl) ? text(opts.linkLabel) : '',
     createdAt: new Date().toISOString(),
   };
   catalog.posts = [post, ...catalog.posts];
@@ -259,6 +278,8 @@ export const updateGalleryPost = async (opts: {
   postId?: string;
   title?: string;
   description?: string;
+  linkUrl?: string;
+  linkLabel?: string;
   kind?: string;
   file?: Express.Multer.File;
 }) => {
@@ -292,6 +313,8 @@ export const updateGalleryPost = async (opts: {
     mediaUrl,
     title: text(opts.title),
     description: text(opts.description),
+    linkUrl: normalizeLink(opts.linkUrl),
+    linkLabel: normalizeLink(opts.linkUrl) ? text(opts.linkLabel) : '',
   };
   catalog.posts[index] = post;
   const saved = await saveGalleryCatalog(catalog);

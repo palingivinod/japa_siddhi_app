@@ -114,6 +114,11 @@ const GalleryCategoryScreen = () => {
                   {post.description}
                 </Text>
               ) : null}
+              {post.linkUrl ? (
+                <Text style={styles.postDesc} numberOfLines={1}>
+                  {post.linkLabel || post.linkUrl}
+                </Text>
+              ) : null}
             </TouchableOpacity>
           ))}
         </View>

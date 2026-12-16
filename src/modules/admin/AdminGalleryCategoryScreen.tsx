@@ -45,6 +45,8 @@ const AdminGalleryCategoryScreen = () => {
   const [kind, setKind] = useState<GalleryKind>('image');
   const [postTitle, setPostTitle] = useState('');
   const [postDesc, setPostDesc] = useState('');
+  const [postLink, setPostLink] = useState('');
+  const [postLinkName, setPostLinkName] = useState('');
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [editing, setEditing] = useState<GalleryPost | null>(null);
 
@@ -71,6 +73,8 @@ const AdminGalleryCategoryScreen = () => {
   const resetForm = () => {
     setPostTitle('');
     setPostDesc('');
+    setPostLink('');
+    setPostLinkName('');
     setFiles([]);
     setEditing(null);
     setKind('image');
@@ -175,6 +179,8 @@ const AdminGalleryCategoryScreen = () => {
           kind: files[0]?.kind || kind,
           title: postTitle.trim(),
           description: postDesc.trim(),
+          linkUrl: postLink.trim(),
+          linkLabel: postLink.trim() ? postLinkName.trim() : '',
           media: files[0] || null,
         });
       } else {
@@ -184,6 +190,8 @@ const AdminGalleryCategoryScreen = () => {
             kind: file.kind,
             title: postTitle.trim(),
             description: postDesc.trim(),
+            linkUrl: postLink.trim(),
+            linkLabel: postLink.trim() ? postLinkName.trim() : '',
             media: file,
           });
         }
@@ -210,6 +218,8 @@ const AdminGalleryCategoryScreen = () => {
     setKind(post.kind);
     setPostTitle(post.title || '');
     setPostDesc(post.description || '');
+    setPostLink(post.linkUrl || '');
+    setPostLinkName(post.linkLabel || '');
     setFiles([]);
   };
 
@@ -246,8 +256,8 @@ const AdminGalleryCategoryScreen = () => {
       <Text style={styles.heading}>{title}</Text>
       <Text style={styles.sub}>
         {editing
-          ? 'Edit this post. Title and description are optional. Pick a new file only if you want to replace the current one.'
-          : 'Add photos, videos, and audio in one batch. Example: 1 photo, 1 video, and 2 audio files, then Post to gallery. Each file becomes its own post. Title and description are optional and apply to every file in this batch.'}
+          ? 'Edit this post. Title, description, link, and link name are optional. Pick a new file only if you want to replace the current one.'
+          : 'Add photos, videos, and audio in one batch. Example: 1 photo, 1 video, and 2 audio files, then Post to gallery. Each file becomes its own post. Title, description, link, and link name are optional and apply to every file in this batch.'}
       </Text>
 
       {editing ? (
@@ -371,6 +381,25 @@ const AdminGalleryCategoryScreen = () => {
         placeholderTextColor={Colors.placeholder}
         multiline
       />
+      <Text style={styles.label}>Link (optional)</Text>
+      <TextInput
+        style={styles.input}
+        value={postLink}
+        onChangeText={setPostLink}
+        placeholder="https://"
+        placeholderTextColor={Colors.placeholder}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+      />
+      <Text style={styles.label}>Link name (optional)</Text>
+      <TextInput
+        style={styles.input}
+        value={postLinkName}
+        onChangeText={setPostLinkName}
+        placeholder="Name shown to users"
+        placeholderTextColor={Colors.placeholder}
+      />
 
       <TouchableOpacity
         style={styles.saveBtn}
@@ -416,6 +445,11 @@ const AdminGalleryCategoryScreen = () => {
               {post.description ? (
                 <Text style={styles.cardDesc} numberOfLines={2}>
                   {post.description}
+                </Text>
+              ) : null}
+              {post.linkUrl ? (
+                <Text style={styles.cardDesc} numberOfLines={1}>
+                  {post.linkLabel || post.linkUrl}
                 </Text>
               ) : null}
             </View>

@@ -20,6 +20,8 @@ export type GalleryPost = {
   mediaUrl: string;
   title: string;
   description: string;
+  linkUrl: string;
+  linkLabel: string;
   createdAt: string;
 };
 
@@ -41,7 +43,13 @@ const asCatalog = (raw: any): GalleryCatalog => ({
   updatedAt: raw?.updatedAt,
   indexUrl: raw?.indexUrl,
   categories: Array.isArray(raw?.categories) ? raw.categories : [],
-  posts: Array.isArray(raw?.posts) ? raw.posts : [],
+  posts: Array.isArray(raw?.posts)
+    ? raw.posts.map((item: any) => ({
+        ...item,
+        linkUrl: String(item?.linkUrl || '').trim(),
+        linkLabel: String(item?.linkLabel || '').trim(),
+      }))
+    : [],
 });
 
 const rememberIndexUrl = async (url?: string) => {
@@ -141,6 +149,8 @@ export const createAdminGalleryPost = async (payload: {
   kind: GalleryKind;
   title: string;
   description: string;
+  linkUrl: string;
+  linkLabel: string;
   media: {uri: string; type: string; fileName: string};
 }) => {
   const formData = new FormData();
@@ -148,6 +158,8 @@ export const createAdminGalleryPost = async (payload: {
   formData.append('kind', payload.kind);
   formData.append('title', payload.title || '');
   formData.append('description', payload.description || '');
+  formData.append('linkUrl', payload.linkUrl || '');
+  formData.append('linkLabel', payload.linkLabel || '');
   formData.append('media', {
     uri: payload.media.uri,
     type: payload.media.type || 'application/octet-stream',
@@ -164,12 +176,16 @@ export const updateAdminGalleryPost = async (payload: {
   kind: GalleryKind;
   title: string;
   description: string;
+  linkUrl: string;
+  linkLabel: string;
   media?: {uri: string; type: string; fileName: string} | null;
 }) => {
   const formData = new FormData();
   formData.append('kind', payload.kind);
   formData.append('title', payload.title || '');
   formData.append('description', payload.description || '');
+  formData.append('linkUrl', payload.linkUrl || '');
+  formData.append('linkLabel', payload.linkLabel || '');
   if (payload.media?.uri) {
     formData.append('media', {
       uri: payload.media.uri,
