@@ -33,7 +33,6 @@ const AdminGalleryScreen = () => {
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [icon, setIcon] = useState<PickedPhoto | null>(null);
   const [image, setImage] = useState<PickedPhoto | null>(null);
 
   const load = useCallback(async () => {
@@ -54,10 +53,10 @@ const AdminGalleryScreen = () => {
     }, [load]),
   );
 
-  const pick = async (which: 'icon' | 'image') => {
+  const pickImage = async () => {
     try {
       const picked = await pickCroppedPhoto({
-        title: which === 'icon' ? 'Category icon' : 'Category image',
+        title: 'Category image',
         camera: 'Camera',
         gallery: 'Gallery',
         cancel: 'Cancel',
@@ -65,11 +64,7 @@ const AdminGalleryScreen = () => {
       if (!picked) {
         return;
       }
-      if (which === 'icon') {
-        setIcon(picked);
-      } else {
-        setImage(picked);
-      }
+      setImage(picked);
     } catch (err: any) {
       Alert.alert('Photo', err?.message || 'Could not pick a photo.');
     }
@@ -79,10 +74,10 @@ const AdminGalleryScreen = () => {
     if (saving) {
       return;
     }
-    if (!title.trim() && !description.trim() && !icon && !image) {
+    if (!title.trim() && !description.trim() && !image) {
       Alert.alert(
         'Category',
-        'Add a title, description, icon, or image. All of these are optional, but at least one is needed.',
+        'Add a title, description, or image. All of these are optional, but at least one is needed.',
       );
       return;
     }
@@ -91,13 +86,11 @@ const AdminGalleryScreen = () => {
       const catalog = await createAdminGalleryCategory({
         title: title.trim(),
         description: description.trim(),
-        icon,
         image,
       });
       setCategories((catalog.categories || []).filter(isTopLevelCategory));
       setTitle('');
       setDescription('');
-      setIcon(null);
       setImage(null);
     } catch (err: any) {
       Alert.alert('Category', getApiError(err, 'Could not add category.'));
@@ -138,7 +131,7 @@ const AdminGalleryScreen = () => {
       <Text style={styles.heading}>Galary</Text>
       <Text style={styles.sub}>
         Create a category, then open it to add subcategories or image, video,
-        and audio posts. Title, description, icon, and image are optional.
+        and audio posts. Title, description, and image are optional.
       </Text>
 
       <Text style={styles.label}>Title (optional)</Text>
@@ -160,21 +153,13 @@ const AdminGalleryScreen = () => {
       />
 
       <View style={styles.pickRow}>
-        <TouchableOpacity style={styles.pickBtn} onPress={() => void pick('icon')}>
-          <Text style={styles.pickText}>
-            {icon ? 'Change icon' : 'Add icon (optional)'}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.pickBtn}
-          onPress={() => void pick('image')}>
+        <TouchableOpacity style={styles.pickBtn} onPress={() => void pickImage()}>
           <Text style={styles.pickText}>
             {image ? 'Change image' : 'Add image (optional)'}
           </Text>
         </TouchableOpacity>
       </View>
       <View style={styles.previewRow}>
-        {icon ? <Image source={{uri: icon.uri}} style={styles.iconPreview} /> : null}
         {image ? (
           <Image source={{uri: image.uri}} style={styles.imagePreview} />
         ) : null}
@@ -279,7 +264,6 @@ const styles = StyleSheet.create({
   },
   pickText: {color: Colors.sacredBrown, fontWeight: '800', textAlign: 'center'},
   previewRow: {flexDirection: 'row', gap: 10, marginTop: 10},
-  iconPreview: {width: 48, height: 48, borderRadius: 24},
   imagePreview: {width: 96, height: 64, borderRadius: 10},
   saveBtn: {
     marginTop: 14,

@@ -79,7 +79,6 @@ const AdminGalleryCategoryScreen = () => {
   const [savingSub, setSavingSub] = useState(false);
   const [subTitle, setSubTitle] = useState('');
   const [subDescription, setSubDescription] = useState('');
-  const [subIcon, setSubIcon] = useState<PickedPhoto | null>(null);
   const [subImage, setSubImage] = useState<PickedPhoto | null>(null);
   const [postTitle, setPostTitle] = useState('');
   const [postDesc, setPostDesc] = useState('');
@@ -121,10 +120,10 @@ const AdminGalleryCategoryScreen = () => {
     category && isTopLevelCategory(category),
   );
 
-  const pickSubPhoto = async (which: 'icon' | 'image') => {
+  const pickSubPhoto = async () => {
     try {
       const picked = await pickCroppedPhoto({
-        title: which === 'icon' ? 'Subcategory icon' : 'Subcategory image',
+        title: 'Subcategory image',
         camera: 'Camera',
         gallery: 'Gallery',
         cancel: 'Cancel',
@@ -132,11 +131,7 @@ const AdminGalleryCategoryScreen = () => {
       if (!picked) {
         return;
       }
-      if (which === 'icon') {
-        setSubIcon(picked);
-      } else {
-        setSubImage(picked);
-      }
+      setSubImage(picked);
     } catch (err: any) {
       Alert.alert('Photo', err?.message || 'Could not pick a photo.');
     }
@@ -149,12 +144,11 @@ const AdminGalleryCategoryScreen = () => {
     if (
       !subTitle.trim() &&
       !subDescription.trim() &&
-      !subIcon &&
       !subImage
     ) {
       Alert.alert(
         'Subcategory',
-        'Add a title, description, icon, or image. All of these are optional, but at least one is needed.',
+        'Add a title, description, or image. All of these are optional, but at least one is needed.',
       );
       return;
     }
@@ -164,7 +158,6 @@ const AdminGalleryCategoryScreen = () => {
         title: subTitle.trim(),
         description: subDescription.trim(),
         parentId: categoryId,
-        icon: subIcon,
         image: subImage,
       });
       setSubcategories(
@@ -172,7 +165,6 @@ const AdminGalleryCategoryScreen = () => {
       );
       setSubTitle('');
       setSubDescription('');
-      setSubIcon(null);
       setSubImage(null);
     } catch (err: any) {
       Alert.alert(
@@ -443,23 +435,13 @@ const AdminGalleryCategoryScreen = () => {
           <View style={styles.pickRow}>
             <TouchableOpacity
               style={styles.pickHalf}
-              onPress={() => void pickSubPhoto('icon')}>
-              <Text style={styles.pickText}>
-                {subIcon ? 'Change icon' : 'Add icon (optional)'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.pickHalf}
-              onPress={() => void pickSubPhoto('image')}>
+              onPress={() => void pickSubPhoto()}>
               <Text style={styles.pickText}>
                 {subImage ? 'Change image' : 'Add image (optional)'}
               </Text>
             </TouchableOpacity>
           </View>
           <View style={styles.previewRow}>
-            {subIcon ? (
-              <Image source={{uri: subIcon.uri}} style={styles.iconPreview} />
-            ) : null}
             {subImage ? (
               <Image source={{uri: subImage.uri}} style={styles.imagePreview} />
             ) : null}
@@ -955,7 +937,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   previewRow: {flexDirection: 'row', gap: 10, marginTop: 10},
-  iconPreview: {width: 48, height: 48, borderRadius: 24},
   imagePreview: {width: 96, height: 64, borderRadius: 10},
   subCard: {
     backgroundColor: Colors.white,
