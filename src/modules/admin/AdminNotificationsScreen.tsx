@@ -186,9 +186,6 @@ const AdminNotificationsScreen = () => {
   const [uploadingAudio, setUploadingAudio] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkLabel, setLinkLabel] = useState('');
-  const [rewards, setRewards] = useState<
-    Array<{id: string; name: string; imageUrl?: string | null}>
-  >([]);
 
   useEffect(() => {
     const incoming = Array.isArray(route.params?.selectedUsers)
@@ -277,37 +274,6 @@ const AdminNotificationsScreen = () => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
     return d;
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const response = await apiService.get('/admin/rewards');
-        const rows = Array.isArray(response.data?.data)
-          ? response.data.data
-          : [];
-        if (cancelled) {
-          return;
-        }
-        setRewards(
-          rows
-            .map((row: any) => ({
-              id: String(row.id),
-              name: String(row.name || ''),
-              imageUrl: row.imageUrl || null,
-            }))
-            .filter((row: {imageUrl?: string | null}) => Boolean(row.imageUrl)),
-        );
-      } catch {
-        if (!cancelled) {
-          setRewards([]);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   const pickAndUploadImage = async () => {
@@ -879,8 +845,7 @@ const AdminNotificationsScreen = () => {
 
       <Text style={styles.sectionHeading}>Upload media (optional)</Text>
       <Text style={styles.imageHint}>
-        Add a photo, video, and/or audio for the notification popup. You can
-        also pick a reward photo below.
+        Add a photo, video, and/or audio for the notification popup.
       </Text>
       {localPreview || imageUrl ? (
         <Image
@@ -976,32 +941,6 @@ const AdminNotificationsScreen = () => {
           ) : null}
         </View>
       ) : null}
-      {rewards.length ? (
-        <View style={styles.rewardPickBox}>
-          <Text style={styles.rewardPickLabel}>Or use a reward photo</Text>
-          {rewards.map(item => (
-            <TouchableOpacity
-              key={item.id}
-              style={styles.rewardPickRow}
-              onPress={() => {
-                setImageUrl(item.imageUrl || null);
-                setLocalPreview(null);
-              }}>
-              {item.imageUrl ? (
-                <Image
-                  source={{uri: resolveMediaUrl(item.imageUrl) || undefined}}
-                  style={styles.rewardThumb}
-                />
-              ) : null}
-              <Text style={styles.rewardPickName}>{item.name}</Text>
-              {imageUrl && item.imageUrl && imageUrl === item.imageUrl ? (
-                <Text style={styles.rewardPickActive}>Selected</Text>
-              ) : null}
-            </TouchableOpacity>
-          ))}
-        </View>
-      ) : null}
-
       <View style={styles.divider} />
 
       <Text style={styles.sectionHeading}>Delivery Settings</Text>
@@ -1457,43 +1396,6 @@ const styles = StyleSheet.create({
   imageBtnClearText: {
     color: Colors.error,
     fontWeight: '800',
-  },
-  rewardPickBox: {
-    marginBottom: 8,
-    backgroundColor: Colors.white,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    padding: 10,
-  },
-  rewardPickLabel: {
-    fontWeight: '800',
-    color: Colors.leafGreen,
-    marginBottom: 8,
-  },
-  rewardPickRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.cardBorder,
-  },
-  rewardThumb: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    marginRight: 10,
-    backgroundColor: Colors.background,
-  },
-  rewardPickName: {
-    flex: 1,
-    fontWeight: '700',
-    color: Colors.sacredBrown,
-  },
-  rewardPickActive: {
-    color: Colors.leafGreen,
-    fontWeight: '800',
-    fontSize: 12,
   },
   divider: {
     height: 1,
