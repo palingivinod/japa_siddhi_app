@@ -156,7 +156,7 @@ const AdminScreenLayout: React.FC<Props> = ({
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.body}>
         <AppHeader title={title} showBack={showBack} />
         {pinned ? <View style={styles.pinned}>{pinned}</View> : null}

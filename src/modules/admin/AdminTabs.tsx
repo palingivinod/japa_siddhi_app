@@ -2,7 +2,6 @@ import React from 'react';
 import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import Colors from '../../theme/colors';
-import {useBottomNavPad} from '../../utils/safeArea';
 
 export type AdminTabKey =
   | 'AdminDashboard'
@@ -31,10 +30,9 @@ type Props = {
 
 const AdminTabs: React.FC<Props> = ({active}) => {
   const navigation = useNavigation<any>();
-  const bottomPadding = Math.max(useBottomNavPad(), 8);
 
   return (
-    <View style={[styles.bar, {paddingBottom: bottomPadding}]}>
+    <View style={styles.bar}>
       {TABS.map(tab => {
         const isActive = tab.key === active;
         return (
@@ -64,7 +62,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.cardBorder,
     paddingTop: 8,
-    paddingBottom: 10,
+    paddingBottom: 8,
   },
   item: {
     flex: 1,
