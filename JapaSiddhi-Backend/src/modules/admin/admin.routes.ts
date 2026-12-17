@@ -10120,8 +10120,12 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
     const sql = `
       SELECT
         base.*,
-        IFNULL(ci.name, '') AS cityName,
-        IFNULL(u.postal_code, '') AS postalCode
+        IFNULL(
+          NULLIF(TRIM(IFNULL(ci.name, '')), ''),
+          IFNULL(u.region, '')
+        ) AS cityName,
+        IFNULL(u.postal_code, '') AS postalCode,
+        IFNULL(u.address, '') AS profileAddress
       FROM (
         SELECT
           id,
@@ -10164,15 +10168,19 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
     // profile PIN, derive the city from the PIN (read-only, cached, and
     // time-boxed so a slow lookup service can never block this list).
     try {
+      const pinOf = (row: any) => {
+        const fromProfile = String(row.postalCode || '').replace(/\D/g, '').slice(0, 6);
+        if (/^\d{6}$/.test(fromProfile)) {
+          return fromProfile;
+        }
+        const pinsInAddress = String(row.profileAddress || '').match(/\b\d{6}\b/g) || [];
+        return pinsInAddress.length ? pinsInAddress[pinsInAddress.length - 1] : '';
+      };
       const needCity = (rows || []).filter(
-        row =>
-          !String(row.cityName || '').trim() &&
-          /^\d{6}$/.test(String(row.postalCode || '').trim()),
+        row => !String(row.cityName || '').trim() && /^\d{6}$/.test(pinOf(row)),
       );
       if (needCity.length) {
-        const pins = Array.from(
-          new Set(needCity.map(row => String(row.postalCode).trim())),
-        ).slice(0, 25);
+        const pins = Array.from(new Set(needCity.map(row => pinOf(row)))).slice(0, 25);
         const masterService = (await import('../master/master.service'))
           .default;
         const pairs = await Promise.race([
@@ -10187,7 +10195,7 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
         if (pairs) {
           const cityByPin = new Map<string, string>(pairs);
           for (const row of needCity) {
-            const city = cityByPin.get(String(row.postalCode).trim());
+            const city = cityByPin.get(pinOf(row));
             if (city) {
               row.cityName = city;
             }
@@ -10199,6 +10207,7 @@ router.get('/seva-donations', async (req: Request, res: Response) => {
     }
     for (const row of rows || []) {
       delete row.postalCode;
+      delete row.profileAddress;
       row.utr = resolveDonationUtr({
         transactionId: row.transactionId,
         remarks: row.remarks,
@@ -10840,7 +10849,10 @@ const sevaRecipientUserColumns = `
   u.mobile_number AS mobileNumber,
   u.gothram,
   u.nakshatram,
-  ci.name AS cityName
+  IFNULL(
+    NULLIF(TRIM(IFNULL(ci.name, '')), ''),
+    IFNULL(u.region, '')
+  ) AS cityName
 `;
 
 const mapSevaRecipientUser = (row: any) => {

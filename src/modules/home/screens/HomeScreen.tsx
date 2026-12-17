@@ -1488,10 +1488,6 @@ const HomeScreen = () => {
                     <Text style={styles.tileNoticeText}>
                       🔔 {t('homamNewNotifications', {count: noticeCount})}
                     </Text>
-                  ) : outOfStock ? (
-                    <Text style={styles.tileOos}>
-                      {t('outOfStockTitle') || 'Out of Stock'}
-                    </Text>
                   ) : (
                     <Text style={styles.tileSub} numberOfLines={3}>
                       {servicesSub}
@@ -2296,14 +2292,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     includeFontPadding: false,
     paddingBottom: 1,
-  },
-  tileOos: {
-    marginTop: 3,
-    color: '#B45309',
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '700',
-    includeFontPadding: false,
-    paddingBottom: 2,
   },
 });

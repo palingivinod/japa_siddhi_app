@@ -1747,11 +1747,11 @@ const AdminSevaDetailListScreen = () => {
                   </Text>
                 </View>
               ) : null}
-              {String(devotee.cityName || '').trim() ? (
+              {sevaType === 'ANNADANAM' || String(devotee.cityName || '').trim() ? (
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>City:</Text>
                   <Text selectable style={styles.detailValue}>
-                    {String(devotee.cityName).trim()}
+                    {String(devotee.cityName || '').trim() || 'Not specified'}
                   </Text>
                 </View>
               ) : null}
@@ -1919,11 +1919,11 @@ const AdminSevaDetailListScreen = () => {
                 </View>
               ) : null}
 
-              {String(item.cityName || '').trim() ? (
+              {sevaType === 'ANNADANAM' || String(item.cityName || '').trim() ? (
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>City:</Text>
                   <Text selectable style={styles.detailValue}>
-                    {String(item.cityName).trim()}
+                    {String(item.cityName || '').trim() || 'Not specified'}
                   </Text>
                 </View>
               ) : null}
