@@ -18,8 +18,11 @@ import { useFocusEffect, useRoute } from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import apiService, { getApiError } from '../../services/apiService';
 import { resolveMediaUrl } from '../../services/profilePhoto';
-import { pickCroppedPhoto } from '../../services/cropPhoto';
-import { pickAudioFile, pickFeedbackVideo } from '../../services/mediaPick';
+import {
+  pickAudioFiles,
+  pickGalleryPhotos,
+  pickGalleryVideos,
+} from '../../services/mediaPick';
 import AdminScreenLayout from './AdminScreenLayout';
 import KeyboardSheetBackdrop, {
   useKeyboardHeight,
@@ -93,9 +96,9 @@ const AdminTempleReclaimScreen = () => {
   const [address, setAddress] = useState('');
   const [location, setLocation] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
-  const [videoUrl, setVideoUrl] = useState('');
-  const [audioUrl, setAudioUrl] = useState('');
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [videoUrls, setVideoUrls] = useState<string[]>([]);
+  const [audioUrls, setAudioUrls] = useState<string[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
@@ -148,9 +151,9 @@ const AdminTempleReclaimScreen = () => {
     setAddress('');
     setLocation('');
     setTargetAmount('');
-    setImageUrl('');
-    setVideoUrl('');
-    setAudioUrl('');
+    setImageUrls([]);
+    setVideoUrls([]);
+    setAudioUrls([]);
     setFormVisible(true);
   };
 
@@ -161,9 +164,27 @@ const AdminTempleReclaimScreen = () => {
     setAddress(item.address);
     setLocation(item.location || '');
     setTargetAmount(String(Math.round(item.targetAmount)));
-    setImageUrl(item.imageUrl || '');
-    setVideoUrl(item.videoUrl || '');
-    setAudioUrl(item.audioUrl || '');
+    setImageUrls(
+      item.imageUrls && item.imageUrls.length > 0
+        ? item.imageUrls
+        : item.imageUrl
+        ? [item.imageUrl]
+        : [],
+    );
+    setVideoUrls(
+      item.videoUrls && item.videoUrls.length > 0
+        ? item.videoUrls
+        : item.videoUrl
+        ? [item.videoUrl]
+        : [],
+    );
+    setAudioUrls(
+      item.audioUrls && item.audioUrls.length > 0
+        ? item.audioUrls
+        : item.audioUrl
+        ? [item.audioUrl]
+        : [],
+    );
     setFormVisible(true);
   };
 
@@ -189,26 +210,34 @@ const AdminTempleReclaimScreen = () => {
   const handlePickImage = async () => {
     setUploadingImage(true);
     try {
-      const picked = await pickCroppedPhoto({
-        title: 'Temple photo',
-        camera: 'Camera',
-        gallery: 'Gallery',
-        cancel: 'Cancel',
-      });
-      if (!picked?.uri) {
+      const pickedList = await pickGalleryPhotos(10);
+      if (!pickedList.length) {
         return;
       }
-      const url = await uploadMedia(
-        '/admin/notifications/upload-image',
-        {
-          uri: picked.uri,
-          type: picked.type || 'image/jpeg',
-          name: picked.fileName || `temple_${Date.now()}.jpg`,
-        },
-        'image',
-      );
-      if (url) {
-        setImageUrl(url);
+      const uploaded: string[] = [];
+      for (let i = 0; i < pickedList.length; i += 1) {
+        const picked = pickedList[i];
+        if (!picked?.uri) {
+          continue;
+        }
+        const url = await uploadMedia(
+          '/admin/notifications/upload-image',
+          {
+            uri: picked.uri,
+            type: picked.type || 'image/jpeg',
+            name: picked.fileName || `temple_${Date.now()}_${i}.jpg`,
+          },
+          'image',
+        );
+        if (url) {
+          uploaded.push(url);
+        }
+      }
+      if (uploaded.length) {
+        setImageUrls(prev => [
+          ...prev,
+          ...uploaded.filter(u => !prev.includes(u)),
+        ]);
       }
     } catch (err) {
       Alert.alert('Image Upload', getApiError(err, 'Failed to upload image.'));
@@ -220,24 +249,34 @@ const AdminTempleReclaimScreen = () => {
   const handlePickVideo = async () => {
     setUploadingVideo(true);
     try {
-      const picked = await pickFeedbackVideo({
-        title: 'Temple video',
-        message: 'Choose a video of the temple.',
-      });
-      if (!picked?.uri) {
+      const pickedList = await pickGalleryVideos(10);
+      if (!pickedList.length) {
         return;
       }
-      const url = await uploadMedia(
-        '/admin/notifications/upload-video',
-        {
-          uri: picked.uri,
-          type: picked.type || 'video/mp4',
-          name: picked.fileName || `temple_${Date.now()}.mp4`,
-        },
-        'video',
-      );
-      if (url) {
-        setVideoUrl(url);
+      const uploaded: string[] = [];
+      for (let i = 0; i < pickedList.length; i += 1) {
+        const picked = pickedList[i];
+        if (!picked?.uri) {
+          continue;
+        }
+        const url = await uploadMedia(
+          '/admin/notifications/upload-video',
+          {
+            uri: picked.uri,
+            type: picked.type || 'video/mp4',
+            name: picked.fileName || `temple_${Date.now()}_${i}.mp4`,
+          },
+          'video',
+        );
+        if (url) {
+          uploaded.push(url);
+        }
+      }
+      if (uploaded.length) {
+        setVideoUrls(prev => [
+          ...prev,
+          ...uploaded.filter(u => !prev.includes(u)),
+        ]);
       }
     } catch (err) {
       Alert.alert('Video Upload', getApiError(err, 'Failed to upload video.'));
@@ -249,21 +288,34 @@ const AdminTempleReclaimScreen = () => {
   const handlePickAudio = async () => {
     setUploadingAudio(true);
     try {
-      const picked = await pickAudioFile();
-      if (!picked?.uri) {
+      const pickedList = await pickAudioFiles(10);
+      if (!pickedList.length) {
         return;
       }
-      const url = await uploadMedia(
-        '/admin/notifications/upload-audio',
-        {
-          uri: picked.uri,
-          type: picked.type || 'audio/mpeg',
-          name: picked.fileName || `temple_${Date.now()}.mp3`,
-        },
-        'audio',
-      );
-      if (url) {
-        setAudioUrl(url);
+      const uploaded: string[] = [];
+      for (let i = 0; i < pickedList.length; i += 1) {
+        const picked = pickedList[i];
+        if (!picked?.uri) {
+          continue;
+        }
+        const url = await uploadMedia(
+          '/admin/notifications/upload-audio',
+          {
+            uri: picked.uri,
+            type: picked.type || 'audio/mpeg',
+            name: picked.fileName || `temple_${Date.now()}_${i}.mp3`,
+          },
+          'audio',
+        );
+        if (url) {
+          uploaded.push(url);
+        }
+      }
+      if (uploaded.length) {
+        setAudioUrls(prev => [
+          ...prev,
+          ...uploaded.filter(u => !prev.includes(u)),
+        ]);
       }
     } catch (err) {
       Alert.alert('Audio Upload', getApiError(err, 'Failed to upload audio.'));
@@ -291,9 +343,12 @@ const AdminTempleReclaimScreen = () => {
         address: address.trim(),
         location: location.trim(),
         targetAmount: amt,
-        imageUrl,
-        videoUrl,
-        audioUrl,
+        imageUrl: imageUrls[0] || '',
+        videoUrl: videoUrls[0] || '',
+        audioUrl: audioUrls[0] || '',
+        imageUrls,
+        videoUrls,
+        audioUrls,
       };
       if (editingId) {
         await apiService.put(
@@ -686,25 +741,38 @@ const AdminTempleReclaimScreen = () => {
                     />
                   ) : (
                     <Text style={styles.uploadBtnText}>
-                      {imageUrl ? '🖼 Image ✓' : '🖼 Upload Image'}
+                      {imageUrls.length > 0
+                        ? `🖼 Add Images (${imageUrls.length})`
+                        : '🖼 Upload Images'}
                     </Text>
                   )}
                 </TouchableOpacity>
-                {imageUrl ? (
-                  <TouchableOpacity
-                    style={styles.clearBtn}
-                    onPress={() => setImageUrl('')}
-                  >
-                    <Text style={styles.clearBtnText}>Remove</Text>
-                  </TouchableOpacity>
-                ) : null}
               </View>
-              {imageUrl ? (
-                <Image
-                  source={{ uri: resolveMediaUrl(imageUrl) || undefined }}
-                  style={styles.previewImg}
-                  resizeMode="cover"
-                />
+              {imageUrls.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.thumbScroll}
+                  contentContainerStyle={styles.thumbScrollContent}
+                >
+                  {imageUrls.map((u, idx) => (
+                    <View key={`${u}_${idx}`} style={styles.thumbWrap}>
+                      <Image
+                        source={{ uri: resolveMediaUrl(u) || undefined }}
+                        style={styles.thumbImg}
+                        resizeMode="cover"
+                      />
+                      <TouchableOpacity
+                        style={styles.thumbRemoveBtn}
+                        onPress={() =>
+                          setImageUrls(prev => prev.filter((_, i) => i !== idx))
+                        }
+                      >
+                        <Text style={styles.thumbRemoveText}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </ScrollView>
               ) : null}
 
               <View style={styles.uploadRow}>
@@ -720,19 +788,31 @@ const AdminTempleReclaimScreen = () => {
                     />
                   ) : (
                     <Text style={styles.uploadBtnText}>
-                      {videoUrl ? '🎬 Video ✓' : '🎬 Upload Video'}
+                      {videoUrls.length > 0
+                        ? `🎬 Add Videos (${videoUrls.length})`
+                        : '🎬 Upload Videos'}
                     </Text>
                   )}
                 </TouchableOpacity>
-                {videoUrl ? (
-                  <TouchableOpacity
-                    style={styles.clearBtn}
-                    onPress={() => setVideoUrl('')}
-                  >
-                    <Text style={styles.clearBtnText}>Remove</Text>
-                  </TouchableOpacity>
-                ) : null}
               </View>
+              {videoUrls.length > 0 ? (
+                <View style={styles.mediaChipList}>
+                  {videoUrls.map((u, idx) => (
+                    <View key={`${u}_${idx}`} style={styles.mediaItemChip}>
+                      <Text style={styles.mediaItemChipText}>
+                        🎬 Video {idx + 1}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setVideoUrls(prev => prev.filter((_, i) => i !== idx))
+                        }
+                      >
+                        <Text style={styles.mediaItemRemove}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
 
               <View style={styles.uploadRow}>
                 <TouchableOpacity
@@ -747,19 +827,31 @@ const AdminTempleReclaimScreen = () => {
                     />
                   ) : (
                     <Text style={styles.uploadBtnText}>
-                      {audioUrl ? '🔊 Audio ✓' : '🔊 Upload Audio'}
+                      {audioUrls.length > 0
+                        ? `🔊 Add Audios (${audioUrls.length})`
+                        : '🔊 Upload Audios'}
                     </Text>
                   )}
                 </TouchableOpacity>
-                {audioUrl ? (
-                  <TouchableOpacity
-                    style={styles.clearBtn}
-                    onPress={() => setAudioUrl('')}
-                  >
-                    <Text style={styles.clearBtnText}>Remove</Text>
-                  </TouchableOpacity>
-                ) : null}
               </View>
+              {audioUrls.length > 0 ? (
+                <View style={styles.mediaChipList}>
+                  {audioUrls.map((u, idx) => (
+                    <View key={`${u}_${idx}`} style={styles.mediaItemChip}>
+                      <Text style={styles.mediaItemChipText}>
+                        🔊 Audio {idx + 1}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setAudioUrls(prev => prev.filter((_, i) => i !== idx))
+                        }
+                      >
+                        <Text style={styles.mediaItemRemove}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
 
               <View style={styles.modalFooter}>
                 <TouchableOpacity
@@ -1245,6 +1337,69 @@ const styles = StyleSheet.create({
     height: 120,
     borderRadius: 10,
     marginTop: 8,
+  },
+  thumbScroll: {
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  thumbScrollContent: {
+    gap: 8,
+  },
+  thumbWrap: {
+    position: 'relative',
+    width: 82,
+    height: 82,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: Colors.surface,
+  },
+  thumbImg: {
+    width: '100%',
+    height: '100%',
+  },
+  thumbRemoveBtn: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumbRemoveText: {
+    color: Colors.white,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  mediaChipList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  mediaItemChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  mediaItemChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+  },
+  mediaItemRemove: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#B91C1C',
   },
   modalFooter: { flexDirection: 'row', gap: 10, marginTop: 14 },
   cancelBtn: {

@@ -99,12 +99,14 @@ const ensureTablesInternal = async () => {
       );
     }
   }
-  try {
-    await mysql.query(
-      `ALTER TABLE temple_reclaim_requests ADD COLUMN location TEXT NULL`,
-    );
-  } catch {
-    // Column already exists.
+  for (const col of ['location', 'image_urls', 'video_urls', 'audio_urls']) {
+    try {
+      await mysql.query(
+        `ALTER TABLE temple_reclaim_requests ADD COLUMN ${col} TEXT NULL`,
+      );
+    } catch {
+      // Column already exists.
+    }
   }
   tablesEnsured = true;
 };
@@ -127,6 +129,41 @@ export const ensureTables = async (): Promise<void> => {
   return ensureTablesPromise;
 };
 
+export const normalizeMediaUrls = (
+  list: unknown,
+  singleFallback?: unknown,
+): string[] => {
+  const out: string[] = [];
+  const push = (val: unknown) => {
+    const s = String(val || '').trim();
+    if (s && !out.includes(s)) {
+      out.push(s);
+    }
+  };
+  if (Array.isArray(list)) {
+    for (const item of list) {
+      push(item);
+    }
+  } else if (typeof list === 'string' && list.trim()) {
+    try {
+      const parsed = JSON.parse(list);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          push(item);
+        }
+      } else {
+        push(list);
+      }
+    } catch {
+      push(list);
+    }
+  }
+  if (out.length === 0 && singleFallback) {
+    push(singleFallback);
+  }
+  return out;
+};
+
 export const mapRequest = (row: any) => {
   const targetAmount = Math.max(
     0,
@@ -145,6 +182,18 @@ export const mapRequest = (row: any) => {
     (targetAmount > 0 && collectedAmount >= targetAmount)
       ? 'COMPLETED'
       : 'ONGOING';
+  const imageUrls = normalizeMediaUrls(
+    row.imageUrls ?? row.image_urls,
+    row.imageUrl ?? row.image_url,
+  );
+  const videoUrls = normalizeMediaUrls(
+    row.videoUrls ?? row.video_urls,
+    row.videoUrl ?? row.video_url,
+  );
+  const audioUrls = normalizeMediaUrls(
+    row.audioUrls ?? row.audio_urls,
+    row.audioUrl ?? row.audio_url,
+  );
   return {
     id: Number(row.id),
     templeName: String(row.templeName ?? row.temple_name ?? ''),
@@ -155,9 +204,12 @@ export const mapRequest = (row: any) => {
     collectedAmount,
     remainingAmount,
     status,
-    imageUrl: row.imageUrl ?? row.image_url ?? '',
-    videoUrl: row.videoUrl ?? row.video_url ?? '',
-    audioUrl: row.audioUrl ?? row.audio_url ?? '',
+    imageUrl: imageUrls[0] || '',
+    videoUrl: videoUrls[0] || '',
+    audioUrl: audioUrls[0] || '',
+    imageUrls,
+    videoUrls,
+    audioUrls,
     donorCount: Number(row.donorCount ?? row.donor_count ?? 0),
     createdAt: String(row.createdAt ?? row.created_at ?? ''),
     updatedAt: String(row.updatedAt ?? row.updated_at ?? ''),

@@ -12,6 +12,7 @@ import {
   ensureTables,
   getRequestWithDonorCount,
   mapRequest,
+  normalizeMediaUrls,
 } from './templeReclaim.service';
 
 const router = Router();
@@ -34,6 +35,9 @@ const listAllRequests = async () => {
       r.image_url AS imageUrl,
       r.video_url AS videoUrl,
       r.audio_url AS audioUrl,
+      r.image_urls AS imageUrls,
+      r.video_urls AS videoUrls,
+      r.audio_urls AS audioUrls,
       r.created_at AS createdAt,
       r.updated_at AS updatedAt,
       r.completed_at AS completedAt,
@@ -270,9 +274,21 @@ router.post('/admin/requests', async (req: Request, res: Response) => {
       .trim()
       .slice(0, 1000);
     const targetAmount = Math.max(0, Number(req.body?.targetAmount || 0));
-    const imageUrl = String(req.body?.imageUrl || '').trim();
-    const videoUrl = String(req.body?.videoUrl || '').trim();
-    const audioUrl = String(req.body?.audioUrl || '').trim();
+    const imageUrls = normalizeMediaUrls(
+      req.body?.imageUrls,
+      req.body?.imageUrl,
+    );
+    const videoUrls = normalizeMediaUrls(
+      req.body?.videoUrls,
+      req.body?.videoUrl,
+    );
+    const audioUrls = normalizeMediaUrls(
+      req.body?.audioUrls,
+      req.body?.audioUrl,
+    );
+    const imageUrl = imageUrls[0] || '';
+    const videoUrl = videoUrls[0] || '';
+    const audioUrl = audioUrls[0] || '';
 
     if (!templeName) {
       return res.status(400).json({
@@ -290,8 +306,8 @@ router.post('/admin/requests', async (req: Request, res: Response) => {
     const now = new Date().toISOString();
     const result: any = await mysql.query(
       `INSERT INTO temple_reclaim_requests
-          (temple_name, description, address, location, target_amount, collected_amount, status, image_url, video_url, audio_url, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 0, 'ONGOING', ?, ?, ?, ?, ?)`,
+          (temple_name, description, address, location, target_amount, collected_amount, status, image_url, video_url, audio_url, image_urls, video_urls, audio_urls, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 0, 'ONGOING', ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         templeName,
         description,
@@ -301,6 +317,9 @@ router.post('/admin/requests', async (req: Request, res: Response) => {
         imageUrl || null,
         videoUrl || null,
         audioUrl || null,
+        imageUrls.length ? JSON.stringify(imageUrls) : null,
+        videoUrls.length ? JSON.stringify(videoUrls) : null,
+        audioUrls.length ? JSON.stringify(audioUrls) : null,
         now,
         now,
       ],
@@ -368,18 +387,21 @@ router.put('/admin/requests/:id', async (req: Request, res: Response) => {
       req.body?.targetAmount !== undefined
         ? Math.max(0, Number(req.body.targetAmount || 0))
         : Number(existing.target_amount || 0);
-    const imageUrl =
-      req.body?.imageUrl !== undefined
-        ? String(req.body.imageUrl || '').trim()
-        : String(existing.image_url || '');
-    const videoUrl =
-      req.body?.videoUrl !== undefined
-        ? String(req.body.videoUrl || '').trim()
-        : String(existing.video_url || '');
-    const audioUrl =
-      req.body?.audioUrl !== undefined
-        ? String(req.body.audioUrl || '').trim()
-        : String(existing.audio_url || '');
+    const imageUrls =
+      req.body?.imageUrls !== undefined || req.body?.imageUrl !== undefined
+        ? normalizeMediaUrls(req.body?.imageUrls, req.body?.imageUrl)
+        : normalizeMediaUrls(existing.image_urls, existing.image_url);
+    const videoUrls =
+      req.body?.videoUrls !== undefined || req.body?.videoUrl !== undefined
+        ? normalizeMediaUrls(req.body?.videoUrls, req.body?.videoUrl)
+        : normalizeMediaUrls(existing.video_urls, existing.video_url);
+    const audioUrls =
+      req.body?.audioUrls !== undefined || req.body?.audioUrl !== undefined
+        ? normalizeMediaUrls(req.body?.audioUrls, req.body?.audioUrl)
+        : normalizeMediaUrls(existing.audio_urls, existing.audio_url);
+    const imageUrl = imageUrls[0] || '';
+    const videoUrl = videoUrls[0] || '';
+    const audioUrl = audioUrls[0] || '';
 
     if (!templeName) {
       return res.status(400).json({
@@ -403,7 +425,8 @@ router.put('/admin/requests/:id', async (req: Request, res: Response) => {
     await mysql.query(
       `UPDATE temple_reclaim_requests
          SET temple_name = ?, description = ?, address = ?, location = ?, target_amount = ?,
-             status = ?, completed_at = ?, image_url = ?, video_url = ?, audio_url = ?, updated_at = ?
+             status = ?, completed_at = ?, image_url = ?, video_url = ?, audio_url = ?,
+             image_urls = ?, video_urls = ?, audio_urls = ?, updated_at = ?
          WHERE id = ?`,
       [
         templeName,
@@ -416,6 +439,9 @@ router.put('/admin/requests/:id', async (req: Request, res: Response) => {
         imageUrl || null,
         videoUrl || null,
         audioUrl || null,
+        imageUrls.length ? JSON.stringify(imageUrls) : null,
+        videoUrls.length ? JSON.stringify(videoUrls) : null,
+        audioUrls.length ? JSON.stringify(audioUrls) : null,
         now,
         id,
       ],

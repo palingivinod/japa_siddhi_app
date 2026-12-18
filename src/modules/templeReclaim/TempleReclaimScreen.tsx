@@ -40,6 +40,9 @@ export type TempleReclaimItem = {
   imageUrl?: string;
   videoUrl?: string;
   audioUrl?: string;
+  imageUrls?: string[];
+  videoUrls?: string[];
+  audioUrls?: string[];
   donorCount: number;
   createdAt?: string;
   completedAt?: string | null;
@@ -492,15 +495,45 @@ const TempleReclaimScreen = () => {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              {detailItem?.imageUrl ? (
-                <Image
-                  source={{
-                    uri: resolveMediaUrl(detailItem.imageUrl) || undefined,
-                  }}
-                  style={styles.detailImage}
-                  resizeMode="cover"
-                />
-              ) : null}
+              {(() => {
+                const imgs =
+                  detailItem?.imageUrls && detailItem.imageUrls.length > 0
+                    ? detailItem.imageUrls
+                    : detailItem?.imageUrl
+                    ? [detailItem.imageUrl]
+                    : [];
+                if (imgs.length === 0) {
+                  return null;
+                }
+                if (imgs.length === 1) {
+                  return (
+                    <Image
+                      source={{
+                        uri: resolveMediaUrl(imgs[0]) || undefined,
+                      }}
+                      style={styles.detailImage}
+                      resizeMode="cover"
+                    />
+                  );
+                }
+                return (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.detailGallery}
+                    contentContainerStyle={styles.detailGalleryContent}
+                  >
+                    {imgs.map((u, idx) => (
+                      <Image
+                        key={`${u}_${idx}`}
+                        source={{ uri: resolveMediaUrl(u) || undefined }}
+                        style={styles.detailGalleryImage}
+                        resizeMode="cover"
+                      />
+                    ))}
+                  </ScrollView>
+                );
+              })()}
 
               {detailItem?.address ? (
                 <Text style={styles.detailAddress}>
@@ -521,26 +554,55 @@ const TempleReclaimScreen = () => {
                 <Text style={styles.detailDesc}>{detailItem.description}</Text>
               ) : null}
 
-              {detailItem?.videoUrl || detailItem?.audioUrl ? (
-                <View style={styles.mediaRow}>
-                  {detailItem.videoUrl ? (
-                    <TouchableOpacity
-                      style={styles.mediaChip}
-                      onPress={() => openMediaUrl(detailItem.videoUrl)}
-                    >
-                      <Text style={styles.mediaChipText}>▶ Watch Video</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                  {detailItem.audioUrl ? (
-                    <TouchableOpacity
-                      style={styles.mediaChip}
-                      onPress={() => openMediaUrl(detailItem.audioUrl)}
-                    >
-                      <Text style={styles.mediaChipText}>🔊 Listen Audio</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                </View>
-              ) : null}
+              {(() => {
+                const vids =
+                  detailItem?.videoUrls && detailItem.videoUrls.length > 0
+                    ? detailItem.videoUrls
+                    : detailItem?.videoUrl
+                    ? [detailItem.videoUrl]
+                    : [];
+                const auds =
+                  detailItem?.audioUrls && detailItem.audioUrls.length > 0
+                    ? detailItem.audioUrls
+                    : detailItem?.audioUrl
+                    ? [detailItem.audioUrl]
+                    : [];
+                if (vids.length === 0 && auds.length === 0) {
+                  return null;
+                }
+                return (
+                  <View style={styles.mediaRow}>
+                    {vids.map((u, idx) => (
+                      <TouchableOpacity
+                        key={`v_${idx}`}
+                        style={styles.mediaChip}
+                        onPress={() => openMediaUrl(u)}
+                      >
+                        <Text style={styles.mediaChipText}>
+                          ▶{' '}
+                          {vids.length > 1
+                            ? `Watch Video ${idx + 1}`
+                            : 'Watch Video'}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                    {auds.map((u, idx) => (
+                      <TouchableOpacity
+                        key={`a_${idx}`}
+                        style={styles.mediaChip}
+                        onPress={() => openMediaUrl(u)}
+                      >
+                        <Text style={styles.mediaChipText}>
+                          🔊{' '}
+                          {auds.length > 1
+                            ? `Listen Audio ${idx + 1}`
+                            : 'Listen Audio'}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                );
+              })()}
 
               {detailItem ? (
                 <View style={styles.summaryBox}>
@@ -885,6 +947,18 @@ const styles = StyleSheet.create({
     height: 190,
     borderRadius: 12,
     marginBottom: 10,
+  },
+  detailGallery: {
+    marginBottom: 10,
+  },
+  detailGalleryContent: {
+    gap: 10,
+  },
+  detailGalleryImage: {
+    width: 240,
+    height: 190,
+    borderRadius: 12,
+    backgroundColor: Colors.surface,
   },
   detailAddress: {
     fontSize: 13,
