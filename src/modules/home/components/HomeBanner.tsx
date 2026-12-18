@@ -27,6 +27,8 @@ interface Props {
   announcementText?: string | null;
   /** Tapping the announcement strip (admin banner) opens its detail screen. */
   onAnnouncementPress?: () => void;
+  /** Live global japa count shown in the bottom banner slot when enabled. */
+  totalJapaCount?: number | null;
 }
 
 /** Share of the banner width used by every hero button (all three equal). */
@@ -41,6 +43,7 @@ const HomeBanner: React.FC<Props> = ({
   announcements,
   announcementText,
   onAnnouncementPress,
+  totalJapaCount,
 }) => {
   const bannerSource =
     banner?.imageUrl && banner.imageUrl.trim() !== ''
@@ -71,6 +74,12 @@ const HomeBanner: React.FC<Props> = ({
 
   const hasAnnouncements = announcementList.length > 0;
   const announcementTextLine = announcementList[0] || '';
+  const showTotalJapa =
+    !hasAnnouncements &&
+    typeof totalJapaCount === 'number' &&
+    Number.isFinite(totalJapaCount) &&
+    totalJapaCount > 0;
+  const hasBottomSlot = hasAnnouncements || showTotalJapa;
 
   // Buttons are centered on the measured banner width, so all three share
   // one width and sit exactly in the middle of the image.
@@ -88,7 +97,7 @@ const HomeBanner: React.FC<Props> = ({
       onLayout={e => setBoxWidth(e.nativeEvent.layout.width)}
       style={[
         styles.container,
-        hasAnnouncements && styles.containerWithAnnouncement,
+        hasBottomSlot && styles.containerWithAnnouncement,
       ]}>
       <Image source={bannerSource} resizeMode="cover" style={styles.image} />
       <View style={styles.overlay} pointerEvents="box-none">
@@ -126,7 +135,7 @@ const HomeBanner: React.FC<Props> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Bottom — announcement */}
+        {/* Bottom — announcement or global total japa count */}
         {hasAnnouncements ? (
           <View style={[styles.slot, slotBox, styles.slotBot]} pointerEvents="box-none">
             {onAnnouncementPress ? (
@@ -142,6 +151,17 @@ const HomeBanner: React.FC<Props> = ({
                 <Text style={styles.cardText}>{announcementTextLine}</Text>
               </View>
             )}
+          </View>
+        ) : showTotalJapa ? (
+          <View style={[styles.slot, slotBox, styles.slotBot]} pointerEvents="none">
+            <View style={[styles.card, styles.cardBot, styles.totalCountCard]}>
+              <Text style={styles.totalCountLabel} numberOfLines={2}>
+                Japa count chanted by devotees around the world
+              </Text>
+              <Text style={styles.totalCountNumber} numberOfLines={1}>
+                {Math.round(totalJapaCount || 0).toLocaleString('en-IN')}
+              </Text>
+            </View>
           </View>
         ) : null}
       </View>
@@ -231,5 +251,24 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 1,
     opacity: 0.85,
+  },
+  totalCountCard: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  totalCountLabel: {
+    color: Colors.sacredBrown,
+    fontWeight: '700',
+    fontSize: 10.5,
+    lineHeight: 13,
+    textAlign: 'center',
+  },
+  totalCountNumber: {
+    color: '#B45309',
+    fontWeight: '900',
+    fontSize: 17,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginTop: 2,
   },
 });

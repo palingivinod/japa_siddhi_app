@@ -1,4 +1,4 @@
-import {Router, Request, Response} from 'express';
+import { Router, Request, Response } from 'express';
 
 import mysql from '../../database/mysql';
 
@@ -64,6 +64,18 @@ const ensureTable = async () => {
       // Column already exists or this engine uses different syntax.
     }
   }
+  // Optional amount (rupees), used by Temple Reclaim/Rejuvenate.
+  for (const sql of [
+    'ALTER TABLE out_of_app_devotees ADD COLUMN IF NOT EXISTS amount TEXT NULL',
+    'ALTER TABLE out_of_app_devotees ADD COLUMN amount TEXT NULL',
+  ]) {
+    try {
+      await mysql.query(sql);
+      break;
+    } catch {
+      // Column already exists or this engine uses different syntax.
+    }
+  }
   tableEnsured = true;
 };
 
@@ -81,7 +93,9 @@ const cleanPreferDate = (raw: unknown): string => {
 };
 
 const parseType = (raw: unknown) => {
-  const type = String(raw || '').trim().toUpperCase();
+  const type = String(raw || '')
+    .trim()
+    .toUpperCase();
   return TYPES.includes(type) ? type : '';
 };
 
@@ -99,13 +113,24 @@ type Fields = {
   message: string;
   /** undefined = not sent (keep the saved date), '' = no date. */
   preferDate?: string;
+  /** undefined = not sent (keep the saved amount), '' = no amount. */
+  amount?: string;
+};
+
+/** Whole or decimal rupees as text, or '' when empty/invalid. */
+const cleanAmount = (raw: unknown): string => {
+  const value = String(raw ?? '').replace(/[^\d.]/g, '');
+  const num = Number(value);
+  return value && Number.isFinite(num) && num > 0
+    ? String(Math.round(num * 100) / 100)
+    : '';
 };
 
 /** Returns the cleaned fields, or an error message for the admin. */
 const readFields = (
   body: any,
   optionalAll = false,
-): {fields?: Fields; error?: string} => {
+): { fields?: Fields; error?: string } => {
   const name = String(body?.name || '').trim();
   const phone = cleanPhone(body?.phone);
   const gothram = String(body?.gothram || '').trim();
@@ -113,32 +138,36 @@ const readFields = (
   const phoneDigits = phone.replace(/\D/g, '');
 
   if (!optionalAll && !name) {
-    return {error: 'Enter the devotee name.'};
+    return { error: 'Enter the devotee name.' };
   }
   if (name.length > 160) {
-    return {error: 'Name is too long.'};
+    return { error: 'Name is too long.' };
   }
   if (!optionalAll && (phoneDigits.length < 10 || phoneDigits.length > 15)) {
-    return {error: 'Enter a valid phone number (10 to 15 digits).'};
+    return { error: 'Enter a valid phone number (10 to 15 digits).' };
   }
   if (
     optionalAll &&
     phoneDigits.length > 0 &&
     (phoneDigits.length < 7 || phoneDigits.length > 15)
   ) {
-    return {error: 'Enter a valid phone number.'};
+    return { error: 'Enter a valid phone number.' };
   }
   if (gothram.length > 160) {
-    return {error: 'Gothram is too long.'};
+    return { error: 'Gothram is too long.' };
   }
   if (message.length > 2000) {
-    return {error: 'Message is too long (max 2000 characters).'};
+    return { error: 'Message is too long (max 2000 characters).' };
   }
   const preferDate =
     body && Object.prototype.hasOwnProperty.call(body, 'preferDate')
       ? cleanPreferDate(body.preferDate)
       : undefined;
-  return {fields: {name, phone, gothram, message, preferDate}};
+  const amount =
+    body && Object.prototype.hasOwnProperty.call(body, 'amount')
+      ? cleanAmount(body.amount)
+      : undefined;
+  return { fields: { name, phone, gothram, message, preferDate, amount } };
 };
 
 const SELECT_COLUMNS = `
@@ -149,6 +178,7 @@ const SELECT_COLUMNS = `
   gothram,
   message,
   prefer_date AS preferDate,
+  amount,
   created_at AS createdAt,
   updated_at AS updatedAt
 `;
@@ -161,6 +191,7 @@ const mapRow = (row: any) => ({
   gothram: String(row.gothram || ''),
   message: String(row.message || ''),
   preferDate: row.preferDate ? String(row.preferDate).slice(0, 10) : '',
+  amount: row.amount ? String(row.amount) : '',
   createdAt: String(row.createdAt || ''),
   updatedAt: String(row.updatedAt || ''),
 });
@@ -170,9 +201,7 @@ router.get('/', async (req: Request, res: Response) => {
   try {
     const type = parseType(req.query.type);
     if (!type) {
-      return res
-        .status(400)
-        .json({success: false, message: 'Invalid type.'});
+      return res.status(400).json({ success: false, message: 'Invalid type.' });
     }
     await ensureTable();
     const rows = await mysql.query<any[]>(
@@ -185,7 +214,7 @@ router.get('/', async (req: Request, res: Response) => {
     );
     return res.json({
       success: true,
-      data: {items: (rows || []).map(mapRow)},
+      data: { items: (rows || []).map(mapRow) },
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -199,21 +228,19 @@ router.post('/', async (req: Request, res: Response) => {
   try {
     const type = parseType(req.body?.type);
     if (!type) {
-      return res
-        .status(400)
-        .json({success: false, message: 'Invalid type.'});
+      return res.status(400).json({ success: false, message: 'Invalid type.' });
     }
-    const {fields, error} = readFields(req.body, type === 'TEMPLE_RECLAIM');
+    const { fields, error } = readFields(req.body, type === 'TEMPLE_RECLAIM');
     if (!fields) {
-      return res.status(400).json({success: false, message: error});
+      return res.status(400).json({ success: false, message: error });
     }
     await ensureTable();
 
     const now = new Date().toISOString();
     const result = await mysql.query<any>(
       `INSERT INTO out_of_app_devotees
-         (seva_type, name, phone, gothram, message, prefer_date, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (seva_type, name, phone, gothram, message, prefer_date, amount, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         type,
         fields.name,
@@ -221,6 +248,7 @@ router.post('/', async (req: Request, res: Response) => {
         fields.gothram,
         fields.message,
         type === 'ANNADANAM' ? fields.preferDate || null : null,
+        type === 'TEMPLE_RECLAIM' ? fields.amount || null : null,
         now,
         now,
       ],
@@ -237,7 +265,7 @@ router.post('/', async (req: Request, res: Response) => {
 
     if (type === 'HOMAM') {
       try {
-        const {syncOutOfAppHomamPhoneToMaster} = await import(
+        const { syncOutOfAppHomamPhoneToMaster } = await import(
           './homamMasterList.service'
         );
         await syncOutOfAppHomamPhoneToMaster(fields.phone, now);
@@ -258,6 +286,7 @@ router.post('/', async (req: Request, res: Response) => {
           gothram: fields.gothram,
           message: fields.message,
           preferDate: type === 'ANNADANAM' ? fields.preferDate || '' : '',
+          amount: type === 'TEMPLE_RECLAIM' ? fields.amount || '' : '',
           createdAt: now,
           updatedAt: now,
         },
@@ -277,14 +306,14 @@ router.put('/:id', async (req: Request, res: Response) => {
     if (!Number.isFinite(id) || id <= 0) {
       return res
         .status(400)
-        .json({success: false, message: 'Invalid devotee.'});
+        .json({ success: false, message: 'Invalid devotee.' });
     }
-    const {fields, error} = readFields(
+    const { fields, error } = readFields(
       req.body,
       String(req.body?.type || '').toUpperCase() === 'TEMPLE_RECLAIM',
     );
     if (!fields) {
-      return res.status(400).json({success: false, message: error});
+      return res.status(400).json({ success: false, message: error });
     }
     await ensureTable();
 
@@ -303,6 +332,12 @@ router.put('/:id', async (req: Request, res: Response) => {
         [fields.preferDate || null, id],
       );
     }
+    if (fields.amount !== undefined) {
+      await mysql.query(
+        `UPDATE out_of_app_devotees SET amount = ? WHERE id = ? AND seva_type = 'TEMPLE_RECLAIM'`,
+        [fields.amount || null, id],
+      );
+    }
 
     const rows = await mysql.query<any[]>(
       `SELECT ${SELECT_COLUMNS} FROM out_of_app_devotees WHERE id = ? LIMIT 1`,
@@ -311,12 +346,12 @@ router.put('/:id', async (req: Request, res: Response) => {
     if (!rows || rows.length === 0) {
       return res
         .status(404)
-        .json({success: false, message: 'Devotee not found.'});
+        .json({ success: false, message: 'Devotee not found.' });
     }
     const updatedItem = mapRow(rows[0]);
     if (updatedItem.sevaType === 'HOMAM') {
       try {
-        const {syncOutOfAppHomamPhoneToMaster} = await import(
+        const { syncOutOfAppHomamPhoneToMaster } = await import(
           './homamMasterList.service'
         );
         await syncOutOfAppHomamPhoneToMaster(fields.phone, now);
@@ -327,7 +362,7 @@ router.put('/:id', async (req: Request, res: Response) => {
     return res.json({
       success: true,
       message: 'Devotee updated.',
-      data: {item: updatedItem},
+      data: { item: updatedItem },
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -343,11 +378,11 @@ router.delete('/:id', async (req: Request, res: Response) => {
     if (!Number.isFinite(id) || id <= 0) {
       return res
         .status(400)
-        .json({success: false, message: 'Invalid devotee.'});
+        .json({ success: false, message: 'Invalid devotee.' });
     }
     await ensureTable();
     await mysql.query(`DELETE FROM out_of_app_devotees WHERE id = ?`, [id]);
-    return res.json({success: true, message: 'Devotee deleted.'});
+    return res.json({ success: true, message: 'Devotee deleted.' });
   } catch (error: any) {
     return res.status(500).json({
       success: false,

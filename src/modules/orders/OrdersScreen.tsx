@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,39 +9,49 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useNavigation} from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 
-import {useLanguage} from '../../i18n/LanguageContext';
-import {TranslationKey} from '../../i18n';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { TranslationKey } from '../../i18n';
 import AppIcon from '../../components/icons/AppIcon';
 import KeyboardSheetBackdrop from '../../components/KeyboardSheetBackdrop';
-import apiService, {getApiError} from '../../services/apiService';
-import {getReadCache, READ_TTL_MS, setReadCache} from '../../services/readCache';
+import apiService, { getApiError } from '../../services/apiService';
+import {
+  getReadCache,
+  READ_TTL_MS,
+  setReadCache,
+} from '../../services/readCache';
 import Colors from '../../theme/colors';
 import ApiErrorPanel from '../common/ApiErrorPanel';
 import PlayStoreFeedbackModal from '../common/PlayStoreFeedbackModal';
 import ScreenLayout from '../common/ScreenLayout';
-import {formatCourierStatusLabel} from '../../utils/courierStatusLabel';
+import { formatCourierStatusLabel } from '../../utils/courierStatusLabel';
 import OrderCourierTrackingCard from './OrderCourierTrackingCard';
 import ShippedOrderConfirmPanel from './ShippedOrderConfirmPanel';
 
-const TABS: Array<{id: string; key: TranslationKey}> = [
-  {id: 'All', key: 'orderTabAll'},
-  {id: 'Pending', key: 'orderTabPending'},
-  {id: 'Shipped', key: 'orderTabShipped'},
-  {id: 'Delivered', key: 'orderTabDelivered'},
+const TABS: Array<{ id: string; key: TranslationKey }> = [
+  { id: 'All', key: 'orderTabAll' },
+  { id: 'Pending', key: 'orderTabPending' },
+  { id: 'Shipped', key: 'orderTabShipped' },
+  { id: 'Delivered', key: 'orderTabDelivered' },
 ];
 
 const statusOf = (item: any) =>
-  String(item.orderStatus || item.status || item.currentStatus || '').toLowerCase().trim();
+  String(item.orderStatus || item.status || item.currentStatus || '')
+    .toLowerCase()
+    .trim();
 
 const isDeliveredStatus = (raw: string) => {
-  const s = String(raw || '').toLowerCase().trim();
+  const s = String(raw || '')
+    .toLowerCase()
+    .trim();
   return s.includes('deliver') && !s.includes('out for delivery');
 };
 
 const isShippedStatus = (raw: string) => {
-  const s = String(raw || '').toLowerCase().trim();
+  const s = String(raw || '')
+    .toLowerCase()
+    .trim();
   if (isDeliveredStatus(s)) return false;
   return (
     s.includes('ship') ||
@@ -52,12 +62,16 @@ const isShippedStatus = (raw: string) => {
 };
 
 const isCancelledStatus = (raw: string) => {
-  const s = String(raw || '').toLowerCase().trim();
+  const s = String(raw || '')
+    .toLowerCase()
+    .trim();
   return s.includes('cancel');
 };
 
 const isPendingStatus = (raw: string) => {
-  const s = String(raw || '').toLowerCase().trim();
+  const s = String(raw || '')
+    .toLowerCase()
+    .trim();
   // Delivered, Shipped, or Cancelled orders are not pending
   if (isDeliveredStatus(s) || isShippedStatus(s) || isCancelledStatus(s)) {
     return false;
@@ -98,7 +112,7 @@ const formatStatus = (item: any, t: any) => {
 
 const OrdersScreen = () => {
   const navigation = useNavigation<any>();
-  const {t, tt} = useLanguage();
+  const { t, tt } = useLanguage();
   const [orders, setOrders] = useState<any[]>([]);
   const [tab, setTab] = useState('All');
   const [loading, setLoading] = useState(true);
@@ -132,7 +146,8 @@ const OrdersScreen = () => {
         const raw = response.data.data ?? [];
         // Soft-deleted bhasmam may be included for 30-day gate — hide from My Orders.
         const rows = (Array.isArray(raw) ? raw : []).filter(
-          (row: any) => !Number(row?.deletedByUser ?? row?.deleted_by_user ?? 0),
+          (row: any) =>
+            !Number(row?.deletedByUser ?? row?.deleted_by_user ?? 0),
         );
         setOrders(rows);
         hasOrdersRef.current = rows.length > 0;
@@ -160,11 +175,13 @@ const OrdersScreen = () => {
     setCancelling(true);
     setCancelError('');
     try {
-      await apiService.put(`/orders/${cancelTarget.id}/cancel`, {reason: nextReason});
+      await apiService.put(`/orders/${cancelTarget.id}/cancel`, {
+        reason: nextReason,
+      });
       setOrders(prev => {
         const next = prev.map(item =>
           item.id === cancelTarget.id
-            ? {...item, orderStatus: 'CANCELLED', cancelReason: nextReason}
+            ? { ...item, orderStatus: 'CANCELLED', cancelReason: nextReason }
             : item,
         );
         setReadCache('orders:list', next, READ_TTL_MS);
@@ -184,7 +201,7 @@ const OrdersScreen = () => {
       t('delete') || 'Delete',
       'Are you sure you want to delete this order from your list?',
       [
-        {text: t('cancel') || 'Cancel', style: 'cancel'},
+        { text: t('cancel') || 'Cancel', style: 'cancel' },
         {
           text: t('delete') || 'Delete',
           style: 'destructive',
@@ -216,10 +233,9 @@ const OrdersScreen = () => {
   const confirmReceived = (orderItem: any) => {
     Alert.alert(
       t('confirmDeliveryTitle') || 'Confirm Delivery',
-      t('confirmDeliveryMsg') ||
-        'Have you received your order package safely?',
+      t('confirmDeliveryMsg') || 'Have you received your order package safely?',
       [
-        {text: t('cancel') || 'Cancel', style: 'cancel'},
+        { text: t('cancel') || 'Cancel', style: 'cancel' },
         {
           text: t('yesIReceivedIt') || 'Yes, I Received It',
           style: 'default',
@@ -292,17 +308,28 @@ const OrdersScreen = () => {
         <Text style={styles.empty}>{t('noOrdersYet')}</Text>
       ) : null}
       {visible.map(item => {
-        const itemText = `${item.itemName || ''} ${item.productName || ''} ${item.donationType || ''} ${item.orderNumber || ''}`.toLowerCase();
-        const isBaanalingam = itemText.includes('banalingam') || itemText.includes('baanalingam') || itemText.includes('lingam') || itemText.includes('shiva');
-        const isRamakoti = itemText.includes('ramakoti') || itemText.includes('rk0');
-        const isHoma = itemText.includes('homa bhasma') || itemText.includes('hb0');
-        const isBirava = itemText.includes('birava') || itemText.includes('bp0');
+        const itemText = `${item.itemName || ''} ${item.productName || ''} ${
+          item.donationType || ''
+        } ${item.orderNumber || ''}`.toLowerCase();
+        const isBaanalingam =
+          itemText.includes('banalingam') ||
+          itemText.includes('baanalingam') ||
+          itemText.includes('lingam') ||
+          itemText.includes('shiva');
+        const isRamakoti =
+          itemText.includes('ramakoti') || itemText.includes('rk0');
+        const isHoma =
+          itemText.includes('homa bhasma') || itemText.includes('hb0');
+        const isBirava =
+          itemText.includes('birava') || itemText.includes('bp0');
         const rawStatus = statusOf(item);
         const isDelivered = isDeliveredStatus(rawStatus);
         const isShipped = isShippedStatus(rawStatus);
         const userReceived = Boolean(item.userReceived || item.user_received);
-        const canCancel = !rawStatus.includes('deliver') && !rawStatus.includes('cancel');
-        const canDelete = isDeliveredStatus(rawStatus) || isCancelledStatus(rawStatus);
+        const canCancel =
+          !rawStatus.includes('deliver') && !rawStatus.includes('cancel');
+        const canDelete =
+          isDeliveredStatus(rawStatus) || isCancelledStatus(rawStatus);
 
         return (
           <View key={item.id} style={styles.card}>
@@ -349,7 +376,8 @@ const OrdersScreen = () => {
                       setCancelTarget(item);
                       setReason('');
                       setCancelError('');
-                    }}>
+                    }}
+                  >
                     <Text style={styles.cancelText}>{t('cancelOrder')}</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -357,7 +385,8 @@ const OrdersScreen = () => {
                   <TouchableOpacity
                     style={styles.delete}
                     disabled={deletingId === item.id}
-                    onPress={() => confirmDelete(item)}>
+                    onPress={() => confirmDelete(item)}
+                  >
                     <Text style={styles.deleteText}>
                       {deletingId === item.id ? t('loading') : t('delete')}
                     </Text>
@@ -370,7 +399,8 @@ const OrdersScreen = () => {
                       id: item.id,
                       order: item,
                     })
-                  }>
+                  }
+                >
                   <Text style={styles.viewText}>{t('view')}</Text>
                 </TouchableOpacity>
               </View>
@@ -402,7 +432,8 @@ const OrdersScreen = () => {
         transparent
         visible={Boolean(cancelTarget)}
         animationType="fade"
-        onRequestClose={() => setCancelTarget(null)}>
+        onRequestClose={() => setCancelTarget(null)}
+      >
         <KeyboardSheetBackdrop style={styles.backdrop}>
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>{t('cancelOrder')}</Text>
@@ -415,21 +446,27 @@ const OrdersScreen = () => {
               placeholderTextColor={Colors.textSecondary}
               multiline
             />
-            {cancelError ? <Text style={styles.sheetError}>{cancelError}</Text> : null}
+            {cancelError ? (
+              <Text style={styles.sheetError}>{cancelError}</Text>
+            ) : null}
             <View style={styles.sheetActions}>
               <TouchableOpacity
                 style={styles.keepBtn}
-                onPress={() => setCancelTarget(null)}>
+                onPress={() => setCancelTarget(null)}
+              >
                 <Text style={styles.keepText}>{t('cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.confirmCancel}
                 disabled={cancelling}
-                onPress={submitCancel}>
+                onPress={submitCancel}
+              >
                 {cancelling ? (
                   <ActivityIndicator color={Colors.white} />
                 ) : (
-                  <Text style={styles.confirmCancelText}>{t('cancelOrder')}</Text>
+                  <Text style={styles.confirmCancelText}>
+                    {t('cancelOrder')}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -462,7 +499,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: Colors.templeGold,
   },
-  empty: {color: Colors.textSecondary},
+  empty: { color: Colors.textSecondary },
   card: {
     backgroundColor: Colors.white,
     borderRadius: 16,
@@ -493,9 +530,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     includeFontPadding: false,
   },
-  copy: {flex: 1},
-  name: {fontSize: 15, fontWeight: '800', color: Colors.sacredBrown},
-  meta: {marginTop: 4, color: '#4A3B2C', fontSize: 13, lineHeight: 18},
+  copy: { flex: 1 },
+  name: { fontSize: 15, fontWeight: '800', color: Colors.sacredBrown },
+  meta: { marginTop: 4, color: '#4A3B2C', fontSize: 13, lineHeight: 18 },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -522,26 +559,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
-  cancelText: {color: '#B91C1C', fontWeight: '800', fontSize: 12},
+  cancelText: { color: '#B91C1C', fontWeight: '800', fontSize: 12 },
   delete: {
     backgroundColor: '#FEE2E2',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  deleteText: {color: '#B91C1C', fontWeight: '800'},
+  deleteText: { color: '#B91C1C', fontWeight: '800' },
   view: {
     backgroundColor: Colors.lightGold,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  viewText: {color: Colors.sacredBrown, fontWeight: '800'},
+  viewText: { color: Colors.sacredBrown, fontWeight: '800' },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     paddingHorizontal: 24,
+    paddingTop: '22%',
   },
   sheet: {
     backgroundColor: Colors.white,
@@ -568,7 +606,7 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     textAlignVertical: 'top',
   },
-  sheetError: {marginTop: 8, color: '#B91C1C', fontWeight: '600'},
+  sheetError: { marginTop: 8, color: '#B91C1C', fontWeight: '600' },
   sheetActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -579,12 +617,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  keepText: {color: Colors.sacredBrown, fontWeight: '700'},
+  keepText: { color: Colors.sacredBrown, fontWeight: '700' },
   confirmCancel: {
     backgroundColor: '#B91C1C',
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  confirmCancelText: {color: Colors.white, fontWeight: '800'},
+  confirmCancelText: { color: Colors.white, fontWeight: '800' },
 });

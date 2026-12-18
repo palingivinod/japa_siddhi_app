@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,20 +13,26 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
+import {
+  useFocusEffect,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 
 import Colors from '../../theme/colors';
-import apiService, {getApiError} from '../../services/apiService';
+import apiService, { getApiError } from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import DatePickerModal from '../common/DatePickerModal';
-import KeyboardSheetBackdrop from '../../components/KeyboardSheetBackdrop';
-import {useSheetBottomPad} from '../../utils/safeArea';
-import {alertExcelError, downloadAdminExcel} from './adminExcelDownload';
-import {useLanguage} from '../../i18n/LanguageContext';
-import {TranslationKey} from '../../i18n/en';
-import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
-import {pickCroppedPhoto} from '../../services/cropPhoto';
-import {resolveMediaUrl} from '../../services/profilePhoto';
+import KeyboardSheetBackdrop, {
+  useKeyboardHeight,
+} from '../../components/KeyboardSheetBackdrop';
+import { useSheetBottomPad } from '../../utils/safeArea';
+import { alertExcelError, downloadAdminExcel } from './adminExcelDownload';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { TranslationKey } from '../../i18n/en';
+import { pickAudioFile, pickFeedbackVideo } from '../../services/mediaPick';
+import { pickCroppedPhoto } from '../../services/cropPhoto';
+import { resolveMediaUrl } from '../../services/profilePhoto';
 import {
   formatPreferDatesList,
   hasPastPreferDate,
@@ -34,7 +40,7 @@ import {
   parsePreferDates,
   preferDatesInclude,
 } from '../../utils/preferDates';
-import {formatPaymentUtr} from './paymentDisplay';
+import { formatPaymentUtr } from './paymentDisplay';
 
 export type SevaDonationItem = {
   id: string;
@@ -118,15 +124,23 @@ const istDateStamp = (value: Date | number): string => {
 const istMonthStamp = (value: Date | number = Date.now()): string =>
   istDateStamp(value).slice(0, 7);
 
-type TranslateFn = (key: TranslationKey, vars?: Record<string, string | number>) => string;
+type TranslateFn = (
+  key: TranslationKey,
+  vars?: Record<string, string | number>,
+) => string;
 
 /** Last 24 months ending at current IST month, newest first (payment-month dropdown). */
 const buildMonthOptions = (t: TranslateFn) => {
   const now = new Date(Date.now() + IST_OFFSET_MS);
-  const options: {value: string; label: string}[] = [];
+  const options: { value: string; label: string }[] = [];
   for (let i = 0; i < 24; i += 1) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
-    const value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const d = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1),
+    );
+    const value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(
+      2,
+      '0',
+    )}`;
     options.push({
       value,
       label: `${t(MONTH_NAME_KEYS[d.getUTCMonth()])} ${d.getUTCFullYear()}`,
@@ -149,7 +163,9 @@ const formatMonthLabel = (yyyyMm: string, t: TranslateFn) => {
  * prefer date, or the day they were added when no prefer date is set.
  */
 const manualEffectiveDate = (devotee: ManualDevotee): string => {
-  const preferred = String(devotee.preferDate || '').trim().slice(0, 10);
+  const preferred = String(devotee.preferDate || '')
+    .trim()
+    .slice(0, 10);
   if (preferred) {
     return preferred;
   }
@@ -159,7 +175,9 @@ const manualEffectiveDate = (devotee: ManualDevotee): string => {
 
 /** Upcoming when the date is today or later, otherwise Past (same as the server). */
 const manualBucket = (devotee: ManualDevotee): 'upcoming' | 'past' =>
-  manualEffectiveDate(devotee) >= istDateStamp(Date.now()) ? 'upcoming' : 'past';
+  manualEffectiveDate(devotee) >= istDateStamp(Date.now())
+    ? 'upcoming'
+    : 'past';
 
 /** Prefer date (first / only), else payment day — used for Homam single-date sort. */
 const donationEffectiveDate = (item: SevaDonationItem): string => {
@@ -167,7 +185,9 @@ const donationEffectiveDate = (item: SevaDonationItem): string => {
   if (dates.length) {
     return dates[0];
   }
-  return String(item.donatedAt || '').trim().slice(0, 10);
+  return String(item.donatedAt || '')
+    .trim()
+    .slice(0, 10);
 };
 
 /**
@@ -177,11 +197,13 @@ const donationEffectiveDate = (item: SevaDonationItem): string => {
 const countDonationBuckets = (
   rows: SevaDonationItem[],
   today: string,
-): {upcoming: number; past: number; total: number} => {
+): { upcoming: number; past: number; total: number } => {
   let upcoming = 0;
   let past = 0;
   for (const row of rows) {
-    const donated = String(row.donatedAt || '').trim().slice(0, 10);
+    const donated = String(row.donatedAt || '')
+      .trim()
+      .slice(0, 10);
     const up = hasUpcomingPreferDate(row.preferDate, today, donated);
     const pastDay = hasPastPreferDate(row.preferDate, today, donated);
     if (up) {
@@ -194,7 +216,7 @@ const countDonationBuckets = (
       past += 1;
     }
   }
-  return {upcoming, past, total: rows.length};
+  return { upcoming, past, total: rows.length };
 };
 
 /** Stamp (YYYY-MM-DD) from a locally picked date. */
@@ -256,9 +278,9 @@ const fillMonthPlaceholders = (text: string): string => {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 const toScheduleStamp = (date: Date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
-    date.getHours(),
-  )}:${pad(date.getMinutes())}:00`;
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate(),
+  )} ${pad(date.getHours())}:${pad(date.getMinutes())}:00`;
 
 const defaultLater = () => {
   const d = new Date();
@@ -390,9 +412,7 @@ const remarkField = (remarks: string | undefined, label: string) => {
     return '';
   }
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = raw.match(
-    new RegExp(`${escaped}\\s*:\\s*([^|]+)`, 'i'),
-  );
+  const match = raw.match(new RegExp(`${escaped}\\s*:\\s*([^|]+)`, 'i'));
   return String(match?.[1] || '').trim();
 };
 
@@ -400,7 +420,8 @@ const AdminSevaDetailListScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const sheetBottomPad = useSheetBottomPad(20);
-  const {t} = useLanguage();
+  const keyboardHeight = useKeyboardHeight();
+  const { t } = useLanguage();
 
   const sevaType = String(route.params?.type || 'ANNADANAM').toUpperCase();
   const screenTitle =
@@ -428,7 +449,7 @@ const AdminSevaDetailListScreen = () => {
   }, [paymentMonth, monthOptions, t]);
   const [search, setSearch] = useState('');
   const [items, setItems] = useState<SevaDonationItem[]>([]);
-  const [counts, setCounts] = useState({upcoming: 0, past: 0, total: 0});
+  const [counts, setCounts] = useState({ upcoming: 0, past: 0, total: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -445,7 +466,8 @@ const AdminSevaDetailListScreen = () => {
 
   // Reply modal state
   const [replyModalVisible, setReplyModalVisible] = useState(false);
-  const [selectedDonation, setSelectedDonation] = useState<SevaDonationItem | null>(null);
+  const [selectedDonation, setSelectedDonation] =
+    useState<SevaDonationItem | null>(null);
   const [replyText, setReplyText] = useState('');
   const [submittingReply, setSubmittingReply] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -475,8 +497,11 @@ const AdminSevaDetailListScreen = () => {
   const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastMessage, setBroadcastMessage] = useState('');
-  const [broadcastSchedule, setBroadcastSchedule] = useState<'Now' | 'Later'>('Now');
-  const [broadcastScheduledAt, setBroadcastScheduledAt] = useState<Date>(defaultLater);
+  const [broadcastSchedule, setBroadcastSchedule] = useState<'Now' | 'Later'>(
+    'Now',
+  );
+  const [broadcastScheduledAt, setBroadcastScheduledAt] =
+    useState<Date>(defaultLater);
   const [showBroadcastDate, setShowBroadcastDate] = useState(false);
   const [showBroadcastTime, setShowBroadcastTime] = useState(false);
   const [broadcasting, setBroadcasting] = useState(false);
@@ -498,7 +523,7 @@ const AdminSevaDetailListScreen = () => {
         scope: activeTab,
         preferDate: preferDateFilter,
         ...(sevaType === 'NITHYA_HOMAM' && paymentMonth
-          ? {paymentMonth}
+          ? { paymentMonth }
           : {}),
       });
     } catch (err) {
@@ -531,7 +556,9 @@ const AdminSevaDetailListScreen = () => {
         params.append('search', search.trim());
       }
 
-      const res = await apiService.get(`/admin/seva-donations?${params.toString()}`);
+      const res = await apiService.get(
+        `/admin/seva-donations?${params.toString()}`,
+      );
       const data = res.data?.data || {};
       let allRows: SevaDonationItem[] = data.items || [];
       const today = String(data.today || istDateStamp(Date.now())).slice(0, 10);
@@ -588,7 +615,7 @@ const AdminSevaDetailListScreen = () => {
       setError(getApiError(err, 'Could not load seva offerings.'));
       setItems([]);
       if (sevaType === 'NITHYA_HOMAM') {
-        setCounts({upcoming: 0, past: 0, total: 0});
+        setCounts({ upcoming: 0, past: 0, total: 0 });
       }
     } finally {
       setLoading(false);
@@ -642,7 +669,10 @@ const AdminSevaDetailListScreen = () => {
       setAddResults(res.data?.data?.users || []);
       setAddSearched(true);
     } catch (err) {
-      Alert.alert('Search failed', getApiError(err, 'Could not search devotees.'));
+      Alert.alert(
+        'Search failed',
+        getApiError(err, 'Could not search devotees.'),
+      );
     } finally {
       setAddSearching(false);
     }
@@ -655,7 +685,7 @@ const AdminSevaDetailListScreen = () => {
         type: sevaType,
         userId: devotee.userId,
         // Optional: an empty date never blocks adding.
-        ...(sevaType === 'ANNADANAM' && preferDate ? {preferDate} : {}),
+        ...(sevaType === 'ANNADANAM' && preferDate ? { preferDate } : {}),
       });
       const user: ManualDevotee = {
         ...devotee,
@@ -667,7 +697,7 @@ const AdminSevaDetailListScreen = () => {
           : [user, ...prev],
       );
       // Added devotees start ticked so they are included in the message.
-      setSelectedIds(prev => ({...prev, [manualKey(user.userId)]: true}));
+      setSelectedIds(prev => ({ ...prev, [manualKey(user.userId)]: true }));
       setAddResults(prev => prev.filter(item => item.userId !== user.userId));
       if (res.data?.data?.alreadyAdded) {
         Alert.alert('Already added', 'This devotee is already in the list.');
@@ -697,10 +727,12 @@ const AdminSevaDetailListScreen = () => {
     }
     Alert.alert(
       'Prefer date',
-      `Choose a prefer date for ${devotee.name || 'this devotee'}. It is optional and you can add or change it later.`,
+      `Choose a prefer date for ${
+        devotee.name || 'this devotee'
+      }. It is optional and you can add or change it later.`,
       [
-        {text: 'Cancel', style: 'cancel'},
-        {text: 'Add without date', onPress: () => addDevotee(devotee)},
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Add without date', onPress: () => addDevotee(devotee) },
         {
           text: 'Choose date',
           onPress: () => {
@@ -720,13 +752,16 @@ const AdminSevaDetailListScreen = () => {
     preferDate: string,
   ) => {
     try {
-      await apiService.put(`/admin/seva-recipients/${devotee.userId}/prefer-date`, {
-        type: sevaType,
-        preferDate,
-      });
+      await apiService.put(
+        `/admin/seva-recipients/${devotee.userId}/prefer-date`,
+        {
+          type: sevaType,
+          preferDate,
+        },
+      );
       setManualDevotees(prev =>
         prev.map(item =>
-          item.userId === devotee.userId ? {...item, preferDate} : item,
+          item.userId === devotee.userId ? { ...item, preferDate } : item,
         ),
       );
     } catch (err) {
@@ -747,7 +782,7 @@ const AdminSevaDetailListScreen = () => {
       );
       setShowDatePicker(true);
     };
-    const buttons: any[] = [{text: 'Cancel', style: 'cancel'}];
+    const buttons: any[] = [{ text: 'Cancel', style: 'cancel' }];
     if (devotee.preferDate) {
       buttons.push({
         text: 'Clear date',
@@ -773,24 +808,26 @@ const AdminSevaDetailListScreen = () => {
   const removeDevotee = (devotee: ManualDevotee) => {
     Alert.alert(
       'Remove devotee',
-      `Remove ${devotee.name || 'this devotee'} from this list? Their account is not deleted.`,
+      `Remove ${
+        devotee.name || 'this devotee'
+      } from this list? Their account is not deleted.`,
       [
-        {text: 'Cancel', style: 'cancel'},
+        { text: 'Cancel', style: 'cancel' },
         {
           text: 'Remove',
           style: 'destructive',
           onPress: async () => {
             try {
               await apiService.delete(
-                `/admin/seva-recipients/${devotee.userId}?type=${encodeURIComponent(
-                  sevaType,
-                )}`,
+                `/admin/seva-recipients/${
+                  devotee.userId
+                }?type=${encodeURIComponent(sevaType)}`,
               );
               setManualDevotees(prev =>
                 prev.filter(item => item.userId !== devotee.userId),
               );
               setSelectedIds(prev => {
-                const next = {...prev};
+                const next = { ...prev };
                 delete next[manualKey(devotee.userId)];
                 return next;
               });
@@ -871,7 +908,11 @@ const AdminSevaDetailListScreen = () => {
   const openEditModal = (item: SevaDonationItem) => {
     setSelectedDonation(item);
     setEditDonorName(String(item.donorName || ''));
-    setEditDonorPhone(String(item.donorPhone || '').replace(/\D/g, '').slice(-10));
+    setEditDonorPhone(
+      String(item.donorPhone || '')
+        .replace(/\D/g, '')
+        .slice(-10),
+    );
     setEditPreferDate(String(item.preferDate || ''));
     setEditOccasion(String(item.occasion || ''));
     setEditForWhom(String(item.forWhom || ''));
@@ -952,7 +993,10 @@ const AdminSevaDetailListScreen = () => {
     if (!selectedDonation) return;
     const clean = replyText.trim();
     if (!clean) {
-      Alert.alert('Empty Reply', 'Please enter a reply message before sending.');
+      Alert.alert(
+        'Empty Reply',
+        'Please enter a reply message before sending.',
+      );
       return;
     }
 
@@ -960,7 +1004,7 @@ const AdminSevaDetailListScreen = () => {
     try {
       const res = await apiService.post(
         `/admin/seva-donations/${selectedDonation.id}/reply`,
-        {reply: clean},
+        { reply: clean },
       );
       const resData = res.data?.data || {};
 
@@ -984,7 +1028,10 @@ const AdminSevaDetailListScreen = () => {
           : 'Reply sent! In-app notification stored in devotee’s notifications screen.',
       );
     } catch (err) {
-      Alert.alert('Send Error', getApiError(err, 'Failed to send reply to devotee.'));
+      Alert.alert(
+        'Send Error',
+        getApiError(err, 'Failed to send reply to devotee.'),
+      );
     } finally {
       setSubmittingReply(false);
     }
@@ -1096,7 +1143,7 @@ const AdminSevaDetailListScreen = () => {
 
   const toggleSelectAll = () => {
     if (!selectableTotal) return;
-    const next: Record<string, boolean> = {...selectedIds};
+    const next: Record<string, boolean> = { ...selectedIds };
     const val = !allSelected;
     notifyableItems.forEach(item => {
       next[item.id] = val;
@@ -1108,7 +1155,7 @@ const AdminSevaDetailListScreen = () => {
   };
 
   const toggleOne = (id: string) => {
-    setSelectedIds(prev => ({...prev, [id]: !prev[id]}));
+    setSelectedIds(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
   const uploadHomamMedia = async (kind: 'image' | 'video' | 'audio') => {
@@ -1163,8 +1210,8 @@ const AdminSevaDetailListScreen = () => {
         (kind === 'image'
           ? data.imageUrl
           : kind === 'video'
-            ? data.videoUrl
-            : data.audioUrl) ||
+          ? data.videoUrl
+          : data.audioUrl) ||
           data.path ||
           '',
       );
@@ -1191,9 +1238,15 @@ const AdminSevaDetailListScreen = () => {
           'Please allow gallery access to attach a file.',
         );
       } else if (code === 'not_audio') {
-        Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
+        Alert.alert(
+          'Audio only',
+          'Please select an audio file (MP3, M4A, WAV).',
+        );
       } else {
-        Alert.alert('Upload failed', getApiError(err, 'Could not upload the file.'));
+        Alert.alert(
+          'Upload failed',
+          getApiError(err, 'Could not upload the file.'),
+        );
       }
     } finally {
       setHomamUploading('');
@@ -1202,10 +1255,12 @@ const AdminSevaDetailListScreen = () => {
 
   const sendBroadcastMessage = async () => {
     const userIds = Array.from(
-      new Set([
-        ...selectedItems.map(item => Number(item.userId)),
-        ...selectedManual.map(item => Number(item.userId)),
-      ].filter(id => Boolean(id && id > 0))),
+      new Set(
+        [
+          ...selectedItems.map(item => Number(item.userId)),
+          ...selectedManual.map(item => Number(item.userId)),
+        ].filter(id => Boolean(id && id > 0)),
+      ),
     );
 
     if (!userIds.length) {
@@ -1276,7 +1331,9 @@ const AdminSevaDetailListScreen = () => {
           : `Sent to ${resData.recipientCount || userIds.length} devotees`);
 
       Alert.alert(
-        resData.mode === 'scheduled' ? 'Message Scheduled ⏰' : 'Message Sent 🙏',
+        resData.mode === 'scheduled'
+          ? 'Message Scheduled ⏰'
+          : 'Message Sent 🙏',
         `${detail}\n\n${t('selectedOfTotal', {
           selected: userIds.length,
           total: selectableTotal,
@@ -1288,7 +1345,9 @@ const AdminSevaDetailListScreen = () => {
             : ''
         }\nDelivery: ${
           broadcastSchedule === 'Later'
-            ? `${formatDateLabel(broadcastScheduledAt)} ${formatTimeLabel(broadcastScheduledAt)} (IST)`
+            ? `${formatDateLabel(broadcastScheduledAt)} ${formatTimeLabel(
+                broadcastScheduledAt,
+              )} (IST)`
             : 'Immediate Push'
         }`,
       );
@@ -1303,7 +1362,10 @@ const AdminSevaDetailListScreen = () => {
       setBroadcastScheduledAt(defaultLater());
       setSelectedIds({});
     } catch (err) {
-      Alert.alert('Send Failed', getApiError(err, 'Could not broadcast message.'));
+      Alert.alert(
+        'Send Failed',
+        getApiError(err, 'Could not broadcast message.'),
+      );
     } finally {
       setBroadcasting(false);
     }
@@ -1319,7 +1381,8 @@ const AdminSevaDetailListScreen = () => {
       enableFastScroll
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-      }>
+      }
+    >
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
@@ -1327,20 +1390,24 @@ const AdminSevaDetailListScreen = () => {
             <View style={styles.headerCopy}>
               <Text style={styles.title}>{screenTitle}</Text>
               <Text style={styles.subtitle}>
-                Devotee donation offerings, contact options, prefer dates, and immediate replies.
+                Devotee donation offerings, contact options, prefer dates, and
+                immediate replies.
               </Text>
             </View>
             <TouchableOpacity
               style={[styles.exportBtn, exporting && styles.exportBtnBusy]}
               disabled={exporting}
               onPress={handleExportExcel}
-              activeOpacity={0.8}>
+              activeOpacity={0.8}
+            >
               {exporting ? (
                 <ActivityIndicator size="small" color={Colors.white} />
               ) : (
                 <>
                   <Text style={styles.exportBtnIcon}>📊</Text>
-                  <Text style={styles.exportBtnText}>{t('exportExcel') || 'Export XL'}</Text>
+                  <Text style={styles.exportBtnText}>
+                    {t('exportExcel') || 'Export XL'}
+                  </Text>
                 </>
               )}
             </TouchableOpacity>
@@ -1350,37 +1417,46 @@ const AdminSevaDetailListScreen = () => {
         {/* Tab Filter Bar */}
         <View style={styles.tabBar}>
           <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'upcoming' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('upcoming')}>
+            style={[
+              styles.tabBtn,
+              activeTab === 'upcoming' && styles.tabBtnActive,
+            ]}
+            onPress={() => setActiveTab('upcoming')}
+          >
             <Text
               style={[
                 styles.tabBtnText,
                 activeTab === 'upcoming' && styles.tabBtnTextActive,
-              ]}>
+              ]}
+            >
               {t('upcomingTab') || 'Upcoming'} ({tabCounts.upcoming})
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.tabBtn, activeTab === 'past' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('past')}>
+            onPress={() => setActiveTab('past')}
+          >
             <Text
               style={[
                 styles.tabBtnText,
                 activeTab === 'past' && styles.tabBtnTextActive,
-              ]}>
+              ]}
+            >
               {t('pastTab') || 'Past'} ({tabCounts.past})
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.tabBtn, activeTab === 'all' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('all')}>
+            onPress={() => setActiveTab('all')}
+          >
             <Text
               style={[
                 styles.tabBtnText,
                 activeTab === 'all' && styles.tabBtnTextActive,
-              ]}>
+              ]}
+            >
               {t('orderTabAll') || 'All'} ({tabCounts.total})
             </Text>
           </TouchableOpacity>
@@ -1399,7 +1475,8 @@ const AdminSevaDetailListScreen = () => {
                     setPaymentMonth('');
                     setPreferDateFilter('');
                   }}
-                  style={styles.clearDateBtn}>
+                  style={styles.clearDateBtn}
+                >
                   <Text style={styles.clearDateText}>
                     ✕ {t('allMonths') || 'All months'}
                   </Text>
@@ -1409,7 +1486,8 @@ const AdminSevaDetailListScreen = () => {
             <TouchableOpacity
               style={styles.monthDropdown}
               onPress={() => setMonthDropdownOpen(true)}
-              activeOpacity={0.85}>
+              activeOpacity={0.85}
+            >
               <Text style={styles.monthDropdownValue} numberOfLines={1}>
                 {paymentMonthLabel}
               </Text>
@@ -1424,7 +1502,7 @@ const AdminSevaDetailListScreen = () => {
                       upcoming: tabCounts.upcoming,
                       past: tabCounts.past,
                     })
-                  : t('nithyaHomamAllMonthsTotal', {total: tabCounts.total})}
+                  : t('nithyaHomamAllMonthsTotal', { total: tabCounts.total })}
               </Text>
               <Text style={styles.monthSummaryHint}>
                 {t('nithyaHomamMonthNotifyHint')}
@@ -1436,9 +1514,14 @@ const AdminSevaDetailListScreen = () => {
         {/* Prefer Date Filter Bar */}
         <View style={styles.filterCard}>
           <View style={styles.filterHeaderRow}>
-            <Text style={styles.filterLabel}>{t('filterByDate') || 'FILTER BY PREFER DATE'}:</Text>
+            <Text style={styles.filterLabel}>
+              {t('filterByDate') || 'FILTER BY PREFER DATE'}:
+            </Text>
             {preferDateFilter ? (
-              <TouchableOpacity onPress={clearDateFilter} style={styles.clearDateBtn}>
+              <TouchableOpacity
+                onPress={clearDateFilter}
+                style={styles.clearDateBtn}
+              >
                 <Text style={styles.clearDateText}>✕ Clear Filter</Text>
               </TouchableOpacity>
             ) : null}
@@ -1449,21 +1532,25 @@ const AdminSevaDetailListScreen = () => {
               <TouchableOpacity
                 style={[
                   styles.filterChip,
-                  preferDateFilter === '__none__' ? styles.filterChipActive : null,
+                  preferDateFilter === '__none__'
+                    ? styles.filterChipActive
+                    : null,
                 ]}
                 onPress={() =>
                   setPreferDateFilter(prev =>
                     prev === '__none__' ? '' : '__none__',
                   )
                 }
-                activeOpacity={0.8}>
+                activeOpacity={0.8}
+              >
                 <Text
                   style={[
                     styles.filterChipText,
                     preferDateFilter === '__none__'
                       ? styles.filterChipTextActive
                       : null,
-                  ]}>
+                  ]}
+                >
                   No prefer date
                 </Text>
               </TouchableOpacity>
@@ -1478,7 +1565,8 @@ const AdminSevaDetailListScreen = () => {
                 : null,
             ]}
             onPress={openDatePicker}
-            activeOpacity={0.8}>
+            activeOpacity={0.8}
+          >
             <Text style={styles.datePickerIcon}>📅</Text>
             <Text
               style={[
@@ -1486,12 +1574,13 @@ const AdminSevaDetailListScreen = () => {
                 preferDateFilter && preferDateFilter !== '__none__'
                   ? styles.datePickerTextActive
                   : null,
-              ]}>
+              ]}
+            >
               {preferDateFilter === '__none__'
                 ? 'Showing: No prefer date'
                 : preferDateFilter
-                  ? `Prefer Date: ${formatPreferDate(preferDateFilter)}`
-                  : 'Tap to select a prefer date...'}
+                ? `Prefer Date: ${formatPreferDate(preferDateFilter)}`
+                : 'Tap to select a prefer date...'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1506,7 +1595,10 @@ const AdminSevaDetailListScreen = () => {
             onChangeText={setSearch}
           />
           {search ? (
-            <TouchableOpacity onPress={() => setSearch('')} style={styles.clearBtn}>
+            <TouchableOpacity
+              onPress={() => setSearch('')}
+              style={styles.clearBtn}
+            >
               <Text style={styles.clearText}>✕</Text>
             </TouchableOpacity>
           ) : null}
@@ -1528,7 +1620,10 @@ const AdminSevaDetailListScreen = () => {
         ) : null}
 
         {/* Empty Notice */}
-        {!loading && !error && items.length === 0 && visibleManual.length === 0 ? (
+        {!loading &&
+        !error &&
+        items.length === 0 &&
+        visibleManual.length === 0 ? (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyEmoji}>🪔</Text>
             <Text style={styles.emptyTitle}>No offerings found</Text>
@@ -1539,15 +1634,18 @@ const AdminSevaDetailListScreen = () => {
                     tab: activeTab,
                   })
                 : preferDateFilter === '__none__'
-                  ? `No devotees without a prefer date in the ${activeTab} view.`
-                  : preferDateFilter
-                    ? `No devotees have selected ${formatPreferDate(preferDateFilter)} in the ${activeTab} view.`
-                    : `There are currently no records in the ${activeTab} tab.`}
+                ? `No devotees without a prefer date in the ${activeTab} view.`
+                : preferDateFilter
+                ? `No devotees have selected ${formatPreferDate(
+                    preferDateFilter,
+                  )} in the ${activeTab} view.`
+                : `There are currently no records in the ${activeTab} tab.`}
             </Text>
             {preferDateFilter ? (
               <TouchableOpacity
                 onPress={clearDateFilter}
-                style={styles.resetFilterBtn}>
+                style={styles.resetFilterBtn}
+              >
                 <Text style={styles.resetFilterText}>Show All Dates</Text>
               </TouchableOpacity>
             ) : null}
@@ -1583,7 +1681,8 @@ const AdminSevaDetailListScreen = () => {
               ]}
               onPress={searchDevoteesToAdd}
               disabled={addSearching}
-              activeOpacity={0.8}>
+              activeOpacity={0.8}
+            >
               {addSearching ? (
                 <ActivityIndicator size="small" color={Colors.white} />
               ) : (
@@ -1612,7 +1711,9 @@ const AdminSevaDetailListScreen = () => {
                   <Text selectable style={styles.addResultMeta}>
                     ID {user.userId}
                     {user.userCode ? ` · ${user.userCode}` : ''}
-                    {user.mobile && user.mobile !== '—' ? ` · ${user.mobile}` : ''}
+                    {user.mobile && user.mobile !== '—'
+                      ? ` · ${user.mobile}`
+                      : ''}
                   </Text>
                   {user.email ? (
                     <Text selectable style={styles.addResultMeta}>
@@ -1628,7 +1729,8 @@ const AdminSevaDetailListScreen = () => {
                   ]}
                   onPress={() => onAddPress(user)}
                   disabled={already || addingUserId === user.userId}
-                  activeOpacity={0.8}>
+                  activeOpacity={0.8}
+                >
                   {addingUserId === user.userId ? (
                     <ActivityIndicator size="small" color={Colors.white} />
                   ) : (
@@ -1649,12 +1751,9 @@ const AdminSevaDetailListScreen = () => {
               style={styles.selectAllBtn}
               onPress={toggleSelectAll}
               disabled={!notifyableItems.length}
-              activeOpacity={0.7}>
-              <View
-                style={[
-                  styles.checkbox,
-                  allSelected && styles.checkboxOn,
-                ]}>
+              activeOpacity={0.7}
+            >
+              <View style={[styles.checkbox, allSelected && styles.checkboxOn]}>
                 {allSelected ? <Text style={styles.checkMark}>✓</Text> : null}
               </View>
               <Text style={styles.selectAllText}>
@@ -1693,7 +1792,8 @@ const AdminSevaDetailListScreen = () => {
                 <TouchableOpacity
                   style={styles.cardCheckHit}
                   onPress={() => toggleOne(manualKey(devotee.userId))}
-                  activeOpacity={0.7}>
+                  activeOpacity={0.7}
+                >
                   <View style={[styles.checkbox, checked && styles.checkboxOn]}>
                     {checked ? <Text style={styles.checkMark}>✓</Text> : null}
                   </View>
@@ -1719,22 +1819,27 @@ const AdminSevaDetailListScreen = () => {
                   <TouchableOpacity
                     onPress={() => editManualPreferDate(devotee)}
                     activeOpacity={0.7}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
                     <View
                       style={[
                         styles.preferDateBadge,
                         manualUpcoming
                           ? styles.preferDateUpcoming
                           : styles.preferDatePast,
-                      ]}>
+                      ]}
+                    >
                       <Text
                         style={[
                           styles.preferDateText,
                           manualUpcoming
                             ? styles.preferDateTextUpcoming
                             : styles.preferDateTextPast,
-                        ]}>
-                        📅 {formatPreferDate(devotee.preferDate) || 'Not specified'}
+                        ]}
+                      >
+                        📅{' '}
+                        {formatPreferDate(devotee.preferDate) ||
+                          'Not specified'}
                         {'  ✎'}
                       </Text>
                     </View>
@@ -1750,7 +1855,8 @@ const AdminSevaDetailListScreen = () => {
                   </Text>
                 </View>
               ) : null}
-              {sevaType === 'ANNADANAM' || String(devotee.cityName || '').trim() ? (
+              {sevaType === 'ANNADANAM' ||
+              String(devotee.cityName || '').trim() ? (
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>City:</Text>
                   <Text selectable style={styles.detailValue}>
@@ -1758,7 +1864,8 @@ const AdminSevaDetailListScreen = () => {
                   </Text>
                 </View>
               ) : null}
-              {String(devotee.gothram || '').trim() && sevaType !== 'ANNADANAM' ? (
+              {String(devotee.gothram || '').trim() &&
+              sevaType !== 'ANNADANAM' ? (
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>Gothram:</Text>
                   <Text selectable style={styles.detailValue}>
@@ -1790,7 +1897,8 @@ const AdminSevaDetailListScreen = () => {
                         style={[styles.actionBtn, styles.callBtn]}
                         onPress={() => handleCall(phone)}
                         activeOpacity={0.75}
-                        hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
                         <Text style={styles.actionBtnIcon}>📞</Text>
                         <Text style={styles.actionBtnText}>Call</Text>
                       </TouchableOpacity>
@@ -1798,7 +1906,8 @@ const AdminSevaDetailListScreen = () => {
                         style={[styles.actionBtn, styles.whatsappBtn]}
                         onPress={() => handleWhatsApp(phone)}
                         activeOpacity={0.75}
-                        hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
                         <Text style={styles.actionBtnIcon}>💬</Text>
                         <Text style={styles.actionBtnText}>Msg</Text>
                       </TouchableOpacity>
@@ -1808,7 +1917,8 @@ const AdminSevaDetailListScreen = () => {
                     style={[styles.actionBtn, styles.removeManualBtn]}
                     onPress={() => removeDevotee(devotee)}
                     activeOpacity={0.75}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
                     <Text style={styles.actionBtnIcon}>🗑️</Text>
                     <Text style={styles.actionBtnText}>Remove</Text>
                   </TouchableOpacity>
@@ -1841,13 +1951,15 @@ const AdminSevaDetailListScreen = () => {
                   style={styles.cardCheckHit}
                   onPress={() => (canNotify ? toggleOne(item.id) : undefined)}
                   disabled={!canNotify}
-                  activeOpacity={0.7}>
+                  activeOpacity={0.7}
+                >
                   <View
                     style={[
                       styles.checkbox,
                       checked && styles.checkboxOn,
                       !canNotify && styles.checkboxDisabled,
-                    ]}>
+                    ]}
+                  >
                     {checked ? <Text style={styles.checkMark}>✓</Text> : null}
                   </View>
                 </TouchableOpacity>
@@ -1886,7 +1998,8 @@ const AdminSevaDetailListScreen = () => {
                     isUpcoming
                       ? styles.preferDateUpcoming
                       : styles.preferDatePast,
-                  ]}>
+                  ]}
+                >
                   <Text
                     selectable
                     style={[
@@ -1894,7 +2007,8 @@ const AdminSevaDetailListScreen = () => {
                       isUpcoming
                         ? styles.preferDateTextUpcoming
                         : styles.preferDateTextPast,
-                    ]}>
+                    ]}
+                  >
                     📅 {formatPreferDate(item.preferDate) || 'Not specified'}
                   </Text>
                 </View>
@@ -1922,7 +2036,8 @@ const AdminSevaDetailListScreen = () => {
                 </View>
               ) : null}
 
-              {sevaType === 'ANNADANAM' || String(item.cityName || '').trim() ? (
+              {sevaType === 'ANNADANAM' ||
+              String(item.cityName || '').trim() ? (
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>City:</Text>
                   <Text selectable style={styles.detailValue}>
@@ -2002,7 +2117,8 @@ const AdminSevaDetailListScreen = () => {
                         style={[styles.actionBtn, styles.callBtn]}
                         onPress={() => handleCall(item.donorPhone)}
                         activeOpacity={0.75}
-                        hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
                         <Text style={styles.actionBtnIcon}>📞</Text>
                         <Text style={styles.actionBtnText}>Call</Text>
                       </TouchableOpacity>
@@ -2011,7 +2127,8 @@ const AdminSevaDetailListScreen = () => {
                         style={[styles.actionBtn, styles.whatsappBtn]}
                         onPress={() => handleWhatsApp(item.donorPhone)}
                         activeOpacity={0.75}
-                        hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
                         <Text style={styles.actionBtnIcon}>💬</Text>
                         <Text style={styles.actionBtnText}>Msg</Text>
                       </TouchableOpacity>
@@ -2022,7 +2139,8 @@ const AdminSevaDetailListScreen = () => {
                     style={[styles.actionBtn, styles.replyBtn]}
                     onPress={() => openReplyModal(item)}
                     activeOpacity={0.75}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
                     <Text style={styles.actionBtnIcon}>✉️</Text>
                     <Text style={styles.actionBtnText}>
                       {item.adminReply ? 'Update' : 'Reply'}
@@ -2033,7 +2151,8 @@ const AdminSevaDetailListScreen = () => {
                     style={[styles.actionBtn, styles.editBtn]}
                     onPress={() => openEditModal(item)}
                     activeOpacity={0.75}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
                     <Text style={styles.actionBtnIcon}>✏️</Text>
                     <Text style={styles.actionBtnText}>Edit</Text>
                   </TouchableOpacity>
@@ -2046,9 +2165,12 @@ const AdminSevaDetailListScreen = () => {
         {!loading && (items.length > 0 || visibleManual.length > 0) ? (
           <View style={styles.broadcastCard}>
             <View style={styles.broadcastHeader}>
-              <Text style={styles.broadcastTitle}>Send Message to Devotees</Text>
+              <Text style={styles.broadcastTitle}>
+                Send Message to Devotees
+              </Text>
               <Text style={styles.broadcastSubtitle}>
-                Compose a message and broadcast directly to all selected devotees simultaneously via push notification.
+                Compose a message and broadcast directly to all selected
+                devotees simultaneously via push notification.
               </Text>
             </View>
 
@@ -2070,7 +2192,8 @@ const AdminSevaDetailListScreen = () => {
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 style={styles.titleTemplateRow}
-                contentContainerStyle={styles.templateScroll}>
+                contentContainerStyle={styles.templateScroll}
+              >
                 <TouchableOpacity
                   style={styles.broadcastTemplateChip}
                   onPress={() =>
@@ -2078,15 +2201,24 @@ const AdminSevaDetailListScreen = () => {
                       `${istDateDotted()} ${ANNA_TITLE_TEMPLATE_BODY}`,
                     )
                   }
-                  activeOpacity={0.7}>
-                  <Text style={styles.broadcastTemplateChipText} numberOfLines={1}>
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={styles.broadcastTemplateChipText}
+                    numberOfLines={1}
+                  >
                     {`${istDateDotted()} ${ANNA_TITLE_TEMPLATE_BODY}`}
                   </Text>
                 </TouchableOpacity>
               </ScrollView>
             ) : null}
 
-            <Text style={[styles.broadcastInputLabel, styles.broadcastInputLabelSpaced]}>
+            <Text
+              style={[
+                styles.broadcastInputLabel,
+                styles.broadcastInputLabelSpaced,
+              ]}
+            >
               Message
             </Text>
             <TextInput
@@ -2100,13 +2232,19 @@ const AdminSevaDetailListScreen = () => {
             />
 
             {/* Quick Templates */}
-            <Text style={[styles.broadcastInputLabel, styles.broadcastInputLabelSpaced]}>
+            <Text
+              style={[
+                styles.broadcastInputLabel,
+                styles.broadcastInputLabelSpaced,
+              ]}
+            >
               Quick Templates
             </Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.templateScroll}>
+              contentContainerStyle={styles.templateScroll}
+            >
               {sevaType === 'NITHYA_HOMAM' ? (
                 <TouchableOpacity
                   style={styles.broadcastTemplateChip}
@@ -2118,8 +2256,12 @@ const AdminSevaDetailListScreen = () => {
                       fillMonthPlaceholders(NITHYA_FULL_TEMPLATE.message),
                     );
                   }}
-                  activeOpacity={0.7}>
-                  <Text style={styles.broadcastTemplateChipText} numberOfLines={1}>
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={styles.broadcastTemplateChipText}
+                    numberOfLines={1}
+                  >
                     {NITHYA_FULL_TEMPLATE.title}
                   </Text>
                 </TouchableOpacity>
@@ -2129,8 +2271,12 @@ const AdminSevaDetailListScreen = () => {
                   key={idx}
                   style={styles.broadcastTemplateChip}
                   onPress={() => setBroadcastMessage(template)}
-                  activeOpacity={0.7}>
-                  <Text style={styles.broadcastTemplateChipText} numberOfLines={1}>
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={styles.broadcastTemplateChipText}
+                    numberOfLines={1}
+                  >
                     {template}
                   </Text>
                 </TouchableOpacity>
@@ -2139,79 +2285,87 @@ const AdminSevaDetailListScreen = () => {
 
             {/* Same media section for Nithya Homam and Anna Santharpana. */}
             <>
-                <Text
-                  style={[
-                    styles.broadcastInputLabel,
-                    styles.broadcastInputLabelSpaced,
-                  ]}>
-                  Photo, Video, Audio & Link (optional)
-                </Text>
-                {homamImageUrl ? (
-                  <Image
-                    source={{uri: resolveMediaUrl(homamImageUrl) || undefined}}
-                    style={styles.homamImagePreview}
-                    resizeMode="cover"
-                  />
-                ) : null}
-                <View style={styles.homamMediaRow}>
-                  {(
-                    [
-                      ['image', '📷 Photo', homamImageUrl, setHomamImageUrl],
-                      ['video', '🎬 Video', homamVideoUrl, setHomamVideoUrl],
-                      ['audio', '🎵 Audio', homamAudioUrl, setHomamAudioUrl],
-                    ] as const
-                  ).map(([kind, label, value, setValue]) => (
-                    <View key={kind} style={styles.homamMediaItem}>
+              <Text
+                style={[
+                  styles.broadcastInputLabel,
+                  styles.broadcastInputLabelSpaced,
+                ]}
+              >
+                Photo, Video, Audio & Link (optional)
+              </Text>
+              {homamImageUrl ? (
+                <Image
+                  source={{ uri: resolveMediaUrl(homamImageUrl) || undefined }}
+                  style={styles.homamImagePreview}
+                  resizeMode="cover"
+                />
+              ) : null}
+              <View style={styles.homamMediaRow}>
+                {(
+                  [
+                    ['image', '📷 Photo', homamImageUrl, setHomamImageUrl],
+                    ['video', '🎬 Video', homamVideoUrl, setHomamVideoUrl],
+                    ['audio', '🎵 Audio', homamAudioUrl, setHomamAudioUrl],
+                  ] as const
+                ).map(([kind, label, value, setValue]) => (
+                  <View key={kind} style={styles.homamMediaItem}>
+                    <TouchableOpacity
+                      style={[
+                        styles.homamMediaBtn,
+                        value ? styles.homamMediaBtnDone : null,
+                      ]}
+                      disabled={homamUploading !== '' || broadcasting}
+                      onPress={() => void uploadHomamMedia(kind)}
+                      activeOpacity={0.8}
+                    >
+                      {homamUploading === kind ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={Colors.sacredBrown}
+                        />
+                      ) : (
+                        <Text style={styles.homamMediaBtnText}>
+                          {value ? `${label} ✓` : label}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                    {value ? (
                       <TouchableOpacity
-                        style={[
-                          styles.homamMediaBtn,
-                          value ? styles.homamMediaBtnDone : null,
-                        ]}
-                        disabled={homamUploading !== '' || broadcasting}
-                        onPress={() => void uploadHomamMedia(kind)}
-                        activeOpacity={0.8}>
-                        {homamUploading === kind ? (
-                          <ActivityIndicator
-                            size="small"
-                            color={Colors.sacredBrown}
-                          />
-                        ) : (
-                          <Text style={styles.homamMediaBtnText}>
-                            {value ? `${label} ✓` : label}
-                          </Text>
-                        )}
+                        onPress={() => setValue('')}
+                        disabled={broadcasting}
+                      >
+                        <Text style={styles.homamMediaRemove}>Remove</Text>
                       </TouchableOpacity>
-                      {value ? (
-                        <TouchableOpacity
-                          onPress={() => setValue('')}
-                          disabled={broadcasting}>
-                          <Text style={styles.homamMediaRemove}>Remove</Text>
-                        </TouchableOpacity>
-                      ) : null}
-                    </View>
-                  ))}
-                </View>
-                <TextInput
-                  style={[styles.broadcastInput, styles.homamLinkInput]}
-                  value={homamLinkLabel}
-                  onChangeText={setHomamLinkLabel}
-                  maxLength={60}
-                  placeholder="Link name, e.g. Watch video (optional)"
-                  placeholderTextColor={Colors.placeholder}
-                />
-                <TextInput
-                  style={[styles.broadcastInput, styles.homamLinkInput]}
-                  value={homamLinkUrl}
-                  onChangeText={setHomamLinkUrl}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                  placeholder="Link, e.g. https://example.com (optional)"
-                  placeholderTextColor={Colors.placeholder}
-                />
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+              <TextInput
+                style={[styles.broadcastInput, styles.homamLinkInput]}
+                value={homamLinkLabel}
+                onChangeText={setHomamLinkLabel}
+                maxLength={60}
+                placeholder="Link name, e.g. Watch video (optional)"
+                placeholderTextColor={Colors.placeholder}
+              />
+              <TextInput
+                style={[styles.broadcastInput, styles.homamLinkInput]}
+                value={homamLinkUrl}
+                onChangeText={setHomamLinkUrl}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                placeholder="Link, e.g. https://example.com (optional)"
+                placeholderTextColor={Colors.placeholder}
+              />
             </>
 
-            <Text style={[styles.broadcastInputLabel, styles.broadcastInputLabelSpaced]}>
+            <Text
+              style={[
+                styles.broadcastInputLabel,
+                styles.broadcastInputLabelSpaced,
+              ]}
+            >
               When to Send
             </Text>
             <View style={styles.broadcastChipRow}>
@@ -2220,14 +2374,21 @@ const AdminSevaDetailListScreen = () => {
                 return (
                   <TouchableOpacity
                     key={option}
-                    style={[styles.broadcastChip, active && styles.broadcastChipActive]}
-                    onPress={() => setBroadcastSchedule(option)}>
+                    style={[
+                      styles.broadcastChip,
+                      active && styles.broadcastChipActive,
+                    ]}
+                    onPress={() => setBroadcastSchedule(option)}
+                  >
                     <Text
                       style={[
                         styles.broadcastChipText,
                         active && styles.broadcastChipTextActive,
-                      ]}>
-                      {option === 'Now' ? '⚡ Now (Instant)' : '⏰ Later (Schedule)'}
+                      ]}
+                    >
+                      {option === 'Now'
+                        ? '⚡ Now (Instant)'
+                        : '⏰ Later (Schedule)'}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -2238,7 +2399,8 @@ const AdminSevaDetailListScreen = () => {
               <View style={styles.scheduleRow}>
                 <TouchableOpacity
                   style={styles.scheduleBtn}
-                  onPress={() => setShowBroadcastDate(true)}>
+                  onPress={() => setShowBroadcastDate(true)}
+                >
                   <Text style={styles.scheduleBtnIcon}>📅</Text>
                   <Text style={styles.scheduleText}>
                     {formatDateLabel(broadcastScheduledAt)}
@@ -2246,7 +2408,8 @@ const AdminSevaDetailListScreen = () => {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.scheduleBtn}
-                  onPress={() => setShowBroadcastTime(true)}>
+                  onPress={() => setShowBroadcastTime(true)}
+                >
                   <Text style={styles.scheduleBtnIcon}>⏰</Text>
                   <Text style={styles.scheduleText}>
                     {formatTimeLabel(broadcastScheduledAt)}
@@ -2256,20 +2419,24 @@ const AdminSevaDetailListScreen = () => {
             ) : null}
 
             <Text style={styles.broadcastCountHint}>
-              Ready to send to {selectedItems.length} of {notifyableItems.length} selected devotees
+              Ready to send to {selectedItems.length} of{' '}
+              {notifyableItems.length} selected devotees
             </Text>
 
             <TouchableOpacity
               style={[
                 styles.broadcastSendBtn,
-                (broadcasting || homamUploading !== '' || !selectedItems.length) &&
+                (broadcasting ||
+                  homamUploading !== '' ||
+                  !selectedItems.length) &&
                   styles.broadcastSendBtnDisabled,
               ]}
               disabled={
                 broadcasting || homamUploading !== '' || !selectedItems.length
               }
               onPress={sendBroadcastMessage}
-              activeOpacity={0.85}>
+              activeOpacity={0.85}
+            >
               {broadcasting ? (
                 <ActivityIndicator color={Colors.white} size="small" />
               ) : (
@@ -2288,11 +2455,13 @@ const AdminSevaDetailListScreen = () => {
         visible={monthDropdownOpen}
         transparent
         animationType="fade"
-        onRequestClose={() => setMonthDropdownOpen(false)}>
+        onRequestClose={() => setMonthDropdownOpen(false)}
+      >
         <TouchableOpacity
           style={styles.monthModalBackdrop}
           activeOpacity={1}
-          onPress={() => setMonthDropdownOpen(false)}>
+          onPress={() => setMonthDropdownOpen(false)}
+        >
           <View style={styles.monthDropdownSheet}>
             <Text style={styles.monthSheetTitle}>
               {t('filterByMonth') || 'FILTER BY MONTH'}
@@ -2307,12 +2476,14 @@ const AdminSevaDetailListScreen = () => {
                   setPaymentMonth('');
                   setPreferDateFilter('');
                   setMonthDropdownOpen(false);
-                }}>
+                }}
+              >
                 <Text
                   style={[
                     styles.monthSheetRowText,
                     !paymentMonth ? styles.monthSheetRowTextActive : null,
-                  ]}>
+                  ]}
+                >
                   {t('allMonths') || 'All months'}
                 </Text>
               </TouchableOpacity>
@@ -2338,12 +2509,14 @@ const AdminSevaDetailListScreen = () => {
                         setPreferDateFilter('');
                       }
                       setMonthDropdownOpen(false);
-                    }}>
+                    }}
+                  >
                     <Text
                       style={[
                         styles.monthSheetRowText,
                         active ? styles.monthSheetRowTextActive : null,
-                      ]}>
+                      ]}
+                    >
                       {opt.label}
                     </Text>
                   </TouchableOpacity>
@@ -2405,9 +2578,16 @@ const AdminSevaDetailListScreen = () => {
         transparent
         animationType="slide"
         statusBarTranslucent
-        onRequestClose={closeReplyModal}>
+        onRequestClose={closeReplyModal}
+      >
         <KeyboardSheetBackdrop style={styles.modalOverlay}>
-          <View style={[styles.modalCard, {paddingBottom: sheetBottomPad}]}>
+          <View
+            style={[
+              styles.modalCard,
+              styles.editModalCard,
+              { paddingBottom: sheetBottomPad },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>
@@ -2420,7 +2600,8 @@ const AdminSevaDetailListScreen = () => {
               </View>
               <TouchableOpacity
                 onPress={closeReplyModal}
-                style={styles.modalCloseBtn}>
+                style={styles.modalCloseBtn}
+              >
                 <Text style={styles.modalCloseText}>✕</Text>
               </TouchableOpacity>
             </View>
@@ -2429,12 +2610,14 @@ const AdminSevaDetailListScreen = () => {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.quickTemplatesScroll}>
+              contentContainerStyle={styles.quickTemplatesScroll}
+            >
               {QUICK_TEMPLATES.map((tmpl, idx) => (
                 <TouchableOpacity
                   key={idx}
                   style={styles.templateChip}
-                  onPress={() => setReplyText(tmpl)}>
+                  onPress={() => setReplyText(tmpl)}
+                >
                   <Text style={styles.templateChipText}>{tmpl}</Text>
                 </TouchableOpacity>
               ))}
@@ -2454,7 +2637,8 @@ const AdminSevaDetailListScreen = () => {
             <View style={styles.notificationNotice}>
               <Text style={styles.notificationNoticeIcon}>ℹ️</Text>
               <Text style={styles.notificationNoticeText}>
-                Devotee will immediately receive an in-app notification and an instant pop-up on their phone.
+                Devotee will immediately receive an in-app notification and an
+                instant pop-up on their phone.
               </Text>
             </View>
 
@@ -2462,7 +2646,8 @@ const AdminSevaDetailListScreen = () => {
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={closeReplyModal}
-                disabled={submittingReply}>
+                disabled={submittingReply}
+              >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
 
@@ -2472,7 +2657,8 @@ const AdminSevaDetailListScreen = () => {
                   submittingReply && styles.modalSendBtnDisabled,
                 ]}
                 onPress={submitReply}
-                disabled={submittingReply}>
+                disabled={submittingReply}
+              >
                 {submittingReply ? (
                   <ActivityIndicator color={Colors.white} size="small" />
                 ) : (
@@ -2490,16 +2676,18 @@ const AdminSevaDetailListScreen = () => {
         transparent
         animationType="slide"
         statusBarTranslucent
-        onRequestClose={closeEditModal}>
+        onRequestClose={closeEditModal}
+      >
         <KeyboardSheetBackdrop style={styles.modalOverlay}>
           <View
             style={[
               styles.modalCard,
               styles.editModalCard,
-              {paddingBottom: sheetBottomPad},
-            ]}>
+              { paddingBottom: sheetBottomPad },
+            ]}
+          >
             <View style={styles.modalHeader}>
-              <View style={{flex: 1, marginRight: 8}}>
+              <View style={{ flex: 1, marginRight: 8 }}>
                 <Text style={styles.modalTitle}>Edit Seva Details</Text>
                 <Text style={styles.modalSub}>
                   {screenTitle} • ₹{selectedDonation?.amount ?? '—'}
@@ -2507,7 +2695,8 @@ const AdminSevaDetailListScreen = () => {
               </View>
               <TouchableOpacity
                 onPress={closeEditModal}
-                style={styles.modalCloseBtn}>
+                style={styles.modalCloseBtn}
+              >
                 <Text style={styles.modalCloseText}>✕</Text>
               </TouchableOpacity>
             </View>
@@ -2516,7 +2705,11 @@ const AdminSevaDetailListScreen = () => {
               style={styles.editScroll}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.editFormScroll}>
+              contentContainerStyle={[
+                styles.editFormScroll,
+                { paddingBottom: 8 + keyboardHeight },
+              ]}
+            >
               <Text style={styles.inputLabel}>Devotee name</Text>
               <TextInput
                 style={styles.editInput}
@@ -2543,20 +2736,23 @@ const AdminSevaDetailListScreen = () => {
                 <TouchableOpacity
                   style={[styles.editInput, styles.editDateBtn]}
                   onPress={openEditPreferDatePicker}
-                  activeOpacity={0.8}>
+                  activeOpacity={0.8}
+                >
                   <Text
                     style={
                       editPreferDate
                         ? styles.editDateValue
                         : styles.editDatePlaceholder
-                    }>
+                    }
+                  >
                     {formatPreferDate(editPreferDate) || 'Tap to select date'}
                   </Text>
                 </TouchableOpacity>
                 {editPreferDate ? (
                   <TouchableOpacity
                     style={styles.editClearDateBtn}
-                    onPress={() => setEditPreferDate('')}>
+                    onPress={() => setEditPreferDate('')}
+                  >
                     <Text style={styles.editClearDateText}>Clear</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -2627,7 +2823,8 @@ const AdminSevaDetailListScreen = () => {
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={closeEditModal}
-                disabled={savingEdit}>
+                disabled={savingEdit}
+              >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -2636,7 +2833,8 @@ const AdminSevaDetailListScreen = () => {
                   savingEdit && styles.modalSendBtnDisabled,
                 ]}
                 onPress={submitEdit}
-                disabled={savingEdit}>
+                disabled={savingEdit}
+              >
                 {savingEdit ? (
                   <ActivityIndicator color={Colors.white} size="small" />
                 ) : (
@@ -3182,11 +3380,11 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
   },
   editModalCard: {
-    maxHeight: '92%',
+    height: '90%',
+    maxHeight: '90%',
   },
   editScroll: {
-    flexGrow: 0,
-    flexShrink: 1,
+    flex: 1,
   },
   editFormScroll: {
     paddingBottom: 8,
@@ -3545,7 +3743,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     elevation: 2,
     shadowColor: Colors.sacredBrown,
-    shadowOffset: {width: 0, height: 2},
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 4,
   },

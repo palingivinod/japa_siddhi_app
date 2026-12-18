@@ -1,4 +1,4 @@
-import React, {useCallback, useRef, useState} from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,17 +13,20 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useFocusEffect, useRoute} from '@react-navigation/native';
+import { useFocusEffect, useRoute } from '@react-navigation/native';
 
 import Colors from '../../theme/colors';
-import apiService, {getApiError} from '../../services/apiService';
-import {resolveMediaUrl} from '../../services/profilePhoto';
-import {pickCroppedPhoto} from '../../services/cropPhoto';
-import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
+import apiService, { getApiError } from '../../services/apiService';
+import { resolveMediaUrl } from '../../services/profilePhoto';
+import { pickCroppedPhoto } from '../../services/cropPhoto';
+import { pickAudioFile, pickFeedbackVideo } from '../../services/mediaPick';
 import AdminScreenLayout from './AdminScreenLayout';
-import KeyboardSheetBackdrop from '../../components/KeyboardSheetBackdrop';
-import {useSheetBottomPad} from '../../utils/safeArea';
-import {TempleReclaimItem} from '../templeReclaim/TempleReclaimScreen';
+import KeyboardSheetBackdrop, {
+  useKeyboardHeight,
+} from '../../components/KeyboardSheetBackdrop';
+import { useSheetBottomPad } from '../../utils/safeArea';
+import { openLocation } from '../../utils/openLocation';
+import { TempleReclaimItem } from '../templeReclaim/TempleReclaimScreen';
 
 type AdminDonor = {
   id: number;
@@ -74,6 +77,7 @@ const AdminTempleReclaimScreen = () => {
       : 'Temple Reclaim/Rejuvenate History');
 
   const sheetBottomPad = useSheetBottomPad(18);
+  const keyboardHeight = useKeyboardHeight();
   const [tab, setTab] = useState<'ONGOING' | 'COMPLETED'>('ONGOING');
   const [ongoing, setOngoing] = useState<TempleReclaimItem[]>([]);
   const [completed, setCompleted] = useState<TempleReclaimItem[]>([]);
@@ -87,6 +91,7 @@ const AdminTempleReclaimScreen = () => {
   const [templeName, setTempleName] = useState('');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('');
+  const [location, setLocation] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
@@ -141,6 +146,7 @@ const AdminTempleReclaimScreen = () => {
     setTempleName('');
     setDescription('');
     setAddress('');
+    setLocation('');
     setTargetAmount('');
     setImageUrl('');
     setVideoUrl('');
@@ -153,6 +159,7 @@ const AdminTempleReclaimScreen = () => {
     setTempleName(item.templeName);
     setDescription(item.description);
     setAddress(item.address);
+    setLocation(item.location || '');
     setTargetAmount(String(Math.round(item.targetAmount)));
     setImageUrl(item.imageUrl || '');
     setVideoUrl(item.videoUrl || '');
@@ -162,7 +169,7 @@ const AdminTempleReclaimScreen = () => {
 
   const uploadMedia = async (
     endpoint: string,
-    file: {uri: string; type?: string; name?: string},
+    file: { uri: string; type?: string; name?: string },
     fieldName: string,
   ): Promise<string> => {
     const formData = new FormData();
@@ -172,7 +179,7 @@ const AdminTempleReclaimScreen = () => {
       name: file.name || `upload_${Date.now()}`,
     } as any);
     const res = await apiService.post(endpoint, formData, {
-      headers: {'Content-Type': 'multipart/form-data'},
+      headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 120000,
     });
     const d = res.data?.data || {};
@@ -182,7 +189,12 @@ const AdminTempleReclaimScreen = () => {
   const handlePickImage = async () => {
     setUploadingImage(true);
     try {
-      const picked = await pickCroppedPhoto();
+      const picked = await pickCroppedPhoto({
+        title: 'Temple photo',
+        camera: 'Camera',
+        gallery: 'Gallery',
+        cancel: 'Cancel',
+      });
       if (!picked?.uri) {
         return;
       }
@@ -208,7 +220,10 @@ const AdminTempleReclaimScreen = () => {
   const handlePickVideo = async () => {
     setUploadingVideo(true);
     try {
-      const picked = await pickFeedbackVideo();
+      const picked = await pickFeedbackVideo({
+        title: 'Temple video',
+        message: 'Choose a video of the temple.',
+      });
       if (!picked?.uri) {
         return;
       }
@@ -217,7 +232,7 @@ const AdminTempleReclaimScreen = () => {
         {
           uri: picked.uri,
           type: picked.type || 'video/mp4',
-          name: picked.name || `temple_${Date.now()}.mp4`,
+          name: picked.fileName || `temple_${Date.now()}.mp4`,
         },
         'video',
       );
@@ -243,7 +258,7 @@ const AdminTempleReclaimScreen = () => {
         {
           uri: picked.uri,
           type: picked.type || 'audio/mpeg',
-          name: picked.name || `temple_${Date.now()}.mp3`,
+          name: picked.fileName || `temple_${Date.now()}.mp3`,
         },
         'audio',
       );
@@ -274,6 +289,7 @@ const AdminTempleReclaimScreen = () => {
         templeName: cleanName,
         description: description.trim(),
         address: address.trim(),
+        location: location.trim(),
         targetAmount: amt,
         imageUrl,
         videoUrl,
@@ -301,7 +317,7 @@ const AdminTempleReclaimScreen = () => {
       'Delete temple request?',
       `Delete "${item.templeName}" and its donor records?`,
       [
-        {text: 'Cancel', style: 'cancel'},
+        { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
@@ -312,7 +328,10 @@ const AdminTempleReclaimScreen = () => {
               );
               await load();
             } catch (err) {
-              Alert.alert('Delete failed', getApiError(err, 'Unable to delete.'));
+              Alert.alert(
+                'Delete failed',
+                getApiError(err, 'Unable to delete.'),
+              );
             }
           },
         },
@@ -343,7 +362,9 @@ const AdminTempleReclaimScreen = () => {
       return;
     }
     setSelectedUserIds(prev =>
-      prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId],
+      prev.includes(userId)
+        ? prev.filter(id => id !== userId)
+        : [...prev, userId],
     );
   };
 
@@ -360,7 +381,10 @@ const AdminTempleReclaimScreen = () => {
 
   const openReplyFor = (userIds: number[], label: string) => {
     if (userIds.length === 0) {
-      Alert.alert('No app user', 'Selected donor(s) do not have an app account.');
+      Alert.alert(
+        'No app user',
+        'Selected donor(s) do not have an app account.',
+      );
       return;
     }
     setReplyTargetIds(userIds);
@@ -399,41 +423,47 @@ const AdminTempleReclaimScreen = () => {
   return (
     <AdminScreenLayout
       title={screenTitle}
+      tab="AdminMore"
       showBack
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
           onRefresh={() => void load(true)}
-          tintColor={Colors.sacredGold}
+          tintColor={Colors.templeGold}
         />
-      }>
-      <TouchableOpacity
-        style={styles.addBtn}
-        onPress={openAdd}
-        activeOpacity={0.85}>
-        <Text style={styles.addBtnText}>+ Add Temple</Text>
-      </TouchableOpacity>
+      }
+    >
+      {mode === 'ADD' ? (
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={openAdd}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.addBtnText}>+ Add Temple</Text>
+        </TouchableOpacity>
+      ) : null}
 
       <View style={styles.tabRow}>
         <TouchableOpacity
           style={[styles.tabBtn, tab === 'ONGOING' && styles.tabBtnActive]}
-          onPress={() => setTab('ONGOING')}>
+          onPress={() => setTab('ONGOING')}
+        >
           <Text
-            style={[
-              styles.tabText,
-              tab === 'ONGOING' && styles.tabTextActive,
-            ]}>
+            style={[styles.tabText, tab === 'ONGOING' && styles.tabTextActive]}
+          >
             Ongoing ({ongoing.length})
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tabBtn, tab === 'COMPLETED' && styles.tabBtnActive]}
-          onPress={() => setTab('COMPLETED')}>
+          onPress={() => setTab('COMPLETED')}
+        >
           <Text
             style={[
               styles.tabText,
               tab === 'COMPLETED' && styles.tabTextActive,
-            ]}>
+            ]}
+          >
             Completed ({completed.length})
           </Text>
         </TouchableOpacity>
@@ -441,7 +471,7 @@ const AdminTempleReclaimScreen = () => {
 
       {loading ? (
         <ActivityIndicator
-          color={Colors.sacredGold}
+          color={Colors.templeGold}
           size="large"
           style={styles.loader}
         />
@@ -455,9 +485,11 @@ const AdminTempleReclaimScreen = () => {
       ) : activeList.length === 0 ? (
         <View style={styles.emptyBox}>
           <Text style={styles.emptyText}>
-            {tab === 'ONGOING'
+            {tab === 'COMPLETED'
+              ? 'No completed temple requests yet.'
+              : mode === 'ADD'
               ? 'No ongoing temple requests yet. Tap "+ Add Temple" to create one.'
-              : 'No completed temple requests yet.'}
+              : 'No ongoing temple requests yet.'}
           </Text>
         </View>
       ) : (
@@ -467,7 +499,7 @@ const AdminTempleReclaimScreen = () => {
             <View key={item.id} style={styles.card}>
               {img ? (
                 <Image
-                  source={{uri: img}}
+                  source={{ uri: img }}
                   style={styles.cardImage}
                   resizeMode="cover"
                 />
@@ -475,6 +507,15 @@ const AdminTempleReclaimScreen = () => {
               <Text style={styles.cardTitle}>{item.templeName}</Text>
               {item.address ? (
                 <Text style={styles.cardSub}>📍 {item.address}</Text>
+              ) : null}
+              {item.location ? (
+                <TouchableOpacity
+                  style={styles.locationBtn}
+                  onPress={() => openLocation(item.location)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.locationBtnText}>📍 View Location</Text>
+                </TouchableOpacity>
               ) : null}
               {item.description ? (
                 <Text style={styles.cardDesc} numberOfLines={3}>
@@ -486,36 +527,45 @@ const AdminTempleReclaimScreen = () => {
                 <Text style={styles.moneyTag}>
                   Target: {formatRupees(item.targetAmount)}
                 </Text>
-                <Text style={[styles.moneyTag, {color: '#067647'}]}>
+                <Text style={[styles.moneyTag, { color: '#067647' }]}>
                   Collected: {formatRupees(item.collectedAmount)}
                 </Text>
-                <Text style={[styles.moneyTag, {color: '#B42318'}]}>
+                <Text style={[styles.moneyTag, { color: '#B42318' }]}>
                   Remaining: {formatRupees(item.remainingAmount)}
                 </Text>
               </View>
 
               <View style={styles.mediaBadges}>
-                {item.imageUrl ? <Text style={styles.badge}>🖼 Image</Text> : null}
-                {item.videoUrl ? <Text style={styles.badge}>🎬 Video</Text> : null}
-                {item.audioUrl ? <Text style={styles.badge}>🔊 Audio</Text> : null}
+                {item.imageUrl ? (
+                  <Text style={styles.badge}>🖼 Image</Text>
+                ) : null}
+                {item.videoUrl ? (
+                  <Text style={styles.badge}>🎬 Video</Text>
+                ) : null}
+                {item.audioUrl ? (
+                  <Text style={styles.badge}>🔊 Audio</Text>
+                ) : null}
               </View>
 
               <View style={styles.cardActions}>
                 <TouchableOpacity
                   style={styles.donorsBtn}
-                  onPress={() => void openDonors(item)}>
+                  onPress={() => void openDonors(item)}
+                >
                   <Text style={styles.donorsBtnText}>
                     View Donors ({item.donorCount})
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.editBtn}
-                  onPress={() => openEdit(item)}>
+                  onPress={() => openEdit(item)}
+                >
                   <Text style={styles.editBtnText}>Edit</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.delBtn}
-                  onPress={() => confirmDelete(item)}>
+                  onPress={() => confirmDelete(item)}
+                >
                   <Text style={styles.delBtnText}>Delete</Text>
                 </TouchableOpacity>
               </View>
@@ -530,24 +580,34 @@ const AdminTempleReclaimScreen = () => {
         transparent
         animationType="slide"
         statusBarTranslucent
-        onRequestClose={() => !saving && setFormVisible(false)}>
+        onRequestClose={() => !saving && setFormVisible(false)}
+      >
         <KeyboardSheetBackdrop style={styles.modalOverlay}>
-          <View style={[styles.modalCard, {paddingBottom: sheetBottomPad}]}>
+          <View
+            style={[
+              styles.modalCard,
+              styles.fixedSheet,
+              { paddingBottom: sheetBottomPad },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
                 {editingId ? 'Edit Temple Request' : 'Add Temple Request'}
               </Text>
               <TouchableOpacity
                 onPress={() => !saving && setFormVisible(false)}
-                style={styles.closeBtn}>
+                style={styles.closeBtn}
+              >
                 <Text style={styles.closeBtnText}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <ScrollView
-              style={styles.modalScroll}
+              style={styles.fixedSheetScroll}
+              contentContainerStyle={{ paddingBottom: 8 + keyboardHeight }}
               keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}>
+              showsVerticalScrollIndicator={false}
+            >
               <Text style={styles.inputLabel}>Temple Name *</Text>
               <TextInput
                 style={styles.input}
@@ -577,6 +637,27 @@ const AdminTempleReclaimScreen = () => {
                 placeholderTextColor={Colors.placeholder}
               />
 
+              <Text style={styles.inputLabel}>Location (optional)</Text>
+              <TextInput
+                style={styles.input}
+                value={location}
+                onChangeText={setLocation}
+                placeholder="Google Maps link or 17.3850, 78.4867"
+                placeholderTextColor={Colors.placeholder}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {location.trim() ? (
+                <TouchableOpacity
+                  onPress={() => openLocation(location)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.locationTestText}>
+                    Tap to check this location
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+
               <Text style={styles.inputLabel}>
                 Money to Reclaim/Rejuvenate (₹) *
               </Text>
@@ -596,9 +677,13 @@ const AdminTempleReclaimScreen = () => {
                 <TouchableOpacity
                   style={styles.uploadBtn}
                   onPress={() => void handlePickImage()}
-                  disabled={uploadingImage}>
+                  disabled={uploadingImage}
+                >
                   {uploadingImage ? (
-                    <ActivityIndicator size="small" color={Colors.sacredBrown} />
+                    <ActivityIndicator
+                      size="small"
+                      color={Colors.sacredBrown}
+                    />
                   ) : (
                     <Text style={styles.uploadBtnText}>
                       {imageUrl ? '🖼 Image ✓' : '🖼 Upload Image'}
@@ -608,14 +693,15 @@ const AdminTempleReclaimScreen = () => {
                 {imageUrl ? (
                   <TouchableOpacity
                     style={styles.clearBtn}
-                    onPress={() => setImageUrl('')}>
+                    onPress={() => setImageUrl('')}
+                  >
                     <Text style={styles.clearBtnText}>Remove</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
               {imageUrl ? (
                 <Image
-                  source={{uri: resolveMediaUrl(imageUrl)}}
+                  source={{ uri: resolveMediaUrl(imageUrl) || undefined }}
                   style={styles.previewImg}
                   resizeMode="cover"
                 />
@@ -625,9 +711,13 @@ const AdminTempleReclaimScreen = () => {
                 <TouchableOpacity
                   style={styles.uploadBtn}
                   onPress={() => void handlePickVideo()}
-                  disabled={uploadingVideo}>
+                  disabled={uploadingVideo}
+                >
                   {uploadingVideo ? (
-                    <ActivityIndicator size="small" color={Colors.sacredBrown} />
+                    <ActivityIndicator
+                      size="small"
+                      color={Colors.sacredBrown}
+                    />
                   ) : (
                     <Text style={styles.uploadBtnText}>
                       {videoUrl ? '🎬 Video ✓' : '🎬 Upload Video'}
@@ -637,7 +727,8 @@ const AdminTempleReclaimScreen = () => {
                 {videoUrl ? (
                   <TouchableOpacity
                     style={styles.clearBtn}
-                    onPress={() => setVideoUrl('')}>
+                    onPress={() => setVideoUrl('')}
+                  >
                     <Text style={styles.clearBtnText}>Remove</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -647,9 +738,13 @@ const AdminTempleReclaimScreen = () => {
                 <TouchableOpacity
                   style={styles.uploadBtn}
                   onPress={() => void handlePickAudio()}
-                  disabled={uploadingAudio}>
+                  disabled={uploadingAudio}
+                >
                   {uploadingAudio ? (
-                    <ActivityIndicator size="small" color={Colors.sacredBrown} />
+                    <ActivityIndicator
+                      size="small"
+                      color={Colors.sacredBrown}
+                    />
                   ) : (
                     <Text style={styles.uploadBtnText}>
                       {audioUrl ? '🔊 Audio ✓' : '🔊 Upload Audio'}
@@ -659,33 +754,36 @@ const AdminTempleReclaimScreen = () => {
                 {audioUrl ? (
                   <TouchableOpacity
                     style={styles.clearBtn}
-                    onPress={() => setAudioUrl('')}>
+                    onPress={() => setAudioUrl('')}
+                  >
                     <Text style={styles.clearBtnText}>Remove</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
-            </ScrollView>
 
-            <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setFormVisible(false)}
-                disabled={saving}>
-                <Text style={styles.cancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.saveBtn, saving && {opacity: 0.6}]}
-                onPress={() => void saveForm()}
-                disabled={saving}>
-                {saving ? (
-                  <ActivityIndicator color={Colors.white} size="small" />
-                ) : (
-                  <Text style={styles.saveText}>
-                    {editingId ? 'Save Changes' : 'Create Request'}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
+              <View style={styles.modalFooter}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setFormVisible(false)}
+                  disabled={saving}
+                >
+                  <Text style={styles.cancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.saveBtn, saving && { opacity: 0.6 }]}
+                  onPress={() => void saveForm()}
+                  disabled={saving}
+                >
+                  {saving ? (
+                    <ActivityIndicator color={Colors.white} size="small" />
+                  ) : (
+                    <Text style={styles.saveText}>
+                      {editingId ? 'Save Changes' : 'Create Request'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </KeyboardSheetBackdrop>
       </Modal>
@@ -696,21 +794,24 @@ const AdminTempleReclaimScreen = () => {
         transparent
         animationType="slide"
         statusBarTranslucent
-        onRequestClose={() => setDonorsFor(null)}>
+        onRequestClose={() => setDonorsFor(null)}
+      >
         <View style={styles.modalOverlay}>
           <View
             style={[
               styles.modalCard,
               styles.donorsModalCard,
-              {paddingBottom: sheetBottomPad},
-            ]}>
+              { paddingBottom: sheetBottomPad },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle} numberOfLines={2}>
                 Donors · {donorsFor?.templeName}
               </Text>
               <TouchableOpacity
                 onPress={() => setDonorsFor(null)}
-                style={styles.closeBtn}>
+                style={styles.closeBtn}
+              >
                 <Text style={styles.closeBtnText}>✕</Text>
               </TouchableOpacity>
             </View>
@@ -719,18 +820,20 @@ const AdminTempleReclaimScreen = () => {
               <View style={styles.selectToolbar}>
                 <TouchableOpacity
                   style={styles.selectToolBtn}
-                  onPress={selectAllDonors}>
+                  onPress={selectAllDonors}
+                >
                   <Text style={styles.selectToolText}>Select All</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.selectToolBtn}
-                  onPress={() => setSelectedUserIds([])}>
+                  onPress={() => setSelectedUserIds([])}
+                >
                   <Text style={styles.selectToolText}>Clear</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[
                     styles.sendSelectedBtn,
-                    selectedUserIds.length === 0 && {opacity: 0.5},
+                    selectedUserIds.length === 0 && { opacity: 0.5 },
                   ]}
                   disabled={selectedUserIds.length === 0}
                   onPress={() =>
@@ -738,7 +841,8 @@ const AdminTempleReclaimScreen = () => {
                       selectedUserIds,
                       `${selectedUserIds.length} selected donor(s)`,
                     )
-                  }>
+                  }
+                >
                   <Text style={styles.sendSelectedText}>
                     Send Message ({selectedUserIds.length})
                   </Text>
@@ -746,10 +850,10 @@ const AdminTempleReclaimScreen = () => {
               </View>
             ) : null}
 
-            <View style={{flex: 1, position: 'relative'}}>
+            <View style={{ flex: 1, position: 'relative' }}>
               {donorsLoading ? (
                 <ActivityIndicator
-                  color={Colors.sacredGold}
+                  color={Colors.templeGold}
                   size="large"
                   style={styles.loader}
                 />
@@ -759,7 +863,8 @@ const AdminTempleReclaimScreen = () => {
                 <ScrollView
                   ref={donorsScrollRef}
                   style={styles.donorsScroll}
-                  contentContainerStyle={{paddingBottom: 56}}>
+                  contentContainerStyle={{ paddingBottom: 56 }}
+                >
                   {donors.map(d => {
                     const isSelected = Boolean(
                       d.userId && selectedUserIds.includes(d.userId),
@@ -771,15 +876,16 @@ const AdminTempleReclaimScreen = () => {
                             style={[
                               styles.checkbox,
                               isSelected && styles.checkboxChecked,
-                              !d.userId && {opacity: 0.35},
+                              !d.userId && { opacity: 0.35 },
                             ]}
                             disabled={!d.userId}
-                            onPress={() => toggleSelectUser(d.userId)}>
+                            onPress={() => toggleSelectUser(d.userId)}
+                          >
                             <Text style={styles.checkboxText}>
                               {isSelected ? '✓' : ''}
                             </Text>
                           </TouchableOpacity>
-                          <View style={{flex: 1}}>
+                          <View style={{ flex: 1 }}>
                             <Text style={styles.donorName}>{d.donorName}</Text>
                             {d.donorCity ? (
                               <Text style={styles.donorMeta}>
@@ -802,13 +908,17 @@ const AdminTempleReclaimScreen = () => {
                             <>
                               <TouchableOpacity
                                 style={styles.callBtn}
-                                onPress={() => handleCall(d.donorPhone)}>
+                                onPress={() => handleCall(d.donorPhone)}
+                              >
                                 <Text style={styles.callBtnText}>📞 Call</Text>
                               </TouchableOpacity>
                               <TouchableOpacity
                                 style={styles.waBtn}
-                                onPress={() => handleWhatsApp(d.donorPhone)}>
-                                <Text style={styles.waBtnText}>💬 WhatsApp</Text>
+                                onPress={() => handleWhatsApp(d.donorPhone)}
+                              >
+                                <Text style={styles.waBtnText}>
+                                  💬 WhatsApp
+                                </Text>
                               </TouchableOpacity>
                             </>
                           ) : null}
@@ -817,7 +927,8 @@ const AdminTempleReclaimScreen = () => {
                               style={styles.replyBtn}
                               onPress={() =>
                                 openReplyFor([d.userId!], d.donorName)
-                              }>
+                              }
+                            >
                               <Text style={styles.replyBtnText}>✉ Reply</Text>
                             </TouchableOpacity>
                           ) : null}
@@ -834,15 +945,20 @@ const AdminTempleReclaimScreen = () => {
                   <TouchableOpacity
                     style={styles.jumpBtn}
                     onPress={() =>
-                      donorsScrollRef.current?.scrollTo({y: 0, animated: true})
-                    }>
+                      donorsScrollRef.current?.scrollTo({
+                        y: 0,
+                        animated: true,
+                      })
+                    }
+                  >
                     <Text style={styles.jumpBtnText}>↑</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.jumpBtn}
                     onPress={() =>
-                      donorsScrollRef.current?.scrollToEnd({animated: true})
-                    }>
+                      donorsScrollRef.current?.scrollToEnd({ animated: true })
+                    }
+                  >
                     <Text style={styles.jumpBtnText}>↓</Text>
                   </TouchableOpacity>
                 </View>
@@ -858,46 +974,63 @@ const AdminTempleReclaimScreen = () => {
         transparent
         animationType="slide"
         statusBarTranslucent
-        onRequestClose={() => !sendingReply && setReplyVisible(false)}>
+        onRequestClose={() => !sendingReply && setReplyVisible(false)}
+      >
         <KeyboardSheetBackdrop style={styles.modalOverlay}>
-          <View style={[styles.modalCard, {paddingBottom: sheetBottomPad}]}>
+          <View
+            style={[
+              styles.modalCard,
+              styles.fixedSheet,
+              { paddingBottom: sheetBottomPad },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
                 Message to {replyTargetLabel}
               </Text>
               <TouchableOpacity
                 onPress={() => !sendingReply && setReplyVisible(false)}
-                style={styles.closeBtn}>
+                style={styles.closeBtn}
+              >
                 <Text style={styles.closeBtnText}>✕</Text>
               </TouchableOpacity>
             </View>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              value={replyText}
-              onChangeText={setReplyText}
-              placeholder="Write your update or reply message..."
-              placeholderTextColor={Colors.placeholder}
-              multiline
-              textAlignVertical="top"
-            />
-            <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setReplyVisible(false)}
-                disabled={sendingReply}>
-                <Text style={styles.cancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.saveBtn, sendingReply && {opacity: 0.6}]}
-                onPress={() => void sendReply()}
-                disabled={sendingReply}>
-                {sendingReply ? (
-                  <ActivityIndicator color={Colors.white} size="small" />
-                ) : (
-                  <Text style={styles.saveText}>Send Message</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+            <ScrollView
+              style={styles.fixedSheetScroll}
+              contentContainerStyle={{ paddingBottom: 8 + keyboardHeight }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={replyText}
+                onChangeText={setReplyText}
+                placeholder="Write your update or reply message..."
+                placeholderTextColor={Colors.placeholder}
+                multiline
+                textAlignVertical="top"
+              />
+              <View style={styles.modalFooter}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setReplyVisible(false)}
+                  disabled={sendingReply}
+                >
+                  <Text style={styles.cancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.saveBtn, sendingReply && { opacity: 0.6 }]}
+                  onPress={() => void sendReply()}
+                  disabled={sendingReply}
+                >
+                  {sendingReply ? (
+                    <ActivityIndicator color={Colors.white} size="small" />
+                  ) : (
+                    <Text style={styles.saveText}>Send Message</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </KeyboardSheetBackdrop>
       </Modal>
@@ -909,14 +1042,14 @@ export default AdminTempleReclaimScreen;
 
 const styles = StyleSheet.create({
   addBtn: {
-    backgroundColor: Colors.sacredGold,
+    backgroundColor: Colors.templeGold,
     paddingVertical: 13,
     borderRadius: 12,
     alignItems: 'center',
     marginBottom: 14,
   },
-  addBtnText: {color: Colors.white, fontWeight: '800', fontSize: 15},
-  tabRow: {flexDirection: 'row', gap: 10, marginBottom: 14},
+  addBtnText: { color: Colors.white, fontWeight: '800', fontSize: 15 },
+  tabRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   tabBtn: {
     flex: 1,
     paddingVertical: 10,
@@ -930,9 +1063,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.sacredBrown,
     borderColor: Colors.sacredBrown,
   },
-  tabText: {fontSize: 13, fontWeight: '700', color: Colors.sacredBrown},
-  tabTextActive: {color: Colors.white},
-  loader: {marginTop: 32},
+  tabText: { fontSize: 13, fontWeight: '700', color: Colors.sacredBrown },
+  tabTextActive: { color: Colors.white },
+  loader: { marginTop: 32 },
   emptyBox: {
     backgroundColor: Colors.white,
     borderRadius: 14,
@@ -947,14 +1080,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 10,
   },
-  errorText: {color: '#B42318', marginBottom: 10, textAlign: 'center'},
+  errorText: { color: '#B42318', marginBottom: 10, textAlign: 'center' },
   retryBtn: {
-    backgroundColor: Colors.sacredGold,
+    backgroundColor: Colors.templeGold,
     paddingHorizontal: 18,
     paddingVertical: 8,
     borderRadius: 10,
   },
-  retryText: {color: Colors.white, fontWeight: '700'},
+  retryText: { color: Colors.white, fontWeight: '700' },
   card: {
     backgroundColor: Colors.white,
     borderRadius: 16,
@@ -963,18 +1096,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.cardBorder,
   },
-  cardImage: {width: '100%', height: 150, borderRadius: 12, marginBottom: 10},
-  cardTitle: {fontSize: 16, fontWeight: '800', color: Colors.sacredBrown},
-  cardSub: {fontSize: 13, color: Colors.textSecondary, marginTop: 4},
-  cardDesc: {fontSize: 13, color: '#4A3B2C', marginTop: 6, lineHeight: 19},
+  cardImage: { width: '100%', height: 150, borderRadius: 12, marginBottom: 10 },
+  cardTitle: { fontSize: 16, fontWeight: '800', color: Colors.sacredBrown },
+  cardSub: { fontSize: 13, color: Colors.textSecondary, marginTop: 4 },
+  cardDesc: { fontSize: 13, color: '#4A3B2C', marginTop: 6, lineHeight: 19 },
   moneyRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
     marginTop: 10,
   },
-  moneyTag: {fontSize: 12, fontWeight: '800', color: Colors.sacredBrown},
-  mediaBadges: {flexDirection: 'row', gap: 8, marginTop: 8},
+  moneyTag: { fontSize: 12, fontWeight: '800', color: Colors.sacredBrown },
+  mediaBadges: { flexDirection: 'row', gap: 8, marginTop: 8 },
   badge: {
     fontSize: 11,
     fontWeight: '700',
@@ -984,31 +1117,31 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 8,
   },
-  cardActions: {flexDirection: 'row', gap: 8, marginTop: 12},
+  cardActions: { flexDirection: 'row', gap: 8, marginTop: 12 },
   donorsBtn: {
     flex: 1,
     backgroundColor: '#FDF6EC',
     borderWidth: 1,
-    borderColor: Colors.sacredGold,
+    borderColor: Colors.templeGold,
     paddingVertical: 9,
     borderRadius: 10,
     alignItems: 'center',
   },
-  donorsBtnText: {color: Colors.sacredBrown, fontWeight: '800', fontSize: 12},
+  donorsBtnText: { color: Colors.sacredBrown, fontWeight: '800', fontSize: 12 },
   editBtn: {
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 10,
     backgroundColor: '#EFF6FF',
   },
-  editBtnText: {color: '#1D4ED8', fontWeight: '800', fontSize: 12},
+  editBtnText: { color: '#1D4ED8', fontWeight: '800', fontSize: 12 },
   delBtn: {
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 10,
     backgroundColor: '#FEF2F2',
   },
-  delBtnText: {color: '#B42318', fontWeight: '800', fontSize: 12},
+  delBtnText: { color: '#B42318', fontWeight: '800', fontSize: 12 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -1021,7 +1154,28 @@ const styles = StyleSheet.create({
     padding: 18,
     maxHeight: '90%',
   },
-  donorsModalCard: {height: '85%'},
+  donorsModalCard: { height: '85%' },
+  locationBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    marginBottom: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: '#E8F1FB',
+    borderWidth: 1,
+    borderColor: '#9BC1EA',
+  },
+  locationBtnText: { fontSize: 13, fontWeight: '800', color: '#1D5FA8' },
+  locationTestText: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1D5FA8',
+    textDecorationLine: 'underline',
+  },
+  fixedSheet: { height: '90%', maxHeight: '90%' },
+  fixedSheetScroll: { flex: 1 },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1043,8 +1197,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeBtnText: {fontSize: 15, fontWeight: '800', color: Colors.sacredBrown},
-  modalScroll: {flexGrow: 0, flexShrink: 1},
+  closeBtnText: { fontSize: 15, fontWeight: '800', color: Colors.sacredBrown },
+  modalScroll: { flexGrow: 0, flexShrink: 1 },
   inputLabel: {
     fontSize: 13,
     fontWeight: '700',
@@ -1062,7 +1216,7 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
     backgroundColor: Colors.white,
   },
-  textArea: {minHeight: 84},
+  textArea: { minHeight: 84 },
   uploadRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1072,27 +1226,27 @@ const styles = StyleSheet.create({
   uploadBtn: {
     flex: 1,
     borderWidth: 1,
-    borderColor: Colors.sacredGold,
+    borderColor: Colors.templeGold,
     backgroundColor: '#FDF6EC',
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: 'center',
   },
-  uploadBtnText: {fontSize: 13, fontWeight: '700', color: Colors.sacredBrown},
+  uploadBtnText: { fontSize: 13, fontWeight: '700', color: Colors.sacredBrown },
   clearBtn: {
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
     backgroundColor: '#FEF2F2',
   },
-  clearBtnText: {fontSize: 12, fontWeight: '700', color: '#B42318'},
+  clearBtnText: { fontSize: 12, fontWeight: '700', color: '#B42318' },
   previewImg: {
     width: '100%',
     height: 120,
     borderRadius: 10,
     marginTop: 8,
   },
-  modalFooter: {flexDirection: 'row', gap: 10, marginTop: 14},
+  modalFooter: { flexDirection: 'row', gap: 10, marginTop: 14 },
   cancelBtn: {
     flex: 1,
     paddingVertical: 12,
@@ -1101,15 +1255,15 @@ const styles = StyleSheet.create({
     borderColor: Colors.cardBorder,
     alignItems: 'center',
   },
-  cancelText: {color: Colors.sacredBrown, fontWeight: '700'},
+  cancelText: { color: Colors.sacredBrown, fontWeight: '700' },
   saveBtn: {
     flex: 1,
     paddingVertical: 12,
     borderRadius: 10,
-    backgroundColor: Colors.sacredGold,
+    backgroundColor: Colors.templeGold,
     alignItems: 'center',
   },
-  saveText: {color: Colors.white, fontWeight: '800'},
+  saveText: { color: Colors.white, fontWeight: '800' },
   selectToolbar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1124,7 +1278,11 @@ const styles = StyleSheet.create({
     borderColor: Colors.cardBorder,
     backgroundColor: '#FDF6EC',
   },
-  selectToolText: {fontSize: 12, fontWeight: '700', color: Colors.sacredBrown},
+  selectToolText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+  },
   sendSelectedBtn: {
     flex: 1,
     backgroundColor: Colors.leafGreen,
@@ -1132,8 +1290,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
   },
-  sendSelectedText: {color: Colors.white, fontWeight: '800', fontSize: 12},
-  donorsScroll: {flex: 1},
+  sendSelectedText: { color: Colors.white, fontWeight: '800', fontSize: 12 },
+  donorsScroll: { flex: 1 },
   donorCard: {
     borderWidth: 1,
     borderColor: Colors.cardBorder,
@@ -1142,7 +1300,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     backgroundColor: '#FFFDF9',
   },
-  donorTopRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 10},
+  donorTopRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   checkbox: {
     width: 22,
     height: 22,
@@ -1157,34 +1315,34 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.leafGreen,
     borderColor: Colors.leafGreen,
   },
-  checkboxText: {color: Colors.white, fontWeight: '800', fontSize: 13},
-  donorName: {fontSize: 14, fontWeight: '800', color: Colors.sacredBrown},
-  donorMeta: {fontSize: 12, color: Colors.textSecondary, marginTop: 2},
-  donorAmt: {fontSize: 15, fontWeight: '800', color: '#067647'},
-  donorBtnRow: {flexDirection: 'row', gap: 8, marginTop: 10},
+  checkboxText: { color: Colors.white, fontWeight: '800', fontSize: 13 },
+  donorName: { fontSize: 14, fontWeight: '800', color: Colors.sacredBrown },
+  donorMeta: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
+  donorAmt: { fontSize: 15, fontWeight: '800', color: '#067647' },
+  donorBtnRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   callBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#EFF6FF',
   },
-  callBtnText: {color: '#1D4ED8', fontWeight: '700', fontSize: 12},
+  callBtnText: { color: '#1D4ED8', fontWeight: '700', fontSize: 12 },
   waBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#ECFDF3',
   },
-  waBtnText: {color: '#067647', fontWeight: '700', fontSize: 12},
+  waBtnText: { color: '#067647', fontWeight: '700', fontSize: 12 },
   replyBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#FDF6EC',
     borderWidth: 1,
-    borderColor: Colors.sacredGold,
+    borderColor: Colors.templeGold,
   },
-  replyBtnText: {color: Colors.sacredBrown, fontWeight: '700', fontSize: 12},
+  replyBtnText: { color: Colors.sacredBrown, fontWeight: '700', fontSize: 12 },
   jumpArrows: {
     position: 'absolute',
     right: 6,
@@ -1200,5 +1358,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     elevation: 4,
   },
-  jumpBtnText: {color: Colors.white, fontSize: 16, fontWeight: '800'},
+  jumpBtnText: { color: Colors.white, fontSize: 16, fontWeight: '800' },
 });

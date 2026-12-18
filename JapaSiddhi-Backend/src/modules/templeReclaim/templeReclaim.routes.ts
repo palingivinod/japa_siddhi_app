@@ -1,4 +1,4 @@
-import {Router, Request, Response} from 'express';
+import { Router, Request, Response } from 'express';
 
 import mysql from '../../database/mysql';
 import authenticate from '../../middleware/auth.middleware';
@@ -6,7 +6,9 @@ import authenticate from '../../middleware/auth.middleware';
 const requireAdmin = (req: Request, res: Response, next: any) => {
   const role = String((req as any).user?.role || '').toUpperCase();
   if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
-    return res.status(403).json({success: false, message: 'Admin access required'});
+    return res
+      .status(403)
+      .json({ success: false, message: 'Admin access required' });
   }
   return next();
 };
@@ -96,16 +98,29 @@ const ensureTables = async () => {
       `CREATE INDEX IF NOT EXISTS idx_temple_donations_pay ON temple_reclaim_donations (razorpay_payment_id)`,
     );
   }
+  try {
+    await mysql.query(
+      `ALTER TABLE temple_reclaim_requests ADD COLUMN location TEXT NULL`,
+    );
+  } catch {
+    // Column already exists.
+  }
   tablesEnsured = true;
 };
 
 const mapRequest = (row: any) => {
-  const targetAmount = Math.max(0, Number(row.targetAmount ?? row.target_amount ?? 0));
+  const targetAmount = Math.max(
+    0,
+    Number(row.targetAmount ?? row.target_amount ?? 0),
+  );
   const collectedAmount = Math.max(
     0,
     Number(row.collectedAmount ?? row.collected_amount ?? 0),
   );
-  const remainingAmount = Math.max(0, Math.round((targetAmount - collectedAmount) * 100) / 100);
+  const remainingAmount = Math.max(
+    0,
+    Math.round((targetAmount - collectedAmount) * 100) / 100,
+  );
   const status =
     String(row.status || '').toUpperCase() === 'COMPLETED' ||
     (targetAmount > 0 && collectedAmount >= targetAmount)
@@ -116,6 +131,7 @@ const mapRequest = (row: any) => {
     templeName: String(row.templeName ?? row.temple_name ?? ''),
     description: String(row.description ?? ''),
     address: String(row.address ?? ''),
+    location: String(row.location ?? ''),
     targetAmount,
     collectedAmount,
     remainingAmount,
@@ -138,6 +154,7 @@ const listAllRequests = async () => {
       r.temple_name AS templeName,
       r.description,
       r.address,
+      r.location,
       r.target_amount AS targetAmount,
       r.collected_amount AS collectedAmount,
       r.status,
@@ -154,7 +171,7 @@ const listAllRequests = async () => {
   const items = (rows || []).map(mapRequest);
   const ongoing = items.filter(item => item.status === 'ONGOING');
   const completed = items.filter(item => item.status === 'COMPLETED');
-  return {ongoing, completed, ongoingCount: ongoing.length};
+  return { ongoing, completed, ongoingCount: ongoing.length };
 };
 
 // Lightweight summary for Home screen red highlight
@@ -165,7 +182,7 @@ router.get('/summary', authenticate, async (_req: Request, res: Response) => {
       `SELECT COUNT(*) AS cnt FROM temple_reclaim_requests WHERE UPPER(status) = 'ONGOING'`,
     );
     const ongoingCount = Number(rows?.[0]?.cnt || 0);
-    return res.json({success: true, data: {ongoingCount}});
+    return res.json({ success: true, data: { ongoingCount } });
   } catch (err: any) {
     return res.status(500).json({
       success: false,
@@ -178,7 +195,7 @@ router.get('/summary', authenticate, async (_req: Request, res: Response) => {
 router.get('/', authenticate, async (_req: Request, res: Response) => {
   try {
     const data = await listAllRequests();
-    return res.json({success: true, data});
+    return res.json({ success: true, data });
   } catch (err: any) {
     return res.status(500).json({
       success: false,
@@ -193,7 +210,9 @@ router.get('/:id/donors', authenticate, async (req: Request, res: Response) => {
     await ensureTables();
     const requestId = Number(req.params.id);
     if (!Number.isFinite(requestId) || requestId <= 0) {
-      return res.status(400).json({success: false, message: 'Invalid request ID'});
+      return res
+        .status(400)
+        .json({ success: false, message: 'Invalid request ID' });
     }
     const rows = await mysql.query<any[]>(
       `SELECT
@@ -236,15 +255,23 @@ router.post(
       await ensureTables();
       const requestId = Number(req.params.id);
       if (!Number.isFinite(requestId) || requestId <= 0) {
-        return res.status(400).json({success: false, message: 'Invalid request ID'});
+        return res
+          .status(400)
+          .json({ success: false, message: 'Invalid request ID' });
       }
       const amount = Math.round(Number(req.body?.amount || 0) * 100) / 100;
       if (!Number.isFinite(amount) || amount <= 0) {
-        return res.status(400).json({success: false, message: 'Invalid amount'});
+        return res
+          .status(400)
+          .json({ success: false, message: 'Invalid amount' });
       }
 
-      const paymentId = String(req.body?.razorpayPaymentId || '').trim().slice(0, 120);
-      const orderId = String(req.body?.razorpayOrderId || '').trim().slice(0, 120);
+      const paymentId = String(req.body?.razorpayPaymentId || '')
+        .trim()
+        .slice(0, 120);
+      const orderId = String(req.body?.razorpayOrderId || '')
+        .trim()
+        .slice(0, 120);
 
       // Idempotency: do not double-count the same Razorpay payment
       if (paymentId) {
@@ -269,7 +296,9 @@ router.post(
         [requestId],
       );
       if (!reqRows || reqRows.length === 0) {
-        return res.status(404).json({success: false, message: 'Temple request not found'});
+        return res
+          .status(404)
+          .json({ success: false, message: 'Temple request not found' });
       }
 
       const userId = Number((req as any).user?.id || 0) || null;
@@ -328,9 +357,7 @@ router.post(
       const targetAmount = Number(reqRows[0].target_amount || 0);
       const isCompleted = targetAmount > 0 && newCollected >= targetAmount;
       const nextStatus = isCompleted ? 'COMPLETED' : 'ONGOING';
-      const completedAt = isCompleted
-        ? reqRows[0].completed_at || now
-        : null;
+      const completedAt = isCompleted ? reqRows[0].completed_at || now : null;
 
       await mysql.query(
         `UPDATE temple_reclaim_requests
@@ -368,7 +395,7 @@ router.get(
   async (_req: Request, res: Response) => {
     try {
       const data = await listAllRequests();
-      return res.json({success: true, data});
+      return res.json({ success: true, data });
     } catch (err: any) {
       return res.status(500).json({
         success: false,
@@ -385,9 +412,14 @@ router.post(
   async (req: Request, res: Response) => {
     try {
       await ensureTables();
-      const templeName = String(req.body?.templeName || '').trim().slice(0, 200);
+      const templeName = String(req.body?.templeName || '')
+        .trim()
+        .slice(0, 200);
       const description = String(req.body?.description || '').trim();
       const address = String(req.body?.address || '').trim();
+      const location = String(req.body?.location || '')
+        .trim()
+        .slice(0, 1000);
       const targetAmount = Math.max(0, Number(req.body?.targetAmount || 0));
       const imageUrl = String(req.body?.imageUrl || '').trim();
       const videoUrl = String(req.body?.videoUrl || '').trim();
@@ -409,12 +441,13 @@ router.post(
       const now = new Date().toISOString();
       const result: any = await mysql.query(
         `INSERT INTO temple_reclaim_requests
-          (temple_name, description, address, target_amount, collected_amount, status, image_url, video_url, audio_url, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 0, 'ONGOING', ?, ?, ?, ?, ?)`,
+          (temple_name, description, address, location, target_amount, collected_amount, status, image_url, video_url, audio_url, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 0, 'ONGOING', ?, ?, ?, ?, ?)`,
         [
           templeName,
           description,
           address,
+          location || null,
           targetAmount,
           imageUrl || null,
           videoUrl || null,
@@ -454,20 +487,24 @@ router.put(
       await ensureTables();
       const id = Number(req.params.id);
       if (!Number.isFinite(id) || id <= 0) {
-        return res.status(400).json({success: false, message: 'Invalid ID'});
+        return res.status(400).json({ success: false, message: 'Invalid ID' });
       }
       const existingRows = await mysql.query<any[]>(
         `SELECT * FROM temple_reclaim_requests WHERE id = ? LIMIT 1`,
         [id],
       );
       if (!existingRows || existingRows.length === 0) {
-        return res.status(404).json({success: false, message: 'Request not found'});
+        return res
+          .status(404)
+          .json({ success: false, message: 'Request not found' });
       }
       const existing = existingRows[0];
 
       const templeName =
         req.body?.templeName !== undefined
-          ? String(req.body.templeName || '').trim().slice(0, 200)
+          ? String(req.body.templeName || '')
+              .trim()
+              .slice(0, 200)
           : String(existing.temple_name || '');
       const description =
         req.body?.description !== undefined
@@ -477,6 +514,12 @@ router.put(
         req.body?.address !== undefined
           ? String(req.body.address || '').trim()
           : String(existing.address || '');
+      const location =
+        req.body?.location !== undefined
+          ? String(req.body.location || '')
+              .trim()
+              .slice(0, 1000)
+          : String(existing.location || '');
       const targetAmount =
         req.body?.targetAmount !== undefined
           ? Math.max(0, Number(req.body.targetAmount || 0))
@@ -511,19 +554,18 @@ router.put(
       const now = new Date().toISOString();
       const isCompleted = collectedAmount >= targetAmount;
       const nextStatus = isCompleted ? 'COMPLETED' : 'ONGOING';
-      const completedAt = isCompleted
-        ? existing.completed_at || now
-        : null;
+      const completedAt = isCompleted ? existing.completed_at || now : null;
 
       await mysql.query(
         `UPDATE temple_reclaim_requests
-         SET temple_name = ?, description = ?, address = ?, target_amount = ?,
+         SET temple_name = ?, description = ?, address = ?, location = ?, target_amount = ?,
              status = ?, completed_at = ?, image_url = ?, video_url = ?, audio_url = ?, updated_at = ?
          WHERE id = ?`,
         [
           templeName,
           description,
           address,
+          location || null,
           targetAmount,
           nextStatus,
           completedAt,
@@ -564,14 +606,16 @@ router.delete(
       await ensureTables();
       const id = Number(req.params.id);
       if (!Number.isFinite(id) || id <= 0) {
-        return res.status(400).json({success: false, message: 'Invalid ID'});
+        return res.status(400).json({ success: false, message: 'Invalid ID' });
       }
       await mysql.query(
         `DELETE FROM temple_reclaim_donations WHERE request_id = ?`,
         [id],
       );
-      await mysql.query(`DELETE FROM temple_reclaim_requests WHERE id = ?`, [id]);
-      return res.json({success: true, message: 'Deleted'});
+      await mysql.query(`DELETE FROM temple_reclaim_requests WHERE id = ?`, [
+        id,
+      ]);
+      return res.json({ success: true, message: 'Deleted' });
     } catch (err: any) {
       return res.status(500).json({
         success: false,
@@ -590,7 +634,7 @@ router.get(
       await ensureTables();
       const requestId = Number(req.params.id);
       if (!Number.isFinite(requestId) || requestId <= 0) {
-        return res.status(400).json({success: false, message: 'Invalid ID'});
+        return res.status(400).json({ success: false, message: 'Invalid ID' });
       }
       const rows = await mysql.query<any[]>(
         `SELECT
@@ -652,7 +696,7 @@ router.post(
       if (!message) {
         return res
           .status(400)
-          .json({success: false, message: 'Please enter a message.'});
+          .json({ success: false, message: 'Please enter a message.' });
       }
       if (uniqueUserIds.length === 0) {
         return res.status(400).json({
@@ -664,7 +708,7 @@ router.post(
       const notificationService = (
         await import('../notification/notification.service')
       ).default;
-      const {sendPushToTokens} = await import(
+      const { sendPushToTokens } = await import(
         '../admin/adminNotification.service'
       );
 
@@ -679,7 +723,7 @@ router.post(
             notificationType: 'SYSTEM',
             actionType: 'TEMPLE_RECLAIM_UPDATE',
             actionId: Number.isFinite(requestId) ? requestId : undefined,
-            extraData: {requestId, message},
+            extraData: { requestId, message },
           });
           sentCount += 1;
           const tokenRows = await mysql.query<any[]>(
@@ -702,7 +746,7 @@ router.post(
             title,
             message,
             'TEMPLE_RECLAIM_UPDATE',
-            {requestId: String(requestId)},
+            { requestId: String(requestId) },
             true,
           );
         } catch (pushErr) {
@@ -712,7 +756,7 @@ router.post(
 
       return res.json({
         success: true,
-        data: {sentCount, pushTargets: tokens.length},
+        data: { sentCount, pushTargets: tokens.length },
       });
     } catch (err: any) {
       return res.status(500).json({

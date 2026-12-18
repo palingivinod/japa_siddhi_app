@@ -1,4 +1,4 @@
-import {Alert, Keyboard, NativeModules} from 'react-native';
+import { Alert, Keyboard, NativeModules } from 'react-native';
 import {
   errorCodes,
   isErrorWithCode,
@@ -63,17 +63,25 @@ export const pickAudioFile = async (): Promise<PickedMedia | null> => {
     }
     const fileName = String(file.name || 'audio.mp3');
     const mimeType = String(file.type || 'audio/mpeg');
-    if (mimeType && !mimeType.startsWith('audio/') && mimeType !== 'application/octet-stream') {
+    if (
+      mimeType &&
+      !mimeType.startsWith('audio/') &&
+      mimeType !== 'application/octet-stream'
+    ) {
       throw new Error('not_audio');
     }
     let uri = file.uri;
     try {
       const copies = await keepLocalCopy({
-        files: [{uri: file.uri, fileName}],
+        files: [{ uri: file.uri, fileName }],
         destination: 'cachesDirectory',
       });
       const local = copies?.[0];
-      if (local && (local as any).status === 'success' && (local as any).localUri) {
+      if (
+        local &&
+        (local as any).status === 'success' &&
+        (local as any).localUri
+      ) {
         uri = String((local as any).localUri);
       }
     } catch {
@@ -85,14 +93,20 @@ export const pickAudioFile = async (): Promise<PickedMedia | null> => {
       fileName,
     };
   } catch (error) {
-    if (isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED) {
+    if (
+      isErrorWithCode(error) &&
+      error.code === errorCodes.OPERATION_CANCELED
+    ) {
       return null;
     }
     throw error;
   }
 };
 
-export const pickFeedbackVideo = (): Promise<PickedMedia | null> =>
+export const pickFeedbackVideo = (labels?: {
+  title?: string;
+  message?: string;
+}): Promise<PickedMedia | null> =>
   new Promise((resolve, reject) => {
     let settled = false;
     const finish = (value: PickedMedia | null) => {
@@ -118,8 +132,8 @@ export const pickFeedbackVideo = (): Promise<PickedMedia | null> =>
     }
 
     alertAfterKeyboard(
-      'Feedback video',
-      'Choose a short video to attach (optional).',
+      labels?.title || 'Feedback video',
+      labels?.message || 'Choose a short video to attach (optional).',
       [
         {
           text: 'Record video',
@@ -194,11 +208,15 @@ export const pickFeedbackVideo = (): Promise<PickedMedia | null> =>
   });
 
 /** Several photos from the gallery in one go (at most `limit`). */
-export const pickGalleryPhotos = async (limit: number): Promise<PickedMedia[]> =>
+export const pickGalleryPhotos = async (
+  limit: number,
+): Promise<PickedMedia[]> =>
   pickGalleryAssets('photo', 'photo.jpg', 'image/jpeg', limit);
 
 /** Several videos from the gallery in one go (at most `limit`). */
-export const pickGalleryVideos = async (limit: number): Promise<PickedMedia[]> =>
+export const pickGalleryVideos = async (
+  limit: number,
+): Promise<PickedMedia[]> =>
   pickGalleryAssets('video', 'video.mp4', 'video/mp4', limit);
 
 const pickGalleryAssets = async (
@@ -252,11 +270,15 @@ export const pickAudioFiles = async (limit: number): Promise<PickedMedia[]> => {
       let uri = file.uri;
       try {
         const copies = await keepLocalCopy({
-          files: [{uri: file.uri, fileName}],
+          files: [{ uri: file.uri, fileName }],
           destination: 'cachesDirectory',
         });
         const local = copies?.[0];
-        if (local && (local as any).status === 'success' && (local as any).localUri) {
+        if (
+          local &&
+          (local as any).status === 'success' &&
+          (local as any).localUri
+        ) {
           uri = String((local as any).localUri);
         }
       } catch {
@@ -270,7 +292,10 @@ export const pickAudioFiles = async (limit: number): Promise<PickedMedia[]> => {
     }
     return picked;
   } catch (error) {
-    if (isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED) {
+    if (
+      isErrorWithCode(error) &&
+      error.code === errorCodes.OPERATION_CANCELED
+    ) {
       return [];
     }
     throw error;
@@ -308,7 +333,7 @@ export const pickGalleryDocuments = async (
       let uri = file.uri;
       try {
         const copies = await keepLocalCopy({
-          files: [{uri: file.uri, fileName}],
+          files: [{ uri: file.uri, fileName }],
           destination: 'cachesDirectory',
         });
         const local = copies?.[0];
@@ -322,11 +347,14 @@ export const pickGalleryDocuments = async (
       } catch {
         // Use the original content URI if local copy is unavailable.
       }
-      picked.push({uri, type: mimeType, fileName});
+      picked.push({ uri, type: mimeType, fileName });
     }
     return picked;
   } catch (error) {
-    if (isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED) {
+    if (
+      isErrorWithCode(error) &&
+      error.code === errorCodes.OPERATION_CANCELED
+    ) {
       return [];
     }
     throw error;

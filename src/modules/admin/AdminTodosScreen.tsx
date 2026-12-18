@@ -33,7 +33,9 @@ import AudioRecorderPlayer, {
 import Colors from '../../theme/colors';
 import apiService, { getApiError } from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
-import KeyboardSheetBackdrop from '../../components/KeyboardSheetBackdrop';
+import KeyboardSheetBackdrop, {
+  useKeyboardHeight,
+} from '../../components/KeyboardSheetBackdrop';
 import { useSheetBottomPad } from '../../utils/safeArea';
 
 type Category = { key: string; label: string };
@@ -131,6 +133,7 @@ const ensureMicPermission = async (): Promise<boolean> => {
 /** Admin todo list by area — title / description / mobile / audio optional. */
 const AdminTodosScreen = () => {
   const sheetBottomPad = useSheetBottomPad(16);
+  const keyboardHeight = useKeyboardHeight();
   const [categories, setCategories] = useState<Category[]>(FALLBACK_CATEGORIES);
   const [category, setCategory] = useState('all');
   const [items, setItems] = useState<TodoItem[]>([]);
@@ -723,6 +726,7 @@ const AdminTodosScreen = () => {
 
             <ScrollView
               style={styles.formScroll}
+              contentContainerStyle={{ paddingBottom: 8 + keyboardHeight }}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
@@ -1006,11 +1010,11 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 18,
     padding: 16,
     paddingBottom: 28,
+    height: '90%',
     maxHeight: '90%',
   },
   formScroll: {
-    flexGrow: 0,
-    flexShrink: 1,
+    flex: 1,
   },
   hint: { color: Colors.textSecondary, marginBottom: 4 },
   chipRow: { gap: 8, paddingVertical: 4 },

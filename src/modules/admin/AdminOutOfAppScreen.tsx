@@ -2,10 +2,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Linking,
   Modal,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -21,6 +19,7 @@ import Colors from '../../theme/colors';
 import apiService, { getApiError } from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import DatePickerModal from '../common/DatePickerModal';
+import { useKeyboardHeight } from '../../components/KeyboardSheetBackdrop';
 import { matchesAdminSearch } from './adminSearch';
 
 /**
@@ -38,6 +37,8 @@ type OutOfAppDevotee = {
   message: string;
   /** Optional prefer date (YYYY-MM-DD), Anna Santharpana only. */
   preferDate?: string;
+  /** Optional amount in rupees, Temple Reclaim/Rejuvenate only. */
+  amount?: string;
   createdAt?: string;
 };
 
@@ -124,6 +125,8 @@ const AdminOutOfAppScreen = () => {
   const [gothram, setGothram] = useState('');
   const [message, setMessage] = useState('');
   const [preferDate, setPreferDate] = useState('');
+  const [amount, setAmount] = useState('');
+  const keyboardHeight = useKeyboardHeight();
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -177,6 +180,7 @@ const AdminOutOfAppScreen = () => {
     setGothram('');
     setMessage('');
     setPreferDate('');
+    setAmount('');
     setFormVisible(true);
   };
 
@@ -187,6 +191,7 @@ const AdminOutOfAppScreen = () => {
     setGothram(item.gothram);
     setMessage(item.message);
     setPreferDate(item.preferDate || '');
+    setAmount(item.amount || '');
     setFormVisible(true);
   };
 
@@ -229,6 +234,7 @@ const AdminOutOfAppScreen = () => {
         message: message.trim(),
         // Optional. An empty value clears the date; never blocks saving.
         ...(type === 'ANNADANAM' ? { preferDate } : {}),
+        ...(type === 'TEMPLE_RECLAIM' ? { amount: amount.trim() } : {}),
       };
       if (editingId) {
         const res = await apiService.put(
@@ -240,10 +246,7 @@ const AdminOutOfAppScreen = () => {
           prev.map(item => (item.id === editingId ? updated : item)),
         );
       } else {
-        const res = await apiService.post('/admin/out-of-app', {
-          type,
-          ...payload,
-        });
+        const res = await apiService.post('/admin/out-of-app', payload);
         const created: OutOfAppDevotee = res.data?.data?.item;
         setItems(prev => [created, ...prev]);
       }
@@ -376,6 +379,16 @@ const AdminOutOfAppScreen = () => {
               </View>
             ) : null}
 
+            {type === 'TEMPLE_RECLAIM' && item.amount ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Amount:</Text>
+                <Text selectable style={styles.detailValue}>
+                  ₹
+                  {Math.round(Number(item.amount) || 0).toLocaleString('en-IN')}
+                </Text>
+              </View>
+            ) : null}
+
             {item.gothram ? (
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Gothram:</Text>
@@ -447,14 +460,11 @@ const AdminOutOfAppScreen = () => {
         statusBarTranslucent
         onRequestClose={closeForm}
       >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
+        <View style={styles.modalOverlay}>
           <View
             style={[
               styles.modalCard,
-              { paddingBottom: 18 + Math.max(0, insets.bottom) },
+              { paddingBottom: 12 + Math.max(0, insets.bottom) },
             ]}
           >
             <View style={styles.modalHeader}>
@@ -468,6 +478,7 @@ const AdminOutOfAppScreen = () => {
 
             <ScrollView
               style={styles.modalScroll}
+              contentContainerStyle={{ paddingBottom: 8 + keyboardHeight }}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
@@ -502,6 +513,22 @@ const AdminOutOfAppScreen = () => {
                 placeholder="Gothram (optional)"
                 placeholderTextColor={Colors.placeholder}
               />
+
+              {type === 'TEMPLE_RECLAIM' ? (
+                <>
+                  <Text style={styles.inputLabel}>Amount (₹, optional)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={amount}
+                    onChangeText={text =>
+                      setAmount(text.replace(/[^\d.]/g, ''))
+                    }
+                    placeholder="e.g. 5000"
+                    placeholderTextColor={Colors.placeholder}
+                    keyboardType="numeric"
+                  />
+                </>
+              ) : null}
 
               {type === 'ANNADANAM' ? (
                 <>
@@ -545,30 +572,30 @@ const AdminOutOfAppScreen = () => {
                 multiline
                 textAlignVertical="top"
               />
-            </ScrollView>
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={closeForm}
-                disabled={saving}
-              >
-                <Text style={styles.cancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.saveBtn, saving && styles.saveBtnBusy]}
-                onPress={save}
-                disabled={saving}
-              >
-                {saving ? (
-                  <ActivityIndicator color={Colors.white} size="small" />
-                ) : (
-                  <Text style={styles.saveText}>Save</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+              <View style={styles.modalActions}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={closeForm}
+                  disabled={saving}
+                >
+                  <Text style={styles.cancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.saveBtn, saving && styles.saveBtnBusy]}
+                  onPress={save}
+                  disabled={saving}
+                >
+                  {saving ? (
+                    <ActivityIndicator color={Colors.white} size="small" />
+                  ) : (
+                    <Text style={styles.saveText}>Save</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       <DatePickerModal
@@ -806,11 +833,10 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 18,
-    maxHeight: '90%',
+    height: '90%',
   },
   modalScroll: {
-    flexGrow: 0,
-    flexShrink: 1,
+    flex: 1,
   },
   modalHeader: {
     flexDirection: 'row',

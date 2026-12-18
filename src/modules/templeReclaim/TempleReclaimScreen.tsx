@@ -1,11 +1,10 @@
-import React, {useCallback, useState} from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
   Linking,
   Modal,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,22 +12,26 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 
 import Colors from '../../theme/colors';
-import apiService, {getApiError} from '../../services/apiService';
-import {resolveMediaUrl} from '../../services/profilePhoto';
-import {getStoredUser} from '../../services/authStorage';
+import apiService, { getApiError } from '../../services/apiService';
+import { resolveMediaUrl } from '../../services/profilePhoto';
+import { getStoredUser } from '../../services/session';
 import ScreenLayout from '../common/ScreenLayout';
-import KeyboardSheetBackdrop from '../../components/KeyboardSheetBackdrop';
-import {useSheetBottomPad} from '../../utils/safeArea';
-import {startAppPayment} from '../payments/startAppPayment';
+import KeyboardSheetBackdrop, {
+  useKeyboardHeight,
+} from '../../components/KeyboardSheetBackdrop';
+import { useSheetBottomPad } from '../../utils/safeArea';
+import { openLocation } from '../../utils/openLocation';
+import { startAppPayment } from '../payments/startAppPayment';
 
 export type TempleReclaimItem = {
   id: number;
   templeName: string;
   description: string;
   address: string;
+  location?: string;
   targetAmount: number;
   collectedAmount: number;
   remainingAmount: number;
@@ -54,11 +57,11 @@ const formatRupees = (val: number) =>
 
 const TempleReclaimScreen = () => {
   const sheetBottomPad = useSheetBottomPad(18);
+  const keyboardHeight = useKeyboardHeight();
   const [tab, setTab] = useState<'ONGOING' | 'COMPLETED'>('ONGOING');
   const [ongoing, setOngoing] = useState<TempleReclaimItem[]>([]);
   const [completed, setCompleted] = useState<TempleReclaimItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
   // Show Details + Donate modal
@@ -72,12 +75,8 @@ const TempleReclaimScreen = () => {
   const [donors, setDonors] = useState<PublicDonor[]>([]);
   const [donorsLoading, setDonorsLoading] = useState(false);
 
-  const load = useCallback(async (isRefresh = false) => {
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
+  const load = useCallback(async () => {
+    setLoading(true);
     setError('');
     try {
       const res = await apiService.get('/temple-reclaim');
@@ -88,7 +87,6 @@ const TempleReclaimScreen = () => {
       setError(getApiError(err, 'Unable to load temple requests.'));
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
@@ -139,7 +137,11 @@ const TempleReclaimScreen = () => {
     if (amount > remaining) {
       Alert.alert(
         'Amount exceeds remaining',
-        `Only ${formatRupees(remaining)} is remaining for this temple. Please enter up to ${formatRupees(remaining)}.`,
+        `Only ${formatRupees(
+          remaining,
+        )} is remaining for this temple. Please enter up to ${formatRupees(
+          remaining,
+        )}.`,
       );
       return;
     }
@@ -177,7 +179,9 @@ const TempleReclaimScreen = () => {
           await load();
           Alert.alert(
             'Thank You! 🙏',
-            `Your offering of ${formatRupees(info.amount)} for ${templeTitle} has been recorded.`,
+            `Your offering of ${formatRupees(
+              info.amount,
+            )} for ${templeTitle} has been recorded.`,
           );
         },
       });
@@ -201,39 +205,30 @@ const TempleReclaimScreen = () => {
   const activeList = tab === 'ONGOING' ? ongoing : completed;
 
   return (
-    <ScreenLayout
-      title="Temple Reclaim/Rejuvenate"
-      showBack
-      tab="Home"
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => void load(true)}
-          tintColor={Colors.sacredGold}
-        />
-      }>
+    <ScreenLayout title="Temple Reclaim/Rejuvenate" showBack tab="Home">
       <View style={styles.tabRow}>
         <TouchableOpacity
           style={[styles.tabBtn, tab === 'ONGOING' && styles.tabBtnActive]}
           onPress={() => setTab('ONGOING')}
-          activeOpacity={0.85}>
+          activeOpacity={0.85}
+        >
           <Text
-            style={[
-              styles.tabText,
-              tab === 'ONGOING' && styles.tabTextActive,
-            ]}>
+            style={[styles.tabText, tab === 'ONGOING' && styles.tabTextActive]}
+          >
             Ongoing ({ongoing.length})
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tabBtn, tab === 'COMPLETED' && styles.tabBtnActive]}
           onPress={() => setTab('COMPLETED')}
-          activeOpacity={0.85}>
+          activeOpacity={0.85}
+        >
           <Text
             style={[
               styles.tabText,
               tab === 'COMPLETED' && styles.tabTextActive,
-            ]}>
+            ]}
+          >
             Completed ({completed.length})
           </Text>
         </TouchableOpacity>
@@ -241,7 +236,7 @@ const TempleReclaimScreen = () => {
 
       {loading ? (
         <ActivityIndicator
-          color={Colors.sacredGold}
+          color={Colors.templeGold}
           size="large"
           style={styles.loader}
         />
@@ -264,14 +259,17 @@ const TempleReclaimScreen = () => {
         activeList.map(item => {
           const pct =
             item.targetAmount > 0
-              ? Math.min(100, Math.round((item.collectedAmount / item.targetAmount) * 100))
+              ? Math.min(
+                  100,
+                  Math.round((item.collectedAmount / item.targetAmount) * 100),
+                )
               : 100;
           const img = resolveMediaUrl(item.imageUrl || '');
           return (
             <View key={item.id} style={styles.card}>
               {img ? (
                 <Image
-                  source={{uri: img}}
+                  source={{ uri: img }}
                   style={styles.cardImage}
                   resizeMode="cover"
                 />
@@ -284,14 +282,16 @@ const TempleReclaimScreen = () => {
                     item.status === 'COMPLETED'
                       ? styles.statusDone
                       : styles.statusLive,
-                  ]}>
+                  ]}
+                >
                   <Text
                     style={[
                       styles.statusPillText,
                       item.status === 'COMPLETED'
                         ? styles.statusDoneText
                         : styles.statusLiveText,
-                    ]}>
+                    ]}
+                  >
                     {item.status === 'COMPLETED' ? 'Completed' : 'Ongoing'}
                   </Text>
                 </View>
@@ -300,9 +300,18 @@ const TempleReclaimScreen = () => {
               {item.address ? (
                 <Text style={styles.cardAddress}>📍 {item.address}</Text>
               ) : null}
+              {item.location ? (
+                <TouchableOpacity
+                  style={styles.locationBtn}
+                  onPress={() => openLocation(item.location)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.locationBtnText}>📍 View Location</Text>
+                </TouchableOpacity>
+              ) : null}
 
               <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, {width: `${pct}%`}]} />
+                <View style={[styles.progressFill, { width: `${pct}%` }]} />
               </View>
 
               <View style={styles.moneyRow}>
@@ -330,13 +339,15 @@ const TempleReclaimScreen = () => {
                 <TouchableOpacity
                   style={styles.detailsBtn}
                   onPress={() => openDetails(item)}
-                  activeOpacity={0.85}>
+                  activeOpacity={0.85}
+                >
                   <Text style={styles.detailsBtnText}>Show Details</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.donorsBtn}
                   onPress={() => void openDonors(item)}
-                  activeOpacity={0.85}>
+                  activeOpacity={0.85}
+                >
                   <Text style={styles.donorsBtnText}>
                     View Donors ({item.donorCount})
                   </Text>
@@ -353,34 +364,57 @@ const TempleReclaimScreen = () => {
         transparent
         animationType="slide"
         statusBarTranslucent
-        onRequestClose={() => !paying && setDetailItem(null)}>
+        onRequestClose={() => !paying && setDetailItem(null)}
+      >
         <KeyboardSheetBackdrop style={styles.modalOverlay}>
-          <View style={[styles.modalCard, {paddingBottom: sheetBottomPad}]}>
+          <View
+            style={[
+              styles.modalCard,
+              styles.fixedSheet,
+              { paddingBottom: sheetBottomPad },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle} numberOfLines={2}>
                 {detailItem?.templeName}
               </Text>
               <TouchableOpacity
                 onPress={() => !paying && setDetailItem(null)}
-                style={styles.closeBtn}>
+                style={styles.closeBtn}
+              >
                 <Text style={styles.closeBtnText}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <ScrollView
-              style={styles.modalScroll}
+              style={styles.fixedSheetScroll}
+              contentContainerStyle={{ paddingBottom: 8 + keyboardHeight }}
               keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}>
+              showsVerticalScrollIndicator={false}
+            >
               {detailItem?.imageUrl ? (
                 <Image
-                  source={{uri: resolveMediaUrl(detailItem.imageUrl)}}
+                  source={{
+                    uri: resolveMediaUrl(detailItem.imageUrl) || undefined,
+                  }}
                   style={styles.detailImage}
                   resizeMode="cover"
                 />
               ) : null}
 
               {detailItem?.address ? (
-                <Text style={styles.detailAddress}>📍 {detailItem.address}</Text>
+                <Text style={styles.detailAddress}>
+                  📍 {detailItem.address}
+                </Text>
+              ) : null}
+              {detailItem?.location ? (
+                <TouchableOpacity
+                  style={styles.locationBtn}
+                  onPress={() => openLocation(detailItem.location)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.locationBtnText}>📍 View Location</Text>
+                </TouchableOpacity>
               ) : null}
 
               {detailItem?.description ? (
@@ -392,14 +426,16 @@ const TempleReclaimScreen = () => {
                   {detailItem.videoUrl ? (
                     <TouchableOpacity
                       style={styles.mediaChip}
-                      onPress={() => openMediaUrl(detailItem.videoUrl)}>
+                      onPress={() => openMediaUrl(detailItem.videoUrl)}
+                    >
                       <Text style={styles.mediaChipText}>▶ Watch Video</Text>
                     </TouchableOpacity>
                   ) : null}
                   {detailItem.audioUrl ? (
                     <TouchableOpacity
                       style={styles.mediaChip}
-                      onPress={() => openMediaUrl(detailItem.audioUrl)}>
+                      onPress={() => openMediaUrl(detailItem.audioUrl)}
+                    >
                       <Text style={styles.mediaChipText}>🔊 Listen Audio</Text>
                     </TouchableOpacity>
                   ) : null}
@@ -429,14 +465,16 @@ const TempleReclaimScreen = () => {
                         styles.payModeBtn,
                         payMode === 'FULL' && styles.payModeBtnActive,
                       ]}
-                      onPress={() => setPayMode('FULL')}>
+                      onPress={() => setPayMode('FULL')}
+                    >
                       <Text
                         style={[
                           styles.payModeText,
                           payMode === 'FULL' && styles.payModeTextActive,
-                        ]}>
-                        Donate full amount{'\n'}
-                        ({formatRupees(detailItem.remainingAmount)})
+                        ]}
+                      >
+                        Donate full amount{'\n'}(
+                        {formatRupees(detailItem.remainingAmount)})
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -444,12 +482,14 @@ const TempleReclaimScreen = () => {
                         styles.payModeBtn,
                         payMode === 'CUSTOM' && styles.payModeBtnActive,
                       ]}
-                      onPress={() => setPayMode('CUSTOM')}>
+                      onPress={() => setPayMode('CUSTOM')}
+                    >
                       <Text
                         style={[
                           styles.payModeText,
                           payMode === 'CUSTOM' && styles.payModeTextActive,
-                        ]}>
+                        ]}
+                      >
                         Donate per your wish
                       </Text>
                     </TouchableOpacity>
@@ -461,7 +501,9 @@ const TempleReclaimScreen = () => {
                       value={customAmount}
                       onChangeText={setCustomAmount}
                       keyboardType="numeric"
-                      placeholder={`Enter amount (max ₹${Math.round(detailItem.remainingAmount)})`}
+                      placeholder={`Enter amount (max ₹${Math.round(
+                        detailItem.remainingAmount,
+                      )})`}
                       placeholderTextColor={Colors.placeholder}
                     />
                   ) : null}
@@ -469,7 +511,8 @@ const TempleReclaimScreen = () => {
                   <TouchableOpacity
                     style={[styles.payNowBtn, paying && styles.payNowBusy]}
                     onPress={() => void handlePay()}
-                    disabled={paying}>
+                    disabled={paying}
+                  >
                     {paying ? (
                       <ActivityIndicator color={Colors.white} size="small" />
                     ) : (
@@ -491,23 +534,25 @@ const TempleReclaimScreen = () => {
         transparent
         animationType="slide"
         statusBarTranslucent
-        onRequestClose={() => setDonorsFor(null)}>
+        onRequestClose={() => setDonorsFor(null)}
+      >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, {paddingBottom: sheetBottomPad}]}>
+          <View style={[styles.modalCard, { paddingBottom: sheetBottomPad }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle} numberOfLines={2}>
                 Donors · {donorsFor?.templeName}
               </Text>
               <TouchableOpacity
                 onPress={() => setDonorsFor(null)}
-                style={styles.closeBtn}>
+                style={styles.closeBtn}
+              >
                 <Text style={styles.closeBtnText}>✕</Text>
               </TouchableOpacity>
             </View>
 
             {donorsLoading ? (
               <ActivityIndicator
-                color={Colors.sacredGold}
+                color={Colors.templeGold}
                 size="large"
                 style={styles.loader}
               />
@@ -517,7 +562,7 @@ const TempleReclaimScreen = () => {
               <ScrollView style={styles.modalScroll}>
                 {donors.map(d => (
                   <View key={d.id} style={styles.donorRow}>
-                    <View style={{flex: 1}}>
+                    <View style={{ flex: 1 }}>
                       <Text style={styles.donorName}>{d.donorName}</Text>
                       {d.donorCity ? (
                         <Text style={styles.donorCity}>{d.donorCity}</Text>
@@ -555,8 +600,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tabBtnActive: {
-    backgroundColor: Colors.sacredGold,
-    borderColor: Colors.sacredGold,
+    backgroundColor: Colors.templeGold,
+    borderColor: Colors.templeGold,
   },
   tabText: {
     fontSize: 13,
@@ -566,7 +611,7 @@ const styles = StyleSheet.create({
   tabTextActive: {
     color: Colors.white,
   },
-  loader: {marginTop: 32},
+  loader: { marginTop: 32 },
   emptyBox: {
     backgroundColor: Colors.white,
     borderRadius: 14,
@@ -588,12 +633,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   retryBtn: {
-    backgroundColor: Colors.sacredGold,
+    backgroundColor: Colors.templeGold,
     paddingHorizontal: 18,
     paddingVertical: 8,
     borderRadius: 10,
   },
-  retryText: {color: Colors.white, fontWeight: '700'},
+  retryText: { color: Colors.white, fontWeight: '700' },
   card: {
     backgroundColor: Colors.white,
     borderRadius: 16,
@@ -625,11 +670,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
   },
-  statusLive: {backgroundColor: '#FEF2F2'},
-  statusDone: {backgroundColor: '#ECFDF3'},
-  statusPillText: {fontSize: 11, fontWeight: '800'},
-  statusLiveText: {color: '#B42318'},
-  statusDoneText: {color: '#067647'},
+  statusLive: { backgroundColor: '#FEF2F2' },
+  statusDone: { backgroundColor: '#ECFDF3' },
+  statusPillText: { fontSize: 11, fontWeight: '800' },
+  statusLiveText: { color: '#B42318' },
+  statusDoneText: { color: '#067647' },
   cardAddress: {
     marginTop: 4,
     fontSize: 13,
@@ -654,23 +699,23 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 12,
   },
-  moneyCol: {flex: 1},
-  moneyLabel: {fontSize: 11, color: Colors.textSecondary, fontWeight: '600'},
-  moneyValue: {fontSize: 14, fontWeight: '800', color: Colors.sacredBrown},
-  collectedVal: {color: '#067647'},
-  remainingVal: {color: '#B42318'},
+  moneyCol: { flex: 1 },
+  moneyLabel: { fontSize: 11, color: Colors.textSecondary, fontWeight: '600' },
+  moneyValue: { fontSize: 14, fontWeight: '800', color: Colors.sacredBrown },
+  collectedVal: { color: '#067647' },
+  remainingVal: { color: '#B42318' },
   cardActions: {
     flexDirection: 'row',
     gap: 10,
   },
   detailsBtn: {
     flex: 1,
-    backgroundColor: Colors.sacredGold,
+    backgroundColor: Colors.templeGold,
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: 'center',
   },
-  detailsBtnText: {color: Colors.white, fontWeight: '800', fontSize: 13},
+  detailsBtnText: { color: Colors.white, fontWeight: '800', fontSize: 13 },
   donorsBtn: {
     flex: 1,
     backgroundColor: '#FDF6EC',
@@ -680,7 +725,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
   },
-  donorsBtnText: {color: Colors.sacredBrown, fontWeight: '800', fontSize: 13},
+  donorsBtnText: { color: Colors.sacredBrown, fontWeight: '800', fontSize: 13 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -714,8 +759,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeBtnText: {fontSize: 15, fontWeight: '800', color: Colors.sacredBrown},
-  modalScroll: {flexGrow: 0, flexShrink: 1},
+  closeBtnText: { fontSize: 15, fontWeight: '800', color: Colors.sacredBrown },
+  modalScroll: { flexGrow: 0, flexShrink: 1 },
+  locationBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 2,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: '#E8F1FB',
+    borderWidth: 1,
+    borderColor: '#9BC1EA',
+  },
+  locationBtnText: { fontSize: 13, fontWeight: '800', color: '#1D5FA8' },
+  fixedSheet: { height: '90%' },
+  fixedSheetScroll: { flex: 1 },
   detailImage: {
     width: '100%',
     height: 190,
@@ -743,7 +802,7 @@ const styles = StyleSheet.create({
   mediaChip: {
     backgroundColor: '#FDF6EC',
     borderWidth: 1,
-    borderColor: Colors.sacredGold,
+    borderColor: Colors.templeGold,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
@@ -762,8 +821,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     gap: 4,
   },
-  summaryLine: {fontSize: 13, fontWeight: '700', color: Colors.sacredBrown},
-  summaryRemaining: {color: '#B42318', fontSize: 14},
+  summaryLine: { fontSize: 13, fontWeight: '700', color: Colors.sacredBrown },
+  summaryRemaining: { color: '#B42318', fontSize: 14 },
   payBox: {
     borderTopWidth: 1,
     borderTopColor: Colors.cardBorder,
@@ -791,7 +850,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   payModeBtnActive: {
-    borderColor: Colors.sacredGold,
+    borderColor: Colors.templeGold,
     backgroundColor: '#FFF7E6',
   },
   payModeText: {
@@ -820,8 +879,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
   },
-  payNowBusy: {opacity: 0.65},
-  payNowText: {color: Colors.white, fontWeight: '800', fontSize: 14},
+  payNowBusy: { opacity: 0.65 },
+  payNowText: { color: Colors.white, fontWeight: '800', fontSize: 14 },
   donorRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -831,7 +890,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F3E8D8',
     gap: 10,
   },
-  donorName: {fontSize: 14, fontWeight: '700', color: Colors.sacredBrown},
-  donorCity: {fontSize: 12, color: Colors.textSecondary, marginTop: 2},
-  donorAmt: {fontSize: 14, fontWeight: '800', color: '#067647'},
+  donorName: { fontSize: 14, fontWeight: '700', color: Colors.sacredBrown },
+  donorCity: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
+  donorAmt: { fontSize: 14, fontWeight: '800', color: '#067647' },
 });

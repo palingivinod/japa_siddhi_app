@@ -1,4 +1,10 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,20 +18,20 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../theme/colors';
 import PrimaryButton from '../common/PrimaryButton';
 import DatePickerModal from '../common/DatePickerModal';
-import apiService, {getApiError} from '../../services/apiService';
-import {autoTranslateFields} from '../../services/translationService';
-import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
-import {pickCroppedPhoto} from '../../services/cropPhoto';
-import {resolveMediaUrl} from '../../services/profilePhoto';
+import apiService, { getApiError } from '../../services/apiService';
+import { autoTranslateFields } from '../../services/translationService';
+import { pickAudioFile, pickFeedbackVideo } from '../../services/mediaPick';
+import { pickCroppedPhoto } from '../../services/cropPhoto';
+import { resolveMediaUrl } from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminTop10OpensPanel from './AdminTop10OpensPanel';
-import {AdminBanner, AdminBannerStatus} from './adminData';
+import { AdminBanner, AdminBannerStatus } from './adminData';
 import AdminLanguageTabs, {
   ADMIN_LANGUAGES,
   AdminSupportedLang,
@@ -62,11 +68,11 @@ const newBannerTranslations = (): Record<
   AdminSupportedLang,
   BannerLangFields
 > => ({
-  en: {...emptyFields(), title: DEFAULT_TITLES.en},
-  te: {...emptyFields(), title: DEFAULT_TITLES.te},
-  hi: {...emptyFields(), title: DEFAULT_TITLES.hi},
-  ta: {...emptyFields(), title: DEFAULT_TITLES.ta},
-  kn: {...emptyFields(), title: DEFAULT_TITLES.kn},
+  en: { ...emptyFields(), title: DEFAULT_TITLES.en },
+  te: { ...emptyFields(), title: DEFAULT_TITLES.te },
+  hi: { ...emptyFields(), title: DEFAULT_TITLES.hi },
+  ta: { ...emptyFields(), title: DEFAULT_TITLES.ta },
+  kn: { ...emptyFields(), title: DEFAULT_TITLES.kn },
 });
 
 const defaultTranslations = (): Record<
@@ -124,17 +130,19 @@ const formatIstLabel = (iso?: string) => {
   const hour = Number(match[4]);
   const hour12 = hour % 12 || 12;
   const ampm = hour >= 12 ? 'PM' : 'AM';
-  return `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${match[1]}, ${hour12}:${match[5]} ${ampm} IST`;
+  return `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${
+    match[1]
+  }, ${hour12}:${match[5]} ${ampm} IST`;
 };
 
 const statusStyle = (status: AdminBannerStatus) => {
   if (status === 'Active') {
-    return {border: Colors.leafGreen, text: Colors.leafGreen};
+    return { border: Colors.leafGreen, text: Colors.leafGreen };
   }
   if (status === 'Scheduled') {
-    return {border: Colors.templeGold, text: Colors.templeGold};
+    return { border: Colors.templeGold, text: Colors.templeGold };
   }
-  return {border: Colors.error, text: Colors.error};
+  return { border: Colors.error, text: Colors.error };
 };
 
 const AdminBannersScreen = () => {
@@ -165,9 +173,9 @@ const AdminBannersScreen = () => {
     'schedule-date' | 'schedule-time' | 'expire-date' | 'expire-time' | null
   >(null);
   const [translating, setTranslating] = useState(false);
-  const [lastAutoTranslatedAt, setLastAutoTranslatedAt] = useState<number | null>(
-    null,
-  );
+  const [lastAutoTranslatedAt, setLastAutoTranslatedAt] = useState<
+    number | null
+  >(null);
 
   const [imageUrl, setImageUrl] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
@@ -179,16 +187,14 @@ const AdminBannersScreen = () => {
   const [uploadingAudio, setUploadingAudio] = useState(false);
   const uploading = uploadingImage || uploadingVideo || uploadingAudio;
 
-  const latestEnRef = useRef({title: '', subtitle: '', description: ''});
+  const latestEnRef = useRef({ title: '', subtitle: '', description: '' });
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const response = await apiService.get('/admin/banners');
-      const rows = Array.isArray(response.data?.data)
-        ? response.data.data
-        : [];
+      const rows = Array.isArray(response.data?.data) ? response.data.data : [];
       setBanners(
         rows.map((row: any) => ({
           id: String(row.id),
@@ -292,7 +298,7 @@ const AdminBannersScreen = () => {
           return pieces.join(' ');
         };
         setTranslations(prev => {
-          const next = {...prev};
+          const next = { ...prev };
           targetCodes.forEach(code => {
             if (translatedMap[code]) {
               next[code as AdminSupportedLang] = {
@@ -472,7 +478,10 @@ const AdminBannersScreen = () => {
       setAudioUrl(String(uploaded));
     } catch (err: any) {
       if (String(err?.message || '') === 'not_audio') {
-        Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
+        Alert.alert(
+          'Audio only',
+          'Please select an audio file (MP3, M4A, WAV).',
+        );
         return;
       }
       Alert.alert('Upload failed', getApiError(err, 'Could not upload audio.'));
@@ -483,7 +492,7 @@ const AdminBannersScreen = () => {
 
   const resetForm = () => {
     setTranslations(defaultTranslations());
-    latestEnRef.current = {title: '', subtitle: '', description: ''};
+    latestEnRef.current = { title: '', subtitle: '', description: '' };
     clearMedia();
     setLastAutoTranslatedAt(null);
     setModuleName('Home');
@@ -522,8 +531,9 @@ const AdminBannersScreen = () => {
     ADMIN_LANGUAGES.forEach(lang => {
       const fields = pack[lang.code] || {};
       next[lang.code] = {
-        title:
-          String(fields.title || (lang.code === 'en' ? item.title : '') || '').trim(),
+        title: String(
+          fields.title || (lang.code === 'en' ? item.title : '') || '',
+        ).trim(),
         subtitle: String(
           fields.subtitle || (lang.code === 'en' ? item.subtitle : '') || '',
         ).trim(),
@@ -569,9 +579,9 @@ const AdminBannersScreen = () => {
     const status = nextStatus(item.status);
     setBusyId(item.id);
     try {
-      await apiService.put(`/admin/banners/${item.id}`, {status});
+      await apiService.put(`/admin/banners/${item.id}`, { status });
       setBanners(prev =>
-        prev.map(row => (row.id === item.id ? {...row, status} : row)),
+        prev.map(row => (row.id === item.id ? { ...row, status } : row)),
       );
     } catch (err) {
       Alert.alert(
@@ -585,7 +595,7 @@ const AdminBannersScreen = () => {
 
   const remove = (item: AdminBanner) => {
     Alert.alert('Delete banner', `Remove "${item.title}"?`, [
-      {text: 'Cancel', style: 'cancel'},
+      { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
@@ -622,10 +632,7 @@ const AdminBannersScreen = () => {
       return;
     }
     if (expireOn && !scheduleOn && expireAt.getTime() <= Date.now()) {
-      Alert.alert(
-        'Invalid expiry',
-        'Expire time must be in the future.',
-      );
+      Alert.alert('Invalid expiry', 'Expire time must be in the future.');
       return;
     }
     const existing = banners.find(row => row.id === editingId);
@@ -650,12 +657,12 @@ const AdminBannersScreen = () => {
       status: scheduleOn
         ? 'Scheduled'
         : existing?.status === 'Blocked'
-          ? 'Blocked'
-          : 'Active',
+        ? 'Blocked'
+        : 'Active',
       startsAt: scheduleOn ? toIstIso(scheduleAt) : '',
       expiresAt: expireOn ? toIstIso(expireAt) : '',
       translations,
-      ...(editingId ? {} : {sendNotification}),
+      ...(editingId ? {} : { sendNotification }),
     };
     setSaving(true);
     try {
@@ -710,12 +717,14 @@ const AdminBannersScreen = () => {
                   .finally(() => setTotalCountLoading(false));
               }
             }}
-            activeOpacity={0.85}>
+            activeOpacity={0.85}
+          >
             <Text
               style={[
                 styles.pageTabText,
                 pageTab === key && styles.pageTabTextActive,
-              ]}>
+              ]}
+            >
               {label}
             </Text>
           </TouchableOpacity>
@@ -725,7 +734,7 @@ const AdminBannersScreen = () => {
       {pageTab === 'totalCount' ? (
         <View style={styles.totalCountCard}>
           <View style={styles.totalCountRow}>
-            <View style={{flex: 1, paddingRight: 12}}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={styles.totalCountHeading}>
                 Show total japa count
               </Text>
@@ -743,7 +752,7 @@ const AdminBannersScreen = () => {
                 try {
                   const res = await apiService.put(
                     '/banners/total-japa-count',
-                    {showTotalJapaCount: nextVal},
+                    { showTotalJapaCount: nextVal },
                   );
                   const d = res.data?.data || {};
                   setShowTotalJapaCount(d.showTotalJapaCount !== false);
@@ -758,7 +767,7 @@ const AdminBannersScreen = () => {
                   setTotalCountSaving(false);
                 }
               }}
-              trackColor={{false: '#D6C9B8', true: Colors.leafGreen}}
+              trackColor={{ false: '#D6C9B8', true: Colors.leafGreen }}
               thumbColor={Colors.white}
             />
           </View>
@@ -768,8 +777,8 @@ const AdminBannersScreen = () => {
             </Text>
             {totalCountLoading ? (
               <ActivityIndicator
-                color={Colors.sacredGold}
-                style={{marginTop: 8}}
+                color={Colors.templeGold}
+                style={{ marginTop: 8 }}
               />
             ) : (
               <Text style={styles.totalCountPreviewNum}>
@@ -780,486 +789,541 @@ const AdminBannersScreen = () => {
         </View>
       ) : null}
       {pageTab === 'banners' ? (
-      <>
-      <Text style={styles.sub}>
-        Type in English, and it automatically translates into Telugu, Hindi,
-        Tamil, and Kannada. Active Home banners appear on the user home screen.
-      </Text>
+        <>
+          <Text style={styles.sub}>
+            Type in English, and it automatically translates into Telugu, Hindi,
+            Tamil, and Kannada. Active Home banners appear on the user home
+            screen.
+          </Text>
 
-      {loading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator color={Colors.templeGold} />
-        </View>
-      ) : null}
-
-      {!loading && banners.length === 0 ? (
-        <Text style={styles.empty}>No banners yet. Add one below.</Text>
-      ) : null}
-
-      {banners.map(item => {
-        const tone = statusStyle(item.status);
-        const busy = busyId === item.id;
-        return (
-          <View key={item.id} style={styles.card}>
-            <View style={styles.copy}>
-              <Text style={styles.name}>{item.title}</Text>
-              <Text style={styles.meta}>
-                {item.module}
-                {item.startsAt ? ` · starts ${formatIstLabel(item.startsAt)}` : ''}
-                {item.expiresAt
-                  ? ` · ends ${formatIstLabel(item.expiresAt)}`
-                  : ''}
-              </Text>
+          {loading ? (
+            <View style={styles.centerBox}>
+              <ActivityIndicator color={Colors.templeGold} />
             </View>
-            <View style={styles.actions}>
-              <TouchableOpacity
-                style={[styles.pill, {borderColor: tone.border}]}
-                onPress={() => cycle(item)}
-                disabled={busy}>
-                <Text style={[styles.pillText, {color: tone.text}]}>
-                  {busy ? '...' : item.status}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.editBtn}
-                onPress={() => startEdit(item)}
-                disabled={busy || saving}>
-                <Text style={styles.editText}>Edit</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.deleteBtn}
-                onPress={() => remove(item)}
-                disabled={busy}>
-                <Text style={styles.deleteText}>Delete</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        );
-      })}
+          ) : null}
 
-      <PrimaryButton
-        title="ADD BANNER"
-        onPress={() => {
-          setEditingId('');
-          // New banners start with the default "{date}" title.
-          setTranslations(newBannerTranslations());
-          latestEnRef.current = {
-            title: DEFAULT_TITLES.en,
-            subtitle: '',
-            description: '',
-          };
-          clearMedia();
-          setShowForm(true);
-        }}
-      />
+          {!loading && banners.length === 0 ? (
+            <Text style={styles.empty}>No banners yet. Add one below.</Text>
+          ) : null}
 
-      <Modal
-        visible={showForm}
-        animationType="slide"
-        transparent
-        statusBarTranslucent
-        onRequestClose={resetForm}>
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[
-              styles.modalSheet,
-              {
-                paddingTop: Math.max(insets.top, 12),
-                paddingBottom: Math.max(insets.bottom, 16),
-              },
-            ]}>
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.modalContent}>
-              <Text style={styles.formTitle}>
-                {editingId ? 'Edit banner' : 'New banner'}
-              </Text>
-
-              <AdminLanguageTabs
-                activeLang={activeLang}
-                onSelectLang={setActiveLang}
-                completedMap={completedMap}
-                onCopyFromEnglish={copyFromEnglish}
-              />
-
-              <View style={styles.langHeaderCard}>
-                <View style={styles.langHeaderTop}>
-                  <View style={styles.langHeaderCopy}>
-                    <Text style={styles.langHeaderTitle}>
-                      {activeLang === 'en'
-                        ? 'English (Primary)'
-                        : `${activeLangOption?.nativeName} (${activeLangOption?.label})`}
+          {banners.map(item => {
+            const tone = statusStyle(item.status);
+            const busy = busyId === item.id;
+            return (
+              <View key={item.id} style={styles.card}>
+                <View style={styles.copy}>
+                  <Text style={styles.name}>{item.title}</Text>
+                  <Text style={styles.meta}>
+                    {item.module}
+                    {item.startsAt
+                      ? ` · starts ${formatIstLabel(item.startsAt)}`
+                      : ''}
+                    {item.expiresAt
+                      ? ` · ends ${formatIstLabel(item.expiresAt)}`
+                      : ''}
+                  </Text>
+                </View>
+                <View style={styles.actions}>
+                  <TouchableOpacity
+                    style={[styles.pill, { borderColor: tone.border }]}
+                    onPress={() => cycle(item)}
+                    disabled={busy}
+                  >
+                    <Text style={[styles.pillText, { color: tone.text }]}>
+                      {busy ? '...' : item.status}
                     </Text>
-                    <Text style={styles.langHeaderHint}>
-                      {activeLang === 'en'
-                        ? 'Type here — automatically translates into all 4 other languages.'
-                        : `Auto-translated from English. You can edit any words here before saving.`}
-                    </Text>
-                  </View>
-                  {translating ? (
-                    <View style={styles.translatingBadge}>
-                      <ActivityIndicator size="small" color={Colors.leafGreen} />
-                      <Text style={styles.translatingText}>Translating...</Text>
-                    </View>
-                  ) : lastAutoTranslatedAt ? (
-                    <View style={styles.translatedBadge}>
-                      <Text style={styles.translatedText}>✓ Auto-translated</Text>
-                    </View>
-                  ) : null}
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.editBtn}
+                    onPress={() => startEdit(item)}
+                    disabled={busy || saving}
+                  >
+                    <Text style={styles.editText}>Edit</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.deleteBtn}
+                    onPress={() => remove(item)}
+                    disabled={busy}
+                  >
+                    <Text style={styles.deleteText}>Delete</Text>
+                  </TouchableOpacity>
                 </View>
               </View>
+            );
+          })}
 
-              <Text style={styles.label}>
-                Title ({activeLangOption?.nativeName || 'Title'})
-              </Text>
-              <TextInput
-                style={styles.input}
-                value={currentFields.title}
-                onChangeText={v => updateField('title', v)}
-                placeholder={
-                  activeLang === 'en'
-                    ? 'Title'
-                    : `Title in ${activeLangOption?.nativeName}`
-                }
-                placeholderTextColor={Colors.placeholder}
-              />
-              <Text style={styles.hint}>
-                {'{date}'} becomes the date this banner was uploaded (for
-                example 28 Nov 2026). Change the title any time; keep {'{date}'}
-                if you want the date shown.
-              </Text>
-              <Text style={styles.label}>
-                Subtitle ({activeLangOption?.nativeName || 'Subtitle'})
-              </Text>
-              <TextInput
-                style={styles.input}
-                value={currentFields.subtitle}
-                onChangeText={v => updateField('subtitle', v)}
-                placeholder={
-                  activeLang === 'en'
-                    ? 'Subtitle (optional)'
-                    : `Subtitle in ${activeLangOption?.nativeName}`
-                }
-                placeholderTextColor={Colors.placeholder}
-              />
+          <PrimaryButton
+            title="ADD BANNER"
+            onPress={() => {
+              setEditingId('');
+              // New banners start with the default "{date}" title.
+              setTranslations(newBannerTranslations());
+              latestEnRef.current = {
+                title: DEFAULT_TITLES.en,
+                subtitle: '',
+                description: '',
+              };
+              clearMedia();
+              setShowForm(true);
+            }}
+          />
 
-              <Text style={styles.sectionHeading}>
-                Details (shown when users tap the banner)
-              </Text>
-              <Text style={styles.hint}>
-                Everything below is optional. Users see only what you add.
-              </Text>
-              <Text style={styles.label}>
-                Description ({activeLangOption?.nativeName || 'Description'})
-              </Text>
-              <TextInput
-                style={[styles.input, styles.inputMultiline]}
-                value={currentFields.description}
-                onChangeText={v => updateField('description', v)}
-                multiline
-                textAlignVertical="top"
-                placeholder={
-                  activeLang === 'en'
-                    ? 'Description (optional)'
-                    : `Description in ${activeLangOption?.nativeName}`
-                }
-                placeholderTextColor={Colors.placeholder}
-              />
+          <Modal
+            visible={showForm}
+            animationType="slide"
+            transparent
+            statusBarTranslucent
+            onRequestClose={resetForm}
+          >
+            <View style={styles.modalBackdrop}>
+              <View
+                style={[
+                  styles.modalSheet,
+                  {
+                    paddingTop: Math.max(insets.top, 12),
+                    paddingBottom: Math.max(insets.bottom, 16),
+                  },
+                ]}
+              >
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.modalContent}
+                >
+                  <Text style={styles.formTitle}>
+                    {editingId ? 'Edit banner' : 'New banner'}
+                  </Text>
 
-              <Text style={styles.label}>Photo, video and audio</Text>
-              {imageUrl ? (
-                <Image
-                  source={{uri: resolveMediaUrl(imageUrl) || undefined}}
-                  style={styles.imagePreview}
-                  resizeMode="cover"
-                />
-              ) : null}
-              {imageUrl ? (
-                <Text style={styles.attached}>Photo attached ✓</Text>
-              ) : null}
-              {videoUrl ? (
-                <Text style={styles.attached}>Video attached ✓</Text>
-              ) : null}
-              {audioUrl ? (
-                <Text style={styles.attached}>Audio attached ✓</Text>
-              ) : null}
-              <View style={styles.mediaRow}>
-                <TouchableOpacity
-                  style={styles.mediaBtn}
-                  onPress={() => void pickAndUploadImage()}
-                  disabled={uploading || saving}>
-                  <Text style={styles.mediaBtnText}>
-                    {uploadingImage
-                      ? 'UPLOADING...'
-                      : imageUrl
-                        ? 'CHANGE PHOTO'
-                        : 'UPLOAD PHOTO'}
+                  <AdminLanguageTabs
+                    activeLang={activeLang}
+                    onSelectLang={setActiveLang}
+                    completedMap={completedMap}
+                    onCopyFromEnglish={copyFromEnglish}
+                  />
+
+                  <View style={styles.langHeaderCard}>
+                    <View style={styles.langHeaderTop}>
+                      <View style={styles.langHeaderCopy}>
+                        <Text style={styles.langHeaderTitle}>
+                          {activeLang === 'en'
+                            ? 'English (Primary)'
+                            : `${activeLangOption?.nativeName} (${activeLangOption?.label})`}
+                        </Text>
+                        <Text style={styles.langHeaderHint}>
+                          {activeLang === 'en'
+                            ? 'Type here — automatically translates into all 4 other languages.'
+                            : `Auto-translated from English. You can edit any words here before saving.`}
+                        </Text>
+                      </View>
+                      {translating ? (
+                        <View style={styles.translatingBadge}>
+                          <ActivityIndicator
+                            size="small"
+                            color={Colors.leafGreen}
+                          />
+                          <Text style={styles.translatingText}>
+                            Translating...
+                          </Text>
+                        </View>
+                      ) : lastAutoTranslatedAt ? (
+                        <View style={styles.translatedBadge}>
+                          <Text style={styles.translatedText}>
+                            ✓ Auto-translated
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  <Text style={styles.label}>
+                    Title ({activeLangOption?.nativeName || 'Title'})
                   </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.mediaBtn}
-                  onPress={() => void pickAndUploadVideo()}
-                  disabled={uploading || saving}>
-                  <Text style={styles.mediaBtnText}>
-                    {uploadingVideo
-                      ? 'UPLOADING...'
-                      : videoUrl
-                        ? 'CHANGE VIDEO'
-                        : 'UPLOAD VIDEO'}
+                  <TextInput
+                    style={styles.input}
+                    value={currentFields.title}
+                    onChangeText={v => updateField('title', v)}
+                    placeholder={
+                      activeLang === 'en'
+                        ? 'Title'
+                        : `Title in ${activeLangOption?.nativeName}`
+                    }
+                    placeholderTextColor={Colors.placeholder}
+                  />
+                  <Text style={styles.hint}>
+                    {'{date}'} becomes the date this banner was uploaded (for
+                    example 28 Nov 2026). Change the title any time; keep{' '}
+                    {'{date}'}
+                    if you want the date shown.
                   </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.mediaBtn}
-                  onPress={() => void pickAndUploadAudio()}
-                  disabled={uploading || saving}>
-                  <Text style={styles.mediaBtnText}>
-                    {uploadingAudio
-                      ? 'UPLOADING...'
-                      : audioUrl
-                        ? 'CHANGE AUDIO'
-                        : 'UPLOAD AUDIO'}
+                  <Text style={styles.label}>
+                    Subtitle ({activeLangOption?.nativeName || 'Subtitle'})
                   </Text>
-                </TouchableOpacity>
-              </View>
-              {imageUrl || videoUrl || audioUrl ? (
-                <View style={styles.mediaRow}>
+                  <TextInput
+                    style={styles.input}
+                    value={currentFields.subtitle}
+                    onChangeText={v => updateField('subtitle', v)}
+                    placeholder={
+                      activeLang === 'en'
+                        ? 'Subtitle (optional)'
+                        : `Subtitle in ${activeLangOption?.nativeName}`
+                    }
+                    placeholderTextColor={Colors.placeholder}
+                  />
+
+                  <Text style={styles.sectionHeading}>
+                    Details (shown when users tap the banner)
+                  </Text>
+                  <Text style={styles.hint}>
+                    Everything below is optional. Users see only what you add.
+                  </Text>
+                  <Text style={styles.label}>
+                    Description ({activeLangOption?.nativeName || 'Description'}
+                    )
+                  </Text>
+                  <TextInput
+                    style={[styles.input, styles.inputMultiline]}
+                    value={currentFields.description}
+                    onChangeText={v => updateField('description', v)}
+                    multiline
+                    textAlignVertical="top"
+                    placeholder={
+                      activeLang === 'en'
+                        ? 'Description (optional)'
+                        : `Description in ${activeLangOption?.nativeName}`
+                    }
+                    placeholderTextColor={Colors.placeholder}
+                  />
+
+                  <Text style={styles.label}>Photo, video and audio</Text>
                   {imageUrl ? (
-                    <TouchableOpacity
-                      style={styles.mediaClearBtn}
-                      onPress={() => setImageUrl('')}
-                      disabled={uploading || saving}>
-                      <Text style={styles.mediaClearText}>REMOVE PHOTO</Text>
-                    </TouchableOpacity>
+                    <Image
+                      source={{ uri: resolveMediaUrl(imageUrl) || undefined }}
+                      style={styles.imagePreview}
+                      resizeMode="cover"
+                    />
+                  ) : null}
+                  {imageUrl ? (
+                    <Text style={styles.attached}>Photo attached ✓</Text>
                   ) : null}
                   {videoUrl ? (
-                    <TouchableOpacity
-                      style={styles.mediaClearBtn}
-                      onPress={() => setVideoUrl('')}
-                      disabled={uploading || saving}>
-                      <Text style={styles.mediaClearText}>REMOVE VIDEO</Text>
-                    </TouchableOpacity>
+                    <Text style={styles.attached}>Video attached ✓</Text>
                   ) : null}
                   {audioUrl ? (
-                    <TouchableOpacity
-                      style={styles.mediaClearBtn}
-                      onPress={() => setAudioUrl('')}
-                      disabled={uploading || saving}>
-                      <Text style={styles.mediaClearText}>REMOVE AUDIO</Text>
-                    </TouchableOpacity>
+                    <Text style={styles.attached}>Audio attached ✓</Text>
                   ) : null}
-                </View>
-              ) : null}
-
-              <Text style={styles.label}>Link name (optional)</Text>
-              <TextInput
-                style={styles.input}
-                value={linkLabel}
-                onChangeText={setLinkLabel}
-                maxLength={60}
-                placeholder="e.g. Learn more / Open page"
-                placeholderTextColor={Colors.placeholder}
-              />
-              <Text style={styles.label}>Link</Text>
-              <TextInput
-                style={styles.input}
-                value={linkUrl}
-                onChangeText={setLinkUrl}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-                placeholder="https://example.com (optional)"
-                placeholderTextColor={Colors.placeholder}
-              />
-
-              <Text style={styles.label}>Module</Text>
-              <View style={styles.moduleRow}>
-                {MODULES.map(option => {
-                  const active = option === moduleName;
-                  return (
+                  <View style={styles.mediaRow}>
                     <TouchableOpacity
-                      key={option}
-                      style={[styles.chip, active && styles.chipActive]}
-                      onPress={() => setModuleName(option)}>
-                      <Text
-                        style={[
-                          styles.chipText,
-                          active && styles.chipTextActive,
-                        ]}>
-                        {option}
+                      style={styles.mediaBtn}
+                      onPress={() => void pickAndUploadImage()}
+                      disabled={uploading || saving}
+                    >
+                      <Text style={styles.mediaBtnText}>
+                        {uploadingImage
+                          ? 'UPLOADING...'
+                          : imageUrl
+                          ? 'CHANGE PHOTO'
+                          : 'UPLOAD PHOTO'}
                       </Text>
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <Text style={styles.label}>Schedule (IST)</Text>
-              <TouchableOpacity
-                style={[styles.chip, scheduleOn && styles.chipActive]}
-                onPress={() => setScheduleOn(value => !value)}>
-                <Text
-                  style={[
-                    styles.chipText,
-                    scheduleOn && styles.chipTextActive,
-                  ]}>
-                  {scheduleOn ? 'Scheduled' : 'Show now'}
-                </Text>
-              </TouchableOpacity>
-              {scheduleOn ? (
-                <View style={styles.scheduleRow}>
+                    <TouchableOpacity
+                      style={styles.mediaBtn}
+                      onPress={() => void pickAndUploadVideo()}
+                      disabled={uploading || saving}
+                    >
+                      <Text style={styles.mediaBtnText}>
+                        {uploadingVideo
+                          ? 'UPLOADING...'
+                          : videoUrl
+                          ? 'CHANGE VIDEO'
+                          : 'UPLOAD VIDEO'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.mediaBtn}
+                      onPress={() => void pickAndUploadAudio()}
+                      disabled={uploading || saving}
+                    >
+                      <Text style={styles.mediaBtnText}>
+                        {uploadingAudio
+                          ? 'UPLOADING...'
+                          : audioUrl
+                          ? 'CHANGE AUDIO'
+                          : 'UPLOAD AUDIO'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  {imageUrl || videoUrl || audioUrl ? (
+                    <View style={styles.mediaRow}>
+                      {imageUrl ? (
+                        <TouchableOpacity
+                          style={styles.mediaClearBtn}
+                          onPress={() => setImageUrl('')}
+                          disabled={uploading || saving}
+                        >
+                          <Text style={styles.mediaClearText}>
+                            REMOVE PHOTO
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      {videoUrl ? (
+                        <TouchableOpacity
+                          style={styles.mediaClearBtn}
+                          onPress={() => setVideoUrl('')}
+                          disabled={uploading || saving}
+                        >
+                          <Text style={styles.mediaClearText}>
+                            REMOVE VIDEO
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      {audioUrl ? (
+                        <TouchableOpacity
+                          style={styles.mediaClearBtn}
+                          onPress={() => setAudioUrl('')}
+                          disabled={uploading || saving}
+                        >
+                          <Text style={styles.mediaClearText}>
+                            REMOVE AUDIO
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  <Text style={styles.label}>Link name (optional)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={linkLabel}
+                    onChangeText={setLinkLabel}
+                    maxLength={60}
+                    placeholder="e.g. Learn more / Open page"
+                    placeholderTextColor={Colors.placeholder}
+                  />
+                  <Text style={styles.label}>Link</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={linkUrl}
+                    onChangeText={setLinkUrl}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    placeholder="https://example.com (optional)"
+                    placeholderTextColor={Colors.placeholder}
+                  />
+
+                  <Text style={styles.label}>Module</Text>
+                  <View style={styles.moduleRow}>
+                    {MODULES.map(option => {
+                      const active = option === moduleName;
+                      return (
+                        <TouchableOpacity
+                          key={option}
+                          style={[styles.chip, active && styles.chipActive]}
+                          onPress={() => setModuleName(option)}
+                        >
+                          <Text
+                            style={[
+                              styles.chipText,
+                              active && styles.chipTextActive,
+                            ]}
+                          >
+                            {option}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <Text style={styles.label}>Schedule (IST)</Text>
                   <TouchableOpacity
-                    style={styles.scheduleBtn}
-                    onPress={() => setFieldPicker('schedule-date')}>
-                    <Text style={styles.scheduleText}>
-                      {scheduleAt.toLocaleDateString('en-IN')}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.scheduleBtn}
-                    onPress={() => setFieldPicker('schedule-time')}>
-                    <Text style={styles.scheduleText}>
-                      {scheduleAt.toLocaleTimeString('en-IN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              ) : null}
-              {scheduleOn ? (
-                <Text style={styles.scheduleHint}>
-                  Users see this banner at {formatIstLabel(toIstIso(scheduleAt))}.
-                </Text>
-              ) : null}
-              <Text style={styles.label}>Expire time (IST)</Text>
-              <TouchableOpacity
-                style={[styles.chip, expireOn && styles.chipActive]}
-                onPress={() => setExpireOn(value => !value)}>
-                <Text
-                  style={[
-                    styles.chipText,
-                    expireOn && styles.chipTextActive,
-                  ]}>
-                  {expireOn ? 'Auto-remove on' : 'No expiry'}
-                </Text>
-              </TouchableOpacity>
-              {expireOn ? (
-                <View style={styles.scheduleRow}>
-                  <TouchableOpacity
-                    style={styles.scheduleBtn}
-                    onPress={() => setFieldPicker('expire-date')}>
-                    <Text style={styles.scheduleText}>
-                      {expireAt.toLocaleDateString('en-IN')}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.scheduleBtn}
-                    onPress={() => setFieldPicker('expire-time')}>
-                    <Text style={styles.scheduleText}>
-                      {expireAt.toLocaleTimeString('en-IN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              ) : null}
-              {expireOn ? (
-                <Text style={styles.scheduleHint}>
-                  Hidden from Home after {formatIstLabel(toIstIso(expireAt))}.
-                </Text>
-              ) : null}
-              {!editingId ? (
-                <>
-                  <Text style={styles.label}>Notification</Text>
-                  <TouchableOpacity
-                    style={[styles.chip, sendNotification && styles.chipActive]}
-                    onPress={() => setSendNotification(value => !value)}>
+                    style={[styles.chip, scheduleOn && styles.chipActive]}
+                    onPress={() => setScheduleOn(value => !value)}
+                  >
                     <Text
                       style={[
                         styles.chipText,
-                        sendNotification && styles.chipTextActive,
-                      ]}>
-                      {sendNotification
-                        ? 'Send notification to users'
-                        : "Don't send notification"}
+                        scheduleOn && styles.chipTextActive,
+                      ]}
+                    >
+                      {scheduleOn ? 'Scheduled' : 'Show now'}
                     </Text>
                   </TouchableOpacity>
-                  <Text style={styles.scheduleHint}>
-                    {sendNotification
-                      ? 'All users get a push notification when you save.'
-                      : 'The banner is saved without notifying users.'}
-                  </Text>
-                </>
-              ) : null}
-              <PrimaryButton
-                title={
-                  saving
-                    ? 'SAVING...'
-                    : editingId
-                      ? 'UPDATE BANNER'
-                      : 'SAVE BANNER'
-                }
-                onPress={saveBanner}
-                disabled={saving || translating || uploading}
-              />
-              <TouchableOpacity style={styles.cancelBtn} onPress={resetForm}>
-                <Text style={styles.cancelText}>Cancel</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
-        <DatePickerModal
-          visible={fieldPicker != null}
-          mode={
-            fieldPicker === 'schedule-time' || fieldPicker === 'expire-time'
-              ? 'time'
-              : 'date'
-          }
-          value={
-            fieldPicker === 'expire-date' || fieldPicker === 'expire-time'
-              ? expireAt
-              : scheduleAt
-          }
-          minimumDate={
-            fieldPicker === 'schedule-date' || fieldPicker === 'expire-date'
-              ? new Date(
-                  new Date().getFullYear(),
-                  new Date().getMonth(),
-                  new Date().getDate(),
-                )
-              : undefined
-          }
-          onCancel={() => setFieldPicker(null)}
-          onConfirm={selected => {
-            const apply = (prev: Date) => {
-              const next = new Date(prev);
-              if (
-                fieldPicker === 'schedule-time' ||
-                fieldPicker === 'expire-time'
-              ) {
-                next.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
-              } else {
-                next.setFullYear(
-                  selected.getFullYear(),
-                  selected.getMonth(),
-                  selected.getDate(),
-                );
+                  {scheduleOn ? (
+                    <View style={styles.scheduleRow}>
+                      <TouchableOpacity
+                        style={styles.scheduleBtn}
+                        onPress={() => setFieldPicker('schedule-date')}
+                      >
+                        <Text style={styles.scheduleText}>
+                          {scheduleAt.toLocaleDateString('en-IN')}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.scheduleBtn}
+                        onPress={() => setFieldPicker('schedule-time')}
+                      >
+                        <Text style={styles.scheduleText}>
+                          {scheduleAt.toLocaleTimeString('en-IN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                  {scheduleOn ? (
+                    <Text style={styles.scheduleHint}>
+                      Users see this banner at{' '}
+                      {formatIstLabel(toIstIso(scheduleAt))}.
+                    </Text>
+                  ) : null}
+                  <Text style={styles.label}>Expire time (IST)</Text>
+                  <TouchableOpacity
+                    style={[styles.chip, expireOn && styles.chipActive]}
+                    onPress={() => setExpireOn(value => !value)}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        expireOn && styles.chipTextActive,
+                      ]}
+                    >
+                      {expireOn ? 'Auto-remove on' : 'No expiry'}
+                    </Text>
+                  </TouchableOpacity>
+                  {expireOn ? (
+                    <View style={styles.scheduleRow}>
+                      <TouchableOpacity
+                        style={styles.scheduleBtn}
+                        onPress={() => setFieldPicker('expire-date')}
+                      >
+                        <Text style={styles.scheduleText}>
+                          {expireAt.toLocaleDateString('en-IN')}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.scheduleBtn}
+                        onPress={() => setFieldPicker('expire-time')}
+                      >
+                        <Text style={styles.scheduleText}>
+                          {expireAt.toLocaleTimeString('en-IN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                  {expireOn ? (
+                    <Text style={styles.scheduleHint}>
+                      Hidden from Home after{' '}
+                      {formatIstLabel(toIstIso(expireAt))}.
+                    </Text>
+                  ) : null}
+                  {!editingId ? (
+                    <>
+                      <Text style={styles.label}>Notification</Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.chip,
+                          sendNotification && styles.chipActive,
+                        ]}
+                        onPress={() => setSendNotification(value => !value)}
+                      >
+                        <Text
+                          style={[
+                            styles.chipText,
+                            sendNotification && styles.chipTextActive,
+                          ]}
+                        >
+                          {sendNotification
+                            ? 'Send notification to users'
+                            : "Don't send notification"}
+                        </Text>
+                      </TouchableOpacity>
+                      <Text style={styles.scheduleHint}>
+                        {sendNotification
+                          ? 'All users get a push notification when you save.'
+                          : 'The banner is saved without notifying users.'}
+                      </Text>
+                    </>
+                  ) : null}
+                  <PrimaryButton
+                    title={
+                      saving
+                        ? 'SAVING...'
+                        : editingId
+                        ? 'UPDATE BANNER'
+                        : 'SAVE BANNER'
+                    }
+                    onPress={saveBanner}
+                    disabled={saving || translating || uploading}
+                  />
+                  <TouchableOpacity
+                    style={styles.cancelBtn}
+                    onPress={resetForm}
+                  >
+                    <Text style={styles.cancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                </ScrollView>
+              </View>
+            </View>
+            <DatePickerModal
+              visible={fieldPicker != null}
+              mode={
+                fieldPicker === 'schedule-time' || fieldPicker === 'expire-time'
+                  ? 'time'
+                  : 'date'
               }
-              return next;
-            };
-            if (
-              fieldPicker === 'expire-date' ||
-              fieldPicker === 'expire-time'
-            ) {
-              setExpireAt(apply);
-            } else {
-              setScheduleAt(apply);
-            }
-            setFieldPicker(null);
-          }}
-        />
-      </Modal>
-      </>
+              value={
+                fieldPicker === 'expire-date' || fieldPicker === 'expire-time'
+                  ? expireAt
+                  : scheduleAt
+              }
+              minimumDate={
+                fieldPicker === 'schedule-date' || fieldPicker === 'expire-date'
+                  ? new Date(
+                      new Date().getFullYear(),
+                      new Date().getMonth(),
+                      new Date().getDate(),
+                    )
+                  : undefined
+              }
+              onCancel={() => setFieldPicker(null)}
+              onConfirm={selected => {
+                const apply = (prev: Date) => {
+                  const next = new Date(prev);
+                  if (
+                    fieldPicker === 'schedule-time' ||
+                    fieldPicker === 'expire-time'
+                  ) {
+                    next.setHours(
+                      selected.getHours(),
+                      selected.getMinutes(),
+                      0,
+                      0,
+                    );
+                  } else {
+                    next.setFullYear(
+                      selected.getFullYear(),
+                      selected.getMonth(),
+                      selected.getDate(),
+                    );
+                  }
+                  return next;
+                };
+                if (
+                  fieldPicker === 'expire-date' ||
+                  fieldPicker === 'expire-time'
+                ) {
+                  setExpireAt(apply);
+                } else {
+                  setScheduleAt(apply);
+                }
+                setFieldPicker(null);
+              }}
+            />
+          </Modal>
+        </>
       ) : null}
     </AdminScreenLayout>
   );
@@ -1331,7 +1395,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: Colors.sacredGold,
+    borderColor: Colors.templeGold,
   },
   totalCountPreviewLabel: {
     fontSize: 13,
@@ -1351,8 +1415,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     color: Colors.textSecondary,
   },
-  centerBox: {paddingVertical: 20, alignItems: 'center'},
-  empty: {color: Colors.textSecondary, marginBottom: 12},
+  centerBox: { paddingVertical: 20, alignItems: 'center' },
+  empty: { color: Colors.textSecondary, marginBottom: 12 },
   card: {
     backgroundColor: Colors.white,
     borderRadius: 16,
@@ -1363,7 +1427,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  copy: {flex: 1, paddingRight: 8},
+  copy: { flex: 1, paddingRight: 8 },
   name: {
     fontSize: 17,
     fontWeight: '800',
@@ -1373,7 +1437,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     color: Colors.textSecondary,
   },
-  actions: {alignItems: 'flex-end'},
+  actions: { alignItems: 'flex-end' },
   pill: {
     borderRadius: 20,
     borderWidth: 1,
@@ -1382,7 +1446,7 @@ const styles = StyleSheet.create({
     minWidth: 92,
     alignItems: 'center',
   },
-  pillText: {fontWeight: '800', fontSize: 13},
+  pillText: { fontWeight: '800', fontSize: 13 },
   editBtn: {
     marginTop: 8,
     borderRadius: 20,
@@ -1604,7 +1668,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textAlign: 'center',
   },
-  moduleRow: {flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8},
+  moduleRow: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
   chip: {
     borderWidth: 1,
     borderColor: Colors.inputBorder,
@@ -1619,8 +1683,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.leafGreen,
     backgroundColor: '#E4EFDF',
   },
-  chipText: {color: Colors.textSecondary, fontWeight: '700'},
-  chipTextActive: {color: Colors.leafGreen},
-  cancelBtn: {alignItems: 'center', marginTop: 10},
-  cancelText: {color: Colors.textSecondary, fontWeight: '700'},
+  chipText: { color: Colors.textSecondary, fontWeight: '700' },
+  chipTextActive: { color: Colors.leafGreen },
+  cancelBtn: { alignItems: 'center', marginTop: 10 },
+  cancelText: { color: Colors.textSecondary, fontWeight: '700' },
 });

@@ -508,8 +508,8 @@ const HomeScreen = () => {
         tone: 'green' as const,
       },
       {
-        title: 'Temple Reclaim/Rejuvenate',
-        itemName: 'Temple Reclaim/Rejuvenate',
+        title: 'Temple Reclaim / Rejuvenate',
+        itemName: 'Temple Reclaim / Rejuvenate',
         sub: 'Restore & revive sacred temples',
         route: 'TempleReclaim',
         icon: 'homam' as AppIconName,
@@ -1089,18 +1089,12 @@ const HomeScreen = () => {
                   }
                 : undefined
             }
+            totalJapaCount={
+              showTotalJapaBanner && globalTotalJapaCount > 0
+                ? globalTotalJapaCount
+                : null
+            }
           />
-
-          {showTotalJapaBanner ? (
-            <View style={styles.globalJapaBanner}>
-              <Text style={styles.globalJapaLabel}>
-                🙏 Japa count chanted by devotees around the world
-              </Text>
-              <Text style={styles.globalJapaCount}>
-                {Math.round(globalTotalJapaCount).toLocaleString('en-IN')}
-              </Text>
-            </View>
-          ) : null}
 
           {/* India-flag colours: saffron, white (Ashoka Chakra blue text), green */}
           <TouchableOpacity
@@ -1567,7 +1561,13 @@ const HomeScreen = () => {
                         color={Colors.sacredBrown}
                       />
                     </View>
-                    {item.freeOfCost ? (
+                    {item.route === 'TempleReclaim' ? (
+                      <Text
+                        style={styles.tileTitleBesideIcon}
+                        numberOfLines={2}>
+                        {item.title}
+                      </Text>
+                    ) : item.freeOfCost ? (
                       <Text style={styles.tileFreeLabel} numberOfLines={2}>
                         {t('freeOfCost')}
                       </Text>
@@ -1580,9 +1580,11 @@ const HomeScreen = () => {
                       </Text>
                     </View>
                   ) : null}
-                  <Text style={styles.tileTitle} numberOfLines={2}>
-                    {item.title}
-                  </Text>
+                  {item.route === 'TempleReclaim' ? null : (
+                    <Text style={styles.tileTitle} numberOfLines={2}>
+                      {item.title}
+                    </Text>
+                  )}
                   {noticeCount > 0 ? (
                     <Text style={styles.tileNoticeText}>
                       🔔 {t('homamNewNotifications', {count: noticeCount})}
@@ -2276,32 +2278,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 24,
   },
-  globalJapaBanner: {
-    marginTop: 12,
-    marginBottom: 4,
-    backgroundColor: '#56350F',
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: Colors.sacredGold,
-    elevation: 3,
-  },
-  globalJapaLabel: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFF3DC',
-    textAlign: 'center',
-    letterSpacing: 0.2,
-  },
-  globalJapaCount: {
-    marginTop: 6,
-    fontSize: 32,
-    fontWeight: '900',
-    color: '#FFD56B',
-    letterSpacing: 1.2,
-  },
   tileFullWidth: {
     width: '100%',
   },
@@ -2345,6 +2321,15 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '800',
     color: Colors.leafGreen,
+    includeFontPadding: false,
+  },
+  tileTitleBesideIcon: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: 15,
+    lineHeight: 19,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
     includeFontPadding: false,
   },
   tileTitle: {
