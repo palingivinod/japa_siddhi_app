@@ -198,6 +198,23 @@ class DonationController {
     }
   }
 
+  async annaStatus(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return apiResponse.error(res, 'User not authenticated', 401);
+      }
+      const result = await donationService.getAnnaStatus(userId);
+      return apiResponse.success(res, 'Anna status fetched', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
 }
 
 

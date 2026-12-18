@@ -10,6 +10,7 @@ import {Calendar, DateData} from 'react-native-calendars';
 
 import Colors from '../../theme/colors';
 import {parsePreferDates} from '../../utils/preferDates';
+import {useSheetBottomPad} from '../../utils/safeArea';
 
 type Props = {
   visible: boolean;
@@ -39,6 +40,7 @@ const MultiDateCalendarModal: React.FC<Props> = ({
 }) => {
   const minDate = minimumDate || todayStamp();
   const [draft, setDraft] = useState<string[]>(() => parsePreferDates(dates));
+  const sheetBottomPad = useSheetBottomPad(28);
 
   useEffect(() => {
     if (visible) {
@@ -83,14 +85,18 @@ const MultiDateCalendarModal: React.FC<Props> = ({
   }
 
   return (
-    <Modal transparent animationType="slide" onRequestClose={onCancel}>
+    <Modal
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={onCancel}>
       <View style={styles.backdrop}>
         <TouchableOpacity
           style={styles.dismissArea}
           activeOpacity={1}
           onPress={onCancel}
         />
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, {paddingBottom: sheetBottomPad}]}>
           <View style={styles.header}>
             <TouchableOpacity onPress={onCancel} hitSlop={12}>
               <Text style={styles.cancel}>Cancel</Text>

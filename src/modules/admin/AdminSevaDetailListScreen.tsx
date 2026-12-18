@@ -19,6 +19,8 @@ import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import DatePickerModal from '../common/DatePickerModal';
+import KeyboardSheetBackdrop from '../../components/KeyboardSheetBackdrop';
+import {useSheetBottomPad} from '../../utils/safeArea';
 import {alertExcelError, downloadAdminExcel} from './adminExcelDownload';
 import {useLanguage} from '../../i18n/LanguageContext';
 import {TranslationKey} from '../../i18n/en';
@@ -397,6 +399,7 @@ const remarkField = (remarks: string | undefined, label: string) => {
 const AdminSevaDetailListScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
+  const sheetBottomPad = useSheetBottomPad(20);
   const {t} = useLanguage();
 
   const sevaType = String(route.params?.type || 'ANNADANAM').toUpperCase();
@@ -2401,9 +2404,10 @@ const AdminSevaDetailListScreen = () => {
         visible={replyModalVisible}
         transparent
         animationType="slide"
+        statusBarTranslucent
         onRequestClose={closeReplyModal}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+        <KeyboardSheetBackdrop style={styles.modalOverlay}>
+          <View style={[styles.modalCard, {paddingBottom: sheetBottomPad}]}>
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>
@@ -2477,7 +2481,7 @@ const AdminSevaDetailListScreen = () => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardSheetBackdrop>
       </Modal>
 
       {/* Edit devotee-submitted details */}
@@ -2485,9 +2489,15 @@ const AdminSevaDetailListScreen = () => {
         visible={editModalVisible}
         transparent
         animationType="slide"
+        statusBarTranslucent
         onRequestClose={closeEditModal}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, styles.editModalCard]}>
+        <KeyboardSheetBackdrop style={styles.modalOverlay}>
+          <View
+            style={[
+              styles.modalCard,
+              styles.editModalCard,
+              {paddingBottom: sheetBottomPad},
+            ]}>
             <View style={styles.modalHeader}>
               <View style={{flex: 1, marginRight: 8}}>
                 <Text style={styles.modalTitle}>Edit Seva Details</Text>
@@ -2503,6 +2513,7 @@ const AdminSevaDetailListScreen = () => {
             </View>
 
             <ScrollView
+              style={styles.editScroll}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.editFormScroll}>
@@ -2634,7 +2645,7 @@ const AdminSevaDetailListScreen = () => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardSheetBackdrop>
       </Modal>
     </AdminScreenLayout>
   );
@@ -3172,6 +3183,10 @@ const styles = StyleSheet.create({
   },
   editModalCard: {
     maxHeight: '92%',
+  },
+  editScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   editFormScroll: {
     paddingBottom: 8,

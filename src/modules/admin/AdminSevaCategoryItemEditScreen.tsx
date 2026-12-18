@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
+import {launchImageLibrary} from 'react-native-image-picker';
 
 import Colors from '../../theme/colors';
 import PrimaryButton from '../common/PrimaryButton';
@@ -99,7 +100,21 @@ const AdminSevaCategoryItemEditScreen = () => {
       route.params?.japaUnlockCount > 0 ? route.params.japaUnlockCount : '',
     ),
   );
+  const [shippedNotifyTitle, setShippedNotifyTitle] = useState(
+    String(route.params?.shippedNotifyTitle || ''),
+  );
+  const [shippedNotifyMessage, setShippedNotifyMessage] = useState(
+    String(route.params?.shippedNotifyMessage || ''),
+  );
+  const [shippedNotifyImageUrl, setShippedNotifyImageUrl] = useState(
+    String(route.params?.shippedNotifyImageUrl || ''),
+  );
+  const [shippedNotifyVideoUrl, setShippedNotifyVideoUrl] = useState(
+    String(route.params?.shippedNotifyVideoUrl || ''),
+  );
   const [uploading, setUploading] = useState(false);
+  const [uploadingShippedImage, setUploadingShippedImage] = useState(false);
+  const [uploadingShippedVideo, setUploadingShippedVideo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [lastAutoTranslatedAt, setLastAutoTranslatedAt] = useState<
@@ -255,6 +270,92 @@ const AdminSevaCategoryItemEditScreen = () => {
     }
   };
 
+  const pickShippedImage = async () => {
+    try {
+      const picked = await pickAndCropPhotos(1);
+      if (!picked.length) {
+        return;
+      }
+      const file = picked[0];
+      setUploadingShippedImage(true);
+      const formData = new FormData();
+      formData.append('image', {
+        uri: file.uri,
+        type: file.type || 'image/jpeg',
+        name: file.fileName || `shipped-${Date.now()}.jpg`,
+      } as any);
+      const response = await apiService.post(
+        '/admin/notifications/upload-image',
+        formData,
+        {
+          headers: {'Content-Type': 'multipart/form-data'},
+        },
+      );
+      const uploaded =
+        response.data?.data?.imageUrl ||
+        response.data?.data?.url ||
+        response.data?.imageUrl ||
+        '';
+      if (!uploaded) {
+        throw new Error('Server did not return an image URL.');
+      }
+      setShippedNotifyImageUrl(String(uploaded));
+    } catch (err) {
+      Alert.alert(
+        'Upload failed',
+        getApiError(err, 'Could not upload shipped notification photo.'),
+      );
+    } finally {
+      setUploadingShippedImage(false);
+    }
+  };
+
+  const pickShippedVideo = async () => {
+    try {
+      const res = await launchImageLibrary({
+        mediaType: 'video',
+        selectionLimit: 1,
+      });
+      if (res.didCancel) {
+        return;
+      }
+      const asset = res.assets?.[0];
+      if (!asset?.uri) {
+        return;
+      }
+      setUploadingShippedVideo(true);
+      const formData = new FormData();
+      formData.append('video', {
+        uri: asset.uri,
+        type: asset.type || 'video/mp4',
+        name: asset.fileName || `shipped-${Date.now()}.mp4`,
+      } as any);
+      const response = await apiService.post(
+        '/admin/notifications/upload-video',
+        formData,
+        {
+          headers: {'Content-Type': 'multipart/form-data'},
+        },
+      );
+      const uploaded =
+        response.data?.data?.videoUrl ||
+        response.data?.data?.url ||
+        response.data?.videoUrl ||
+        '';
+      if (!uploaded) {
+        throw new Error('Server did not return a video URL.');
+      }
+      setShippedNotifyVideoUrl(String(uploaded));
+    } catch (err) {
+      Alert.alert(
+        'Upload failed',
+        getApiError(err, 'Could not upload shipped notification video.'),
+      );
+    } finally {
+      setUploadingShippedVideo(false);
+    }
+  };
+
   const save = async () => {
     const primaryTitle =
       translations.en.title.trim() || translations[activeLang].title.trim();
@@ -279,6 +380,10 @@ const AdminSevaCategoryItemEditScreen = () => {
         imageUrl: imageUrl.trim(),
         inStock,
         japaUnlockCount: unlockRaw ? Number(unlockRaw) : 0,
+        shippedNotifyTitle: shippedNotifyTitle.trim(),
+        shippedNotifyMessage: shippedNotifyMessage.trim(),
+        shippedNotifyImageUrl: shippedNotifyImageUrl.trim(),
+        shippedNotifyVideoUrl: shippedNotifyVideoUrl.trim(),
         translations,
       };
       if (isEdit) {
@@ -417,10 +522,100 @@ const AdminSevaCategoryItemEditScreen = () => {
         keyboardType="number-pad"
       />
 
+      <Text style={styles.sectionTitle}>Shipped Notification (optional)</Text>
+      <Text style={styles.unlockHint}>
+        Sent to the devotee when this item is marked Shipped. Leave empty to use
+        the default shipped message, photo, and video.
+      </Text>
+
+      <Text style={styles.label}>Notification title</Text>
+      <TextInput
+        style={styles.input}
+        value={shippedNotifyTitle}
+        onChangeText={setShippedNotifyTitle}
+        placeholder="e.g. Your order has been shipped"
+        placeholderTextColor={Colors.textSecondary}
+      />
+
+      <Text style={styles.label}>Notification description</Text>
+      <TextInput
+        style={[styles.input, styles.textArea]}
+        value={shippedNotifyMessage}
+        onChangeText={setShippedNotifyMessage}
+        placeholder="After you receive it, please send us a photo of you with the item. This helps us confirm delivery. Thank you for your devotion. 🙏"
+        placeholderTextColor={Colors.textSecondary}
+        multiline
+        textAlignVertical="top"
+      />
+
+      <Text style={styles.label}>Notification image (optional)</Text>
+      <View style={styles.mediaRow}>
+        <TouchableOpacity
+          style={styles.mediaBtn}
+          onPress={() => void pickShippedImage()}
+          disabled={uploadingShippedImage}>
+          <Text style={styles.mediaBtnText}>
+            {uploadingShippedImage
+              ? 'Uploading…'
+              : shippedNotifyImageUrl
+                ? 'Change image'
+                : 'Upload image'}
+          </Text>
+        </TouchableOpacity>
+        {shippedNotifyImageUrl ? (
+          <TouchableOpacity
+            style={styles.mediaClearBtn}
+            onPress={() => setShippedNotifyImageUrl('')}>
+            <Text style={styles.mediaClearText}>Remove</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {shippedNotifyImageUrl ? (
+        <Image
+          source={{uri: resolveMediaUrl(shippedNotifyImageUrl) || undefined}}
+          style={styles.notifyPreview}
+          resizeMode="cover"
+        />
+      ) : null}
+
+      <Text style={styles.label}>Notification video (optional)</Text>
+      <View style={styles.mediaRow}>
+        <TouchableOpacity
+          style={styles.mediaBtn}
+          onPress={() => void pickShippedVideo()}
+          disabled={uploadingShippedVideo}>
+          <Text style={styles.mediaBtnText}>
+            {uploadingShippedVideo
+              ? 'Uploading…'
+              : shippedNotifyVideoUrl
+                ? 'Change video'
+                : 'Upload video'}
+          </Text>
+        </TouchableOpacity>
+        {shippedNotifyVideoUrl ? (
+          <TouchableOpacity
+            style={styles.mediaClearBtn}
+            onPress={() => setShippedNotifyVideoUrl('')}>
+            <Text style={styles.mediaClearText}>Remove</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {shippedNotifyVideoUrl ? (
+        <Text style={styles.videoReadyText} numberOfLines={1}>
+          Video uploaded ✓
+        </Text>
+      ) : null}
+
       <PrimaryButton
         title={saving ? 'SAVING…' : isEdit ? 'SAVE CHANGES' : 'ADD ITEM'}
         onPress={() => void save()}
-        disabled={saving || uploading || translating}
+        disabled={
+          saving ||
+          uploading ||
+          uploadingShippedImage ||
+          uploadingShippedVideo ||
+          translating
+        }
       />
     </AdminScreenLayout>
   );
@@ -429,6 +624,51 @@ const AdminSevaCategoryItemEditScreen = () => {
 export default AdminSevaCategoryItemEditScreen;
 
 const styles = StyleSheet.create({
+  sectionTitle: {
+    marginTop: 22,
+    marginBottom: 4,
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  mediaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  mediaBtn: {
+    flex: 1,
+    backgroundColor: Colors.iconBackground,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  mediaBtnText: {
+    color: Colors.sacredBrown,
+    fontWeight: '800',
+  },
+  mediaClearBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#FCE7F3',
+  },
+  mediaClearText: {
+    color: '#BE185D',
+    fontWeight: '800',
+  },
+  notifyPreview: {
+    marginTop: 10,
+    width: 120,
+    height: 80,
+    borderRadius: 10,
+  },
+  videoReadyText: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.leafGreen,
+  },
   label: {
     marginTop: 14,
     marginBottom: 6,

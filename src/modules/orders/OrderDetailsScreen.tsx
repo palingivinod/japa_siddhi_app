@@ -205,10 +205,18 @@ const OrderDetailsScreen = () => {
         title="TRACK ORDER"
         onPress={() => navigation.navigate('OrderTracking', {id, order: item})}
       />
-      {isShipped ? (
+      {isShipped || (isDelivered && !userReceived) ? (
         <ShippedOrderConfirmPanel
           orderId={id}
           userReceived={userReceived}
+          shippedAt={
+            item?.shippedAt ||
+            item?.shipped_at ||
+            item?.updatedAt ||
+            item?.updated_at ||
+            item?.createdAt ||
+            item?.created_at
+          }
           confirming={confirmingReceived}
           onConfirm={confirmReceived}
         />

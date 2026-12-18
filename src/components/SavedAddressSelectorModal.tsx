@@ -11,6 +11,7 @@ import {
 import Colors from '../theme/colors';
 import {useLanguage} from '../i18n/LanguageContext';
 import {addressHasValidPin} from '../utils/deliveryAddress';
+import {useSheetBottomPad} from '../utils/safeArea';
 
 interface Props {
   visible: boolean;
@@ -32,15 +33,17 @@ const SavedAddressSelectorModal: React.FC<Props> = ({
   onClose,
 }) => {
   const {t} = useLanguage();
+  const sheetBottomPad = useSheetBottomPad(24);
 
   return (
     <Modal
       visible={visible}
       transparent
       animationType="fade"
+      statusBarTranslucent
       onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, {paddingBottom: sheetBottomPad}]}>
           <View style={styles.header}>
             <Text style={styles.title}>
               {t('savedAddressesModalTitle') || 'Select Delivery Address'}

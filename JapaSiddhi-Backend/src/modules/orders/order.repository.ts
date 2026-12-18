@@ -784,6 +784,37 @@ class OrderRepository {
     return 'ok';
   }
 
+  async findUnconfirmedShippedOrder(userId: number): Promise<{
+    id: number;
+    orderNumber: string;
+    itemName: string;
+  } | null> {
+    const rows = await mysql.query<any[]>(
+      `
+      SELECT
+        id,
+        order_number AS orderNumber,
+        item_name AS itemName
+      FROM orders
+      WHERE user_id = ?
+        AND UPPER(IFNULL(order_status, '')) IN ('SHIPPED', 'DELIVERED')
+        AND COALESCE(user_received, 0) = 0
+      ORDER BY id DESC
+      LIMIT 1
+      `,
+      [userId],
+    );
+    const row = rows?.[0];
+    if (!row) {
+      return null;
+    }
+    return {
+      id: Number(row.id),
+      orderNumber: String(row.orderNumber || ''),
+      itemName: String(row.itemName || ''),
+    };
+  }
+
   async cancelForUser(
     id: number,
     userId: number,

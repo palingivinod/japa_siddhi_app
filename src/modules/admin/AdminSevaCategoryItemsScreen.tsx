@@ -23,6 +23,10 @@ type ProductItem = {
   imageUrl: string;
   inStock: boolean;
   japaUnlockCount: number;
+  shippedNotifyTitle?: string;
+  shippedNotifyMessage?: string;
+  shippedNotifyImageUrl?: string;
+  shippedNotifyVideoUrl?: string;
   translations?: Record<string, {title?: string; description?: string}>;
 };
 
@@ -195,6 +199,10 @@ const AdminSevaCategoryItemsScreen = () => {
                     imageUrl: item.imageUrl,
                     inStock: item.inStock,
                     japaUnlockCount: item.japaUnlockCount,
+                    shippedNotifyTitle: item.shippedNotifyTitle,
+                    shippedNotifyMessage: item.shippedNotifyMessage,
+                    shippedNotifyImageUrl: item.shippedNotifyImageUrl,
+                    shippedNotifyVideoUrl: item.shippedNotifyVideoUrl,
                     translations: item.translations,
                   })
                 }>

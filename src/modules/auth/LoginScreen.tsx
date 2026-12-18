@@ -412,11 +412,16 @@ const LoginScreen = () => {
             ) : null}
 
             <View style={styles.footer}>
-              <Text style={styles.footerText}>{t('newToJapaSiddhi')}</Text>
+              <Text style={styles.footerTitle}>{t('newToJapaSiddhi')}</Text>
               <TouchableOpacity
+                style={[styles.methodBtn, styles.methodSolid, styles.createBtn]}
                 onPress={() => navigation.navigate('CreateAccount')}
-                disabled={busy}>
-                <Text style={styles.linkText}>{t('createAnAccount')}</Text>
+                disabled={busy}
+                activeOpacity={0.85}
+                accessibilityRole="button">
+                <Text style={styles.methodSolidText}>
+                  {t('createAccountButton') || 'Create Account'}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => navigation.navigate('PrivacyPolicy')}>
@@ -591,15 +596,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 8,
   },
-  footerText: {
-    fontSize: 15,
-    color: Colors.sacredBrown,
-  },
-  linkText: {
-    marginTop: 8,
+  footerTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.templeGold,
+    color: Colors.sacredBrown,
+  },
+  createBtn: {
+    marginTop: 12,
   },
   privacy: {
     marginTop: 18,

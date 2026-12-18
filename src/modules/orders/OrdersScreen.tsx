@@ -14,6 +14,7 @@ import {useNavigation} from '@react-navigation/native';
 import {useLanguage} from '../../i18n/LanguageContext';
 import {TranslationKey} from '../../i18n';
 import AppIcon from '../../components/icons/AppIcon';
+import KeyboardSheetBackdrop from '../../components/KeyboardSheetBackdrop';
 import apiService, {getApiError} from '../../services/apiService';
 import {getReadCache, READ_TTL_MS, setReadCache} from '../../services/readCache';
 import Colors from '../../theme/colors';
@@ -378,10 +379,18 @@ const OrdersScreen = () => {
             (item.awbNumber || item.courierAwb || item.trackingNumber) ? (
               <OrderCourierTrackingCard order={item} compact />
             ) : null}
-            {isShipped ? (
+            {isShipped || (isDelivered && !userReceived) ? (
               <ShippedOrderConfirmPanel
                 orderId={item.id}
                 userReceived={userReceived}
+                shippedAt={
+                  item.shippedAt ||
+                  item.shipped_at ||
+                  item.updatedAt ||
+                  item.updated_at ||
+                  item.createdAt ||
+                  item.created_at
+                }
                 confirming={confirmingId === item.id}
                 onConfirm={() => confirmReceived(item)}
               />
@@ -394,7 +403,7 @@ const OrdersScreen = () => {
         visible={Boolean(cancelTarget)}
         animationType="fade"
         onRequestClose={() => setCancelTarget(null)}>
-        <View style={styles.backdrop}>
+        <KeyboardSheetBackdrop style={styles.backdrop}>
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>{t('cancelOrder')}</Text>
             <Text style={styles.sheetCopy}>{t('cancelReasonPrompt')}</Text>
@@ -425,7 +434,7 @@ const OrdersScreen = () => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardSheetBackdrop>
       </Modal>
       <PlayStoreFeedbackModal
         visible={showPlayStoreFeedback}

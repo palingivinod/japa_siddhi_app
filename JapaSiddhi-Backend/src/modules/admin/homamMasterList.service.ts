@@ -99,8 +99,101 @@ export const upsertHomamMasterFromPayment = async (input: {
   return {added: true};
 };
 
+/** Ensure a devotee is in the master list without duplicating or bumping payment_count. */
+export const ensureHomamMasterUser = async (
+  userId: number,
+  addedAt?: string,
+) => {
+  const uid = Number(userId);
+  if (!Number.isFinite(uid) || uid <= 0) {
+    return {added: false};
+  }
+  await ensureHomamMasterListTable();
+  const existing = await mysql.query<any[]>(
+    `SELECT id FROM homam_master_list WHERE user_id = ? LIMIT 1`,
+    [uid],
+  );
+  if (existing?.length) {
+    return {added: false};
+  }
+  const now = String(addedAt || new Date().toISOString()).trim();
+  await mysql.query(
+    `
+    INSERT OR IGNORE INTO homam_master_list
+      (user_id, first_paid_at, last_paid_at, payment_count, last_amount, created_at)
+    VALUES (?, ?, ?, 1, NULL, ?)
+    `,
+    [uid, now, now, new Date().toISOString()],
+  );
+  return {added: true};
+};
+
+/** Match an out-of-app Homam phone number (last 10 digits) to app users and sync to master list. */
+export const syncOutOfAppHomamPhoneToMaster = async (
+  phone: string,
+  addedAt?: string,
+) => {
+  const digits = String(phone || '').replace(/\D/g, '');
+  const last10 = digits.slice(-10);
+  if (last10.length < 10) {
+    return {synced: 0};
+  }
+  const users = await mysql.query<any[]>(
+    `
+    SELECT id, mobile_number AS mobileNumber
+    FROM users
+    WHERE deleted_at IS NULL
+      AND (mobile_number = ? OR mobile_number LIKE ?)
+    LIMIT 10
+    `,
+    [last10, `%${last10}`],
+  );
+  let synced = 0;
+  for (const user of users || []) {
+    const userLast10 = String(user.mobileNumber || '')
+      .replace(/\D/g, '')
+      .slice(-10);
+    if (userLast10 !== last10) {
+      continue;
+    }
+    const res = await ensureHomamMasterUser(Number(user.id), addedAt);
+    if (res.added) {
+      synced += 1;
+    }
+  }
+  return {synced};
+};
+
+export const isUserInHomamMasterList = async (
+  userId: number,
+): Promise<{id: number; createdAt: string} | null> => {
+  const uid = Number(userId);
+  if (!Number.isFinite(uid) || uid <= 0) {
+    return null;
+  }
+  await ensureHomamMasterListTable();
+  const rows = await mysql.query<any[]>(
+    `
+    SELECT id, IFNULL(first_paid_at, created_at) AS createdAt
+    FROM homam_master_list
+    WHERE user_id = ?
+    LIMIT 1
+    `,
+    [uid],
+  );
+  const row = rows?.[0];
+  if (!row) {
+    return null;
+  }
+  return {
+    id: Number(row.id),
+    createdAt: String(row.createdAt || ''),
+  };
+};
+
 /**
- * Fill master list from all historical successful Homam donations.
+ * Fill master list from all historical successful Homam donations,
+ * manually added Nithya Homam devotees, and out-of-app Homam devotees with app accounts.
  * Existing rows are left alone (UNIQUE user_id — no duplicates).
  */
 export const backfillHomamMasterList = async () => {
@@ -109,6 +202,7 @@ export const backfillHomamMasterList = async () => {
     `SELECT COUNT(*) AS total FROM homam_master_list`,
   );
   const beforeCount = Number(before?.[0]?.total || 0);
+  const now = new Date().toISOString();
 
   // Insert only missing users (INSERT OR IGNORE → ON CONFLICT DO NOTHING on Postgres).
   await mysql.query(
@@ -126,8 +220,52 @@ export const backfillHomamMasterList = async () => {
     WHERE ${HOMAM_DONATION_WHERE}
     GROUP BY d.user_id
     `,
-    [new Date().toISOString()],
+    [now],
   );
+
+  // Sync manually added Nithya Homam devotees (admin seva_message_recipients).
+  try {
+    await mysql.query(
+      `
+      INSERT OR IGNORE INTO homam_master_list
+        (user_id, first_paid_at, last_paid_at, payment_count, last_amount, created_at)
+      SELECT
+        r.user_id,
+        MIN(IFNULL(r.created_at, ?)),
+        MAX(IFNULL(r.created_at, ?)),
+        1,
+        NULL,
+        ?
+      FROM seva_message_recipients r
+      WHERE UPPER(IFNULL(r.seva_type, '')) = 'NITHYA_HOMAM'
+        AND r.user_id IS NOT NULL
+        AND r.user_id > 0
+      GROUP BY r.user_id
+      `,
+      [now, now, now],
+    );
+  } catch {
+    // Table may not exist yet on a fresh database.
+  }
+
+  // Sync out-of-app Homam devotees whose phone matches a registered app user.
+  try {
+    const outRows = await mysql.query<any[]>(
+      `
+      SELECT phone, created_at AS createdAt
+      FROM out_of_app_devotees
+      WHERE UPPER(IFNULL(seva_type, '')) = 'HOMAM'
+      `,
+    );
+    for (const row of outRows || []) {
+      await syncOutOfAppHomamPhoneToMaster(
+        String(row.phone || ''),
+        String(row.createdAt || now),
+      );
+    }
+  } catch {
+    // Table may not exist yet on a fresh database.
+  }
 
   const after = await mysql.query<any[]>(
     `SELECT COUNT(*) AS total FROM homam_master_list`,

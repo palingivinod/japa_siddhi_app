@@ -287,17 +287,135 @@ class DonationService {
       [userId],
     );
     const row = rows?.[0];
-    if (!row) {
-      return null;
+    if (row) {
+      return {
+        id: row.id,
+        code: `NH${row.id}`,
+        paymentStatus: row.paymentStatus,
+        orderStatus: row.orderStatus,
+        remarks: row.remarks || '',
+        createdAt: row.createdAt,
+      };
     }
-    return {
-      id: row.id,
-      code: `NH${row.id}`,
-      paymentStatus: row.paymentStatus,
-      orderStatus: row.orderStatus,
-      remarks: row.remarks || '',
-      createdAt: row.createdAt,
-    };
+
+    try {
+      const {isUserInHomamMasterList} = await import(
+        '../admin/homamMasterList.service'
+      );
+      const master = await isUserInHomamMasterList(userId);
+      if (master) {
+        return {
+          id: master.id,
+          code: `NHM${master.id}`,
+          paymentStatus: 'SUCCESS',
+          orderStatus: 'ACTIVE',
+          remarks: 'Nithya Homam',
+          createdAt: master.createdAt,
+        };
+      }
+    } catch {
+      // Fall back to null if master list lookup fails.
+    }
+    return null;
+  }
+
+  async getAnnaStatus(userId: number) {
+    // 1. Paid in-app Anna Santharpana donation
+    try {
+      const donationRows = await mysql.query<any[]>(
+        `
+        SELECT id, IFNULL(donated_at, created_at) AS createdAt
+        FROM donations
+        WHERE user_id = ?
+          AND UPPER(IFNULL(payment_status, 'SUCCESS')) = 'SUCCESS'
+          AND (
+            UPPER(IFNULL(donation_type, '')) = 'ANNADANAM'
+            OR LOWER(IFNULL(remarks, '')) LIKE '%annadanam%'
+            OR LOWER(IFNULL(remarks, '')) LIKE '%santharpana%'
+          )
+        ORDER BY id DESC
+        LIMIT 1
+        `,
+        [userId],
+      );
+      if (donationRows?.length) {
+        return {
+          id: Number(donationRows[0].id),
+          source: 'DONATION',
+          status: 'ACTIVE',
+          createdAt: String(donationRows[0].createdAt || ''),
+        };
+      }
+    } catch {
+      // Fall through to other sources.
+    }
+
+    // 2. Manually added by admin in Anna Santharpana
+    try {
+      const recipientRows = await mysql.query<any[]>(
+        `
+        SELECT id, created_at AS createdAt
+        FROM seva_message_recipients
+        WHERE UPPER(IFNULL(seva_type, '')) = 'ANNADANAM'
+          AND user_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+        `,
+        [userId],
+      );
+      if (recipientRows?.length) {
+        return {
+          id: Number(recipientRows[0].id),
+          source: 'MANUAL',
+          status: 'ACTIVE',
+          createdAt: String(recipientRows[0].createdAt || ''),
+        };
+      }
+    } catch {
+      // Table may not exist yet.
+    }
+
+    // 3. Added in Anna Santharpana out of app (matched by phone last 10 digits)
+    try {
+      const userRows = await mysql.query<any[]>(
+        `SELECT mobile_number AS mobileNumber FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
+        [userId],
+      );
+      const userLast10 = String(userRows?.[0]?.mobileNumber || '')
+        .replace(/\D/g, '')
+        .slice(-10);
+      if (userLast10.length === 10) {
+        const outRows = await mysql.query<any[]>(
+          `
+          SELECT id, phone, created_at AS createdAt
+          FROM out_of_app_devotees
+          WHERE UPPER(IFNULL(seva_type, '')) = 'ANNADANAM'
+            AND phone LIKE ?
+          ORDER BY id DESC
+          LIMIT 10
+          `,
+          [`%${userLast10}`],
+        );
+        const matched = (outRows || []).find(
+          row =>
+            String(row.phone || '')
+              .replace(/\D/g, '')
+              .slice(-10) === userLast10,
+        );
+        if (matched) {
+          return {
+            id: Number(matched.id),
+            source: 'OUT_OF_APP',
+            status: 'ACTIVE',
+            createdAt: String(matched.createdAt || ''),
+          };
+        }
+      }
+    } catch {
+      // Table may not exist yet.
+    }
+
+    return null;
   }
 
   async checkout(
@@ -454,6 +572,22 @@ class DonationService {
     let itemName = 'Annadanam';
     let orderType: string = 'ANNADANAM';
     let donationType: 'ANNADANAM' | 'GENERAL' | 'NITHYA_HOMAM' = 'ANNADANAM';
+
+    if (needsDeliveryAddress) {
+      const unconfirmed = await orderRepository.findUnconfirmedShippedOrder(
+        userId,
+      );
+      if (unconfirmed) {
+        const orderLabel = unconfirmed.orderNumber || `#${unconfirmed.id}`;
+        const itemLabel = unconfirmed.itemName
+          ? ` (${unconfirmed.itemName})`
+          : '';
+        throw new AppError(
+          `You have not confirmed delivery for your shipped order ${orderLabel}${itemLabel}. Please open My Orders and tap "YES, I RECEIVED MY ORDER" before placing a new order.`,
+          400,
+        );
+      }
+    }
 
     if (kind === 'BANA_LINGAM') {
       const {

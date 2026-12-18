@@ -3721,16 +3721,46 @@ const notifyUserOrderStatus = async (input: {
     const {getShippedNotifyContent, appendShippedTracking} = await import(
       './shippedNotifyContent'
     );
-    const shipped = appendShippedTracking(
-      getShippedNotifyContent({
-        orderType: input.orderType,
-        orderNo,
-        product,
-        remarks: input.remarks,
-      }),
-      awb,
-      trackingUrl,
-    );
+    const baseShipped = getShippedNotifyContent({
+      orderType: input.orderType,
+      orderNo,
+      product,
+      remarks: input.remarks,
+    });
+    let customProduct: {
+      shippedNotifyTitle?: string;
+      shippedNotifyMessage?: string;
+      shippedNotifyImageUrl?: string;
+      shippedNotifyVideoUrl?: string;
+    } | null = null;
+    try {
+      const {findSevaHubProductByTitle} = await import(
+        './sevaHubCategories.service'
+      );
+      customProduct = await findSevaHubProductByTitle(product);
+    } catch {
+      customProduct = null;
+    }
+    const customTitle = String(customProduct?.shippedNotifyTitle || '').trim();
+    const customMessage = String(
+      customProduct?.shippedNotifyMessage || '',
+    ).trim();
+    const customImage = String(
+      customProduct?.shippedNotifyImageUrl || '',
+    ).trim();
+    const customVideo = String(
+      customProduct?.shippedNotifyVideoUrl || '',
+    ).trim();
+    const hasCustomCopy = Boolean(customTitle || customMessage);
+    const mergedShipped = {
+      ...baseShipped,
+      title: customTitle || baseShipped.title,
+      message: customMessage || baseShipped.message,
+      imageUrl: customImage || baseShipped.imageUrl,
+      videoUrl: customVideo || baseShipped.videoUrl,
+      ...(hasCustomCopy ? {translations: undefined} : {}),
+    };
+    const shipped = appendShippedTracking(mergedShipped, awb, trackingUrl);
     title = shipped.title;
     message = shipped.message;
     imageUrl = String(shipped.imageUrl || '').trim() || undefined;
@@ -9720,6 +9750,11 @@ router.post(
         imageUrl: req.body?.imageUrl,
         inStock: req.body?.inStock,
         displayOrder: req.body?.displayOrder,
+        japaUnlockCount: req.body?.japaUnlockCount,
+        shippedNotifyTitle: req.body?.shippedNotifyTitle,
+        shippedNotifyMessage: req.body?.shippedNotifyMessage,
+        shippedNotifyImageUrl: req.body?.shippedNotifyImageUrl,
+        shippedNotifyVideoUrl: req.body?.shippedNotifyVideoUrl,
         translations: req.body?.translations,
       });
       return res.status(201).json({success: true, message: 'Created.', data});
@@ -9741,6 +9776,11 @@ router.put('/seva-hub-products/:id', async (req: Request, res: Response) => {
       imageUrl: req.body?.imageUrl,
       inStock: req.body?.inStock,
       displayOrder: req.body?.displayOrder,
+      japaUnlockCount: req.body?.japaUnlockCount,
+      shippedNotifyTitle: req.body?.shippedNotifyTitle,
+      shippedNotifyMessage: req.body?.shippedNotifyMessage,
+      shippedNotifyImageUrl: req.body?.shippedNotifyImageUrl,
+      shippedNotifyVideoUrl: req.body?.shippedNotifyVideoUrl,
       translations: req.body?.translations,
     });
     return res.json({success: true, message: 'Saved.', data});
@@ -11033,6 +11073,15 @@ router.post('/seva-recipients', async (req: Request, res: Response) => {
         `UPDATE seva_message_recipients SET prefer_date = ? WHERE seva_type = ? AND user_id = ?`,
         [preferDate, type, userId],
       );
+    }
+
+    if (type === 'NITHYA_HOMAM') {
+      try {
+        const {ensureHomamMasterUser} = await import('./homamMasterList.service');
+        await ensureHomamMasterUser(userId);
+      } catch {
+        // Non-blocking: manual recipient is already saved.
+      }
     }
 
     const savedRows = await mysql.query<any[]>(

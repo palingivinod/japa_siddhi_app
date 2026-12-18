@@ -34,6 +34,7 @@ import mantraRoutes from './modules/mantra/mantra.routes';
 import screensRoutes from './modules/screens/screens.routes';
 import publicWebsiteRoutes from './modules/public/publicWebsite.routes';
 import razorpayRoutes from './modules/payments/razorpay.routes';
+import templeReclaimRoutes from './modules/templeReclaim/templeReclaim.routes';
 import database from './database/mysql';
 import {getSqlitePath} from './database/sqliteEngine';
 import {
@@ -413,6 +414,10 @@ app.use(
 app.use(
   '/api/v1/payments/razorpay',
   razorpayRoutes,
+);
+app.use(
+  '/api/v1/temple-reclaim',
+  templeReclaimRoutes,
 );
 
 app.use((error: any, _req: any, res: any, _next: any) => {

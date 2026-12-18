@@ -711,14 +711,12 @@ export const syncOrderCourierTracking = async (
     prevOrderStatus !== 'CANCELED'
   ) {
     nextOrderStatus = 'DELIVERED';
-    // Auto-confirm receipt so devotees can reorder even if they forget to tap Received.
+    // Do not auto-confirm receipt — devotees must tap "YES, I RECEIVED MY ORDER".
     await mysql.query(
       `
       UPDATE orders
       SET
         order_status = 'DELIVERED',
-        user_received = 1,
-        user_received_at = COALESCE(user_received_at, CURRENT_TIMESTAMP),
         courier_status = ?,
         courier_raw_status = ?,
         courier_tracking_url = ?,
@@ -758,13 +756,11 @@ export const syncOrderCourierTracking = async (
     prevOrderStatus === 'DELIVERED' &&
     !Number(row.userReceived || row.user_received || 0)
   ) {
-    // Already Delivered from DTDC earlier, but devotee never tapped Received.
+    // Keep user_received = 0 until devotee confirms receipt; only refresh courier fields.
     await mysql.query(
       `
       UPDATE orders
       SET
-        user_received = 1,
-        user_received_at = COALESCE(user_received_at, CURRENT_TIMESTAMP),
         courier_status = ?,
         courier_raw_status = ?,
         courier_tracking_url = ?,

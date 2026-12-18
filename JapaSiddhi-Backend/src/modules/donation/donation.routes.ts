@@ -47,6 +47,12 @@ router.get(
   donationController.homamStatus,
 );
 
+router.get(
+  '/anna-status',
+  authenticate,
+  donationController.annaStatus,
+);
+
 router.post(
   '/checkout',
   authenticate,

@@ -11,7 +11,7 @@ import mysql from '../../database/mysql';
  */
 const router = Router();
 
-const TYPES = ['HOMAM', 'ANNADANAM'];
+const TYPES = ['HOMAM', 'ANNADANAM', 'TEMPLE_RECLAIM'];
 const LIST_LIMIT = 500;
 
 let tableEnsured = false;
@@ -102,21 +102,31 @@ type Fields = {
 };
 
 /** Returns the cleaned fields, or an error message for the admin. */
-const readFields = (body: any): {fields?: Fields; error?: string} => {
+const readFields = (
+  body: any,
+  optionalAll = false,
+): {fields?: Fields; error?: string} => {
   const name = String(body?.name || '').trim();
   const phone = cleanPhone(body?.phone);
   const gothram = String(body?.gothram || '').trim();
   const message = String(body?.message || '').trim();
   const phoneDigits = phone.replace(/\D/g, '');
 
-  if (!name) {
+  if (!optionalAll && !name) {
     return {error: 'Enter the devotee name.'};
   }
   if (name.length > 160) {
     return {error: 'Name is too long.'};
   }
-  if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+  if (!optionalAll && (phoneDigits.length < 10 || phoneDigits.length > 15)) {
     return {error: 'Enter a valid phone number (10 to 15 digits).'};
+  }
+  if (
+    optionalAll &&
+    phoneDigits.length > 0 &&
+    (phoneDigits.length < 7 || phoneDigits.length > 15)
+  ) {
+    return {error: 'Enter a valid phone number.'};
   }
   if (gothram.length > 160) {
     return {error: 'Gothram is too long.'};
@@ -193,7 +203,7 @@ router.post('/', async (req: Request, res: Response) => {
         .status(400)
         .json({success: false, message: 'Invalid type.'});
     }
-    const {fields, error} = readFields(req.body);
+    const {fields, error} = readFields(req.body, type === 'TEMPLE_RECLAIM');
     if (!fields) {
       return res.status(400).json({success: false, message: error});
     }
@@ -223,6 +233,17 @@ router.post('/', async (req: Request, res: Response) => {
         [type],
       );
       id = Number(last?.[0]?.id || 0);
+    }
+
+    if (type === 'HOMAM') {
+      try {
+        const {syncOutOfAppHomamPhoneToMaster} = await import(
+          './homamMasterList.service'
+        );
+        await syncOutOfAppHomamPhoneToMaster(fields.phone, now);
+      } catch {
+        // Non-blocking: out-of-app record is already saved.
+      }
     }
 
     return res.json({
@@ -258,7 +279,10 @@ router.put('/:id', async (req: Request, res: Response) => {
         .status(400)
         .json({success: false, message: 'Invalid devotee.'});
     }
-    const {fields, error} = readFields(req.body);
+    const {fields, error} = readFields(
+      req.body,
+      String(req.body?.type || '').toUpperCase() === 'TEMPLE_RECLAIM',
+    );
     if (!fields) {
       return res.status(400).json({success: false, message: error});
     }
@@ -289,10 +313,21 @@ router.put('/:id', async (req: Request, res: Response) => {
         .status(404)
         .json({success: false, message: 'Devotee not found.'});
     }
+    const updatedItem = mapRow(rows[0]);
+    if (updatedItem.sevaType === 'HOMAM') {
+      try {
+        const {syncOutOfAppHomamPhoneToMaster} = await import(
+          './homamMasterList.service'
+        );
+        await syncOutOfAppHomamPhoneToMaster(fields.phone, now);
+      } catch {
+        // Non-blocking: out-of-app record is already updated.
+      }
+    }
     return res.json({
       success: true,
       message: 'Devotee updated.',
-      data: {item: mapRow(rows[0])},
+      data: {item: updatedItem},
     });
   } catch (error: any) {
     return res.status(500).json({

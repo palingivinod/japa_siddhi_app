@@ -14,3 +14,9 @@ export const useBottomNavPad = (): number => {
   const {bottom} = useSafeAreaInsets();
   return Math.max(0, bottom);
 };
+
+/** Bottom padding for a bottom-sheet modal so its buttons clear the system nav. */
+export const useSheetBottomPad = (base: number): number => {
+  const {bottom} = useSafeAreaInsets();
+  return base + Math.max(0, bottom);
+};

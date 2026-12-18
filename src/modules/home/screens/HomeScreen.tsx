@@ -107,6 +107,8 @@ const HomeScreen = () => {
   const [homamEnrolledActive, setHomamEnrolledActive] = useState(false);
   // Unread Anna Santharpana messages from the admin (0 for everyone else).
   const [annaUnread, setAnnaUnread] = useState(0);
+  // Active Anna Santharpana devotee — Daily Activities Anna posts move to Our Services.
+  const [annaEnrolledActive, setAnnaEnrolledActive] = useState(false);
 
   // Slow border blink so Panchangam / Meeting cards are easy to notice
   const cardBorderAnim = useRef(new Animated.Value(0)).current;
@@ -396,6 +398,9 @@ const HomeScreen = () => {
     any: true,
   });
   const [sevaStock, setSevaStock] = useState<SevaOfferingsStockMap>({});
+  const [templeReclaimOngoingCount, setTempleReclaimOngoingCount] = useState(0);
+  const [showTotalJapaBanner, setShowTotalJapaBanner] = useState(true);
+  const [globalTotalJapaCount, setGlobalTotalJapaCount] = useState(0);
 
   const tiles = useMemo(
     () => [
@@ -502,6 +507,14 @@ const HomeScreen = () => {
         icon: 'care' as AppIconName,
         tone: 'green' as const,
       },
+      {
+        title: 'Temple Reclaim/Rejuvenate',
+        itemName: 'Temple Reclaim/Rejuvenate',
+        sub: 'Restore & revive sacred temples',
+        route: 'TempleReclaim',
+        icon: 'homam' as AppIconName,
+        tone: 'gold' as const,
+      },
     ],
     [t],
   );
@@ -522,6 +535,8 @@ const HomeScreen = () => {
         annadanamRes,
         meetingRes,
         sevaStockRes,
+        templeReclaimRes,
+        totalJapaBannerRes,
       ] = await Promise.allSettled([
         apiService.get('/challenges'),
         apiService.get('/banners/active', {
@@ -530,6 +545,8 @@ const HomeScreen = () => {
         apiService.get('/annadanam/visibility'),
         apiService.get('/home/meeting'),
         apiService.get('/home/seva-offerings-stock'),
+        apiService.get('/temple-reclaim/summary'),
+        apiService.get('/banners/total-japa-count'),
       ]);
       if (challenges.status === 'fulfilled') {
         const list = challenges.value.data.data ?? [];
@@ -573,6 +590,16 @@ const HomeScreen = () => {
       }
       if (sevaStockRes.status === 'fulfilled') {
         setSevaStock(sevaStockRes.value?.data?.data || {});
+      }
+      if (templeReclaimRes.status === 'fulfilled') {
+        setTempleReclaimOngoingCount(
+          Number(templeReclaimRes.value?.data?.data?.ongoingCount || 0),
+        );
+      }
+      if (totalJapaBannerRes.status === 'fulfilled') {
+        const d = totalJapaBannerRes.value?.data?.data || {};
+        setShowTotalJapaBanner(d.showTotalJapaCount !== false);
+        setGlobalTotalJapaCount(Number(d.totalJapaCount || 0));
       }
     } catch (error) {
       console.log('Home secondary unavailable', error);
@@ -663,6 +690,20 @@ const HomeScreen = () => {
         .catch(() => {
           if (active && !cached) {
             setHomamEnrolledActive(false);
+          }
+        });
+      apiService
+        .get('/donations/anna-status')
+        .then(response => {
+          if (!active) {
+            return;
+          }
+          const statusRow = response.data?.data || null;
+          setAnnaEnrolledActive(Boolean(statusRow?.id));
+        })
+        .catch(() => {
+          if (active) {
+            setAnnaEnrolledActive(false);
           }
         });
       return () => {
@@ -857,8 +898,11 @@ const HomeScreen = () => {
         : activityCards.find(item => item.key === key);
     // Counts every tap (admin: Our Activities Analytics).
     logEngagement('ACTIVITY_OPEN', key, 'home');
-    // Enrolled devotees see Homam Daily Activities posts on Our Services instead.
-    if (key === 'homam' && homamEnrolledActive) {
+    // Enrolled devotees see Homam / Anna Daily Activities posts on Our Services instead.
+    if (
+      (key === 'homam' && homamEnrolledActive) ||
+      (key === 'annasantharpana' && annaEnrolledActive)
+    ) {
       Alert.alert(card?.title || t('ourActivities'), t('activityNoData'), [
         {text: t('ok') || 'OK'},
       ]);
@@ -902,6 +946,26 @@ const HomeScreen = () => {
     }
     // Enrolled but no Homam data yet → status / enroll screen.
     navigation.navigate('NithyaHomam');
+  };
+
+  const openAnnaFromServices = () => {
+    if (!annaEnrolledActive) {
+      navigation.navigate('Donate');
+      return;
+    }
+    const annaInfo = activities.annasantharpana;
+    if (annaUnread > 0) {
+      navigation.navigate('AnnaUpdates', {source: 'services'});
+      return;
+    }
+    if (annaInfo.hasData) {
+      setSeenVersions(prev => ({...prev, annasantharpana: annaInfo.version}));
+      void markActivitySeen('annasantharpana', annaInfo.version);
+      logEngagement('ACTIVITY_OPEN', 'annasantharpana', 'services');
+      navigation.navigate('ActivityDetail', {activityKey: 'annasantharpana'});
+      return;
+    }
+    navigation.navigate('Donate');
   };
 
   const handleBannerStartJapa = () => {
@@ -1026,6 +1090,17 @@ const HomeScreen = () => {
                 : undefined
             }
           />
+
+          {showTotalJapaBanner ? (
+            <View style={styles.globalJapaBanner}>
+              <Text style={styles.globalJapaLabel}>
+                🙏 Japa count chanted by devotees around the world
+              </Text>
+              <Text style={styles.globalJapaCount}>
+                {Math.round(globalTotalJapaCount).toLocaleString('en-IN')}
+              </Text>
+            </View>
+          ) : null}
 
           {/* India-flag colours: saffron, white (Ashoka Chakra blue text), green */}
           <TouchableOpacity
@@ -1230,14 +1305,15 @@ const HomeScreen = () => {
           <View style={[styles.grid, styles.activityGrid]}>
             {activityCards.map(card => {
               const info = activities[card.key];
-              // Enrolled: Homam Daily Activities notice/data lives on Our Services.
-              const hideHomamForEnrolled =
-                card.key === 'homam' && homamEnrolledActive;
+              // Enrolled: Homam / Anna Daily Activities notice/data lives on Our Services.
+              const hideForEnrolled =
+                (card.key === 'homam' && homamEnrolledActive) ||
+                (card.key === 'annasantharpana' && annaEnrolledActive);
               const isNew =
-                !hideHomamForEnrolled &&
+                !hideForEnrolled &&
                 info.hasData &&
                 seenVersions[card.key] !== info.version;
-              const dateLabel = hideHomamForEnrolled ? '' : info.dateLabel;
+              const dateLabel = hideForEnrolled ? '' : info.dateLabel;
               return (
                 <View key={card.key} style={styles.activityCol}>
                   <TouchableOpacity
@@ -1399,7 +1475,10 @@ const HomeScreen = () => {
 
           <Text style={styles.section}>{t('quickActions')}</Text>
           <View style={styles.grid}>
-            {visibleTiles.map(item => {
+            {visibleTiles.map((item, idx) => {
+              const isOddLastTile =
+                visibleTiles.length % 2 === 1 &&
+                idx === visibleTiles.length - 1;
               const outOfStock =
                 isSevaStockRoute(item.route) &&
                 !isSevaOfferingInStock(sevaStock, item.route);
@@ -1408,26 +1487,42 @@ const HomeScreen = () => {
                 homamEnrolledActive &&
                 activities.homam.hasData &&
                 seenVersions.homam !== activities.homam.version;
+              const annaActivityNew =
+                item.route === 'Donate' &&
+                annaEnrolledActive &&
+                activities.annasantharpana.hasData &&
+                seenVersions.annasantharpana !==
+                  activities.annasantharpana.version;
               // Red card + badge = unread admin messages for that seva.
-              // Enrolled: also surface Daily Activities Homam posts here.
+              // Enrolled: also surface Daily Activities Homam / Anna posts here.
               const sevaUnread =
                 item.route === 'NithyaHomam'
                   ? homamUnread
                   : item.route === 'Donate'
                     ? annaUnread
-                    : 0;
+                    : item.route === 'TempleReclaim'
+                      ? templeReclaimOngoingCount
+                      : 0;
+              const activityNewCount =
+                (homamActivityNew ? 1 : 0) + (annaActivityNew ? 1 : 0);
               const noticeCount =
-                sevaUnread + (homamActivityNew ? 1 : 0) > 0
-                  ? sevaUnread + (homamActivityNew ? 1 : 0)
+                sevaUnread + activityNewCount > 0
+                  ? sevaUnread + activityNewCount
                   : 0;
               const servicesSub =
                 item.route === 'NithyaHomam' && homamEnrolledActive
                   ? t('activityHomamSub')
-                  : item.sub;
+                  : item.route === 'Donate' && annaEnrolledActive
+                    ? t('activityAnnaSub')
+                    : item.sub;
               return (
                 <TouchableOpacity
                   key={item.route}
-                  style={[styles.tile, noticeCount > 0 && styles.tileNotice]}
+                  style={[
+                    styles.tile,
+                    isOddLastTile && styles.tileFullWidth,
+                    noticeCount > 0 && styles.tileNotice,
+                  ]}
                   activeOpacity={0.85}
                   onPress={() => {
                     if (outOfStock) {
@@ -1450,6 +1545,10 @@ const HomeScreen = () => {
                     }
                     if (item.route === 'NithyaHomam') {
                       openNithyaHomamFromServices();
+                      return;
+                    }
+                    if (item.route === 'Donate') {
+                      openAnnaFromServices();
                       return;
                     }
                     navigation.navigate(item.route);
@@ -2176,6 +2275,35 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     paddingBottom: 24,
+  },
+  globalJapaBanner: {
+    marginTop: 12,
+    marginBottom: 4,
+    backgroundColor: '#56350F',
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: Colors.sacredGold,
+    elevation: 3,
+  },
+  globalJapaLabel: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFF3DC',
+    textAlign: 'center',
+    letterSpacing: 0.2,
+  },
+  globalJapaCount: {
+    marginTop: 6,
+    fontSize: 32,
+    fontWeight: '900',
+    color: '#FFD56B',
+    letterSpacing: 1.2,
+  },
+  tileFullWidth: {
+    width: '100%',
   },
   tile: {
     width: '48%',

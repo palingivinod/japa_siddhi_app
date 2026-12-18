@@ -50,6 +50,7 @@ const en = {
   orContinueWith: 'OR CONTINUE WITH',
   newToJapaSiddhi: 'New to Japa Siddhi?',
   createAnAccount: 'Create an account',
+  createAccountButton: 'Create Account',
   termsPrivacy: 'Terms & Privacy Policy',
   validMobile: 'Please enter a valid mobile number.',
   validEmailOtp: 'Enter a valid email. The 4-digit OTP is sent there.',
@@ -1082,7 +1083,7 @@ const en = {
   homamCommentsPlaceholder: 'Please enter your family names and gotram',
   generalCommentsPlaceholder:
     'Enter any special requests or comments (optional)',
-  tileMonthlySupport: 'Donate',
+  tileMonthlySupport: 'Donate Us',
   tileMonthlySupportSub: 'Support spiritual',
   monthlySupportThankYouTitle: 'Thank You! Your Monthly Support is Confirmed',
   monthlySupportThankYouSub:
@@ -1800,7 +1801,7 @@ const en = {
   copyTxnId: 'Transaction ID copied to clipboard.',
   annaSantharpana: 'Anna Santharpana',
   sevaManagement: 'Seva Management',
-  monthlyTempleSupport: 'Donate',
+  monthlyTempleSupport: 'Donate Us',
   monthlySupportShareIntro: 'Support seva every month with auto-pay.',
   monthlySupportShareChoose: 'Choose your monthly offering:',
   monthlySupportShareCustom: 'Custom amount',

@@ -63,6 +63,7 @@ import GeneralAnnadanamScreen from '../modules/donate/GeneralAnnadanamScreen';
 import DonationFormScreen from '../modules/donate/DonationFormScreen';
 import MonthlySupportScreen from '../modules/home/screens/MonthlySupportScreen';
 import MonthlySupportThankYouScreen from '../modules/home/screens/MonthlySupportThankYouScreen';
+import TempleReclaimScreen from '../modules/templeReclaim/TempleReclaimScreen';
 import AutopayRequestScreen from '../modules/home/screens/AutopayRequestScreen';
 import FestivalsScreen from '../modules/festivals/FestivalsScreen';
 import ProgressScreen from '../modules/progress/ProgressScreen';
@@ -188,6 +189,7 @@ import AdminSevaScreen from '../modules/admin/AdminSevaScreen';
 import AdminSevaDetailListScreen from '../modules/admin/AdminSevaDetailListScreen';
 import AdminHomamMasterListScreen from '../modules/admin/AdminHomamMasterListScreen';
 import AdminOutOfAppScreen from '../modules/admin/AdminOutOfAppScreen';
+import AdminTempleReclaimScreen from '../modules/admin/AdminTempleReclaimScreen';
 import AdminMoreScreen from '../modules/admin/AdminMoreScreen';
 import AdminGalleryScreen from '../modules/admin/AdminGalleryScreen';
 import AdminGalleryCategoryScreen from '../modules/admin/AdminGalleryCategoryScreen';
@@ -414,6 +416,7 @@ export type RootStackParamList = {
   BanaLingamPayment: any;
   PaymentConfirmation: any;
   MonthlySupportThankYou: any;
+  TempleReclaim: undefined;
   PaymentReceiptView: any;
   NithyaHomam: undefined;
   HomamUpdates: {source?: 'services' | 'notification'} | undefined;
@@ -559,7 +562,13 @@ export type RootStackParamList = {
   AdminHomamMasterList: undefined;
   AdminOutOfApp:
     | {
-        type?: 'HOMAM' | 'ANNADANAM';
+        type?: 'HOMAM' | 'ANNADANAM' | 'TEMPLE_RECLAIM';
+        title?: string;
+      }
+    | undefined;
+  AdminTempleReclaim:
+    | {
+        mode?: 'ADD' | 'HISTORY';
         title?: string;
       }
     | undefined;
@@ -699,6 +708,7 @@ const ProtectedGeneralAnnadanam = withAuth(GeneralAnnadanamScreen);
 const ProtectedDonationForm = withAuth(DonationFormScreen);
 const ProtectedMonthlySupport = withAuth(MonthlySupportScreen);
 const ProtectedMonthlySupportThankYou = withAuth(MonthlySupportThankYouScreen);
+const ProtectedTempleReclaim = withAuth(TempleReclaimScreen);
 const ProtectedAutopayRequest = withAuth(AutopayRequestScreen);
 const ProtectedCheckout = withAuth(CheckoutScreen);
 const ProtectedPaymentConfirmation = withAuth(PaymentConfirmationScreen);
@@ -789,6 +799,7 @@ const ProtectedAdminSeva = withAdminAuth(AdminSevaScreen);
 const ProtectedAdminSevaDetailList = withAdminAuth(AdminSevaDetailListScreen);
 const ProtectedAdminHomamMasterList = withAdminAuth(AdminHomamMasterListScreen);
 const ProtectedAdminOutOfApp = withAdminAuth(AdminOutOfAppScreen);
+const ProtectedAdminTempleReclaim = withAdminAuth(AdminTempleReclaimScreen);
 const ProtectedAdminMeeting = withAdminAuth(AdminMeetingScreen);
 const ProtectedAdminOrderDetails = withAdminAuth(AdminOrderDetailsScreen);
 const ProtectedAdminProducts = withAdminAuth(AdminProductsScreen);
@@ -978,6 +989,7 @@ const AppNavigator = () => {
         <Stack.Screen name="FamilyJapa" component={ProtectedFamily} />
         <Stack.Screen name="Donate" component={ProtectedDonate} />
         <Stack.Screen name="MonthlySupport" component={ProtectedMonthlySupport} />
+        <Stack.Screen name="TempleReclaim" component={ProtectedTempleReclaim} />
         <Stack.Screen name="AutopayRequest" component={ProtectedAutopayRequest} />
         <Stack.Screen
           name="MonthlySupportThankYou"
@@ -1214,6 +1226,10 @@ const AppNavigator = () => {
         <Stack.Screen
           name="AdminOutOfApp"
           component={ProtectedAdminOutOfApp}
+        />
+        <Stack.Screen
+          name="AdminTempleReclaim"
+          component={ProtectedAdminTempleReclaim}
         />
         <Stack.Screen name="AdminMeeting" component={ProtectedAdminMeeting} />
         <Stack.Screen

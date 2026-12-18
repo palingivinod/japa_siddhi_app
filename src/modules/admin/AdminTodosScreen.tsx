@@ -1,4 +1,10 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,7 +21,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import AudioRecorderPlayer, {
   AudioEncoderAndroidType,
   AudioSourceAndroidType,
@@ -25,10 +31,12 @@ import AudioRecorderPlayer, {
 } from 'react-native-audio-recorder-player';
 
 import Colors from '../../theme/colors';
-import apiService, {getApiError} from '../../services/apiService';
+import apiService, { getApiError } from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import KeyboardSheetBackdrop from '../../components/KeyboardSheetBackdrop';
+import { useSheetBottomPad } from '../../utils/safeArea';
 
-type Category = {key: string; label: string};
+type Category = { key: string; label: string };
 
 type TodoItem = {
   id: string;
@@ -43,27 +51,27 @@ type TodoItem = {
 };
 
 const FALLBACK_CATEGORIES: Category[] = [
-  {key: 'all', label: 'All'},
-  {key: 'anna_seva', label: 'Anna Seva (Daily Activities)'},
-  {key: 'homam', label: 'Homam / Abhishekam (Daily Activities)'},
+  { key: 'all', label: 'All' },
+  { key: 'anna_seva', label: 'Anna Seva (Daily Activities)' },
+  { key: 'homam', label: 'Homam / Abhishekam (Daily Activities)' },
   {
     key: 'other_spiritual',
     label: 'Other Spiritual Activities (Daily Activities)',
   },
-  {key: 'baanalingam', label: 'Baanalingam'},
-  {key: 'bhirava_pendant', label: 'Bhirava Pendant'},
-  {key: 'ramakoti_books', label: 'Ramakoti Books'},
-  {key: 'siva_koti_books', label: 'Siva Koti Books'},
-  {key: 'homa_bhasmam', label: 'Homa Bhasmam'},
-  {key: 'pooja_bhasmam', label: 'Pooja Bhasmam'},
-  {key: 'yantras', label: 'Yantras'},
-  {key: 'autopay_requests', label: 'Auto Pay Requests'},
-  {key: 'orders', label: 'Orders'},
-  {key: 'nithya_homam', label: 'Nithya Homam'},
-  {key: 'anna_santharpana', label: 'Anna Santharpana'},
-  {key: 'rewards', label: 'Rewards'},
-  {key: 'notifications', label: 'Notifications'},
-  {key: 'other', label: 'Other'},
+  { key: 'baanalingam', label: 'Baanalingam' },
+  { key: 'bhirava_pendant', label: 'Bhirava Pendant' },
+  { key: 'ramakoti_books', label: 'Ramakoti Books' },
+  { key: 'siva_koti_books', label: 'Siva Koti Books' },
+  { key: 'homa_bhasmam', label: 'Homa Bhasmam' },
+  { key: 'pooja_bhasmam', label: 'Pooja Bhasmam' },
+  { key: 'yantras', label: 'Yantras' },
+  { key: 'autopay_requests', label: 'Auto Pay Requests' },
+  { key: 'orders', label: 'Orders' },
+  { key: 'nithya_homam', label: 'Nithya Homam' },
+  { key: 'anna_santharpana', label: 'Anna Santharpana' },
+  { key: 'rewards', label: 'Rewards' },
+  { key: 'notifications', label: 'Notifications' },
+  { key: 'other', label: 'Other' },
 ];
 
 const copyDetail = (text?: string | null, label = 'Detail') => {
@@ -122,6 +130,7 @@ const ensureMicPermission = async (): Promise<boolean> => {
 
 /** Admin todo list by area — title / description / mobile / audio optional. */
 const AdminTodosScreen = () => {
+  const sheetBottomPad = useSheetBottomPad(16);
   const [categories, setCategories] = useState<Category[]>(FALLBACK_CATEGORIES);
   const [category, setCategory] = useState('all');
   const [items, setItems] = useState<TodoItem[]>([]);
@@ -182,14 +191,14 @@ const AdminTodosScreen = () => {
   }, [stopPlaybackQuietly, stopRecordingQuietly]);
 
   const load = useCallback(
-    async (opts?: {cat?: string}) => {
+    async (opts?: { cat?: string }) => {
       const cat = opts?.cat ?? category;
       setLoading(true);
       setError('');
       try {
         const [catRes, listRes] = await Promise.all([
           apiService.get('/admin/todos/categories').catch(() => null),
-          apiService.get('/admin/todos', {params: {category: cat}}),
+          apiService.get('/admin/todos', { params: { category: cat } }),
         ]);
         const nextCats = Array.isArray(catRes?.data?.data)
           ? catRes.data.data
@@ -265,12 +274,9 @@ const AdminTodosScreen = () => {
       }
       setFormOpen(false);
       setEditing(null);
-      await load({cat: category});
+      await load({ cat: category });
     } catch (err) {
-      Alert.alert(
-        'Save failed',
-        getApiError(err, 'Could not save this task.'),
-      );
+      Alert.alert('Save failed', getApiError(err, 'Could not save this task.'));
     } finally {
       setSaving(false);
     }
@@ -283,7 +289,7 @@ const AdminTodosScreen = () => {
         ? `Delete “${item.title.trim()}”? Audio note will also be deleted.`
         : 'Delete this task? Audio note will also be deleted.',
       [
-        {text: 'Cancel', style: 'cancel'},
+        { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
@@ -297,7 +303,7 @@ const AdminTodosScreen = () => {
                   await stopPlaybackQuietly();
                 }
                 await apiService.delete(`/admin/todos/${item.id}`);
-                await load({cat: category});
+                await load({ cat: category });
               } catch (err) {
                 Alert.alert(
                   'Delete failed',
@@ -333,7 +339,7 @@ const AdminTodosScreen = () => {
     }
     setItems(current =>
       current.map(row =>
-        row.id === todoId ? {...row, audioUrl: uploaded} : row,
+        row.id === todoId ? { ...row, audioUrl: uploaded } : row,
       ),
     );
   };
@@ -446,7 +452,7 @@ const AdminTodosScreen = () => {
       return;
     }
     Alert.alert('Remove audio?', 'Delete the recorded note for this task?', [
-      {text: 'Cancel', style: 'cancel'},
+      { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
         style: 'destructive',
@@ -460,7 +466,7 @@ const AdminTodosScreen = () => {
               await apiService.delete(`/admin/todos/${item.id}/audio`);
               setItems(current =>
                 current.map(row =>
-                  row.id === item.id ? {...row, audioUrl: ''} : row,
+                  row.id === item.id ? { ...row, audioUrl: '' } : row,
                 ),
               );
             } catch (err) {
@@ -496,7 +502,8 @@ const AdminTodosScreen = () => {
       <TouchableOpacity
         style={styles.dropdown}
         onPress={() => setDropdownOpen(true)}
-        activeOpacity={0.85}>
+        activeOpacity={0.85}
+      >
         <Text style={styles.dropdownValue}>{selectedLabel}</Text>
         <Text style={styles.dropdownChevron}>▼</Text>
       </TouchableOpacity>
@@ -504,7 +511,8 @@ const AdminTodosScreen = () => {
       <TouchableOpacity
         style={styles.addBtn}
         onPress={openAdd}
-        activeOpacity={0.85}>
+        activeOpacity={0.85}
+      >
         <Text style={styles.addBtnText}>＋ Add task</Text>
       </TouchableOpacity>
 
@@ -548,19 +556,22 @@ const AdminTodosScreen = () => {
                       <TouchableOpacity
                         style={styles.contactBtn}
                         onPress={() => copyDetail(mobile, 'Mobile number')}
-                        activeOpacity={0.85}>
+                        activeOpacity={0.85}
+                      >
                         <Text style={styles.contactBtnText}>Copy</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.contactBtn}
                         onPress={() => handleCall(mobile)}
-                        activeOpacity={0.85}>
+                        activeOpacity={0.85}
+                      >
                         <Text style={styles.contactBtnText}>Call</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.contactBtn, styles.whatsappBtn]}
                         onPress={() => handleWhatsApp(mobile)}
-                        activeOpacity={0.85}>
+                        activeOpacity={0.85}
+                      >
                         <Text style={styles.contactBtnText}>WhatsApp</Text>
                       </TouchableOpacity>
                     </View>
@@ -570,7 +581,9 @@ const AdminTodosScreen = () => {
                 <View style={styles.audioBlock}>
                   <Text style={styles.audioLabel}>
                     Audio note
-                    {isRecording ? ` · Recording ${formatSecs(recordSecs)}` : ''}
+                    {isRecording
+                      ? ` · Recording ${formatSecs(recordSecs)}`
+                      : ''}
                     {hasAudio && !isRecording ? ' · Saved' : ''}
                   </Text>
                   <View style={styles.audioRow}>
@@ -579,7 +592,8 @@ const AdminTodosScreen = () => {
                         style={[styles.audioBtn, styles.audioStopBtn]}
                         disabled={busy}
                         onPress={() => void stopAndSaveRecording(item.id)}
-                        activeOpacity={0.85}>
+                        activeOpacity={0.85}
+                      >
                         {busy ? (
                           <ActivityIndicator color={Colors.white} />
                         ) : (
@@ -591,7 +605,8 @@ const AdminTodosScreen = () => {
                         style={[styles.audioBtn, styles.audioRecordBtn]}
                         disabled={busy || Boolean(recordingTodoId)}
                         onPress={() => void startRecording(item.id)}
-                        activeOpacity={0.85}>
+                        activeOpacity={0.85}
+                      >
                         {busy && !hasAudio ? (
                           <ActivityIndicator color={Colors.white} />
                         ) : (
@@ -606,7 +621,8 @@ const AdminTodosScreen = () => {
                         style={[styles.audioBtn, styles.audioPlayBtn]}
                         disabled={busy}
                         onPress={() => void playAudio(item)}
-                        activeOpacity={0.85}>
+                        activeOpacity={0.85}
+                      >
                         <Text style={styles.audioBtnText}>
                           {isPlaying ? 'Stop' : 'Play'}
                         </Text>
@@ -617,7 +633,8 @@ const AdminTodosScreen = () => {
                         style={[styles.audioBtn, styles.audioRemoveBtn]}
                         disabled={busy}
                         onPress={() => removeAudio(item)}
-                        activeOpacity={0.85}>
+                        activeOpacity={0.85}
+                      >
                         <Text style={styles.audioRemoveText}>Remove</Text>
                       </TouchableOpacity>
                     ) : null}
@@ -628,13 +645,15 @@ const AdminTodosScreen = () => {
                   <TouchableOpacity
                     style={styles.editBtn}
                     onPress={() => openEdit(item)}
-                    activeOpacity={0.85}>
+                    activeOpacity={0.85}
+                  >
                     <Text style={styles.editBtnText}>Edit</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.deleteBtn}
                     onPress={() => deleteTask(item)}
-                    activeOpacity={0.85}>
+                    activeOpacity={0.85}
+                  >
                     <Text style={styles.deleteBtnText}>Delete</Text>
                   </TouchableOpacity>
                 </View>
@@ -647,11 +666,13 @@ const AdminTodosScreen = () => {
         visible={dropdownOpen}
         transparent
         animationType="fade"
-        onRequestClose={() => setDropdownOpen(false)}>
+        onRequestClose={() => setDropdownOpen(false)}
+      >
         <TouchableOpacity
           style={styles.modalBackdrop}
           activeOpacity={1}
-          onPress={() => setDropdownOpen(false)}>
+          onPress={() => setDropdownOpen(false)}
+        >
           <View style={styles.dropdownSheet}>
             <Text style={styles.sheetTitle}>Select area</Text>
             <ScrollView style={styles.sheetScroll}>
@@ -665,13 +686,15 @@ const AdminTodosScreen = () => {
                   onPress={() => {
                     setCategory(item.key);
                     setDropdownOpen(false);
-                    void load({cat: item.key});
-                  }}>
+                    void load({ cat: item.key });
+                  }}
+                >
                   <Text
                     style={[
                       styles.sheetRowText,
                       category === item.key && styles.sheetRowTextActive,
-                    ]}>
+                    ]}
+                  >
                     {item.label}
                   </Text>
                 </TouchableOpacity>
@@ -685,9 +708,11 @@ const AdminTodosScreen = () => {
         visible={formOpen}
         transparent
         animationType="slide"
-        onRequestClose={() => !saving && setFormOpen(false)}>
-        <View style={styles.formBackdrop}>
-          <View style={styles.formSheet}>
+        statusBarTranslucent
+        onRequestClose={() => !saving && setFormOpen(false)}
+      >
+        <KeyboardSheetBackdrop style={styles.formBackdrop}>
+          <View style={[styles.formSheet, { paddingBottom: sheetBottomPad }]}>
             <Text style={styles.sheetTitle}>
               {editing ? 'Edit task' : 'Add task'}
             </Text>
@@ -696,73 +721,88 @@ const AdminTodosScreen = () => {
               saving.
             </Text>
 
-            <Text style={styles.fieldLabel}>Area</Text>
             <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}>
-              {selectableCategories.map(item => (
-                <TouchableOpacity
-                  key={item.key}
-                  style={[
-                    styles.chip,
-                    formCategory === item.key && styles.chipActive,
-                  ]}
-                  onPress={() => setFormCategory(item.key)}>
-                  <Text
+              style={styles.formScroll}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={styles.fieldLabel}>Area</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                {selectableCategories.map(item => (
+                  <TouchableOpacity
+                    key={item.key}
                     style={[
-                      styles.chipText,
-                      formCategory === item.key && styles.chipTextActive,
-                    ]}>
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                      styles.chip,
+                      formCategory === item.key && styles.chipActive,
+                    ]}
+                    onPress={() => setFormCategory(item.key)}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        formCategory === item.key && styles.chipTextActive,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              <Text style={styles.fieldLabel}>Title</Text>
+              <TextInput
+                style={styles.input}
+                value={form.title}
+                onChangeText={text =>
+                  setForm(prev => ({ ...prev, title: text }))
+                }
+                placeholder="Task title (optional)"
+                placeholderTextColor={Colors.placeholder}
+              />
+
+              <Text style={styles.fieldLabel}>Description</Text>
+              <TextInput
+                style={[styles.input, styles.inputMulti]}
+                value={form.description}
+                onChangeText={text =>
+                  setForm(prev => ({ ...prev, description: text }))
+                }
+                placeholder="Description (optional)"
+                placeholderTextColor={Colors.placeholder}
+                multiline
+                textAlignVertical="top"
+              />
+
+              <Text style={styles.fieldLabel}>Mobile number</Text>
+              <TextInput
+                style={styles.input}
+                value={form.mobile}
+                onChangeText={text =>
+                  setForm(prev => ({ ...prev, mobile: text }))
+                }
+                placeholder="Mobile (optional)"
+                placeholderTextColor={Colors.placeholder}
+                keyboardType="phone-pad"
+              />
             </ScrollView>
-
-            <Text style={styles.fieldLabel}>Title</Text>
-            <TextInput
-              style={styles.input}
-              value={form.title}
-              onChangeText={text => setForm(prev => ({...prev, title: text}))}
-              placeholder="Task title (optional)"
-              placeholderTextColor={Colors.placeholder}
-            />
-
-            <Text style={styles.fieldLabel}>Description</Text>
-            <TextInput
-              style={[styles.input, styles.inputMulti]}
-              value={form.description}
-              onChangeText={text =>
-                setForm(prev => ({...prev, description: text}))
-              }
-              placeholder="Description (optional)"
-              placeholderTextColor={Colors.placeholder}
-              multiline
-              textAlignVertical="top"
-            />
-
-            <Text style={styles.fieldLabel}>Mobile number</Text>
-            <TextInput
-              style={styles.input}
-              value={form.mobile}
-              onChangeText={text => setForm(prev => ({...prev, mobile: text}))}
-              placeholder="Mobile (optional)"
-              placeholderTextColor={Colors.placeholder}
-              keyboardType="phone-pad"
-            />
 
             <View style={styles.formActions}>
               <TouchableOpacity
                 style={styles.cancelBtn}
                 disabled={saving}
-                onPress={() => setFormOpen(false)}>
+                onPress={() => setFormOpen(false)}
+              >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.saveBtn}
                 disabled={saving}
-                onPress={() => void saveTask()}>
+                onPress={() => void saveTask()}
+              >
                 {saving ? (
                   <ActivityIndicator color={Colors.white} />
                 ) : (
@@ -773,7 +813,7 @@ const AdminTodosScreen = () => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardSheetBackdrop>
       </Modal>
     </AdminScreenLayout>
   );
@@ -782,8 +822,8 @@ const AdminTodosScreen = () => {
 export default AdminTodosScreen;
 
 const styles = StyleSheet.create({
-  heading: {fontSize: 26, fontWeight: '800', color: Colors.sacredBrown},
-  sub: {marginTop: 6, color: Colors.textSecondary, lineHeight: 20},
+  heading: { fontSize: 26, fontWeight: '800', color: Colors.sacredBrown },
+  sub: { marginTop: 6, color: Colors.textSecondary, lineHeight: 20 },
   fieldLabel: {
     marginTop: 14,
     marginBottom: 6,
@@ -807,7 +847,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.sacredBrown,
   },
-  dropdownChevron: {fontSize: 12, color: Colors.templeGold, fontWeight: '800'},
+  dropdownChevron: {
+    fontSize: 12,
+    color: Colors.templeGold,
+    fontWeight: '800',
+  },
   addBtn: {
     marginTop: 12,
     alignItems: 'center',
@@ -815,9 +859,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 12,
   },
-  addBtnText: {color: Colors.white, fontWeight: '800', fontSize: 15},
-  center: {paddingVertical: 30, alignItems: 'center'},
-  error: {color: '#B3261E', fontWeight: '700', marginTop: 16},
+  addBtnText: { color: Colors.white, fontWeight: '800', fontSize: 15 },
+  center: { paddingVertical: 30, alignItems: 'center' },
+  error: { color: '#B3261E', fontWeight: '700', marginTop: 16 },
   empty: {
     marginTop: 24,
     textAlign: 'center',
@@ -855,13 +899,13 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: Colors.textPrimary,
   },
-  mobileBlock: {marginTop: 10},
+  mobileBlock: { marginTop: 10 },
   mobileText: {
     fontSize: 14,
     fontWeight: '700',
     color: Colors.sacredBrown,
   },
-  contactRow: {flexDirection: 'row', gap: 8, marginTop: 8},
+  contactRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   contactBtn: {
     flex: 1,
     alignItems: 'center',
@@ -869,8 +913,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: Colors.sacredBrown,
   },
-  whatsappBtn: {backgroundColor: '#128C7E'},
-  contactBtnText: {color: Colors.white, fontWeight: '800', fontSize: 12},
+  whatsappBtn: { backgroundColor: '#128C7E' },
+  contactBtnText: { color: Colors.white, fontWeight: '800', fontSize: 12 },
   audioBlock: {
     marginTop: 12,
     paddingTop: 10,
@@ -883,7 +927,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginBottom: 8,
   },
-  audioRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  audioRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   audioBtn: {
     minWidth: 92,
     alignItems: 'center',
@@ -893,17 +937,17 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     minHeight: 38,
   },
-  audioRecordBtn: {backgroundColor: '#B45309'},
-  audioStopBtn: {backgroundColor: '#DC2626'},
-  audioPlayBtn: {backgroundColor: Colors.leafGreen},
+  audioRecordBtn: { backgroundColor: '#B45309' },
+  audioStopBtn: { backgroundColor: '#DC2626' },
+  audioPlayBtn: { backgroundColor: Colors.leafGreen },
   audioRemoveBtn: {
     backgroundColor: Colors.white,
     borderWidth: 1,
     borderColor: '#DC2626',
   },
-  audioBtnText: {color: Colors.white, fontWeight: '800', fontSize: 12},
-  audioRemoveText: {color: '#B91C1C', fontWeight: '800', fontSize: 12},
-  cardActions: {flexDirection: 'row', gap: 8, marginTop: 12},
+  audioBtnText: { color: Colors.white, fontWeight: '800', fontSize: 12 },
+  audioRemoveText: { color: '#B91C1C', fontWeight: '800', fontSize: 12 },
+  cardActions: { flexDirection: 'row', gap: 8, marginTop: 12 },
   editBtn: {
     flex: 1,
     alignItems: 'center',
@@ -913,7 +957,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.sacredBrown,
     backgroundColor: Colors.white,
   },
-  editBtnText: {color: Colors.sacredBrown, fontWeight: '800'},
+  editBtnText: { color: Colors.sacredBrown, fontWeight: '800' },
   deleteBtn: {
     flex: 1,
     alignItems: 'center',
@@ -923,7 +967,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#DC2626',
   },
-  deleteBtnText: {color: '#B91C1C', fontWeight: '800'},
+  deleteBtnText: { color: '#B91C1C', fontWeight: '800' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -942,15 +986,15 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
     marginBottom: 8,
   },
-  sheetScroll: {maxHeight: 420},
+  sheetScroll: { maxHeight: 420 },
   sheetRow: {
     paddingVertical: 12,
     paddingHorizontal: 10,
     borderRadius: 10,
   },
-  sheetRowActive: {backgroundColor: '#F3E2C6'},
-  sheetRowText: {fontSize: 15, fontWeight: '700', color: Colors.textPrimary},
-  sheetRowTextActive: {color: Colors.sacredBrown, fontWeight: '800'},
+  sheetRowActive: { backgroundColor: '#F3E2C6' },
+  sheetRowText: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
+  sheetRowTextActive: { color: Colors.sacredBrown, fontWeight: '800' },
   formBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -962,9 +1006,14 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 18,
     padding: 16,
     paddingBottom: 28,
+    maxHeight: '90%',
   },
-  hint: {color: Colors.textSecondary, marginBottom: 4},
-  chipRow: {gap: 8, paddingVertical: 4},
+  formScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  hint: { color: Colors.textSecondary, marginBottom: 4 },
+  chipRow: { gap: 8, paddingVertical: 4 },
   chip: {
     borderWidth: 1,
     borderColor: Colors.cardBorder,
@@ -977,8 +1026,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.sacredBrown,
     backgroundColor: '#F3E2C6',
   },
-  chipText: {fontSize: 12, fontWeight: '700', color: Colors.textSecondary},
-  chipTextActive: {color: Colors.sacredBrown, fontWeight: '800'},
+  chipText: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary },
+  chipTextActive: { color: Colors.sacredBrown, fontWeight: '800' },
   input: {
     borderWidth: 1,
     borderColor: Colors.cardBorder,
@@ -989,8 +1038,8 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
     backgroundColor: Colors.white,
   },
-  inputMulti: {minHeight: 90},
-  formActions: {flexDirection: 'row', gap: 10, marginTop: 16},
+  inputMulti: { minHeight: 90 },
+  formActions: { flexDirection: 'row', gap: 10, marginTop: 16 },
   cancelBtn: {
     flex: 1,
     alignItems: 'center',
@@ -999,7 +1048,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.sacredBrown,
   },
-  cancelBtnText: {color: Colors.sacredBrown, fontWeight: '800'},
+  cancelBtnText: { color: Colors.sacredBrown, fontWeight: '800' },
   saveBtn: {
     flex: 1,
     alignItems: 'center',
@@ -1009,5 +1058,5 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.leafGreen,
     minHeight: 46,
   },
-  saveBtnText: {color: Colors.white, fontWeight: '800'},
+  saveBtnText: { color: Colors.white, fontWeight: '800' },
 });

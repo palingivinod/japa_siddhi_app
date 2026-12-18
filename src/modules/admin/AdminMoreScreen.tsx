@@ -54,6 +54,27 @@ const MORE_LINKS_RAW: MoreLink[] = [
     sub: 'Devotees not on the app (saved by admin)',
   },
   {
+    title: 'Temple Reclaim/Rejuvenate',
+    route: 'AdminTempleReclaim',
+    params: {mode: 'ADD', title: 'Temple Reclaim/Rejuvenate'},
+    sub: 'Add temple reclaim / rejuvenation requests with media',
+  },
+  {
+    title: 'Temple Reclaim/Rejuvenate History',
+    route: 'AdminTempleReclaim',
+    params: {mode: 'HISTORY', title: 'Temple Reclaim/Rejuvenate History'},
+    sub: 'Ongoing & completed requests, edit/delete & donors list',
+  },
+  {
+    title: 'Temple Reclaim/Rejuvenate out of app',
+    route: 'AdminOutOfApp',
+    params: {
+      type: 'TEMPLE_RECLAIM',
+      title: 'Temple Reclaim/Rejuvenate out of app',
+    },
+    sub: 'Out-of-app contacts saved by admin (all fields optional)',
+  },
+  {
     title: 'Japa Reports',
     route: 'AdminJapaAnalytics',
     sub: 'Japa counts by mantra and period',

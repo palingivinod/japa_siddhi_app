@@ -18,6 +18,12 @@ export type AppPaymentInput = {
   gothram?: string;
   nakshatram?: string;
   comments?: string;
+  onVerified?: (info: {
+    paymentId: string;
+    orderId: string;
+    amount: number;
+  }) => Promise<void> | void;
+  skipNavigation?: boolean;
 };
 
 const websiteFallback = (input: AppPaymentInput) =>
@@ -164,6 +170,13 @@ export async function startAppPayment(input: AppPaymentInput) {
       if (String(input.seva || input.purpose || '').toLowerCase().includes('annadanam')) {
         void apiService.post('/japa/annadanam-prompt/payment-done').catch(() => {});
       }
+      if (input.onVerified) {
+        await input.onVerified({
+          paymentId,
+          orderId: paidOrderId,
+          amount: amountPaise / 100,
+        });
+      }
     } catch {
       Alert.alert(
         'Payment',
@@ -188,6 +201,9 @@ export async function startAppPayment(input: AppPaymentInput) {
     const isMonthlySupport = /monthly\s*support/i.test(
       String(input.seva || input.purpose || ''),
     );
+    if (input.skipNavigation) {
+      return;
+    }
     navigateTo(
       isMonthlySupport ? 'MonthlySupportThankYou' : 'PaymentConfirmation',
       confirmationParams,

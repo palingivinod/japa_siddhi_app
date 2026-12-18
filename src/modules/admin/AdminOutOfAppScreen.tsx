@@ -1,4 +1,4 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,20 +14,21 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useFocusEffect, useRoute} from '@react-navigation/native';
+import { useFocusEffect, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../theme/colors';
-import apiService, {getApiError} from '../../services/apiService';
+import apiService, { getApiError } from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import DatePickerModal from '../common/DatePickerModal';
-import {matchesAdminSearch} from './adminSearch';
+import { matchesAdminSearch } from './adminSearch';
 
 /**
  * Homam / Anna Santharpana "out of app" devotees.
  * Records the admin keeps by hand for people who do not use the app.
  * No notifications are sent from this screen.
  */
-type OutOfAppType = 'HOMAM' | 'ANNADANAM';
+type OutOfAppType = 'HOMAM' | 'ANNADANAM' | 'TEMPLE_RECLAIM';
 
 type OutOfAppDevotee = {
   id: number;
@@ -93,14 +94,21 @@ const formatAdded = (raw?: string) => {
 
 const AdminOutOfAppScreen = () => {
   const route = useRoute<any>();
+  const insets = useSafeAreaInsets();
+  const rawType = String(route.params?.type || 'HOMAM').toUpperCase();
   const type: OutOfAppType =
-    String(route.params?.type || 'HOMAM').toUpperCase() === 'ANNADANAM'
+    rawType === 'ANNADANAM'
       ? 'ANNADANAM'
+      : rawType === 'TEMPLE_RECLAIM'
+      ? 'TEMPLE_RECLAIM'
       : 'HOMAM';
+  const optionalAll = type === 'TEMPLE_RECLAIM';
   const screenTitle =
     route.params?.title ||
     (type === 'ANNADANAM'
       ? 'Anna Santharpana out of app'
+      : type === 'TEMPLE_RECLAIM'
+      ? 'Temple Reclaim/Rejuvenate out of app'
       : 'Homam out of app');
 
   const [items, setItems] = useState<OutOfAppDevotee[]>([]);
@@ -191,27 +199,36 @@ const AdminOutOfAppScreen = () => {
   const save = async () => {
     const cleanName = name.trim();
     const phoneDigits = phone.replace(/\D/g, '');
-    if (!cleanName) {
+    if (!optionalAll && !cleanName) {
       Alert.alert('Name required', 'Enter the devotee name.');
       return;
     }
-    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+    if (!optionalAll && (phoneDigits.length < 10 || phoneDigits.length > 15)) {
       Alert.alert(
         'Phone number',
         'Enter a valid phone number (10 to 15 digits).',
       );
       return;
     }
+    if (
+      optionalAll &&
+      phoneDigits.length > 0 &&
+      (phoneDigits.length < 7 || phoneDigits.length > 15)
+    ) {
+      Alert.alert('Phone number', 'Enter a valid phone number.');
+      return;
+    }
 
     setSaving(true);
     try {
       const payload = {
+        type,
         name: cleanName,
         phone: phone.trim(),
         gothram: gothram.trim(),
         message: message.trim(),
         // Optional. An empty value clears the date; never blocks saving.
-        ...(type === 'ANNADANAM' ? {preferDate} : {}),
+        ...(type === 'ANNADANAM' ? { preferDate } : {}),
       };
       if (editingId) {
         const res = await apiService.put(
@@ -239,24 +256,28 @@ const AdminOutOfAppScreen = () => {
   };
 
   const confirmDelete = (item: OutOfAppDevotee) => {
-    Alert.alert('Delete devotee', `Delete ${item.name}? This cannot be undone.`, [
-      {text: 'Cancel', style: 'cancel'},
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await apiService.delete(`/admin/out-of-app/${item.id}`);
-            setItems(prev => prev.filter(row => row.id !== item.id));
-          } catch (err) {
-            Alert.alert(
-              'Delete failed',
-              getApiError(err, 'Could not delete devotee.'),
-            );
-          }
+    Alert.alert(
+      'Delete devotee',
+      `Delete ${item.name}? This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await apiService.delete(`/admin/out-of-app/${item.id}`);
+              setItems(prev => prev.filter(row => row.id !== item.id));
+            } catch (err) {
+              Alert.alert(
+                'Delete failed',
+                getApiError(err, 'Could not delete devotee.'),
+              );
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   return (
@@ -269,7 +290,8 @@ const AdminOutOfAppScreen = () => {
       enableFastScroll
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-      }>
+      }
+    >
       <View style={styles.container}>
         <View style={styles.headerRow}>
           <View style={styles.headerCopy}>
@@ -281,7 +303,8 @@ const AdminOutOfAppScreen = () => {
           <TouchableOpacity
             style={styles.addBtn}
             onPress={openAdd}
-            activeOpacity={0.85}>
+            activeOpacity={0.85}
+          >
             <Text style={styles.addBtnText}>＋ Add devotee</Text>
           </TouchableOpacity>
         </View>
@@ -295,7 +318,10 @@ const AdminOutOfAppScreen = () => {
             onChangeText={setSearch}
           />
           {search ? (
-            <TouchableOpacity onPress={() => setSearch('')} style={styles.clearBtn}>
+            <TouchableOpacity
+              onPress={() => setSearch('')}
+              style={styles.clearBtn}
+            >
               <Text style={styles.clearText}>✕</Text>
             </TouchableOpacity>
           ) : null}
@@ -379,28 +405,32 @@ const AdminOutOfAppScreen = () => {
                 <TouchableOpacity
                   style={[styles.actionBtn, styles.callBtn]}
                   onPress={() => handleCall(item.phone)}
-                  activeOpacity={0.75}>
+                  activeOpacity={0.75}
+                >
                   <Text style={styles.actionIcon}>📞</Text>
                   <Text style={styles.actionText}>Call</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionBtn, styles.whatsappBtn]}
                   onPress={() => handleWhatsApp(item.phone)}
-                  activeOpacity={0.75}>
+                  activeOpacity={0.75}
+                >
                   <Text style={styles.actionIcon}>💬</Text>
                   <Text style={styles.actionText}>WhatsApp</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionBtn, styles.editBtn]}
                   onPress={() => openEdit(item)}
-                  activeOpacity={0.75}>
+                  activeOpacity={0.75}
+                >
                   <Text style={styles.actionIcon}>✏️</Text>
                   <Text style={styles.actionText}>Edit</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionBtn, styles.deleteBtn]}
                   onPress={() => confirmDelete(item)}
-                  activeOpacity={0.75}>
+                  activeOpacity={0.75}
+                >
                   <Text style={styles.actionIcon}>🗑️</Text>
                   <Text style={styles.actionText}>Delete</Text>
                 </TouchableOpacity>
@@ -414,11 +444,19 @@ const AdminOutOfAppScreen = () => {
         visible={formVisible}
         transparent
         animationType="slide"
-        onRequestClose={closeForm}>
+        statusBarTranslucent
+        onRequestClose={closeForm}
+      >
         <KeyboardAvoidingView
           style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.modalCard}>
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View
+            style={[
+              styles.modalCard,
+              { paddingBottom: 18 + Math.max(0, insets.bottom) },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
                 {editingId ? 'Edit devotee' : 'Add devotee'}
@@ -429,9 +467,13 @@ const AdminOutOfAppScreen = () => {
             </View>
 
             <ScrollView
+              style={styles.modalScroll}
               keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}>
-              <Text style={styles.inputLabel}>Name *</Text>
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={styles.inputLabel}>
+                {optionalAll ? 'Name (optional)' : 'Name *'}
+              </Text>
               <TextInput
                 style={styles.input}
                 value={name}
@@ -440,7 +482,9 @@ const AdminOutOfAppScreen = () => {
                 placeholderTextColor={Colors.placeholder}
               />
 
-              <Text style={styles.inputLabel}>Phone number *</Text>
+              <Text style={styles.inputLabel}>
+                {optionalAll ? 'Phone number (optional)' : 'Phone number *'}
+              </Text>
               <TextInput
                 style={styles.input}
                 value={phone}
@@ -466,20 +510,24 @@ const AdminOutOfAppScreen = () => {
                     <TouchableOpacity
                       style={styles.dateField}
                       onPress={() => setShowDatePicker(true)}
-                      activeOpacity={0.8}>
+                      activeOpacity={0.8}
+                    >
                       <Text
                         style={[
                           styles.dateFieldText,
                           !preferDate && styles.dateFieldPlaceholder,
-                        ]}>
-                        📅 {formatPreferDate(preferDate) || 'Tap to select date'}
+                        ]}
+                      >
+                        📅{' '}
+                        {formatPreferDate(preferDate) || 'Tap to select date'}
                       </Text>
                     </TouchableOpacity>
                     {preferDate ? (
                       <TouchableOpacity
                         style={styles.dateClear}
                         onPress={() => setPreferDate('')}
-                        hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
                         <Text style={styles.dateClearText}>✕</Text>
                       </TouchableOpacity>
                     ) : null}
@@ -503,13 +551,15 @@ const AdminOutOfAppScreen = () => {
               <TouchableOpacity
                 style={styles.cancelBtn}
                 onPress={closeForm}
-                disabled={saving}>
+                disabled={saving}
+              >
                 <Text style={styles.cancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.saveBtn, saving && styles.saveBtnBusy]}
                 onPress={save}
-                disabled={saving}>
+                disabled={saving}
+              >
                 {saving ? (
                   <ActivityIndicator color={Colors.white} size="small" />
                 ) : (
@@ -757,6 +807,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     padding: 18,
     maxHeight: '90%',
+  },
+  modalScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   modalHeader: {
     flexDirection: 'row',

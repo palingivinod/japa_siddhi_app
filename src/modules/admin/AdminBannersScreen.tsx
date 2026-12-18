@@ -6,6 +6,7 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -137,7 +138,13 @@ const statusStyle = (status: AdminBannerStatus) => {
 };
 
 const AdminBannersScreen = () => {
-  const [pageTab, setPageTab] = useState<'banners' | 'top10'>('banners');
+  const [pageTab, setPageTab] = useState<'banners' | 'top10' | 'totalCount'>(
+    'banners',
+  );
+  const [showTotalJapaCount, setShowTotalJapaCount] = useState(true);
+  const [totalJapaCount, setTotalJapaCount] = useState(0);
+  const [totalCountLoading, setTotalCountLoading] = useState(false);
+  const [totalCountSaving, setTotalCountSaving] = useState(false);
   const insets = useSafeAreaInsets();
   const [banners, setBanners] = useState<AdminBanner[]>([]);
   const [loading, setLoading] = useState(true);
@@ -682,12 +689,27 @@ const AdminBannersScreen = () => {
           [
             ['banners', 'Banners'],
             ['top10', 'Top 10 Opens'],
+            ['totalCount', 'Total Count'],
           ] as const
         ).map(([key, label]) => (
           <TouchableOpacity
             key={key}
             style={[styles.pageTab, pageTab === key && styles.pageTabActive]}
-            onPress={() => setPageTab(key)}
+            onPress={() => {
+              setPageTab(key);
+              if (key === 'totalCount') {
+                setTotalCountLoading(true);
+                apiService
+                  .get('/banners/total-japa-count')
+                  .then(res => {
+                    const d = res.data?.data || {};
+                    setShowTotalJapaCount(d.showTotalJapaCount !== false);
+                    setTotalJapaCount(Number(d.totalJapaCount || 0));
+                  })
+                  .catch(() => {})
+                  .finally(() => setTotalCountLoading(false));
+              }
+            }}
             activeOpacity={0.85}>
             <Text
               style={[
@@ -700,6 +722,63 @@ const AdminBannersScreen = () => {
         ))}
       </View>
       {pageTab === 'top10' ? <AdminTop10OpensPanel /> : null}
+      {pageTab === 'totalCount' ? (
+        <View style={styles.totalCountCard}>
+          <View style={styles.totalCountRow}>
+            <View style={{flex: 1, paddingRight: 12}}>
+              <Text style={styles.totalCountHeading}>
+                Show total japa count
+              </Text>
+              <Text style={styles.totalCountSub}>
+                When ON, the user Home banner displays the live global japa
+                count chanted by devotees around the world.
+              </Text>
+            </View>
+            <Switch
+              value={showTotalJapaCount}
+              disabled={totalCountLoading || totalCountSaving}
+              onValueChange={async nextVal => {
+                setShowTotalJapaCount(nextVal);
+                setTotalCountSaving(true);
+                try {
+                  const res = await apiService.put(
+                    '/banners/total-japa-count',
+                    {showTotalJapaCount: nextVal},
+                  );
+                  const d = res.data?.data || {};
+                  setShowTotalJapaCount(d.showTotalJapaCount !== false);
+                  setTotalJapaCount(Number(d.totalJapaCount || 0));
+                } catch (err) {
+                  setShowTotalJapaCount(!nextVal);
+                  Alert.alert(
+                    'Update failed',
+                    getApiError(err, 'Could not update total count setting.'),
+                  );
+                } finally {
+                  setTotalCountSaving(false);
+                }
+              }}
+              trackColor={{false: '#D6C9B8', true: Colors.leafGreen}}
+              thumbColor={Colors.white}
+            />
+          </View>
+          <View style={styles.totalCountPreview}>
+            <Text style={styles.totalCountPreviewLabel}>
+              Japa count chanted by devotees around the world
+            </Text>
+            {totalCountLoading ? (
+              <ActivityIndicator
+                color={Colors.sacredGold}
+                style={{marginTop: 8}}
+              />
+            ) : (
+              <Text style={styles.totalCountPreviewNum}>
+                {Math.round(totalJapaCount).toLocaleString('en-IN')}
+              </Text>
+            )}
+          </View>
+        </View>
+      ) : null}
       {pageTab === 'banners' ? (
       <>
       <Text style={styles.sub}>
@@ -1219,6 +1298,53 @@ const styles = StyleSheet.create({
   },
   pageTabTextActive: {
     color: Colors.white,
+  },
+  totalCountCard: {
+    marginTop: 14,
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+  },
+  totalCountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  totalCountHeading: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+  },
+  totalCountSub: {
+    marginTop: 4,
+    fontSize: 13,
+    color: Colors.textSecondary,
+    lineHeight: 18,
+  },
+  totalCountPreview: {
+    marginTop: 16,
+    backgroundColor: '#56350F',
+    borderRadius: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: Colors.sacredGold,
+  },
+  totalCountPreviewLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FDE8C4',
+    textAlign: 'center',
+  },
+  totalCountPreviewNum: {
+    marginTop: 6,
+    fontSize: 30,
+    fontWeight: '900',
+    color: '#FFD56B',
+    letterSpacing: 1,
   },
   sub: {
     marginTop: 6,

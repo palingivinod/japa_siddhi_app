@@ -34,6 +34,10 @@ export type SevaHubProduct = {
   displayOrder: number;
   /** Absolute completed japas required to order. 0 = unlocked for everyone. */
   japaUnlockCount: number;
+  shippedNotifyTitle: string;
+  shippedNotifyMessage: string;
+  shippedNotifyImageUrl: string;
+  shippedNotifyVideoUrl: string;
   translations: Record<string, SevaHubLangFields>;
   createdAt: string;
   updatedAt: string;
@@ -176,6 +180,22 @@ const ensureTables = async () => {
   } catch {
     // column already exists
   }
+  for (const col of [
+    'shipped_notify_title',
+    'shipped_notify_message',
+    'shipped_notify_image_url',
+    'shipped_notify_video_url',
+  ]) {
+    try {
+      await mysql.query(
+        engine === 'mysql'
+          ? `ALTER TABLE seva_hub_products ADD COLUMN ${col} TEXT NULL`
+          : `ALTER TABLE seva_hub_products ADD COLUMN ${col} TEXT`,
+      );
+    } catch {
+      // column already exists
+    }
+  }
   tablesReady = true;
 };
 
@@ -224,6 +244,10 @@ const toProduct = (row: any): SevaHubProduct => {
     inStock: Number(row.inStock) !== 0 && row.inStock !== false,
     displayOrder: Number(row.displayOrder) || 100,
     japaUnlockCount: parseUnlockCount(row.japaUnlockCount),
+    shippedNotifyTitle: str(row.shippedNotifyTitle),
+    shippedNotifyMessage: str(row.shippedNotifyMessage),
+    shippedNotifyImageUrl: str(row.shippedNotifyImageUrl),
+    shippedNotifyVideoUrl: str(row.shippedNotifyVideoUrl),
     translations,
     createdAt: str(row.createdAt),
     updatedAt: str(row.updatedAt),
@@ -240,6 +264,10 @@ const PRODUCT_SELECT = `
   id, category_id AS categoryId, title, description,
   image_url AS imageUrl, in_stock AS inStock, display_order AS displayOrder,
   IFNULL(japa_unlock_count, 0) AS japaUnlockCount,
+  IFNULL(shipped_notify_title, '') AS shippedNotifyTitle,
+  IFNULL(shipped_notify_message, '') AS shippedNotifyMessage,
+  IFNULL(shipped_notify_image_url, '') AS shippedNotifyImageUrl,
+  IFNULL(shipped_notify_video_url, '') AS shippedNotifyVideoUrl,
   translations, created_at AS createdAt, updated_at AS updatedAt
 `;
 
@@ -499,6 +527,10 @@ export const createSevaHubProduct = async (
     inStock?: unknown;
     displayOrder?: unknown;
     japaUnlockCount?: unknown;
+    shippedNotifyTitle?: unknown;
+    shippedNotifyMessage?: unknown;
+    shippedNotifyImageUrl?: unknown;
+    shippedNotifyVideoUrl?: unknown;
     translations?: unknown;
   },
 ): Promise<SevaHubProduct> => {
@@ -539,12 +571,18 @@ export const createSevaHubProduct = async (
   const japaUnlockCount = parseUnlockCount(
     input.japaUnlockCount ?? (input as any).japa_unlock_count,
   );
+  const shippedNotifyTitle = str(input.shippedNotifyTitle).slice(0, 255);
+  const shippedNotifyMessage = str(input.shippedNotifyMessage).slice(0, 4000);
+  const shippedNotifyImageUrl = str(input.shippedNotifyImageUrl).slice(0, 2000);
+  const shippedNotifyVideoUrl = str(input.shippedNotifyVideoUrl).slice(0, 2000);
 
   await mysql.query(
     `
     INSERT INTO seva_hub_products
-      (id, category_id, title, description, image_url, in_stock, display_order, japa_unlock_count, translations, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, category_id, title, description, image_url, in_stock, display_order, japa_unlock_count,
+       shipped_notify_title, shipped_notify_message, shipped_notify_image_url, shipped_notify_video_url,
+       translations, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
     [
       id,
@@ -555,6 +593,10 @@ export const createSevaHubProduct = async (
       inStock,
       displayOrder,
       japaUnlockCount,
+      shippedNotifyTitle,
+      shippedNotifyMessage,
+      shippedNotifyImageUrl,
+      shippedNotifyVideoUrl,
       JSON.stringify(translations),
       now,
       now,
@@ -579,6 +621,10 @@ export const updateSevaHubProduct = async (
     inStock?: unknown;
     displayOrder?: unknown;
     japaUnlockCount?: unknown;
+    shippedNotifyTitle?: unknown;
+    shippedNotifyMessage?: unknown;
+    shippedNotifyImageUrl?: unknown;
+    shippedNotifyVideoUrl?: unknown;
     translations?: unknown;
   },
 ): Promise<SevaHubProduct> => {
@@ -638,13 +684,32 @@ export const updateSevaHubProduct = async (
           input.japaUnlockCount ?? (input as any).japa_unlock_count,
         )
       : existing.japaUnlockCount;
+  const shippedNotifyTitle =
+    input.shippedNotifyTitle !== undefined
+      ? str(input.shippedNotifyTitle).slice(0, 255)
+      : existing.shippedNotifyTitle;
+  const shippedNotifyMessage =
+    input.shippedNotifyMessage !== undefined
+      ? str(input.shippedNotifyMessage).slice(0, 4000)
+      : existing.shippedNotifyMessage;
+  const shippedNotifyImageUrl =
+    input.shippedNotifyImageUrl !== undefined
+      ? str(input.shippedNotifyImageUrl).slice(0, 2000)
+      : existing.shippedNotifyImageUrl;
+  const shippedNotifyVideoUrl =
+    input.shippedNotifyVideoUrl !== undefined
+      ? str(input.shippedNotifyVideoUrl).slice(0, 2000)
+      : existing.shippedNotifyVideoUrl;
   const now = new Date().toISOString();
 
   await mysql.query(
     `
     UPDATE seva_hub_products
     SET title = ?, description = ?, image_url = ?, in_stock = ?,
-        display_order = ?, japa_unlock_count = ?, translations = ?, updated_at = ?
+        display_order = ?, japa_unlock_count = ?,
+        shipped_notify_title = ?, shipped_notify_message = ?,
+        shipped_notify_image_url = ?, shipped_notify_video_url = ?,
+        translations = ?, updated_at = ?
     WHERE id = ?
     `,
     [
@@ -654,6 +719,10 @@ export const updateSevaHubProduct = async (
       inStock,
       displayOrder,
       japaUnlockCount,
+      shippedNotifyTitle,
+      shippedNotifyMessage,
+      shippedNotifyImageUrl,
+      shippedNotifyVideoUrl,
       JSON.stringify(translations),
       now,
       existing.id,
@@ -672,4 +741,24 @@ export const updateSevaHubProduct = async (
 export const deleteSevaHubProduct = async (id: string): Promise<void> => {
   await ensureTables();
   await mysql.query(`DELETE FROM seva_hub_products WHERE id = ?`, [str(id)]);
+};
+
+export const findSevaHubProductByTitle = async (
+  productTitle: string,
+): Promise<SevaHubProduct | null> => {
+  const needle = str(productTitle).toLowerCase();
+  if (!needle) {
+    return null;
+  }
+  await ensureTables();
+  const rows = await mysql.query<any[]>(
+    `
+    SELECT ${PRODUCT_SELECT}
+    FROM seva_hub_products
+    WHERE lower(trim(title)) = ?
+    LIMIT 1
+    `,
+    [needle],
+  );
+  return rows?.[0] ? toProduct(rows[0]) : null;
 };

@@ -17,8 +17,24 @@ import Colors from '../../theme/colors';
 type Props = {
   orderId: number | string;
   userReceived: boolean;
+  shippedAt?: string | null;
   confirming?: boolean;
   onConfirm: () => void;
+};
+
+const getDaysSinceShipped = (shippedAt?: string | null): number => {
+  if (!shippedAt) {
+    return 0;
+  }
+  const ms = Date.parse(String(shippedAt));
+  if (!Number.isFinite(ms)) {
+    return 0;
+  }
+  const diffMs = Date.now() - ms;
+  if (diffMs <= 0) {
+    return 0;
+  }
+  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
 };
 
 const isShippedNotification = (item: any, orderId: number) => {
@@ -75,12 +91,15 @@ export const openShippedOrderNotification = async (
 const ShippedOrderConfirmPanel = ({
   orderId,
   userReceived,
+  shippedAt,
   confirming = false,
   onConfirm,
 }: Props) => {
   const navigation = useNavigation<any>();
   const {t} = useLanguage();
   const [opening, setOpening] = useState(false);
+  const daysSinceShipped = getDaysSinceShipped(shippedAt);
+  const showOverdueWarning = !userReceived && daysSinceShipped > 2;
   // Soft amber/gold pulse (not green) so the shipped notify card is easy to spot.
   const blink = useRef(new Animated.Value(0)).current;
 
@@ -162,6 +181,12 @@ const ShippedOrderConfirmPanel = ({
         )}
       </TouchableOpacity>
 
+      {showOverdueWarning ? (
+        <Text style={styles.overdueCopy}>
+          {`You haven't confirmed delivery for this order yet. It has been ${daysSinceShipped} days since shipment.`}
+        </Text>
+      ) : null}
+
       <Text style={styles.confirmCopy}>
         {t('shippedOrderConfirmCopy') ||
           'Please confirm that you have received your order. Until you confirm, you will not be able to place a new order.'}
@@ -225,6 +250,13 @@ const styles = StyleSheet.create({
   },
   notifyLinkLine2: {
     marginTop: 4,
+  },
+  overdueCopy: {
+    color: '#B42318',
+    fontSize: 13.5,
+    lineHeight: 19,
+    fontWeight: '800',
+    marginBottom: 8,
   },
   confirmCopy: {
     color: Colors.sacredBrown,
