@@ -402,6 +402,13 @@ const HomeScreen = () => {
   const [templeReclaimOngoingCount, setTempleReclaimOngoingCount] = useState(0);
   const [templeReclaimLatestId, setTempleReclaimLatestId] = useState(0);
   const [templeReclaimSeenId, setTempleReclaimSeenId] = useState(0);
+  const [lekhanaCategory, setLekhanaCategory] = useState<{
+    id: number | string;
+    key?: string;
+    name: string;
+    description?: string;
+    imageUrl?: string;
+  } | null>(null);
   const [showTotalJapaBanner, setShowTotalJapaBanner] = useState(true);
   const [globalTotalJapaCount, setGlobalTotalJapaCount] = useState(0);
 
@@ -529,8 +536,20 @@ const HomeScreen = () => {
         icon: 'homam' as AppIconName,
         tone: 'gold' as const,
       },
+      {
+        title: lekhanaCategory?.name || 'Lekhana Grandhalu',
+        itemName: lekhanaCategory?.name || 'Lekhana Grandhalu',
+        sub:
+          lekhanaCategory?.description ||
+          'Sacred spiritual writing books',
+        route: 'SevaHubCatalog',
+        icon: 'ramakoti' as AppIconName,
+        tone: 'gold' as const,
+        freeOfCost: true,
+        imageUrl: lekhanaCategory?.imageUrl || '',
+      },
     ],
-    [t],
+    [t, lekhanaCategory],
   );
 
   const loadSecondaryHome = async () => {
@@ -551,6 +570,7 @@ const HomeScreen = () => {
         sevaStockRes,
         templeReclaimRes,
         totalJapaBannerRes,
+        sevaCategoriesRes,
       ] = await Promise.allSettled([
         apiService.get('/challenges'),
         apiService.get('/banners/active', {
@@ -561,6 +581,7 @@ const HomeScreen = () => {
         apiService.get('/home/seva-offerings-stock'),
         apiService.get('/temple-reclaim/summary'),
         apiService.get('/banners/total-japa-count'),
+        apiService.get('/home/seva-hub-categories'),
       ]);
       if (challenges.status === 'fulfilled') {
         const list = challenges.value.data.data ?? [];
@@ -616,6 +637,22 @@ const HomeScreen = () => {
         const d = totalJapaBannerRes.value?.data?.data || {};
         setShowTotalJapaBanner(d.showTotalJapaCount !== false);
         setGlobalTotalJapaCount(Number(d.totalJapaCount || 0));
+      }
+      if (sevaCategoriesRes.status === 'fulfilled') {
+        const cats: any[] = sevaCategoriesRes.value?.data?.data || [];
+        const found = cats.find(c => {
+          const nm = String(c?.name || '').toLowerCase();
+          return nm.includes('lekhana') || nm.includes('grandh');
+        });
+        if (found) {
+          setLekhanaCategory({
+            id: found.id,
+            key: String(found.key || ''),
+            name: String(found.name || 'Lekhana Grandhalu'),
+            description: String(found.description || ''),
+            imageUrl: String(found.imageUrl || ''),
+          });
+        }
       }
     } catch (error) {
       console.log('Home secondary unavailable', error);
@@ -1577,6 +1614,20 @@ const HomeScreen = () => {
                       navigation.navigate(item.route);
                       return;
                     }
+                    if (item.route === 'SevaHubCatalog') {
+                      if (lekhanaCategory?.id) {
+                        navigation.navigate('SevaHubCatalog', {
+                          categoryId: String(lekhanaCategory.id),
+                          categoryKey: String(lekhanaCategory.key || ''),
+                          categoryName: String(
+                            lekhanaCategory.name || 'Lekhana Grandhalu',
+                          ),
+                        });
+                      } else {
+                        navigation.navigate('SevaHub');
+                      }
+                      return;
+                    }
                     navigation.navigate(item.route);
                   }}>
                   <View style={styles.tileTop}>
@@ -1587,11 +1638,19 @@ const HomeScreen = () => {
                           ? styles.tileIconGreen
                           : styles.tileIconGold,
                       ]}>
-                      <AppIcon
-                        name={item.icon}
-                        size={38}
-                        color={Colors.sacredBrown}
-                      />
+                      {(item as any).imageUrl ? (
+                        <Image
+                          source={{uri: (item as any).imageUrl}}
+                          style={{width: 38, height: 38, borderRadius: 10}}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <AppIcon
+                          name={item.icon}
+                          size={38}
+                          color={Colors.sacredBrown}
+                        />
+                      )}
                     </View>
                     {item.route === 'TempleReclaim' ? (
                       <View style={styles.tileTextBesideIcon}>
