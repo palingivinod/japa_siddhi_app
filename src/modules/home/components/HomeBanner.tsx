@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     alignItems: 'center',
   },
-  slotTop: {top: '4%', left: 10, right: 10},
+  slotTop: {top: '4%', left: 0, right: 0, paddingHorizontal: 12},
   slotMid: {top: '38%'},
   slotBot: {bottom: '6%'},
   card: {
@@ -288,8 +288,9 @@ const styles = StyleSheet.create({
   },
   cardTopFull: {
     height: undefined,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
+    borderRadius: 12,
+    paddingVertical: 2,
+    paddingHorizontal: 6,
     backgroundColor: '#FFFFFF',
   },
   cardText: {
@@ -311,23 +312,23 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   totalCountCard: {
-    paddingVertical: 3,
-    paddingHorizontal: 8,
+    paddingVertical: 2,
+    paddingHorizontal: 6,
   },
   totalCountLabel: {
     color: Colors.sacredBrown,
     fontWeight: '700',
-    fontSize: 12,
-    lineHeight: 15,
+    fontSize: 11,
+    lineHeight: 14,
     textAlign: 'center',
   },
   totalCountNumber: {
     color: '#B45309',
     fontWeight: '900',
-    fontSize: 19,
-    lineHeight: 21,
+    fontSize: 17,
+    lineHeight: 20,
     textAlign: 'center',
-    marginTop: 1,
+    marginTop: 0,
     fontVariant: ['tabular-nums'],
   },
 });
