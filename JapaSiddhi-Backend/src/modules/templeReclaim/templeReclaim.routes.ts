@@ -297,22 +297,28 @@ router.post(
       let donorPhone = String(req.body?.donorPhone || '').trim();
 
       if (userId) {
-        const uRows = await mysql.query<any[]>(
-          `SELECT full_name AS fullName, city, mobile_number AS mobileNumber
-           FROM users WHERE id = ? LIMIT 1`,
-          [userId],
-        );
-        const u = uRows?.[0];
-        if (u) {
-          if (!donorName) {
-            donorName = String(u.fullName || '').trim();
+        try {
+          const uRows = await mysql.query<any[]>(
+            `SELECT u.full_name AS fullName, ci.name AS city, u.mobile_number AS mobileNumber
+             FROM users u
+             LEFT JOIN cities ci ON ci.id = u.city_id
+             WHERE u.id = ? LIMIT 1`,
+            [userId],
+          );
+          const u = uRows?.[0];
+          if (u) {
+            if (!donorName) {
+              donorName = String(u.fullName || '').trim();
+            }
+            if (!donorCity) {
+              donorCity = String(u.city || '').trim();
+            }
+            if (!donorPhone) {
+              donorPhone = String(u.mobileNumber || '').trim();
+            }
           }
-          if (!donorCity) {
-            donorCity = String(u.city || '').trim();
-          }
-          if (!donorPhone) {
-            donorPhone = String(u.mobileNumber || '').trim();
-          }
+        } catch {
+          // Never block recording a verified donation if profile lookup fails.
         }
       }
       if (!donorName) {
