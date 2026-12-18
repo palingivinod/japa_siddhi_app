@@ -161,7 +161,7 @@ const HomeBanner: React.FC<Props> = ({
       <View style={styles.overlay} pointerEvents="box-none">
         {/* Top — full-width global japa counter (or active admin announcement) */}
         {hasAnnouncements ? (
-          <View style={[styles.slot, topFullBox, styles.slotTop]} pointerEvents="box-none">
+          <View style={[styles.slot, styles.slotTop]} pointerEvents="box-none">
             {onAnnouncementPress ? (
               <TouchableOpacity
                 style={[styles.card, styles.cardTopFull]}
@@ -177,7 +177,7 @@ const HomeBanner: React.FC<Props> = ({
             )}
           </View>
         ) : showTotalJapa ? (
-          <View style={[styles.slot, topFullBox, styles.slotTop]} pointerEvents="none">
+          <View style={[styles.slot, styles.slotTop]} pointerEvents="none">
             <View style={[styles.card, styles.cardTopFull, styles.totalCountCard]}>
               <Text
                 style={styles.totalCountLabel}
@@ -262,8 +262,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     alignItems: 'center',
   },
-  slotTop: {top: '4%'},
-  slotMid: {top: '44%'},
+  slotTop: {top: '4%', left: 10, right: 10},
+  slotMid: {top: '38%'},
   slotBot: {bottom: '6%'},
   card: {
     width: '100%',
@@ -288,8 +288,8 @@ const styles = StyleSheet.create({
   },
   cardTopFull: {
     height: undefined,
-    minHeight: 36,
-    paddingVertical: 5,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
     backgroundColor: '#FFFFFF',
   },
   cardText: {
@@ -311,8 +311,8 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   totalCountCard: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
   },
   totalCountLabel: {
     color: Colors.sacredBrown,
@@ -325,9 +325,9 @@ const styles = StyleSheet.create({
     color: '#B45309',
     fontWeight: '900',
     fontSize: 19,
-    lineHeight: 22,
+    lineHeight: 21,
     textAlign: 'center',
-    marginTop: 2,
+    marginTop: 1,
     fontVariant: ['tabular-nums'],
   },
 });
