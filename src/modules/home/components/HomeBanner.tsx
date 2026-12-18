@@ -33,8 +33,8 @@ interface Props {
 
 /** Share of the banner width used by the two action buttons (middle & bottom). */
 const HERO_BUTTON_FRACTION = 0.46;
-/** Share of the banner width used by the top full-width counter/announcement card. */
-const HERO_TOP_FULL_FRACTION = 0.94;
+const HERO_SIZE = {ratio: 1.85, min: 200, max: 230};
+const HERO_SIZE_WITH_TOP = {ratio: 1.72, min: 215, max: 245};
 
 const HomeBanner: React.FC<Props> = ({
   banner,
@@ -139,24 +139,18 @@ const HomeBanner: React.FC<Props> = ({
           width: `${HERO_BUTTON_FRACTION * 100}%`,
           left: `${(1 - HERO_BUTTON_FRACTION) * 50}%`,
         };
-  const topFullBox: ViewStyle =
+  // Height follows the measured width; aspectRatio + minHeight would widen the
+  // banner past the screen on narrow phones and clip its right side.
+  const sizing = hasTopSlot ? HERO_SIZE_WITH_TOP : HERO_SIZE;
+  const bannerHeight =
     boxWidth > 0
-      ? {
-          width: boxWidth * HERO_TOP_FULL_FRACTION,
-          left: (boxWidth - boxWidth * HERO_TOP_FULL_FRACTION) / 2,
-        }
-      : {
-          width: `${HERO_TOP_FULL_FRACTION * 100}%`,
-          left: `${(1 - HERO_TOP_FULL_FRACTION) * 50}%`,
-        };
+      ? Math.min(sizing.max, Math.max(sizing.min, boxWidth / sizing.ratio))
+      : sizing.min;
 
   return (
     <View
       onLayout={e => setBoxWidth(e.nativeEvent.layout.width)}
-      style={[
-        styles.container,
-        hasTopSlot && styles.containerWithAnnouncement,
-      ]}>
+      style={[styles.container, {height: bannerHeight}]}>
       <Image source={bannerSource} resizeMode="cover" style={styles.image} />
       <View style={styles.overlay} pointerEvents="box-none">
         {/* Top — full-width global japa counter (or active admin announcement) */}
@@ -236,20 +230,12 @@ export default HomeBanner;
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    aspectRatio: 1.85,
-    maxHeight: 230,
-    minHeight: 200,
     borderRadius: 18,
     overflow: 'hidden',
     marginBottom: 16,
     backgroundColor: Colors.cream,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  containerWithAnnouncement: {
-    aspectRatio: 1.72,
-    maxHeight: 245,
-    minHeight: 215,
   },
   image: {
     width: '100%',
@@ -262,7 +248,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     alignItems: 'center',
   },
-  slotTop: {top: '4%', left: 0, right: 0, paddingHorizontal: 12},
+  slotTop: {top: '4%', left: 10, right: 10},
   slotMid: {top: '38%'},
   slotBot: {bottom: '6%'},
   card: {
