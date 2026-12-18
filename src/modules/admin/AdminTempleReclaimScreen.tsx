@@ -116,6 +116,12 @@ const AdminTempleReclaimScreen = () => {
   const [replyTargetIds, setReplyTargetIds] = useState<number[]>([]);
   const [replyTargetLabel, setReplyTargetLabel] = useState('');
   const [replyText, setReplyText] = useState('');
+  const [replyImageUrls, setReplyImageUrls] = useState<string[]>([]);
+  const [replyVideoUrls, setReplyVideoUrls] = useState<string[]>([]);
+  const [replyAudioUrls, setReplyAudioUrls] = useState<string[]>([]);
+  const [replyUploadingImage, setReplyUploadingImage] = useState(false);
+  const [replyUploadingVideo, setReplyUploadingVideo] = useState(false);
+  const [replyUploadingAudio, setReplyUploadingAudio] = useState(false);
   const [sendingReply, setSendingReply] = useState(false);
 
   const load = useCallback(async (isRefresh = false) => {
@@ -445,12 +451,136 @@ const AdminTempleReclaimScreen = () => {
     setReplyTargetIds(userIds);
     setReplyTargetLabel(label);
     setReplyText('');
+    setReplyImageUrls([]);
+    setReplyVideoUrls([]);
+    setReplyAudioUrls([]);
     setReplyVisible(true);
   };
 
+  const handlePickReplyImage = async () => {
+    setReplyUploadingImage(true);
+    try {
+      const pickedList = await pickGalleryPhotos(10);
+      if (!pickedList.length) {
+        return;
+      }
+      const uploaded: string[] = [];
+      for (let i = 0; i < pickedList.length; i += 1) {
+        const picked = pickedList[i];
+        if (!picked?.uri) {
+          continue;
+        }
+        const url = await uploadMedia(
+          '/admin/notifications/upload-image',
+          {
+            uri: picked.uri,
+            type: picked.type || 'image/jpeg',
+            name: picked.fileName || `temple_msg_${Date.now()}_${i}.jpg`,
+          },
+          'image',
+        );
+        if (url) {
+          uploaded.push(url);
+        }
+      }
+      if (uploaded.length) {
+        setReplyImageUrls(prev => [
+          ...prev,
+          ...uploaded.filter(u => !prev.includes(u)),
+        ]);
+      }
+    } catch (err) {
+      Alert.alert('Image Upload', getApiError(err, 'Failed to upload image.'));
+    } finally {
+      setReplyUploadingImage(false);
+    }
+  };
+
+  const handlePickReplyVideo = async () => {
+    setReplyUploadingVideo(true);
+    try {
+      const pickedList = await pickGalleryVideos(10);
+      if (!pickedList.length) {
+        return;
+      }
+      const uploaded: string[] = [];
+      for (let i = 0; i < pickedList.length; i += 1) {
+        const picked = pickedList[i];
+        if (!picked?.uri) {
+          continue;
+        }
+        const url = await uploadMedia(
+          '/admin/notifications/upload-video',
+          {
+            uri: picked.uri,
+            type: picked.type || 'video/mp4',
+            name: picked.fileName || `temple_msg_${Date.now()}_${i}.mp4`,
+          },
+          'video',
+        );
+        if (url) {
+          uploaded.push(url);
+        }
+      }
+      if (uploaded.length) {
+        setReplyVideoUrls(prev => [
+          ...prev,
+          ...uploaded.filter(u => !prev.includes(u)),
+        ]);
+      }
+    } catch (err) {
+      Alert.alert('Video Upload', getApiError(err, 'Failed to upload video.'));
+    } finally {
+      setReplyUploadingVideo(false);
+    }
+  };
+
+  const handlePickReplyAudio = async () => {
+    setReplyUploadingAudio(true);
+    try {
+      const pickedList = await pickAudioFiles(10);
+      if (!pickedList.length) {
+        return;
+      }
+      const uploaded: string[] = [];
+      for (let i = 0; i < pickedList.length; i += 1) {
+        const picked = pickedList[i];
+        if (!picked?.uri) {
+          continue;
+        }
+        const url = await uploadMedia(
+          '/admin/notifications/upload-audio',
+          {
+            uri: picked.uri,
+            type: picked.type || 'audio/mpeg',
+            name: picked.fileName || `temple_msg_${Date.now()}_${i}.mp3`,
+          },
+          'audio',
+        );
+        if (url) {
+          uploaded.push(url);
+        }
+      }
+      if (uploaded.length) {
+        setReplyAudioUrls(prev => [
+          ...prev,
+          ...uploaded.filter(u => !prev.includes(u)),
+        ]);
+      }
+    } catch (err) {
+      Alert.alert('Audio Upload', getApiError(err, 'Failed to upload audio.'));
+    } finally {
+      setReplyUploadingAudio(false);
+    }
+  };
+
   const sendReply = async () => {
-    if (!donorsFor || !replyText.trim() || replyTargetIds.length === 0) {
-      Alert.alert('Message', 'Please enter a message to send.');
+    const hasMedia =
+      replyImageUrls.length > 0 ||
+      replyVideoUrls.length > 0 ||
+      replyAudioUrls.length > 0;
+    if (!donorsFor || (!replyText.trim() && !hasMedia) || replyTargetIds.length === 0) {
+      Alert.alert('Message', 'Please enter a message or attach media to send.');
       return;
     }
     setSendingReply(true);
@@ -461,6 +591,12 @@ const AdminTempleReclaimScreen = () => {
           userIds: replyTargetIds,
           message: replyText.trim(),
           title: `${donorsFor.templeName} · Update 🪔`,
+          imageUrl: replyImageUrls[0] || '',
+          videoUrl: replyVideoUrls[0] || '',
+          audioUrl: replyAudioUrls[0] || '',
+          imageUrls: replyImageUrls,
+          videoUrls: replyVideoUrls,
+          audioUrls: replyAudioUrls,
         },
       );
       const sent = Number(res.data?.data?.sentCount || replyTargetIds.length);
@@ -473,7 +609,8 @@ const AdminTempleReclaimScreen = () => {
     }
   };
 
-  const activeList = tab === 'ONGOING' ? ongoing : completed;
+  const activeList =
+    mode === 'ADD' ? ongoing : tab === 'ONGOING' ? ongoing : completed;
 
   return (
     <AdminScreenLayout
@@ -498,31 +635,36 @@ const AdminTempleReclaimScreen = () => {
         </TouchableOpacity>
       ) : null}
 
-      <View style={styles.tabRow}>
-        <TouchableOpacity
-          style={[styles.tabBtn, tab === 'ONGOING' && styles.tabBtnActive]}
-          onPress={() => setTab('ONGOING')}
-        >
-          <Text
-            style={[styles.tabText, tab === 'ONGOING' && styles.tabTextActive]}
+      {mode === 'HISTORY' ? (
+        <View style={styles.tabRow}>
+          <TouchableOpacity
+            style={[styles.tabBtn, tab === 'ONGOING' && styles.tabBtnActive]}
+            onPress={() => setTab('ONGOING')}
           >
-            Ongoing ({ongoing.length})
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tabBtn, tab === 'COMPLETED' && styles.tabBtnActive]}
-          onPress={() => setTab('COMPLETED')}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              tab === 'COMPLETED' && styles.tabTextActive,
-            ]}
+            <Text
+              style={[
+                styles.tabText,
+                tab === 'ONGOING' && styles.tabTextActive,
+              ]}
+            >
+              Ongoing ({ongoing.length})
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.tabBtn, tab === 'COMPLETED' && styles.tabBtnActive]}
+            onPress={() => setTab('COMPLETED')}
           >
-            Completed ({completed.length})
-          </Text>
-        </TouchableOpacity>
-      </View>
+            <Text
+              style={[
+                styles.tabText,
+                tab === 'COMPLETED' && styles.tabTextActive,
+              ]}
+            >
+              Completed ({completed.length})
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {loading ? (
         <ActivityIndicator
@@ -1102,6 +1244,140 @@ const AdminTempleReclaimScreen = () => {
                 multiline
                 textAlignVertical="top"
               />
+
+              <Text style={styles.inputLabel}>
+                Attach Media (Images, Videos & Audios — optional)
+              </Text>
+              <View style={styles.uploadRow}>
+                <TouchableOpacity
+                  style={styles.uploadBtn}
+                  onPress={() => void handlePickReplyImage()}
+                  disabled={replyUploadingImage}
+                >
+                  {replyUploadingImage ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={Colors.sacredBrown}
+                    />
+                  ) : (
+                    <Text style={styles.uploadBtnText}>
+                      {replyImageUrls.length > 0
+                        ? `🖼 Add Images (${replyImageUrls.length})`
+                        : '🖼 Upload Images'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+              {replyImageUrls.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.thumbScroll}
+                  contentContainerStyle={styles.thumbScrollContent}
+                >
+                  {replyImageUrls.map((u, idx) => (
+                    <View key={`${u}_${idx}`} style={styles.thumbWrap}>
+                      <Image
+                        source={{ uri: resolveMediaUrl(u) || undefined }}
+                        style={styles.thumbImg}
+                        resizeMode="cover"
+                      />
+                      <TouchableOpacity
+                        style={styles.thumbRemoveBtn}
+                        onPress={() =>
+                          setReplyImageUrls(prev =>
+                            prev.filter((_, i) => i !== idx),
+                          )
+                        }
+                      >
+                        <Text style={styles.thumbRemoveText}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </ScrollView>
+              ) : null}
+
+              <View style={styles.uploadRow}>
+                <TouchableOpacity
+                  style={styles.uploadBtn}
+                  onPress={() => void handlePickReplyVideo()}
+                  disabled={replyUploadingVideo}
+                >
+                  {replyUploadingVideo ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={Colors.sacredBrown}
+                    />
+                  ) : (
+                    <Text style={styles.uploadBtnText}>
+                      {replyVideoUrls.length > 0
+                        ? `🎬 Add Videos (${replyVideoUrls.length})`
+                        : '🎬 Upload Videos'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+              {replyVideoUrls.length > 0 ? (
+                <View style={styles.mediaChipList}>
+                  {replyVideoUrls.map((u, idx) => (
+                    <View key={`${u}_${idx}`} style={styles.mediaItemChip}>
+                      <Text style={styles.mediaItemChipText}>
+                        🎬 Video {idx + 1}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setReplyVideoUrls(prev =>
+                            prev.filter((_, i) => i !== idx),
+                          )
+                        }
+                      >
+                        <Text style={styles.mediaItemRemove}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              <View style={styles.uploadRow}>
+                <TouchableOpacity
+                  style={styles.uploadBtn}
+                  onPress={() => void handlePickReplyAudio()}
+                  disabled={replyUploadingAudio}
+                >
+                  {replyUploadingAudio ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={Colors.sacredBrown}
+                    />
+                  ) : (
+                    <Text style={styles.uploadBtnText}>
+                      {replyAudioUrls.length > 0
+                        ? `🔊 Add Audios (${replyAudioUrls.length})`
+                        : '🔊 Upload Audios'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+              {replyAudioUrls.length > 0 ? (
+                <View style={styles.mediaChipList}>
+                  {replyAudioUrls.map((u, idx) => (
+                    <View key={`${u}_${idx}`} style={styles.mediaItemChip}>
+                      <Text style={styles.mediaItemChipText}>
+                        🔊 Audio {idx + 1}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setReplyAudioUrls(prev =>
+                            prev.filter((_, i) => i !== idx),
+                          )
+                        }
+                      >
+                        <Text style={styles.mediaItemRemove}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
               <View style={styles.modalFooter}>
                 <TouchableOpacity
                   style={styles.cancelBtn}

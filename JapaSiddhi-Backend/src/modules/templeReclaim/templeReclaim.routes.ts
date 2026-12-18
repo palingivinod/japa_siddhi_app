@@ -550,12 +550,28 @@ router.post(
             .filter((n: number) => Number.isFinite(n) && n > 0)
         : [];
       const uniqueUserIds = Array.from(new Set(rawUserIds));
+      const imageUrls = normalizeMediaUrls(
+        req.body?.imageUrls,
+        req.body?.imageUrl,
+      );
+      const videoUrls = normalizeMediaUrls(
+        req.body?.videoUrls,
+        req.body?.videoUrl,
+      );
+      const audioUrls = normalizeMediaUrls(
+        req.body?.audioUrls,
+        req.body?.audioUrl,
+      );
+      const imageUrl = imageUrls[0] || '';
+      const videoUrl = videoUrls[0] || '';
+      const audioUrl = audioUrls[0] || '';
 
-      if (!message) {
+      if (!message && imageUrls.length === 0 && videoUrls.length === 0 && audioUrls.length === 0) {
         return res
           .status(400)
-          .json({ success: false, message: 'Please enter a message.' });
+          .json({ success: false, message: 'Please enter a message or attach media.' });
       }
+      const finalMessage = message || 'Temple update shared.';
       if (uniqueUserIds.length === 0) {
         return res.status(400).json({
           success: false,
@@ -570,6 +586,17 @@ router.post(
         '../admin/adminNotification.service'
       );
 
+      const extraData: Record<string, any> = {
+        requestId,
+        message: finalMessage,
+        ...(imageUrl ? { imageUrl } : {}),
+        ...(videoUrl ? { videoUrl } : {}),
+        ...(audioUrl ? { audioUrl } : {}),
+        ...(imageUrls.length ? { imageUrls } : {}),
+        ...(videoUrls.length ? { videoUrls } : {}),
+        ...(audioUrls.length ? { audioUrls } : {}),
+      };
+
       let sentCount = 0;
       const tokens: string[] = [];
       for (const uid of uniqueUserIds) {
@@ -577,11 +604,11 @@ router.post(
           await notificationService.create({
             userId: uid,
             title,
-            message,
+            message: finalMessage,
             notificationType: 'SYSTEM',
             actionType: 'TEMPLE_RECLAIM_UPDATE',
             actionId: Number.isFinite(requestId) ? requestId : undefined,
-            extraData: { requestId, message },
+            extraData,
           });
           sentCount += 1;
           const tokenRows = await mysql.query<any[]>(
@@ -602,9 +629,14 @@ router.post(
           await sendPushToTokens(
             tokens,
             title,
-            message,
+            finalMessage,
             'TEMPLE_RECLAIM_UPDATE',
-            { requestId: String(requestId) },
+            {
+              requestId: String(requestId),
+              ...(imageUrl ? { imageUrl } : {}),
+              ...(videoUrl ? { videoUrl } : {}),
+              ...(audioUrl ? { audioUrl } : {}),
+            },
             true,
           );
         } catch (pushErr) {
