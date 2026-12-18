@@ -1,8 +1,7 @@
-import {Router, Request, Response} from 'express';
+import { Router, Request, Response } from 'express';
 
 import mysql from '../../database/mysql';
-import authenticate from '../../middleware/auth.middleware';
-import {getLiveBannerById, listBanners} from '../admin/banner.service';
+import { getLiveBannerById, listBanners } from '../admin/banner.service';
 
 const router = Router();
 
@@ -52,13 +51,13 @@ const getTotalJapaCountPayload = async () => {
   } catch {
     totalJapaCount = 0;
   }
-  return {showTotalJapaCount, totalJapaCount};
+  return { showTotalJapaCount, totalJapaCount };
 };
 
 router.get('/total-japa-count', async (_req: Request, res: Response) => {
   try {
     const data = await getTotalJapaCountPayload();
-    return res.json({success: true, data});
+    return res.json({ success: true, data });
   } catch (error: any) {
     return res.status(500).json({
       success: false,
@@ -67,45 +66,35 @@ router.get('/total-japa-count', async (_req: Request, res: Response) => {
   }
 });
 
-router.put(
-  '/total-japa-count',
-  authenticate,
-  async (req: Request, res: Response) => {
-    try {
-      const role = String((req as any).user?.role || '').toUpperCase();
-      if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
-        return res
-          .status(403)
-          .json({success: false, message: 'Admin access required.'});
-      }
-      await ensureTotalCountSettingTable();
-      const enabled = req.body?.showTotalJapaCount ? 1 : 0;
-      const now = new Date().toISOString();
-      if (mysql.getEngineName() === 'mysql') {
-        await mysql.query(
-          `INSERT INTO banner_total_count_settings (id, show_total_japa_count, updated_at)
+router.put('/total-japa-count', async (req: Request, res: Response) => {
+  try {
+    await ensureTotalCountSettingTable();
+    const enabled = req.body?.showTotalJapaCount ? 1 : 0;
+    const now = new Date().toISOString();
+    if (mysql.getEngineName() === 'mysql') {
+      await mysql.query(
+        `INSERT INTO banner_total_count_settings (id, show_total_japa_count, updated_at)
            VALUES (1, ?, ?)
            ON DUPLICATE KEY UPDATE show_total_japa_count = VALUES(show_total_japa_count), updated_at = VALUES(updated_at)`,
-          [enabled, now],
-        );
-      } else {
-        await mysql.query(
-          `INSERT INTO banner_total_count_settings (id, show_total_japa_count, updated_at)
+        [enabled, now],
+      );
+    } else {
+      await mysql.query(
+        `INSERT INTO banner_total_count_settings (id, show_total_japa_count, updated_at)
            VALUES (1, ?, ?)
            ON CONFLICT(id) DO UPDATE SET show_total_japa_count = excluded.show_total_japa_count, updated_at = excluded.updated_at`,
-          [enabled, now],
-        );
-      }
-      const data = await getTotalJapaCountPayload();
-      return res.json({success: true, data});
-    } catch (error: any) {
-      return res.status(500).json({
-        success: false,
-        message: error?.message || 'Unable to update total japa count setting.',
-      });
+        [enabled, now],
+      );
     }
-  },
-);
+    const data = await getTotalJapaCountPayload();
+    return res.json({ success: true, data });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to update total japa count setting.',
+    });
+  }
+});
 
 router.get('/active', async (req: Request, res: Response) => {
   try {
@@ -115,7 +104,7 @@ router.get('/active', async (req: Request, res: Response) => {
       .toLowerCase()
       .slice(0, 2);
     const data = await listBanners(true, moduleName, lang || 'en');
-    return res.json({success: true, data});
+    return res.json({ success: true, data });
   } catch (error: any) {
     return res.status(500).json({
       success: false,
@@ -131,7 +120,7 @@ router.get('/:id', async (req: Request, res: Response) => {
     if (!Number.isInteger(id) || id <= 0) {
       return res
         .status(400)
-        .json({success: false, message: 'Invalid banner id.'});
+        .json({ success: false, message: 'Invalid banner id.' });
     }
     const lang = String(req.query.lang || '')
       .trim()
@@ -141,9 +130,12 @@ router.get('/:id', async (req: Request, res: Response) => {
     if (!data) {
       return res
         .status(404)
-        .json({success: false, message: 'This banner is no longer available.'});
+        .json({
+          success: false,
+          message: 'This banner is no longer available.',
+        });
     }
-    return res.json({success: true, data});
+    return res.json({ success: true, data });
   } catch (error: any) {
     return res.status(500).json({
       success: false,

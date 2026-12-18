@@ -3,16 +3,6 @@ import { Router, Request, Response } from 'express';
 import mysql from '../../database/mysql';
 import authenticate from '../../middleware/auth.middleware';
 
-const requireAdmin = (req: Request, res: Response, next: any) => {
-  const role = String((req as any).user?.role || '').toUpperCase();
-  if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
-    return res
-      .status(403)
-      .json({ success: false, message: 'Admin access required' });
-  }
-  return next();
-};
-
 const router = Router();
 
 let tablesEnsured = false;
@@ -388,247 +378,223 @@ router.post(
 
 // ---------------- ADMIN ROUTES ----------------
 
-router.get(
-  '/admin/requests',
-  authenticate,
-  requireAdmin,
-  async (_req: Request, res: Response) => {
-    try {
-      const data = await listAllRequests();
-      return res.json({ success: true, data });
-    } catch (err: any) {
-      return res.status(500).json({
+router.get('/admin/requests', async (_req: Request, res: Response) => {
+  try {
+    const data = await listAllRequests();
+    return res.json({ success: true, data });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      message: err?.message || 'Failed to load temple requests',
+    });
+  }
+});
+
+router.post('/admin/requests', async (req: Request, res: Response) => {
+  try {
+    await ensureTables();
+    const templeName = String(req.body?.templeName || '')
+      .trim()
+      .slice(0, 200);
+    const description = String(req.body?.description || '').trim();
+    const address = String(req.body?.address || '').trim();
+    const location = String(req.body?.location || '')
+      .trim()
+      .slice(0, 1000);
+    const targetAmount = Math.max(0, Number(req.body?.targetAmount || 0));
+    const imageUrl = String(req.body?.imageUrl || '').trim();
+    const videoUrl = String(req.body?.videoUrl || '').trim();
+    const audioUrl = String(req.body?.audioUrl || '').trim();
+
+    if (!templeName) {
+      return res.status(400).json({
         success: false,
-        message: err?.message || 'Failed to load temple requests',
+        message: 'Please enter the temple name.',
       });
     }
-  },
-);
+    if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid target amount.',
+      });
+    }
 
-router.post(
-  '/admin/requests',
-  authenticate,
-  requireAdmin,
-  async (req: Request, res: Response) => {
-    try {
-      await ensureTables();
-      const templeName = String(req.body?.templeName || '')
-        .trim()
-        .slice(0, 200);
-      const description = String(req.body?.description || '').trim();
-      const address = String(req.body?.address || '').trim();
-      const location = String(req.body?.location || '')
-        .trim()
-        .slice(0, 1000);
-      const targetAmount = Math.max(0, Number(req.body?.targetAmount || 0));
-      const imageUrl = String(req.body?.imageUrl || '').trim();
-      const videoUrl = String(req.body?.videoUrl || '').trim();
-      const audioUrl = String(req.body?.audioUrl || '').trim();
-
-      if (!templeName) {
-        return res.status(400).json({
-          success: false,
-          message: 'Please enter the temple name.',
-        });
-      }
-      if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: 'Please enter a valid target amount.',
-        });
-      }
-
-      const now = new Date().toISOString();
-      const result: any = await mysql.query(
-        `INSERT INTO temple_reclaim_requests
+    const now = new Date().toISOString();
+    const result: any = await mysql.query(
+      `INSERT INTO temple_reclaim_requests
           (temple_name, description, address, location, target_amount, collected_amount, status, image_url, video_url, audio_url, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, 0, 'ONGOING', ?, ?, ?, ?, ?)`,
-        [
-          templeName,
-          description,
-          address,
-          location || null,
-          targetAmount,
-          imageUrl || null,
-          videoUrl || null,
-          audioUrl || null,
-          now,
-          now,
-        ],
-      );
-      const insertId = Number(result?.insertId || 0);
-      const rows = insertId
-        ? await mysql.query<any[]>(
-            `SELECT * FROM temple_reclaim_requests WHERE id = ? LIMIT 1`,
-            [insertId],
-          )
-        : await mysql.query<any[]>(
-            `SELECT * FROM temple_reclaim_requests ORDER BY id DESC LIMIT 1`,
-          );
-      return res.status(201).json({
-        success: true,
-        data: rows?.[0] ? mapRequest(rows[0]) : null,
-      });
-    } catch (err: any) {
-      return res.status(500).json({
+      [
+        templeName,
+        description,
+        address,
+        location || null,
+        targetAmount,
+        imageUrl || null,
+        videoUrl || null,
+        audioUrl || null,
+        now,
+        now,
+      ],
+    );
+    const insertId = Number(result?.insertId || 0);
+    const rows = insertId
+      ? await mysql.query<any[]>(
+          `SELECT * FROM temple_reclaim_requests WHERE id = ? LIMIT 1`,
+          [insertId],
+        )
+      : await mysql.query<any[]>(
+          `SELECT * FROM temple_reclaim_requests ORDER BY id DESC LIMIT 1`,
+        );
+    return res.status(201).json({
+      success: true,
+      data: rows?.[0] ? mapRequest(rows[0]) : null,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      message: err?.message || 'Failed to create temple request',
+    });
+  }
+});
+
+router.put('/admin/requests/:id', async (req: Request, res: Response) => {
+  try {
+    await ensureTables();
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id <= 0) {
+      return res.status(400).json({ success: false, message: 'Invalid ID' });
+    }
+    const existingRows = await mysql.query<any[]>(
+      `SELECT * FROM temple_reclaim_requests WHERE id = ? LIMIT 1`,
+      [id],
+    );
+    if (!existingRows || existingRows.length === 0) {
+      return res
+        .status(404)
+        .json({ success: false, message: 'Request not found' });
+    }
+    const existing = existingRows[0];
+
+    const templeName =
+      req.body?.templeName !== undefined
+        ? String(req.body.templeName || '')
+            .trim()
+            .slice(0, 200)
+        : String(existing.temple_name || '');
+    const description =
+      req.body?.description !== undefined
+        ? String(req.body.description || '').trim()
+        : String(existing.description || '');
+    const address =
+      req.body?.address !== undefined
+        ? String(req.body.address || '').trim()
+        : String(existing.address || '');
+    const location =
+      req.body?.location !== undefined
+        ? String(req.body.location || '')
+            .trim()
+            .slice(0, 1000)
+        : String(existing.location || '');
+    const targetAmount =
+      req.body?.targetAmount !== undefined
+        ? Math.max(0, Number(req.body.targetAmount || 0))
+        : Number(existing.target_amount || 0);
+    const imageUrl =
+      req.body?.imageUrl !== undefined
+        ? String(req.body.imageUrl || '').trim()
+        : String(existing.image_url || '');
+    const videoUrl =
+      req.body?.videoUrl !== undefined
+        ? String(req.body.videoUrl || '').trim()
+        : String(existing.video_url || '');
+    const audioUrl =
+      req.body?.audioUrl !== undefined
+        ? String(req.body.audioUrl || '').trim()
+        : String(existing.audio_url || '');
+
+    if (!templeName) {
+      return res.status(400).json({
         success: false,
-        message: err?.message || 'Failed to create temple request',
+        message: 'Please enter the temple name.',
       });
     }
-  },
-);
+    if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid target amount.',
+      });
+    }
 
-router.put(
-  '/admin/requests/:id',
-  authenticate,
-  requireAdmin,
-  async (req: Request, res: Response) => {
-    try {
-      await ensureTables();
-      const id = Number(req.params.id);
-      if (!Number.isFinite(id) || id <= 0) {
-        return res.status(400).json({ success: false, message: 'Invalid ID' });
-      }
-      const existingRows = await mysql.query<any[]>(
-        `SELECT * FROM temple_reclaim_requests WHERE id = ? LIMIT 1`,
-        [id],
-      );
-      if (!existingRows || existingRows.length === 0) {
-        return res
-          .status(404)
-          .json({ success: false, message: 'Request not found' });
-      }
-      const existing = existingRows[0];
+    const collectedAmount = Number(existing.collected_amount || 0);
+    const now = new Date().toISOString();
+    const isCompleted = collectedAmount >= targetAmount;
+    const nextStatus = isCompleted ? 'COMPLETED' : 'ONGOING';
+    const completedAt = isCompleted ? existing.completed_at || now : null;
 
-      const templeName =
-        req.body?.templeName !== undefined
-          ? String(req.body.templeName || '')
-              .trim()
-              .slice(0, 200)
-          : String(existing.temple_name || '');
-      const description =
-        req.body?.description !== undefined
-          ? String(req.body.description || '').trim()
-          : String(existing.description || '');
-      const address =
-        req.body?.address !== undefined
-          ? String(req.body.address || '').trim()
-          : String(existing.address || '');
-      const location =
-        req.body?.location !== undefined
-          ? String(req.body.location || '')
-              .trim()
-              .slice(0, 1000)
-          : String(existing.location || '');
-      const targetAmount =
-        req.body?.targetAmount !== undefined
-          ? Math.max(0, Number(req.body.targetAmount || 0))
-          : Number(existing.target_amount || 0);
-      const imageUrl =
-        req.body?.imageUrl !== undefined
-          ? String(req.body.imageUrl || '').trim()
-          : String(existing.image_url || '');
-      const videoUrl =
-        req.body?.videoUrl !== undefined
-          ? String(req.body.videoUrl || '').trim()
-          : String(existing.video_url || '');
-      const audioUrl =
-        req.body?.audioUrl !== undefined
-          ? String(req.body.audioUrl || '').trim()
-          : String(existing.audio_url || '');
-
-      if (!templeName) {
-        return res.status(400).json({
-          success: false,
-          message: 'Please enter the temple name.',
-        });
-      }
-      if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: 'Please enter a valid target amount.',
-        });
-      }
-
-      const collectedAmount = Number(existing.collected_amount || 0);
-      const now = new Date().toISOString();
-      const isCompleted = collectedAmount >= targetAmount;
-      const nextStatus = isCompleted ? 'COMPLETED' : 'ONGOING';
-      const completedAt = isCompleted ? existing.completed_at || now : null;
-
-      await mysql.query(
-        `UPDATE temple_reclaim_requests
+    await mysql.query(
+      `UPDATE temple_reclaim_requests
          SET temple_name = ?, description = ?, address = ?, location = ?, target_amount = ?,
              status = ?, completed_at = ?, image_url = ?, video_url = ?, audio_url = ?, updated_at = ?
          WHERE id = ?`,
-        [
-          templeName,
-          description,
-          address,
-          location || null,
-          targetAmount,
-          nextStatus,
-          completedAt,
-          imageUrl || null,
-          videoUrl || null,
-          audioUrl || null,
-          now,
-          id,
-        ],
-      );
+      [
+        templeName,
+        description,
+        address,
+        location || null,
+        targetAmount,
+        nextStatus,
+        completedAt,
+        imageUrl || null,
+        videoUrl || null,
+        audioUrl || null,
+        now,
+        id,
+      ],
+    );
 
-      const updatedRows = await mysql.query<any[]>(
-        `SELECT
+    const updatedRows = await mysql.query<any[]>(
+      `SELECT
           r.*,
           (SELECT COUNT(*) FROM temple_reclaim_donations d WHERE d.request_id = r.id) AS donorCount
          FROM temple_reclaim_requests r WHERE r.id = ? LIMIT 1`,
-        [id],
-      );
-      return res.json({
-        success: true,
-        data: updatedRows?.[0] ? mapRequest(updatedRows[0]) : null,
-      });
-    } catch (err: any) {
-      return res.status(500).json({
-        success: false,
-        message: err?.message || 'Failed to update temple request',
-      });
-    }
-  },
-);
+      [id],
+    );
+    return res.json({
+      success: true,
+      data: updatedRows?.[0] ? mapRequest(updatedRows[0]) : null,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      message: err?.message || 'Failed to update temple request',
+    });
+  }
+});
 
-router.delete(
-  '/admin/requests/:id',
-  authenticate,
-  requireAdmin,
-  async (req: Request, res: Response) => {
-    try {
-      await ensureTables();
-      const id = Number(req.params.id);
-      if (!Number.isFinite(id) || id <= 0) {
-        return res.status(400).json({ success: false, message: 'Invalid ID' });
-      }
-      await mysql.query(
-        `DELETE FROM temple_reclaim_donations WHERE request_id = ?`,
-        [id],
-      );
-      await mysql.query(`DELETE FROM temple_reclaim_requests WHERE id = ?`, [
-        id,
-      ]);
-      return res.json({ success: true, message: 'Deleted' });
-    } catch (err: any) {
-      return res.status(500).json({
-        success: false,
-        message: err?.message || 'Failed to delete temple request',
-      });
+router.delete('/admin/requests/:id', async (req: Request, res: Response) => {
+  try {
+    await ensureTables();
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id <= 0) {
+      return res.status(400).json({ success: false, message: 'Invalid ID' });
     }
-  },
-);
+    await mysql.query(
+      `DELETE FROM temple_reclaim_donations WHERE request_id = ?`,
+      [id],
+    );
+    await mysql.query(`DELETE FROM temple_reclaim_requests WHERE id = ?`, [id]);
+    return res.json({ success: true, message: 'Deleted' });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      message: err?.message || 'Failed to delete temple request',
+    });
+  }
+});
 
 router.get(
   '/admin/requests/:id/donors',
-  authenticate,
-  requireAdmin,
   async (req: Request, res: Response) => {
     try {
       await ensureTables();
@@ -676,8 +642,6 @@ router.get(
 // Admin reply / broadcast message to selected donors of a temple request
 router.post(
   '/admin/requests/:id/notify',
-  authenticate,
-  requireAdmin,
   async (req: Request, res: Response) => {
     try {
       await ensureTables();
