@@ -353,6 +353,97 @@ export const creditTempleDonation = async (input: {
   return {credited: true, found: true};
 };
 
+/**
+ * Syncs an out-of-app Temple Reclaim devotee entry into temple_reclaim_donations
+ * (keyed by razorpay_payment_id = 'out_of_app_<id>') and recomputes collected_amount
+ * on the affected request(s).
+ */
+export const syncOutOfAppTempleDonation = async (input: {
+  outOfAppId: number;
+  requestId?: number | null;
+  amount?: number | null;
+  donorName?: string;
+  donorPhone?: string;
+  createdAt?: string;
+}): Promise<void> => {
+  await ensureTables();
+  const paymentKey = `out_of_app_${input.outOfAppId}`;
+  const existing = await mysql.query<any[]>(
+    `SELECT id, request_id AS requestId FROM temple_reclaim_donations WHERE razorpay_payment_id = ? LIMIT 1`,
+    [paymentKey],
+  );
+  const prevRequestId = Number(existing?.[0]?.requestId || 0);
+  const nextRequestId = Number(input.requestId || 0);
+  const amount = Math.round(Number(input.amount || 0) * 100) / 100;
+  const shouldCredit =
+    Number.isFinite(nextRequestId) &&
+    nextRequestId > 0 &&
+    Number.isFinite(amount) &&
+    amount > 0;
+
+  if (!shouldCredit) {
+    if (existing && existing.length > 0) {
+      await mysql.query(
+        `DELETE FROM temple_reclaim_donations WHERE razorpay_payment_id = ?`,
+        [paymentKey],
+      );
+      if (prevRequestId > 0) {
+        await recomputeCollected(prevRequestId);
+      }
+    }
+    return;
+  }
+
+  const reqRows = await mysql.query<any[]>(
+    `SELECT id FROM temple_reclaim_requests WHERE id = ? LIMIT 1`,
+    [nextRequestId],
+  );
+  if (!reqRows || reqRows.length === 0) {
+    return;
+  }
+
+  const donorName = (String(input.donorName || '').trim() || 'Devotee').slice(0, 160);
+  const donorPhone = String(input.donorPhone || '').trim().slice(0, 30);
+
+  if (existing && existing.length > 0) {
+    await mysql.query(
+      `UPDATE temple_reclaim_donations
+       SET request_id = ?, donor_name = ?, donor_phone = ?, amount = ?
+       WHERE razorpay_payment_id = ?`,
+      [nextRequestId, donorName, donorPhone, amount, paymentKey],
+    );
+  } else {
+    await mysql.query(
+      `INSERT INTO temple_reclaim_donations
+        (request_id, user_id, donor_name, donor_city, donor_phone, amount, razorpay_order_id, razorpay_payment_id, created_at)
+       VALUES (?, NULL, ?, '', ?, ?, 'OUT_OF_APP', ?, ?)`,
+      [
+        nextRequestId,
+        donorName,
+        donorPhone,
+        amount,
+        paymentKey,
+        input.createdAt || new Date().toISOString(),
+      ],
+    );
+  }
+
+  await recomputeCollected(nextRequestId);
+  if (prevRequestId > 0 && prevRequestId !== nextRequestId) {
+    await recomputeCollected(prevRequestId);
+  }
+};
+
+export const removeOutOfAppTempleDonation = async (
+  outOfAppId: number,
+): Promise<void> => {
+  await syncOutOfAppTempleDonation({
+    outOfAppId,
+    requestId: null,
+    amount: 0,
+  });
+};
+
 const TEMPLE_NOTE_RE = /^\s*temple reclaim:\s*(.+?)\s*$/i;
 
 /** Finds the temple request named in a payment note ("Temple Reclaim: <name>"). */

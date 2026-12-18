@@ -39,7 +39,17 @@ type OutOfAppDevotee = {
   preferDate?: string;
   /** Optional amount in rupees, Temple Reclaim/Rejuvenate only. */
   amount?: string;
+  /** Optional linked active temple request id, Temple Reclaim/Rejuvenate only. */
+  templeRequestId?: number | null;
   createdAt?: string;
+};
+
+type ActiveTempleRequest = {
+  id: number;
+  templeName: string;
+  location?: string;
+  targetAmount?: number;
+  collectedAmount?: number;
 };
 
 /** DD.MM.YYYY from YYYY-MM-DD. */
@@ -126,6 +136,14 @@ const AdminOutOfAppScreen = () => {
   const [message, setMessage] = useState('');
   const [preferDate, setPreferDate] = useState('');
   const [amount, setAmount] = useState('');
+  const [templeRequestId, setTempleRequestId] = useState<number | null>(null);
+  const [templeDropdownOpen, setTempleDropdownOpen] = useState(false);
+  const [activeRequests, setActiveRequests] = useState<ActiveTempleRequest[]>(
+    [],
+  );
+  const [allRequestsMap, setAllRequestsMap] = useState<Record<number, string>>(
+    {},
+  );
   const keyboardHeight = useKeyboardHeight();
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -133,10 +151,36 @@ const AdminOutOfAppScreen = () => {
   const load = useCallback(async () => {
     setError('');
     try {
-      const res = await apiService.get(
-        `/admin/out-of-app?type=${encodeURIComponent(type)}`,
-      );
+      const [res, reqRes] = await Promise.all([
+        apiService.get(`/admin/out-of-app?type=${encodeURIComponent(type)}`),
+        type === 'TEMPLE_RECLAIM'
+          ? apiService.get('/temple-reclaim').catch(() => null)
+          : Promise.resolve(null),
+      ]);
       setItems(res.data?.data?.items || []);
+      if (type === 'TEMPLE_RECLAIM' && reqRes) {
+        const list: any[] = reqRes.data?.data?.requests || [];
+        const map: Record<number, string> = {};
+        const ongoing: ActiveTempleRequest[] = [];
+        list.forEach(r => {
+          const rid = Number(r?.id || 0);
+          const tname = String(r?.templeName || '').trim();
+          if (rid > 0 && tname) {
+            map[rid] = r?.location ? `${tname} (${r.location})` : tname;
+            if (String(r?.status || '').toUpperCase() === 'ONGOING') {
+              ongoing.push({
+                id: rid,
+                templeName: tname,
+                location: String(r?.location || '').trim(),
+                targetAmount: Number(r?.targetAmount || 0),
+                collectedAmount: Number(r?.collectedAmount || 0),
+              });
+            }
+          }
+        });
+        setAllRequestsMap(map);
+        setActiveRequests(ongoing);
+      }
     } catch (err) {
       setError(getApiError(err, 'Could not load devotees.'));
     } finally {
@@ -181,6 +225,8 @@ const AdminOutOfAppScreen = () => {
     setMessage('');
     setPreferDate('');
     setAmount('');
+    setTempleRequestId(null);
+    setTempleDropdownOpen(false);
     setFormVisible(true);
   };
 
@@ -192,6 +238,8 @@ const AdminOutOfAppScreen = () => {
     setMessage(item.message);
     setPreferDate(item.preferDate || '');
     setAmount(item.amount || '');
+    setTempleRequestId(item.templeRequestId ?? null);
+    setTempleDropdownOpen(false);
     setFormVisible(true);
   };
 
@@ -234,7 +282,12 @@ const AdminOutOfAppScreen = () => {
         message: message.trim(),
         // Optional. An empty value clears the date; never blocks saving.
         ...(type === 'ANNADANAM' ? { preferDate } : {}),
-        ...(type === 'TEMPLE_RECLAIM' ? { amount: amount.trim() } : {}),
+        ...(type === 'TEMPLE_RECLAIM'
+          ? {
+              amount: amount.trim(),
+              templeRequestId: templeRequestId || null,
+            }
+          : {}),
       };
       if (editingId) {
         const res = await apiService.put(
@@ -379,6 +432,16 @@ const AdminOutOfAppScreen = () => {
               </View>
             ) : null}
 
+            {type === 'TEMPLE_RECLAIM' && item.templeRequestId ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Temple:</Text>
+                <Text selectable style={styles.detailValue}>
+                  {allRequestsMap[item.templeRequestId] ||
+                    `Request #${item.templeRequestId}`}
+                </Text>
+              </View>
+            ) : null}
+
             {type === 'TEMPLE_RECLAIM' && item.amount ? (
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Amount:</Text>
@@ -516,6 +579,96 @@ const AdminOutOfAppScreen = () => {
 
               {type === 'TEMPLE_RECLAIM' ? (
                 <>
+                  <Text style={styles.inputLabel}>
+                    Active Temple Request (optional)
+                  </Text>
+                  <View style={styles.dateRow}>
+                    <TouchableOpacity
+                      style={styles.dateField}
+                      onPress={() => setTempleDropdownOpen(prev => !prev)}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.dateFieldText,
+                          !templeRequestId && styles.dateFieldPlaceholder,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {templeRequestId
+                          ? allRequestsMap[templeRequestId] ||
+                            `Request #${templeRequestId}`
+                          : 'Tap to select active temple request'}
+                      </Text>
+                      <Text style={styles.dropdownChevron}>
+                        {templeDropdownOpen ? '▴' : '▾'}
+                      </Text>
+                    </TouchableOpacity>
+                    {templeRequestId ? (
+                      <TouchableOpacity
+                        style={styles.dateClear}
+                        onPress={() => {
+                          setTempleRequestId(null);
+                          setTempleDropdownOpen(false);
+                        }}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Text style={styles.dateClearText}>✕</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+
+                  {templeDropdownOpen ? (
+                    <View style={styles.dropdownList}>
+                      {activeRequests.length === 0 ? (
+                        <Text style={styles.dropdownEmpty}>
+                          No active temple requests found.
+                        </Text>
+                      ) : (
+                        activeRequests.map(reqItem => {
+                          const selected = templeRequestId === reqItem.id;
+                          const rem = Math.max(
+                            0,
+                            Math.round(
+                              (reqItem.targetAmount || 0) -
+                                (reqItem.collectedAmount || 0),
+                            ),
+                          );
+                          return (
+                            <TouchableOpacity
+                              key={reqItem.id}
+                              style={[
+                                styles.dropdownItem,
+                                selected && styles.dropdownItemSelected,
+                              ]}
+                              onPress={() => {
+                                setTempleRequestId(reqItem.id);
+                                setTempleDropdownOpen(false);
+                              }}
+                              activeOpacity={0.75}
+                            >
+                              <Text
+                                style={[
+                                  styles.dropdownItemTitle,
+                                  selected && styles.dropdownItemTitleSelected,
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {reqItem.templeName}
+                                {reqItem.location
+                                  ? ` (${reqItem.location})`
+                                  : ''}
+                              </Text>
+                              <Text style={styles.dropdownItemSub}>
+                                Remaining: ₹{rem.toLocaleString('en-IN')}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })
+                      )}
+                    </View>
+                  ) : null}
+
                   <Text style={styles.inputLabel}>Amount (₹, optional)</Text>
                   <TextInput
                     style={styles.input}
@@ -956,5 +1109,45 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: Colors.white,
+  },
+  dropdownChevron: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    marginLeft: 8,
+  },
+  dropdownList: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    borderRadius: 12,
+    backgroundColor: Colors.white,
+    overflow: 'hidden',
+  },
+  dropdownEmpty: {
+    padding: 12,
+    fontSize: 13,
+    color: Colors.textSecondary,
+  },
+  dropdownItem: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.cardBorder,
+  },
+  dropdownItemSelected: {
+    backgroundColor: '#FEF3C7',
+  },
+  dropdownItemTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  dropdownItemTitleSelected: {
+    color: '#B45309',
+  },
+  dropdownItemSub: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 2,
   },
 });

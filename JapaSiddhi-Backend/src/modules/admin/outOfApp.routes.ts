@@ -76,6 +76,18 @@ const ensureTable = async () => {
       // Column already exists or this engine uses different syntax.
     }
   }
+  // Optional linked temple_reclaim_requests.id, used by Temple Reclaim/Rejuvenate.
+  for (const sql of [
+    'ALTER TABLE out_of_app_devotees ADD COLUMN IF NOT EXISTS temple_request_id INTEGER NULL',
+    'ALTER TABLE out_of_app_devotees ADD COLUMN temple_request_id INTEGER NULL',
+  ]) {
+    try {
+      await mysql.query(sql);
+      break;
+    } catch {
+      // Column already exists or this engine uses different syntax.
+    }
+  }
   tableEnsured = true;
 };
 
@@ -115,6 +127,8 @@ type Fields = {
   preferDate?: string;
   /** undefined = not sent (keep the saved amount), '' = no amount. */
   amount?: string;
+  /** undefined = not sent (keep saved), null = cleared, >0 = linked temple request id. */
+  templeRequestId?: number | null;
 };
 
 /** Whole or decimal rupees as text, or '' when empty/invalid. */
@@ -167,7 +181,19 @@ const readFields = (
     body && Object.prototype.hasOwnProperty.call(body, 'amount')
       ? cleanAmount(body.amount)
       : undefined;
-  return { fields: { name, phone, gothram, message, preferDate, amount } };
+  const rawReqId =
+    body && Object.prototype.hasOwnProperty.call(body, 'templeRequestId')
+      ? Number(body.templeRequestId)
+      : undefined;
+  const templeRequestId =
+    rawReqId === undefined
+      ? undefined
+      : Number.isFinite(rawReqId) && rawReqId > 0
+      ? Math.trunc(rawReqId)
+      : null;
+  return {
+    fields: { name, phone, gothram, message, preferDate, amount, templeRequestId },
+  };
 };
 
 const SELECT_COLUMNS = `
@@ -179,6 +205,7 @@ const SELECT_COLUMNS = `
   message,
   prefer_date AS preferDate,
   amount,
+  temple_request_id AS templeRequestId,
   created_at AS createdAt,
   updated_at AS updatedAt
 `;
@@ -192,6 +219,10 @@ const mapRow = (row: any) => ({
   message: String(row.message || ''),
   preferDate: row.preferDate ? String(row.preferDate).slice(0, 10) : '',
   amount: row.amount ? String(row.amount) : '',
+  templeRequestId:
+    row.templeRequestId && Number(row.templeRequestId) > 0
+      ? Number(row.templeRequestId)
+      : null,
   createdAt: String(row.createdAt || ''),
   updatedAt: String(row.updatedAt || ''),
 });
@@ -239,8 +270,8 @@ router.post('/', async (req: Request, res: Response) => {
     const now = new Date().toISOString();
     const result = await mysql.query<any>(
       `INSERT INTO out_of_app_devotees
-         (seva_type, name, phone, gothram, message, prefer_date, amount, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (seva_type, name, phone, gothram, message, prefer_date, amount, temple_request_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         type,
         fields.name,
@@ -249,6 +280,7 @@ router.post('/', async (req: Request, res: Response) => {
         fields.message,
         type === 'ANNADANAM' ? fields.preferDate || null : null,
         type === 'TEMPLE_RECLAIM' ? fields.amount || null : null,
+        type === 'TEMPLE_RECLAIM' ? fields.templeRequestId || null : null,
         now,
         now,
       ],
@@ -274,6 +306,24 @@ router.post('/', async (req: Request, res: Response) => {
       }
     }
 
+    if (type === 'TEMPLE_RECLAIM' && id > 0) {
+      try {
+        const { syncOutOfAppTempleDonation } = await import(
+          '../templeReclaim/templeReclaim.service'
+        );
+        await syncOutOfAppTempleDonation({
+          outOfAppId: id,
+          requestId: fields.templeRequestId || null,
+          amount: Number(fields.amount || 0),
+          donorName: fields.name,
+          donorPhone: fields.phone,
+          createdAt: now,
+        });
+      } catch {
+        // Non-blocking: out-of-app record is already saved.
+      }
+    }
+
     return res.json({
       success: true,
       message: 'Devotee saved.',
@@ -287,6 +337,8 @@ router.post('/', async (req: Request, res: Response) => {
           message: fields.message,
           preferDate: type === 'ANNADANAM' ? fields.preferDate || '' : '',
           amount: type === 'TEMPLE_RECLAIM' ? fields.amount || '' : '',
+          templeRequestId:
+            type === 'TEMPLE_RECLAIM' ? fields.templeRequestId || null : null,
           createdAt: now,
           updatedAt: now,
         },
@@ -338,6 +390,12 @@ router.put('/:id', async (req: Request, res: Response) => {
         [fields.amount || null, id],
       );
     }
+    if (fields.templeRequestId !== undefined) {
+      await mysql.query(
+        `UPDATE out_of_app_devotees SET temple_request_id = ? WHERE id = ? AND seva_type = 'TEMPLE_RECLAIM'`,
+        [fields.templeRequestId || null, id],
+      );
+    }
 
     const rows = await mysql.query<any[]>(
       `SELECT ${SELECT_COLUMNS} FROM out_of_app_devotees WHERE id = ? LIMIT 1`,
@@ -355,6 +413,23 @@ router.put('/:id', async (req: Request, res: Response) => {
           './homamMasterList.service'
         );
         await syncOutOfAppHomamPhoneToMaster(fields.phone, now);
+      } catch {
+        // Non-blocking: out-of-app record is already updated.
+      }
+    }
+    if (updatedItem.sevaType === 'TEMPLE_RECLAIM') {
+      try {
+        const { syncOutOfAppTempleDonation } = await import(
+          '../templeReclaim/templeReclaim.service'
+        );
+        await syncOutOfAppTempleDonation({
+          outOfAppId: updatedItem.id,
+          requestId: updatedItem.templeRequestId,
+          amount: Number(updatedItem.amount || 0),
+          donorName: updatedItem.name,
+          donorPhone: updatedItem.phone,
+          createdAt: updatedItem.createdAt || now,
+        });
       } catch {
         // Non-blocking: out-of-app record is already updated.
       }
@@ -382,6 +457,14 @@ router.delete('/:id', async (req: Request, res: Response) => {
     }
     await ensureTable();
     await mysql.query(`DELETE FROM out_of_app_devotees WHERE id = ?`, [id]);
+    try {
+      const { removeOutOfAppTempleDonation } = await import(
+        '../templeReclaim/templeReclaim.service'
+      );
+      await removeOutOfAppTempleDonation(id);
+    } catch {
+      // Non-blocking: out-of-app record is already deleted.
+    }
     return res.json({ success: true, message: 'Devotee deleted.' });
   } catch (error: any) {
     return res.status(500).json({
