@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -18,6 +18,7 @@ import Colors from '../../theme/colors';
 import apiService, { getApiError } from '../../services/apiService';
 import { resolveMediaUrl } from '../../services/profilePhoto';
 import { getStoredUser } from '../../services/session';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import ScreenLayout from '../common/ScreenLayout';
 import KeyboardSheetBackdrop, {
   useKeyboardHeight,
@@ -55,6 +56,27 @@ type PublicDonor = {
 const formatRupees = (val: number) =>
   `₹${Math.round(Number(val || 0)).toLocaleString('en-IN')}`;
 
+const TEMPLE_LIST_CACHE_KEY = 'temple_reclaim_list_cache_v1';
+
+const getTempleStatusLabel = (item: TempleReclaimItem) => {
+  if (item.status === 'COMPLETED') {
+    return 'Completed';
+  }
+  const target = Number(item.targetAmount || 0);
+  const collected = Number(item.collectedAmount || 0);
+  const pct = target > 0 ? (collected / target) * 100 : 0;
+  if (pct >= 100) {
+    return 'Completed';
+  }
+  if (pct <= 30) {
+    return 'Just Started';
+  }
+  if (pct <= 80) {
+    return 'Ongoing';
+  }
+  return 'Near Completion';
+};
+
 const TempleReclaimScreen = () => {
   const sheetBottomPad = useSheetBottomPad(18);
   const keyboardHeight = useKeyboardHeight();
@@ -65,10 +87,25 @@ const TempleReclaimScreen = () => {
   const [error, setError] = useState('');
 
   // Show Details + Donate modal
+  const detailScrollRef = useRef<ScrollView | null>(null);
+  const hasFetchedRef = useRef(false);
+  const hasDataRef = useRef(false);
   const [detailItem, setDetailItem] = useState<TempleReclaimItem | null>(null);
   const [payMode, setPayMode] = useState<'FULL' | 'CUSTOM'>('FULL');
   const [customAmount, setCustomAmount] = useState('');
   const [paying, setPaying] = useState(false);
+
+  const scrollDetailToBottom = useCallback(() => {
+    setTimeout(() => {
+      detailScrollRef.current?.scrollToEnd({ animated: true });
+    }, 80);
+  }, []);
+
+  useEffect(() => {
+    if (keyboardHeight > 0 && detailItem && payMode === 'CUSTOM') {
+      scrollDetailToBottom();
+    }
+  }, [keyboardHeight, detailItem, payMode, scrollDetailToBottom]);
 
   // View Donors modal
   const [donorsFor, setDonorsFor] = useState<TempleReclaimItem | null>(null);
@@ -81,10 +118,23 @@ const TempleReclaimScreen = () => {
     try {
       const res = await apiService.get('/temple-reclaim');
       const data = res.data?.data || {};
-      setOngoing(Array.isArray(data.ongoing) ? data.ongoing : []);
-      setCompleted(Array.isArray(data.completed) ? data.completed : []);
+      const nextOngoing = Array.isArray(data.ongoing) ? data.ongoing : [];
+      const nextCompleted = Array.isArray(data.completed)
+        ? data.completed
+        : [];
+      hasFetchedRef.current = true;
+      hasDataRef.current = true;
+      setOngoing(nextOngoing);
+      setCompleted(nextCompleted);
+      void AsyncStorage.setItem(
+        TEMPLE_LIST_CACHE_KEY,
+        JSON.stringify({ ongoing: nextOngoing, completed: nextCompleted }),
+      ).catch(() => {});
     } catch (err) {
-      setError(getApiError(err, 'Unable to load temple requests.'));
+      // A failed background refresh keeps showing the cached list.
+      if (!hasDataRef.current) {
+        setError(getApiError(err, 'Unable to load temple requests.'));
+      }
     } finally {
       setLoading(false);
     }
@@ -95,6 +145,37 @@ const TempleReclaimScreen = () => {
       void load();
     }, [load]),
   );
+
+  // Show the last fetched list instantly while the fresh fetch runs.
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(TEMPLE_LIST_CACHE_KEY)
+      .then(raw => {
+        if (cancelled || !raw || hasFetchedRef.current) {
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          const cachedOngoing = Array.isArray(parsed?.ongoing)
+            ? parsed.ongoing
+            : [];
+          const cachedCompleted = Array.isArray(parsed?.completed)
+            ? parsed.completed
+            : [];
+          if (cachedOngoing.length > 0 || cachedCompleted.length > 0) {
+            hasDataRef.current = true;
+          }
+          setOngoing(cachedOngoing);
+          setCompleted(cachedCompleted);
+        } catch {
+          // Ignore a corrupt cache entry; the fetch below will fill the list.
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openDetails = (item: TempleReclaimItem) => {
     setDetailItem(item);
@@ -167,21 +248,29 @@ const TempleReclaimScreen = () => {
         phone: donorPhone,
         skipNavigation: true,
         onVerified: async info => {
-          await apiService.post(`/temple-reclaim/${reqId}/record-payment`, {
-            amount: info.amount,
-            razorpayOrderId: info.orderId,
-            razorpayPaymentId: info.paymentId,
-            donorName,
-            donorCity,
-            donorPhone,
-          });
+          const res = await apiService.post(
+            `/temple-reclaim/${reqId}/record-payment`,
+            {
+              amount: info.amount,
+              razorpayOrderId: info.orderId,
+              razorpayPaymentId: info.paymentId,
+              donorName,
+              donorCity,
+              donorPhone,
+            },
+          );
+          const pending = Boolean(res?.data?.pending);
           setDetailItem(null);
           await load();
           Alert.alert(
             'Thank You! 🙏',
-            `Your offering of ${formatRupees(
-              info.amount,
-            )} for ${templeTitle} has been recorded.`,
+            pending
+              ? `Your offering of ${formatRupees(
+                  info.amount,
+                )} for ${templeTitle} is received. It will reflect in the temple total in a few minutes.`
+              : `Your offering of ${formatRupees(
+                  info.amount,
+                )} for ${templeTitle} has been recorded.`,
           );
         },
       });
@@ -203,6 +292,7 @@ const TempleReclaimScreen = () => {
   };
 
   const activeList = tab === 'ONGOING' ? ongoing : completed;
+  const hasAnyData = ongoing.length > 0 || completed.length > 0;
 
   return (
     <ScreenLayout title="Temple Reclaim/Rejuvenate" showBack tab="Home">
@@ -234,13 +324,20 @@ const TempleReclaimScreen = () => {
         </TouchableOpacity>
       </View>
 
-      {loading ? (
+      {loading && hasAnyData ? (
+        <ActivityIndicator
+          color={Colors.templeGold}
+          style={styles.refreshIndicator}
+        />
+      ) : null}
+
+      {loading && !hasAnyData ? (
         <ActivityIndicator
           color={Colors.templeGold}
           size="large"
           style={styles.loader}
         />
-      ) : error ? (
+      ) : error && !hasAnyData ? (
         <View style={styles.emptyBox}>
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryBtn} onPress={() => void load()}>
@@ -292,7 +389,7 @@ const TempleReclaimScreen = () => {
                         : styles.statusLiveText,
                     ]}
                   >
-                    {item.status === 'COMPLETED' ? 'Completed' : 'Ongoing'}
+                    {getTempleStatusLabel(item)}
                   </Text>
                 </View>
               </View>
@@ -387,8 +484,11 @@ const TempleReclaimScreen = () => {
             </View>
 
             <ScrollView
+              ref={detailScrollRef}
               style={styles.fixedSheetScroll}
-              contentContainerStyle={{ paddingBottom: 8 + keyboardHeight }}
+              contentContainerStyle={{
+                paddingBottom: (keyboardHeight > 0 ? 24 : 8) + keyboardHeight,
+              }}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
@@ -482,7 +582,10 @@ const TempleReclaimScreen = () => {
                         styles.payModeBtn,
                         payMode === 'CUSTOM' && styles.payModeBtnActive,
                       ]}
-                      onPress={() => setPayMode('CUSTOM')}
+                      onPress={() => {
+                        setPayMode('CUSTOM');
+                        scrollDetailToBottom();
+                      }}
                     >
                       <Text
                         style={[
@@ -500,6 +603,7 @@ const TempleReclaimScreen = () => {
                       style={styles.amountInput}
                       value={customAmount}
                       onChangeText={setCustomAmount}
+                      onFocus={scrollDetailToBottom}
                       keyboardType="numeric"
                       placeholder={`Enter amount (max ₹${Math.round(
                         detailItem.remainingAmount,
@@ -612,6 +716,7 @@ const styles = StyleSheet.create({
     color: Colors.white,
   },
   loader: { marginTop: 32 },
+  refreshIndicator: { marginTop: 10 },
   emptyBox: {
     backgroundColor: Colors.white,
     borderRadius: 14,

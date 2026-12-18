@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import environment from '../../config/environment';
 import mysql from '../../database/mysql';
 import emailOtpService from '../../services/emailOtp.service';
+import {creditTempleDonationFromRazorpay} from '../templeReclaim/templeReclaim.service';
 
 const MIN_PAISE = 100;
 const MAX_PAISE = 50000000;
@@ -108,6 +109,11 @@ const razorpayGet = async (path: string) => {
   }
   return body as {items?: RazorpayPayment} & RazorpayPayment;
 };
+
+export const fetchRazorpayPayment = async (
+  paymentId: string,
+): Promise<RazorpayPayment> =>
+  razorpayGet(`payments/${encodeURIComponent(paymentId)}`);
 
 const sevaType = (note: string) => {
   if (/homam/i.test(note)) {
@@ -417,6 +423,25 @@ export const recordRazorpayPayment = async (payment: RazorpayPayment) => {
       forWhom,
       personName,
     });
+  }
+  if (/^\s*temple reclaim:/i.test(note)) {
+    try {
+      await creditTempleDonationFromRazorpay({
+        note,
+        paymentId,
+        orderId: String(payment.order_id || ''),
+        amount: Number(payment.amount || 0) / 100,
+        userId,
+        donorName: name,
+        donorPhone: phone,
+      });
+    } catch (err: any) {
+      console.error(
+        'Temple payment credit failed:',
+        paymentId,
+        err?.message || err,
+      );
+    }
   }
   // Already saved by a parallel webhook/verify — do not notify or insert again.
   if (!inserted) {

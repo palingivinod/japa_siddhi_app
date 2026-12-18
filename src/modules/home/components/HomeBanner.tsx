@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   Image,
   StyleSheet,
@@ -27,12 +27,14 @@ interface Props {
   announcementText?: string | null;
   /** Tapping the announcement strip (admin banner) opens its detail screen. */
   onAnnouncementPress?: () => void;
-  /** Live global japa count shown in the bottom banner slot when enabled. */
+  /** Live global japa count shown in the top full-width banner slot when enabled. */
   totalJapaCount?: number | null;
 }
 
-/** Share of the banner width used by every hero button (all three equal). */
+/** Share of the banner width used by the two action buttons (middle & bottom). */
 const HERO_BUTTON_FRACTION = 0.46;
+/** Share of the banner width used by the top full-width counter/announcement card. */
+const HERO_TOP_FULL_FRACTION = 0.94;
 
 const HomeBanner: React.FC<Props> = ({
   banner,
@@ -74,15 +76,58 @@ const HomeBanner: React.FC<Props> = ({
 
   const hasAnnouncements = announcementList.length > 0;
   const announcementTextLine = announcementList[0] || '';
-  const showTotalJapa =
-    !hasAnnouncements &&
+  const targetCount =
     typeof totalJapaCount === 'number' &&
     Number.isFinite(totalJapaCount) &&
-    totalJapaCount > 0;
-  const hasBottomSlot = hasAnnouncements || showTotalJapa;
+    totalJapaCount > 0
+      ? Math.round(totalJapaCount)
+      : 0;
+  const showTotalJapa = !hasAnnouncements && targetCount > 0;
+  const hasTopSlot = hasAnnouncements || showTotalJapa;
 
-  // Buttons are centered on the measured banner width, so all three share
-  // one width and sit exactly in the middle of the image.
+  // Smooth counter-increment animation when the global japa count loads or grows.
+  const [displayCount, setDisplayCount] = useState(targetCount);
+  const prevTargetRef = useRef(0);
+
+  useEffect(() => {
+    if (!showTotalJapa || targetCount <= 0) {
+      prevTargetRef.current = 0;
+      setDisplayCount(0);
+      return;
+    }
+    const prev = prevTargetRef.current;
+    prevTargetRef.current = targetCount;
+    const startVal =
+      prev > 0 && prev < targetCount
+        ? prev
+        : Math.max(0, targetCount - Math.min(60, Math.max(10, Math.round(targetCount * 0.0005))));
+    if (startVal >= targetCount) {
+      setDisplayCount(targetCount);
+      return;
+    }
+    setDisplayCount(startVal);
+    const durationMs = 1100;
+    const startedAt = Date.now();
+    let frameId: number | null = null;
+    const tick = () => {
+      const elapsed = Date.now() - startedAt;
+      const progress = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = Math.round(startVal + (targetCount - startVal) * eased);
+      setDisplayCount(next);
+      if (progress < 1) {
+        frameId = requestAnimationFrame(tick);
+      }
+    };
+    frameId = requestAnimationFrame(tick);
+    return () => {
+      if (frameId !== null) {
+        cancelAnimationFrame(frameId);
+      }
+    };
+  }, [showTotalJapa, targetCount]);
+
+  // Center slots on the measured banner width.
   const [boxWidth, setBoxWidth] = useState(0);
   const slotBox: ViewStyle =
     boxWidth > 0
@@ -90,20 +135,67 @@ const HomeBanner: React.FC<Props> = ({
           width: boxWidth * HERO_BUTTON_FRACTION,
           left: (boxWidth - boxWidth * HERO_BUTTON_FRACTION) / 2,
         }
-      : {width: `${HERO_BUTTON_FRACTION * 100}%`, left: `${(1 - HERO_BUTTON_FRACTION) * 50}%`};
+      : {
+          width: `${HERO_BUTTON_FRACTION * 100}%`,
+          left: `${(1 - HERO_BUTTON_FRACTION) * 50}%`,
+        };
+  const topFullBox: ViewStyle =
+    boxWidth > 0
+      ? {
+          width: boxWidth * HERO_TOP_FULL_FRACTION,
+          left: (boxWidth - boxWidth * HERO_TOP_FULL_FRACTION) / 2,
+        }
+      : {
+          width: `${HERO_TOP_FULL_FRACTION * 100}%`,
+          left: `${(1 - HERO_TOP_FULL_FRACTION) * 50}%`,
+        };
 
   return (
     <View
       onLayout={e => setBoxWidth(e.nativeEvent.layout.width)}
       style={[
         styles.container,
-        hasBottomSlot && styles.containerWithAnnouncement,
+        hasTopSlot && styles.containerWithAnnouncement,
       ]}>
       <Image source={bannerSource} resizeMode="cover" style={styles.image} />
       <View style={styles.overlay} pointerEvents="box-none">
-        {/* Top — near Om */}
+        {/* Top — full-width global japa counter (or active admin announcement) */}
+        {hasAnnouncements ? (
+          <View style={[styles.slot, topFullBox, styles.slotTop]} pointerEvents="box-none">
+            {onAnnouncementPress ? (
+              <TouchableOpacity
+                style={[styles.card, styles.cardTopFull]}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                onPress={onAnnouncementPress}>
+                <Text style={styles.cardText}>{announcementTextLine}</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={[styles.card, styles.cardTopFull]} pointerEvents="none">
+                <Text style={styles.cardText}>{announcementTextLine}</Text>
+              </View>
+            )}
+          </View>
+        ) : showTotalJapa ? (
+          <View style={[styles.slot, topFullBox, styles.slotTop]} pointerEvents="none">
+            <View style={[styles.card, styles.cardTopFull, styles.totalCountCard]}>
+              <Text
+                style={styles.totalCountLabel}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}>
+                Current ongoing japa count around world
+              </Text>
+              <Text style={styles.totalCountNumber} numberOfLines={1}>
+                {displayCount.toLocaleString('en-IN')}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {/* Middle — Why Japa Siddhi App */}
         {secondaryButtonText ? (
-          <View style={[styles.slot, slotBox, styles.slotTop]} pointerEvents="box-none">
+          <View style={[styles.slot, slotBox, styles.slotMid]} pointerEvents="box-none">
             <TouchableOpacity
               style={[
                 styles.card,
@@ -123,8 +215,8 @@ const HomeBanner: React.FC<Props> = ({
           </View>
         ) : null}
 
-        {/* Middle — Start Chanting */}
-        <View style={[styles.slot, slotBox, styles.slotMid]} pointerEvents="box-none">
+        {/* Bottom — Start Chanting */}
+        <View style={[styles.slot, slotBox, styles.slotBot]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.card}
             activeOpacity={0.85}
@@ -134,36 +226,6 @@ const HomeBanner: React.FC<Props> = ({
             </Text>
           </TouchableOpacity>
         </View>
-
-        {/* Bottom — announcement or global total japa count */}
-        {hasAnnouncements ? (
-          <View style={[styles.slot, slotBox, styles.slotBot]} pointerEvents="box-none">
-            {onAnnouncementPress ? (
-              <TouchableOpacity
-                style={[styles.card, styles.cardBot]}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                onPress={onAnnouncementPress}>
-                <Text style={styles.cardText}>{announcementTextLine}</Text>
-              </TouchableOpacity>
-            ) : (
-              <View style={[styles.card, styles.cardBot]} pointerEvents="none">
-                <Text style={styles.cardText}>{announcementTextLine}</Text>
-              </View>
-            )}
-          </View>
-        ) : showTotalJapa ? (
-          <View style={[styles.slot, slotBox, styles.slotBot]} pointerEvents="none">
-            <View style={[styles.card, styles.cardBot, styles.totalCountCard]}>
-              <Text style={styles.totalCountLabel} numberOfLines={2}>
-                Japa count chanted by devotees around the world
-              </Text>
-              <Text style={styles.totalCountNumber} numberOfLines={1}>
-                {Math.round(totalJapaCount || 0).toLocaleString('en-IN')}
-              </Text>
-            </View>
-          </View>
-        ) : null}
       </View>
     </View>
   );
@@ -185,7 +247,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   containerWithAnnouncement: {
-    aspectRatio: 1.76,
+    aspectRatio: 1.72,
     maxHeight: 245,
     minHeight: 215,
   },
@@ -196,16 +258,13 @@ const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
   },
-  // Row that holds one hero button; its left/width come from slotBox.
   slot: {
     position: 'absolute',
     alignItems: 'center',
   },
   slotTop: {top: '4%'},
-  // Start Chanting sits a little higher than before (was 45%).
-  slotMid: {top: '40%'},
-  slotBot: {bottom: '5%'},
-  // Fills its slot, which has the shared hero button width.
+  slotMid: {top: '44%'},
+  slotBot: {bottom: '6%'},
   card: {
     width: '100%',
     height: 36,
@@ -227,8 +286,7 @@ const styles = StyleSheet.create({
     height: 46,
     paddingVertical: 4,
   },
-  // Admin banner: hugs its text too, grows in height to show the full text.
-  cardBot: {
+  cardTopFull: {
     height: undefined,
     minHeight: 36,
     paddingVertical: 5,
@@ -259,16 +317,17 @@ const styles = StyleSheet.create({
   totalCountLabel: {
     color: Colors.sacredBrown,
     fontWeight: '700',
-    fontSize: 10.5,
-    lineHeight: 13,
+    fontSize: 12,
+    lineHeight: 15,
     textAlign: 'center',
   },
   totalCountNumber: {
     color: '#B45309',
     fontWeight: '900',
-    fontSize: 17,
-    lineHeight: 20,
+    fontSize: 19,
+    lineHeight: 22,
     textAlign: 'center',
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
 });

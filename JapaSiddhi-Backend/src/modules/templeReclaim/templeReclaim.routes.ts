@@ -2,142 +2,25 @@ import { Router, Request, Response } from 'express';
 
 import mysql from '../../database/mysql';
 import authenticate from '../../middleware/auth.middleware';
+import {
+  fetchRazorpayPayment,
+  razorpayReady,
+} from '../payments/razorpay.service';
+import {
+  backfillTempleDonations,
+  creditTempleDonation,
+  ensureTables,
+  getRequestWithDonorCount,
+  mapRequest,
+} from './templeReclaim.service';
 
 const router = Router();
 
-let tablesEnsured = false;
-const ensureTables = async () => {
-  if (tablesEnsured) {
-    return;
-  }
-  await mysql.query('SELECT 1');
-  if (mysql.getEngineName() === 'mysql') {
-    await mysql.query(`
-      CREATE TABLE IF NOT EXISTS temple_reclaim_requests (
-        id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-        temple_name VARCHAR(200) NOT NULL,
-        description TEXT,
-        address TEXT,
-        target_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
-        collected_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
-        status VARCHAR(20) NOT NULL DEFAULT 'ONGOING',
-        image_url TEXT,
-        video_url TEXT,
-        audio_url TEXT,
-        created_at VARCHAR(40) NOT NULL,
-        updated_at VARCHAR(40) NOT NULL,
-        completed_at VARCHAR(40) NULL,
-        INDEX idx_temple_reclaim_status (status, id)
-      )
-    `);
-    await mysql.query(`
-      CREATE TABLE IF NOT EXISTS temple_reclaim_donations (
-        id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-        request_id INT NOT NULL,
-        user_id INT NULL,
-        donor_name VARCHAR(160) NOT NULL DEFAULT '',
-        donor_city VARCHAR(160) NOT NULL DEFAULT '',
-        donor_phone VARCHAR(30) NOT NULL DEFAULT '',
-        amount DECIMAL(12,2) NOT NULL DEFAULT 0,
-        razorpay_order_id VARCHAR(120) NULL,
-        razorpay_payment_id VARCHAR(120) NULL,
-        created_at VARCHAR(40) NOT NULL,
-        INDEX idx_temple_donations_req (request_id, id),
-        INDEX idx_temple_donations_pay (razorpay_payment_id)
-      )
-    `);
-  } else {
-    await mysql.query(`
-      CREATE TABLE IF NOT EXISTS temple_reclaim_requests (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        temple_name TEXT NOT NULL,
-        description TEXT,
-        address TEXT,
-        target_amount REAL NOT NULL DEFAULT 0,
-        collected_amount REAL NOT NULL DEFAULT 0,
-        status TEXT NOT NULL DEFAULT 'ONGOING',
-        image_url TEXT,
-        video_url TEXT,
-        audio_url TEXT,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        completed_at TEXT NULL
-      )
-    `);
-    await mysql.query(
-      `CREATE INDEX IF NOT EXISTS idx_temple_reclaim_status ON temple_reclaim_requests (status, id)`,
-    );
-    await mysql.query(`
-      CREATE TABLE IF NOT EXISTS temple_reclaim_donations (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        request_id INTEGER NOT NULL,
-        user_id INTEGER NULL,
-        donor_name TEXT NOT NULL DEFAULT '',
-        donor_city TEXT NOT NULL DEFAULT '',
-        donor_phone TEXT NOT NULL DEFAULT '',
-        amount REAL NOT NULL DEFAULT 0,
-        razorpay_order_id TEXT NULL,
-        razorpay_payment_id TEXT NULL,
-        created_at TEXT NOT NULL
-      )
-    `);
-    await mysql.query(
-      `CREATE INDEX IF NOT EXISTS idx_temple_donations_req ON temple_reclaim_donations (request_id, id)`,
-    );
-    await mysql.query(
-      `CREATE INDEX IF NOT EXISTS idx_temple_donations_pay ON temple_reclaim_donations (razorpay_payment_id)`,
-    );
-  }
-  try {
-    await mysql.query(
-      `ALTER TABLE temple_reclaim_requests ADD COLUMN location TEXT NULL`,
-    );
-  } catch {
-    // Column already exists.
-  }
-  tablesEnsured = true;
-};
-
-const mapRequest = (row: any) => {
-  const targetAmount = Math.max(
-    0,
-    Number(row.targetAmount ?? row.target_amount ?? 0),
-  );
-  const collectedAmount = Math.max(
-    0,
-    Number(row.collectedAmount ?? row.collected_amount ?? 0),
-  );
-  const remainingAmount = Math.max(
-    0,
-    Math.round((targetAmount - collectedAmount) * 100) / 100,
-  );
-  const status =
-    String(row.status || '').toUpperCase() === 'COMPLETED' ||
-    (targetAmount > 0 && collectedAmount >= targetAmount)
-      ? 'COMPLETED'
-      : 'ONGOING';
-  return {
-    id: Number(row.id),
-    templeName: String(row.templeName ?? row.temple_name ?? ''),
-    description: String(row.description ?? ''),
-    address: String(row.address ?? ''),
-    location: String(row.location ?? ''),
-    targetAmount,
-    collectedAmount,
-    remainingAmount,
-    status,
-    imageUrl: row.imageUrl ?? row.image_url ?? '',
-    videoUrl: row.videoUrl ?? row.video_url ?? '',
-    audioUrl: row.audioUrl ?? row.audio_url ?? '',
-    donorCount: Number(row.donorCount ?? row.donor_count ?? 0),
-    createdAt: String(row.createdAt ?? row.created_at ?? ''),
-    updatedAt: String(row.updatedAt ?? row.updated_at ?? ''),
-    completedAt: row.completedAt ?? row.completed_at ?? null,
-  };
-};
-
 const listAllRequests = async () => {
   await ensureTables();
+  // Safety net only: live temple payments are credited when the server saves
+  // them, so never make the devotee wait for this background scan.
+  void backfillTempleDonations().catch(() => {});
   const rows = await mysql.query<any[]>(`
     SELECT
       r.id,
@@ -169,10 +52,16 @@ router.get('/summary', authenticate, async (_req: Request, res: Response) => {
   try {
     await ensureTables();
     const rows = await mysql.query<any[]>(
-      `SELECT COUNT(*) AS cnt FROM temple_reclaim_requests WHERE UPPER(status) = 'ONGOING'`,
+      `SELECT COUNT(*) AS cnt, COALESCE(MAX(id), 0) AS latestId FROM temple_reclaim_requests WHERE UPPER(status) = 'ONGOING'`,
     );
     const ongoingCount = Number(rows?.[0]?.cnt || 0);
-    return res.json({ success: true, data: { ongoingCount } });
+    const latestOngoingId = Number(
+      rows?.[0]?.latestId ?? rows?.[0]?.latestid ?? 0,
+    );
+    return res.json({
+      success: true,
+      data: { ongoingCount, latestOngoingId },
+    });
   } catch (err: any) {
     return res.status(500).json({
       success: false,
@@ -249,129 +138,102 @@ router.post(
           .status(400)
           .json({ success: false, message: 'Invalid request ID' });
       }
-      const amount = Math.round(Number(req.body?.amount || 0) * 100) / 100;
-      if (!Number.isFinite(amount) || amount <= 0) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'Invalid amount' });
-      }
-
       const paymentId = String(req.body?.razorpayPaymentId || '')
         .trim()
         .slice(0, 120);
-      const orderId = String(req.body?.razorpayOrderId || '')
+      if (!paymentId) {
+        return res
+          .status(400)
+          .json({ success: false, message: 'Payment ID is missing' });
+      }
+      let orderId = String(req.body?.razorpayOrderId || '')
         .trim()
         .slice(0, 120);
 
-      // Idempotency: do not double-count the same Razorpay payment
-      if (paymentId) {
-        const dup = await mysql.query<any[]>(
-          `SELECT id FROM temple_reclaim_donations WHERE razorpay_payment_id = ? LIMIT 1`,
-          [paymentId],
-        );
-        if (dup && dup.length > 0) {
-          const reqRows = await mysql.query<any[]>(
-            `SELECT * FROM temple_reclaim_requests WHERE id = ? LIMIT 1`,
-            [requestId],
-          );
-          return res.json({
-            success: true,
-            data: reqRows?.[0] ? mapRequest(reqRows[0]) : null,
-          });
-        }
-      }
-
-      const reqRows = await mysql.query<any[]>(
-        `SELECT * FROM temple_reclaim_requests WHERE id = ? LIMIT 1`,
-        [requestId],
-      );
-      if (!reqRows || reqRows.length === 0) {
+      const current = await getRequestWithDonorCount(requestId);
+      if (!current) {
         return res
           .status(404)
           .json({ success: false, message: 'Temple request not found' });
       }
 
-      const userId = Number((req as any).user?.id || 0) || null;
-      let donorName = String(req.body?.donorName || '').trim();
-      let donorCity = String(req.body?.donorCity || '').trim();
-      let donorPhone = String(req.body?.donorPhone || '').trim();
+      const credited = await mysql.query<any[]>(
+        `SELECT id FROM temple_reclaim_donations WHERE razorpay_payment_id = ? LIMIT 1`,
+        [paymentId],
+      );
+      if (credited && credited.length > 0) {
+        return res.json({ success: true, data: current });
+      }
 
-      if (userId) {
+      const pendingResponse = () =>
+        res.json({
+          success: true,
+          pending: true,
+          message:
+            'Payment received. It will reflect in the temple total in a few minutes.',
+          data: current,
+        });
+
+      // The amount always comes from Razorpay (or our saved donation row), never the client.
+      let amount = 0;
+      if (razorpayReady()) {
         try {
-          const uRows = await mysql.query<any[]>(
-            `SELECT u.full_name AS fullName, ci.name AS city, u.mobile_number AS mobileNumber
-             FROM users u
-             LEFT JOIN cities ci ON ci.id = u.city_id
-             WHERE u.id = ? LIMIT 1`,
-            [userId],
-          );
-          const u = uRows?.[0];
-          if (u) {
-            if (!donorName) {
-              donorName = String(u.fullName || '').trim();
-            }
-            if (!donorCity) {
-              donorCity = String(u.city || '').trim();
-            }
-            if (!donorPhone) {
-              donorPhone = String(u.mobileNumber || '').trim();
-            }
+          const payment = await fetchRazorpayPayment(paymentId);
+          const status = String(payment?.status || '').toLowerCase();
+          const notes =
+            payment?.notes && !Array.isArray(payment.notes)
+              ? payment.notes
+              : {};
+          const note = String(notes.note || '');
+          if (note && !/^\s*temple reclaim:/i.test(note)) {
+            return res.status(400).json({
+              success: false,
+              message: 'This payment is not a temple offering.',
+            });
           }
-        } catch {
-          // Never block recording a verified donation if profile lookup fails.
+          if (status === 'captured') {
+            amount = Number(payment.amount || 0) / 100;
+            orderId = String(payment.order_id || orderId).slice(0, 120);
+          } else if (status === 'authorized' || status === 'created') {
+            return pendingResponse();
+          } else {
+            return res.status(400).json({
+              success: false,
+              message: `Payment is ${status || 'not completed'} at Razorpay.`,
+            });
+          }
+        } catch (err: any) {
+          console.warn(
+            'Temple record-payment: Razorpay lookup failed',
+            paymentId,
+            err?.message || err,
+          );
         }
       }
-      if (!donorName) {
-        donorName = 'Devotee';
+      if (!(amount > 0)) {
+        const saved = await mysql.query<any[]>(
+          `SELECT amount FROM donations WHERE transaction_id = ? LIMIT 1`,
+          [paymentId],
+        );
+        amount = Number(saved?.[0]?.amount || 0);
+      }
+      if (!(amount > 0)) {
+        return pendingResponse();
       }
 
-      const now = new Date().toISOString();
-      await mysql.query(
-        `INSERT INTO temple_reclaim_donations
-          (request_id, user_id, donor_name, donor_city, donor_phone, amount, razorpay_order_id, razorpay_payment_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          requestId,
-          userId,
-          donorName.slice(0, 160),
-          donorCity.slice(0, 160),
-          donorPhone.slice(0, 30),
-          amount,
-          orderId || null,
-          paymentId || null,
-          now,
-        ],
-      );
-
-      // Recompute total collected from donations so it is always accurate
-      const sumRows = await mysql.query<any[]>(
-        `SELECT COALESCE(SUM(amount), 0) AS total FROM temple_reclaim_donations WHERE request_id = ?`,
-        [requestId],
-      );
-      const newCollected =
-        Math.round(Number(sumRows?.[0]?.total || 0) * 100) / 100;
-      const targetAmount = Number(reqRows[0].target_amount || 0);
-      const isCompleted = targetAmount > 0 && newCollected >= targetAmount;
-      const nextStatus = isCompleted ? 'COMPLETED' : 'ONGOING';
-      const completedAt = isCompleted ? reqRows[0].completed_at || now : null;
-
-      await mysql.query(
-        `UPDATE temple_reclaim_requests
-         SET collected_amount = ?, status = ?, completed_at = ?, updated_at = ?
-         WHERE id = ?`,
-        [newCollected, nextStatus, completedAt, now, requestId],
-      );
-
-      const updatedRows = await mysql.query<any[]>(
-        `SELECT
-          r.*,
-          (SELECT COUNT(*) FROM temple_reclaim_donations d WHERE d.request_id = r.id) AS donorCount
-         FROM temple_reclaim_requests r WHERE r.id = ? LIMIT 1`,
-        [requestId],
-      );
+      await creditTempleDonation({
+        requestId,
+        paymentId,
+        orderId,
+        amount,
+        userId: Number((req as any).user?.id || 0) || null,
+        donorName: String(req.body?.donorName || ''),
+        donorCity: String(req.body?.donorCity || ''),
+        donorPhone: String(req.body?.donorPhone || ''),
+      });
       return res.json({
         success: true,
-        data: updatedRows?.[0] ? mapRequest(updatedRows[0]) : null,
+        data: await getRequestWithDonorCount(requestId),
       });
     } catch (err: any) {
       return res.status(500).json({

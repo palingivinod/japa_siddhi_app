@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 
 import mysql from '../../database/mysql';
 import { getLiveBannerById, listBanners } from '../admin/banner.service';
+import japaRepository from '../japa/japa.repository';
 
 const router = Router();
 
@@ -44,12 +45,18 @@ const getTotalJapaCountPayload = async () => {
 
   let totalJapaCount = 0;
   try {
-    const sumRows = await mysql.query<any[]>(
-      `SELECT COALESCE(SUM(session_count), 0) AS total FROM japa_sessions`,
-    );
-    totalJapaCount = Math.max(0, Math.round(Number(sumRows?.[0]?.total || 0)));
+    // Hot path: single-row counter maintained on every saved session.
+    // (The old full-table SUM over japa_sessions took seconds per Home open.)
+    totalJapaCount = await japaRepository.getGlobalJapaCount();
   } catch {
-    totalJapaCount = 0;
+    try {
+      const sumRows = await mysql.query<any[]>(
+        `SELECT COALESCE(SUM(session_count), 0) AS total FROM japa_sessions`,
+      );
+      totalJapaCount = Math.max(0, Math.round(Number(sumRows?.[0]?.total || 0)));
+    } catch {
+      totalJapaCount = 0;
+    }
   }
   return { showTotalJapaCount, totalJapaCount };
 };

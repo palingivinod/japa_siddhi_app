@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {useLanguage} from '../../../i18n/LanguageContext';
 import AppIcon, {AppIconName} from '../../../components/icons/AppIcon';
@@ -399,8 +400,21 @@ const HomeScreen = () => {
   });
   const [sevaStock, setSevaStock] = useState<SevaOfferingsStockMap>({});
   const [templeReclaimOngoingCount, setTempleReclaimOngoingCount] = useState(0);
+  const [templeReclaimLatestId, setTempleReclaimLatestId] = useState(0);
+  const [templeReclaimSeenId, setTempleReclaimSeenId] = useState(0);
   const [showTotalJapaBanner, setShowTotalJapaBanner] = useState(true);
   const [globalTotalJapaCount, setGlobalTotalJapaCount] = useState(0);
+
+  useEffect(() => {
+    AsyncStorage.getItem('temple_reclaim_seen_latest_id')
+      .then(val => {
+        const parsed = Number(val || 0);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          setTempleReclaimSeenId(parsed);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const tiles = useMemo(
     () => [
@@ -510,7 +524,7 @@ const HomeScreen = () => {
       {
         title: 'Temple Reclaim / Rejuvenate',
         itemName: 'Temple Reclaim / Rejuvenate',
-        sub: 'Restore & revive sacred temples',
+        sub: 'Support now to Restore & revive sacred temples',
         route: 'TempleReclaim',
         icon: 'homam' as AppIconName,
         tone: 'gold' as const,
@@ -592,9 +606,11 @@ const HomeScreen = () => {
         setSevaStock(sevaStockRes.value?.data?.data || {});
       }
       if (templeReclaimRes.status === 'fulfilled') {
-        setTempleReclaimOngoingCount(
-          Number(templeReclaimRes.value?.data?.data?.ongoingCount || 0),
-        );
+        const trData = templeReclaimRes.value?.data?.data || {};
+        const ongoingCnt = Number(trData.ongoingCount || 0);
+        const latestId = Number(trData.latestOngoingId ?? ongoingCnt);
+        setTempleReclaimOngoingCount(ongoingCnt);
+        setTempleReclaimLatestId(latestId);
       }
       if (totalJapaBannerRes.status === 'fulfilled') {
         const d = totalJapaBannerRes.value?.data?.data || {};
@@ -1489,13 +1505,18 @@ const HomeScreen = () => {
                   activities.annasantharpana.version;
               // Red card + badge = unread admin messages for that seva.
               // Enrolled: also surface Daily Activities Homam / Anna posts here.
+              const templeReclaimUnread =
+                templeReclaimOngoingCount > 0 &&
+                templeReclaimLatestId > templeReclaimSeenId
+                  ? templeReclaimOngoingCount
+                  : 0;
               const sevaUnread =
                 item.route === 'NithyaHomam'
                   ? homamUnread
                   : item.route === 'Donate'
                     ? annaUnread
                     : item.route === 'TempleReclaim'
-                      ? templeReclaimOngoingCount
+                      ? templeReclaimUnread
                       : 0;
               const activityNewCount =
                 (homamActivityNew ? 1 : 0) + (annaActivityNew ? 1 : 0);
@@ -1545,6 +1566,17 @@ const HomeScreen = () => {
                       openAnnaFromServices();
                       return;
                     }
+                    if (item.route === 'TempleReclaim') {
+                      if (templeReclaimLatestId > templeReclaimSeenId) {
+                        setTempleReclaimSeenId(templeReclaimLatestId);
+                        void AsyncStorage.setItem(
+                          'temple_reclaim_seen_latest_id',
+                          String(templeReclaimLatestId),
+                        ).catch(() => {});
+                      }
+                      navigation.navigate(item.route);
+                      return;
+                    }
                     navigation.navigate(item.route);
                   }}>
                   <View style={styles.tileTop}>
@@ -1562,11 +1594,16 @@ const HomeScreen = () => {
                       />
                     </View>
                     {item.route === 'TempleReclaim' ? (
-                      <Text
-                        style={styles.tileTitleBesideIcon}
-                        numberOfLines={2}>
-                        {item.title}
-                      </Text>
+                      <View style={styles.tileTextBesideIcon}>
+                        <Text
+                          style={styles.tileTitleBesideIcon}
+                          numberOfLines={2}>
+                          {item.title}
+                        </Text>
+                        <Text style={styles.tileSub} numberOfLines={2}>
+                          {servicesSub}
+                        </Text>
+                      </View>
                     ) : item.freeOfCost ? (
                       <Text style={styles.tileFreeLabel} numberOfLines={2}>
                         {t('freeOfCost')}
@@ -1589,7 +1626,7 @@ const HomeScreen = () => {
                     <Text style={styles.tileNoticeText}>
                       🔔 {t('homamNewNotifications', {count: noticeCount})}
                     </Text>
-                  ) : (
+                  ) : item.route === 'TempleReclaim' ? null : (
                     <Text style={styles.tileSub} numberOfLines={3}>
                       {servicesSub}
                     </Text>
@@ -2323,9 +2360,12 @@ const styles = StyleSheet.create({
     color: Colors.leafGreen,
     includeFontPadding: false,
   },
-  tileTitleBesideIcon: {
+  tileTextBesideIcon: {
     flex: 1,
     flexShrink: 1,
+    paddingRight: 24,
+  },
+  tileTitleBesideIcon: {
     fontSize: 15,
     lineHeight: 19,
     fontWeight: '800',

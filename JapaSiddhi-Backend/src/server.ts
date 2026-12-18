@@ -14,6 +14,7 @@ import { startTopChantersScheduler } from './modules/japa/topChanters.service';
 import { startCalendarTaskReminderScheduler } from './modules/calendarTask/calendarTask.reminder.service';
 import { startShopifySyncScheduler } from './modules/shopify/shopify.service';
 import { syncRecentRazorpayDonations, startRazorpayCatchUpScheduler } from './modules/payments/razorpay.service';
+import { backfillTempleDonations, ensureTables } from './modules/templeReclaim/templeReclaim.service';
 import { startDtdcTrackingScheduler } from './modules/orders/orderShipping.service';
 
 // ✅ Initialize Firebase Admin BEFORE starting the server
@@ -31,6 +32,24 @@ server.headersTimeout = 66000;
 initializeSocket(server);
 
 server.listen(PORT, '0.0.0.0', async () => {
+    // Warm up temple tables and credit any missed temple payments now, so the
+    // first devotee opening Temple Reclaim doesn't pay for setup or backfill.
+    void (async () => {
+        try {
+            await ensureTables();
+            await backfillTempleDonations(0);
+            try {
+                // Sync the fast global counter row with the exact sessions
+                // total once per restart (repairs any small drift).
+                const japaRepository = (await import('./modules/japa/japa.repository')).default;
+                await japaRepository.updateGlobalJapaCount(0);
+            } catch (error) {
+                console.warn('[japa] Global counter reconcile failed:', error);
+            }
+        } catch (error) {
+            console.warn('[temple] Startup warm-up failed:', error);
+        }
+    })();
     await purgeDemoData();
     await syncRecentRazorpayDonations();
     startRazorpayCatchUpScheduler();

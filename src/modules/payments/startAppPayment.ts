@@ -1,6 +1,6 @@
 import {Alert, DeviceEventEmitter, Linking, NativeModules} from 'react-native';
 
-import apiService from '../../services/apiService';
+import apiService, {getApiError} from '../../services/apiService';
 import {navigateTo} from '../../navigation/navigationRef';
 import {paymentsPageUrl} from './paymentsPageUrl';
 
@@ -161,26 +161,38 @@ export async function startAppPayment(input: AppPaymentInput) {
     const paymentId = String(result?.razorpay_payment_id || '');
     const paidOrderId = String(result?.razorpay_order_id || orderId);
     const signature = String(result?.razorpay_signature || '');
+    let verifyError: any = null;
     try {
-            await apiService.post('/payments/razorpay/verify', {
+      await apiService.post('/payments/razorpay/verify', {
         razorpay_order_id: paidOrderId,
         razorpay_payment_id: paymentId,
         razorpay_signature: signature,
       });
-      if (String(input.seva || input.purpose || '').toLowerCase().includes('annadanam')) {
+    } catch (error) {
+      verifyError = error;
+    }
+    try {
+      if (!verifyError && String(input.seva || input.purpose || '').toLowerCase().includes('annadanam')) {
         void apiService.post('/japa/annadanam-prompt/payment-done').catch(() => {});
       }
-      if (input.onVerified) {
+      // onVerified confirms the payment with Razorpay on the server, so it
+      // still runs when verify failed (e.g. a timeout on a slow server).
+      if (input.onVerified && paymentId) {
         await input.onVerified({
           paymentId,
           orderId: paidOrderId,
           amount: amountPaise / 100,
         });
+      } else if (verifyError) {
+        throw verifyError;
       }
-    } catch {
+    } catch (error) {
+      const reason = getApiError(error, '');
       Alert.alert(
         'Payment',
-        'Payment could not be confirmed. If money was deducted, we will update it shortly.',
+        `Payment could not be confirmed${
+          reason ? ` (${reason})` : ''
+        }. If money was deducted, we will update it shortly.`,
       );
       return;
     }
