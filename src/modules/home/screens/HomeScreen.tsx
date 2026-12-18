@@ -48,6 +48,9 @@ import {getStoredUser, hydrateSession, saveSession} from '../../../services/sess
 import ProfileApi from '../../auth/services/profileApi';
 import {promptRegion, regionMissing} from '../../../navigation/goHomeAfterAuth';
 import {getReadCache, READ_TTL_MS, setReadCache} from '../../../services/readCache';
+import {
+  getLocalizedYantra,
+} from '../../../utils/localizedContent';
 import Colors from '../../../theme/colors';
 import {PLAYSTORE_URL} from '../../../constants/app';
 import AppHeader from '../../common/AppHeader';
@@ -408,6 +411,7 @@ const HomeScreen = () => {
     name: string;
     description?: string;
     imageUrl?: string;
+    translations?: any;
   } | null>(null);
   const [showTotalJapaBanner, setShowTotalJapaBanner] = useState(true);
   const [globalTotalJapaCount, setGlobalTotalJapaCount] = useState(0);
@@ -529,27 +533,38 @@ const HomeScreen = () => {
         tone: 'green' as const,
       },
       {
-        title: 'Temple Reclaim / Rejuvenate',
-        itemName: 'Temple Reclaim / Rejuvenate',
-        sub: 'Support now to Restore & revive sacred temples',
+        title: t('tileTempleReclaim'),
+        itemName: t('tileTempleReclaim'),
+        sub: t('tileTempleReclaimSub'),
         route: 'TempleReclaim',
         icon: 'homam' as AppIconName,
         tone: 'gold' as const,
       },
-      {
-        title: lekhanaCategory?.name || 'Lekhana Grandhalu',
-        itemName: lekhanaCategory?.name || 'Lekhana Grandhalu',
-        sub:
-          lekhanaCategory?.description ||
-          'Sacred spiritual writing books',
-        route: 'SevaHubCatalog',
-        icon: 'ramakoti' as AppIconName,
-        tone: 'gold' as const,
-        freeOfCost: true,
-        imageUrl: lekhanaCategory?.imageUrl || '',
-      },
+      (() => {
+        const localized = lekhanaCategory
+          ? getLocalizedYantra(
+              {
+                title: lekhanaCategory.name,
+                description: lekhanaCategory.description,
+                translations: lekhanaCategory.translations,
+              },
+              language,
+            )
+          : null;
+        const name = localized?.title || t('tileLekhanaGrandhalu');
+        return {
+          title: name,
+          itemName: name,
+          sub: localized?.description || t('tileLekhanaGrandhaluSub'),
+          route: 'SevaHubCatalog',
+          icon: 'ramakoti' as AppIconName,
+          tone: 'gold' as const,
+          freeOfCost: true,
+          imageUrl: lekhanaCategory?.imageUrl || '',
+        };
+      })(),
     ],
-    [t, lekhanaCategory],
+    [t, language, lekhanaCategory],
   );
 
   const loadSecondaryHome = async () => {
@@ -651,6 +666,7 @@ const HomeScreen = () => {
             name: String(found.name || 'Lekhana Grandhalu'),
             description: String(found.description || ''),
             imageUrl: String(found.imageUrl || ''),
+            translations: found.translations,
           });
         }
       }

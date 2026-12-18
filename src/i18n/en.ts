@@ -441,6 +441,11 @@ const en = {
     'Note: Every month, only 150 grams will be sent.\nDevotees can reorder the same in the next month.',
   tileYantras: 'Yantras',
   tileYantrasSub: 'Request sacred yantras',
+  tileTempleReclaim: 'Temple Reclaim / Rejuvenate',
+  tileTempleReclaimSub: 'Support now to Restore & revive sacred temples',
+  tileLekhanaGrandhalu: 'Lekhana Grandhalu',
+  tileLekhanaGrandhaluSub: 'Sacred spiritual writing books',
+  heroOngoingJapaCount: 'Current ongoing japa count around world',
   yantras: 'Yantras',
   yantrasDesc:
     'You will receive sacred yantras free of charge for your spiritual practice and home altar.',

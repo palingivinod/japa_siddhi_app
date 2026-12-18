@@ -59,6 +59,11 @@ export const mr: TranslationDict = {
   tileGouMayaBhasmaSub: 'पूजा भस्माची विनंती',
   tileYantras: 'यंत्र',
   tileYantrasSub: 'पवित्र यंत्राची विनंती',
+  tileTempleReclaim: 'मंदिर पुनरुज्जीवन / जीर्णोद्धार',
+  tileTempleReclaimSub: 'पवित्र मंदिरांच्या जीर्णोद्धारासाठी सहकार्य करा',
+  tileLekhanaGrandhalu: 'लेखन ग्रंथालु',
+  tileLekhanaGrandhaluSub: 'पवित्र आध्यात्मिक लेखन पुस्तके',
+  heroOngoingJapaCount: 'जगभरातील सध्याची जप संख्या',
   gouMayaBhasma: 'पूजा भस्म',
   gouMayaBhasmaDesc:
     'पूजा, अभिषेक आणि अलंकारमसाठी भस्म. हे भस्म देशी गायीच्या शेणापासून बनवले जाते.',

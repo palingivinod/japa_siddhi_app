@@ -59,6 +59,11 @@ export const ml: TranslationDict = {
   tileGouMayaBhasmaSub: 'പൂജ ഭസ്മം അഭ്യർത്ഥിക്കുക',
   tileYantras: 'യന്ത്രങ്ങൾ',
   tileYantrasSub: 'പവിത്ര യന്ത്രങ്ങൾ അഭ്യർത്ഥിക്കുക',
+  tileTempleReclaim: 'ക്ഷേത്ര പുനരുദ്ധാരണം / നവീകരണം',
+  tileTempleReclaimSub: 'പവിത്ര ക്ഷേത്രങ്ങളുടെ പുനരുദ്ധാരണത്തിന് സഹായിക്കൂ',
+  tileLekhanaGrandhalu: 'ലേഖന ഗ്രന്ഥങ്ങൾ',
+  tileLekhanaGrandhaluSub: 'പവിത്ര ആത്മീയ എഴുത്തു പുസ്തകങ്ങൾ',
+  heroOngoingJapaCount: 'ലോകമെമ്പാടും നിലവിൽ നടക്കുന്ന ജപ സംഖ്യ',
   gouMayaBhasma: 'പൂജ ഭസ്മം',
   gouMayaBhasmaDesc:
     'പൂജ, അഭിഷേകം, അലങ്കാരം എന്നിവയ്ക്കുള്ള ഭസ്മം. ഈ ഭസ്മം ദേശി പശുവിന്റെ ചാണകത്തിൽ നിന്ന് നിർമ്മിക്കുന്നു.',

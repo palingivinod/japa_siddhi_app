@@ -59,6 +59,11 @@ export const bn: TranslationDict = {
   tileGouMayaBhasmaSub: 'পূজা ভস্মের অনুরোধ',
   tileYantras: 'যন্ত্র',
   tileYantrasSub: 'পবিত্র যন্ত্রের অনুরোধ',
+  tileTempleReclaim: 'মন্দির পুনরুদ্ধার / সংস্কার',
+  tileTempleReclaimSub: 'পবিত্র মন্দির পুনরুদ্ধারে সহায়তা করুন',
+  tileLekhanaGrandhalu: 'লেখন গ্রন্থালু',
+  tileLekhanaGrandhaluSub: 'পবিত্র আধ্যাত্মিক লেখার বই',
+  heroOngoingJapaCount: 'বিশ্বজুড়ে বর্তমান জপ সংখ্যা',
   gouMayaBhasma: 'পূজা ভস্ম',
   gouMayaBhasmaDesc:
     'পূজা, অভিষেক ও অলংকারের জন্য ভস্ম। এই ভস্ম দেশী গরুর গোবর থেকে তৈরি হয়।',

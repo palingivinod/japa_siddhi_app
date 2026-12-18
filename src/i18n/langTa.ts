@@ -59,6 +59,11 @@ export const ta: TranslationDict = {
   tileGouMayaBhasmaSub: 'பூஜை பஸ்மம் கோருங்கள்',
   tileYantras: 'யந்திரங்கள்',
   tileYantrasSub: 'புனித யந்திரங்களைக் கோருங்கள்',
+  tileTempleReclaim: 'கோவில் புனரமைப்பு / புதுப்பித்தல்',
+  tileTempleReclaimSub: 'புனித கோவில்களைப் புனரமைக்க ஆதரவளியுங்கள்',
+  tileLekhanaGrandhalu: 'லேகன கிரந்தங்கள்',
+  tileLekhanaGrandhaluSub: 'புனித ஆன்மீக எழுத்துப் புத்தகங்கள்',
+  heroOngoingJapaCount: 'உலகம் முழுவதும் தற்போது நடைபெறும் ஜப எண்ணிக்கை',
   gouMayaBhasma: 'பூஜை பஸ்மம்',
   gouMayaBhasmaDesc:
     'பூஜை, அபிஷேகம் மற்றும் அலங்காரத்திற்கான பஸ்மம். இந்த பஸ்மம் தேசி மாட்டு சாணத்திலிருந்து தயாரிக்கப்படுகிறது.',

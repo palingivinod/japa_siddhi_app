@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import Colors from '../../../theme/colors';
+import {useLanguage} from '../../../i18n/LanguageContext';
 import {HomeBanner as HomeBannerModel} from '../types/home';
 
 export interface AnnouncementItem {
@@ -47,6 +48,7 @@ const HomeBanner: React.FC<Props> = ({
   onAnnouncementPress,
   totalJapaCount,
 }) => {
+  const {t} = useLanguage();
   const bannerSource =
     banner?.imageUrl && banner.imageUrl.trim() !== ''
       ? {uri: banner.imageUrl}
@@ -178,7 +180,7 @@ const HomeBanner: React.FC<Props> = ({
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.78}>
-                Current ongoing japa count around world
+                {t('heroOngoingJapaCount')}
               </Text>
               <Text style={styles.totalCountNumber} numberOfLines={1}>
                 {displayCount.toLocaleString('en-IN')}
