@@ -384,7 +384,7 @@ const SevaHubScreen = () => {
   return (
     <SafeAreaView
       style={styles.container}
-      edges={['top', 'left', 'right']}
+      edges={['top', 'bottom', 'left', 'right']}
       {...tabSwipe.panHandlers}>
       <View style={styles.body}>
         <AppHeader title="Seva" />
@@ -411,7 +411,7 @@ const SevaHubScreen = () => {
               !isSevaOfferingInStock(sevaStock, item.route, item.stockKey);
             return (
               <TouchableOpacity
-                key={item.categoryId || item.route}
+                key={item.productId || item.categoryId || item.route}
                 style={styles.card}
                 activeOpacity={0.85}
                 onPress={() => onSevaPress(item)}>

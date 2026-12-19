@@ -9657,6 +9657,18 @@ router.delete('/yantra-products/:id', async (req: Request, res: Response) => {
 });
 
 // ---- Custom Seva Hub categories + subcategory products ----
+router.get('/order-filter-items', async (_req: Request, res: Response) => {
+  try {
+    const {listOrderFilterItems} = await import('./sevaHubCategories.service');
+    return res.json({success: true, data: await listOrderFilterItems()});
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load order filter items.',
+    });
+  }
+});
+
 router.get('/seva-hub-categories', async (_req: Request, res: Response) => {
   try {
     const {listSevaHubCategories} = await import('./sevaHubCategories.service');
@@ -9677,6 +9689,7 @@ router.post('/seva-hub-categories', async (req: Request, res: Response) => {
       description: req.body?.description,
       imageUrl: req.body?.imageUrl,
       inStock: req.body?.inStock,
+      showInOrderFilters: req.body?.showInOrderFilters,
       displayOrder: req.body?.displayOrder,
       translations: req.body?.translations,
       key: req.body?.key,
@@ -9698,6 +9711,7 @@ router.put('/seva-hub-categories/:id', async (req: Request, res: Response) => {
       description: req.body?.description,
       imageUrl: req.body?.imageUrl,
       inStock: req.body?.inStock,
+      showInOrderFilters: req.body?.showInOrderFilters,
       displayOrder: req.body?.displayOrder,
       translations: req.body?.translations,
     });
@@ -9777,6 +9791,7 @@ router.put('/seva-hub-products/:id', async (req: Request, res: Response) => {
       description: req.body?.description,
       imageUrl: req.body?.imageUrl,
       inStock: req.body?.inStock,
+      showInOrderFilters: req.body?.showInOrderFilters,
       displayOrder: req.body?.displayOrder,
       japaUnlockCount: req.body?.japaUnlockCount,
       shippedNotifyTitle: req.body?.shippedNotifyTitle,

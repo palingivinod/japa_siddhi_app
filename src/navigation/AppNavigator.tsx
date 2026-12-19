@@ -190,6 +190,7 @@ import AdminSevaDetailListScreen from '../modules/admin/AdminSevaDetailListScree
 import AdminHomamMasterListScreen from '../modules/admin/AdminHomamMasterListScreen';
 import AdminOutOfAppScreen from '../modules/admin/AdminOutOfAppScreen';
 import AdminTempleReclaimScreen from '../modules/admin/AdminTempleReclaimScreen';
+import AdminTemplePrathistaYantraScreen from '../modules/admin/AdminTemplePrathistaYantraScreen';
 import AdminMoreScreen from '../modules/admin/AdminMoreScreen';
 import AdminGalleryScreen from '../modules/admin/AdminGalleryScreen';
 import AdminGalleryCategoryScreen from '../modules/admin/AdminGalleryCategoryScreen';
@@ -574,6 +575,7 @@ export type RootStackParamList = {
         title?: string;
       }
     | undefined;
+  AdminTemplePrathistaYantra: undefined;
   AdminMeeting: undefined;
   AdminOrderDetails: {orderId?: string} | undefined;
   AdminProducts: undefined;
@@ -802,6 +804,9 @@ const ProtectedAdminSevaDetailList = withAdminAuth(AdminSevaDetailListScreen);
 const ProtectedAdminHomamMasterList = withAdminAuth(AdminHomamMasterListScreen);
 const ProtectedAdminOutOfApp = withAdminAuth(AdminOutOfAppScreen);
 const ProtectedAdminTempleReclaim = withAdminAuth(AdminTempleReclaimScreen);
+const ProtectedAdminTemplePrathistaYantra = withAdminAuth(
+  AdminTemplePrathistaYantraScreen,
+);
 const ProtectedAdminMeeting = withAdminAuth(AdminMeetingScreen);
 const ProtectedAdminOrderDetails = withAdminAuth(AdminOrderDetailsScreen);
 const ProtectedAdminProducts = withAdminAuth(AdminProductsScreen);
@@ -1240,6 +1245,10 @@ const AppNavigator = () => {
         <Stack.Screen
           name="AdminTempleReclaim"
           component={ProtectedAdminTempleReclaim}
+        />
+        <Stack.Screen
+          name="AdminTemplePrathistaYantra"
+          component={ProtectedAdminTemplePrathistaYantra}
         />
         <Stack.Screen name="AdminMeeting" component={ProtectedAdminMeeting} />
         <Stack.Screen

@@ -63,7 +63,7 @@ export const bn: TranslationDict = {
   tileTempleReclaimSub: 'পবিত্র মন্দির পুনরুদ্ধারে সহায়তা করুন',
   tileLekhanaGrandhalu: 'লেখন গ্রন্থালু',
   tileLekhanaGrandhaluSub: 'পবিত্র আধ্যাত্মিক লেখার বই',
-  heroOngoingJapaCount: 'আমাদের অ্যাপে বিশ্বজুড়ে জপ সংখ্যা',
+  heroOngoingJapaCount: 'বিশ্বজুড়ে আমাদের অ্যাপে জপ সংখ্যা',
   templePrathistaYantras: 'মন্দির প্রতিষ্ঠা যন্ত্র',
   templePrathistaYantrasSub: 'পবিত্র 5x5 মন্দির প্রতিষ্ঠা যন্ত্রের অনুরোধ করুন',
   specifyYourYantra: 'আপনার যন্ত্র উল্লেখ করুন',

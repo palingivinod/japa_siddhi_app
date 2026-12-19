@@ -140,7 +140,7 @@ const JapaHubScreen = () => {
   return (
     <SafeAreaView
       style={styles.container}
-      edges={['top', 'left', 'right']}
+      edges={['top', 'bottom', 'left', 'right']}
       {...tabSwipe.panHandlers}>
       <View style={styles.body}>
         <AppHeader title="Japa Chanting" />

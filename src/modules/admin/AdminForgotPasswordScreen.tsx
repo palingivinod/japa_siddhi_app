@@ -97,7 +97,7 @@ const AdminForgotPasswordScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
       <View style={[styles.body, {paddingBottom: bottomPad}]}>
         <AppHeader title="Forgot Password" showBack />
         <Text style={styles.heading}>Reset admin password</Text>

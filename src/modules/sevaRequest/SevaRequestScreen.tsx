@@ -206,7 +206,15 @@ const SevaRequestScreen = () => {
           return;
         }
 
-        if (!ordersSettled.ok) {
+        if (isTemplePrathistaYantra) {
+          // Temple Prathista Yantra has no order locks/validations — allow free submission.
+          setAdminBlock(null);
+          setHasActiveOrder(false);
+          setActiveOrder(null);
+          setReorderCooldown(null);
+          setGatesError(false);
+          setGatesReady(true);
+        } else if (!ordersSettled.ok) {
           setGatesError(true);
           setHasActiveOrder(false);
           setActiveOrder(null);

@@ -95,6 +95,9 @@ const AdminSevaCategoryItemEditScreen = () => {
     String(route.params?.imageUrl || ''),
   );
   const [inStock, setInStock] = useState(route.params?.inStock !== false);
+  const [showInOrderFilters, setShowInOrderFilters] = useState(
+    route.params?.showInOrderFilters !== false,
+  );
   const [japaUnlockCount, setJapaUnlockCount] = useState(
     String(
       route.params?.japaUnlockCount > 0 ? route.params.japaUnlockCount : '',
@@ -379,6 +382,7 @@ const AdminSevaCategoryItemEditScreen = () => {
         description: primaryDescription,
         imageUrl: imageUrl.trim(),
         inStock,
+        showInOrderFilters,
         japaUnlockCount: unlockRaw ? Number(unlockRaw) : 0,
         shippedNotifyTitle: shippedNotifyTitle.trim(),
         shippedNotifyMessage: shippedNotifyMessage.trim(),
@@ -505,6 +509,16 @@ const AdminSevaCategoryItemEditScreen = () => {
           onValueChange={setInStock}
           trackColor={{false: '#FCE7F3', true: '#C8E6C9'}}
           thumbColor={inStock ? Colors.leafGreen : '#BE185D'}
+        />
+      </View>
+
+      <View style={styles.stockRow}>
+        <Text style={styles.label}>Add to Order Filters</Text>
+        <Switch
+          value={showInOrderFilters}
+          onValueChange={setShowInOrderFilters}
+          trackColor={{false: '#FCE7F3', true: '#C8E6C9'}}
+          thumbColor={showInOrderFilters ? Colors.leafGreen : '#BE185D'}
         />
       </View>
 

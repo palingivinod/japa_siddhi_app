@@ -63,7 +63,7 @@ export const ta: TranslationDict = {
   tileTempleReclaimSub: 'புனித கோவில்களைப் புனரமைக்க ஆதரவளியுங்கள்',
   tileLekhanaGrandhalu: 'லேகன கிரந்தங்கள்',
   tileLekhanaGrandhaluSub: 'புனித ஆன்மீக எழுத்துப் புத்தகங்கள்',
-  heroOngoingJapaCount: 'எங்கள் செயலியில் உலகம் முழுவதும் நடைபெறும் ஜப எண்ணிக்கை',
+  heroOngoingJapaCount: 'உலகம் முழுவதும் எங்கள் செயலியில் நடைபெறும் ஜப எண்ணிக்கை',
   templePrathistaYantras: 'கோவில் பிரதிஷ்டை யந்திரங்கள்',
   templePrathistaYantrasSub: 'புனித 5x5 கோவில் பிரதிஷ்டை யந்திரம் கோருங்கள்',
   specifyYourYantra: 'உங்கள் யந்திரத்தைக் குறிப்பிடவும்',

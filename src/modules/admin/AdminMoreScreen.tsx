@@ -54,6 +54,11 @@ const MORE_LINKS_RAW: MoreLink[] = [
     sub: 'Devotees not on the app (saved by admin)',
   },
   {
+    title: 'Temple Prathista Yantra',
+    route: 'AdminTemplePrathistaYantra',
+    sub: 'All Temple Prathista Yantra requests submitted by devotees',
+  },
+  {
     title: 'Temple Reclaim/Rejuvenate',
     route: 'AdminTempleReclaim',
     params: {mode: 'ADD', title: 'Temple Reclaim/Rejuvenate'},

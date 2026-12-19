@@ -10,10 +10,18 @@ export const isClosedOrderStatus = (raw?: string | null) => {
   );
 };
 
-/** Homam / Annadanam are sevas, not product fulfillment orders. */
+/** Homam / Annadanam / Temple Prathista Yantra are excluded from product-order locks. */
 export const isProductOrderRow = (ord: any) => {
   const type = String(ord?.orderType || ord?.order_type || '').toUpperCase();
-  return type !== 'NITHYA_HOMAM' && type !== 'ANNADANAM';
+  const num = String(ord?.orderNumber || ord?.order_number || '')
+    .replace(/^#/, '')
+    .toUpperCase();
+  return (
+    type !== 'NITHYA_HOMAM' &&
+    type !== 'ANNADANAM' &&
+    type !== 'TEMPLE_PRATHISTA_YANTRA' &&
+    !num.startsWith('TPY')
+  );
 };
 
 export const isSoftDeletedOrder = (ord: any) =>

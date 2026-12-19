@@ -1065,7 +1065,7 @@ class OrderRepository {
           order_type AS orderType
         FROM orders
         WHERE user_id = ?
-          AND UPPER(IFNULL(order_type, '')) NOT IN ('NITHYA_HOMAM', 'ANNADANAM')
+          AND UPPER(IFNULL(order_type, '')) NOT IN ('NITHYA_HOMAM', 'ANNADANAM', 'TEMPLE_PRATHISTA_YANTRA')
           ${deletedSql}
           AND upper(REPLACE(REPLACE(IFNULL(order_status, ''), '-', '_'), ' ', '_'))
               NOT IN ('DELIVERED', 'CANCELLED', 'CANCELED')
@@ -1140,7 +1140,8 @@ class OrderRepository {
     ) {
       whereClause = `(order_type = 'BIRAVA_PENDANT' OR lower(item_name) LIKE '%birava%' OR lower(item_name) LIKE '%bhirava%' OR lower(item_name) LIKE '%pendant%' OR lower(item_name) LIKE '%pendent%' OR order_number LIKE 'BP%' OR order_number LIKE '#BP%')`;
     } else if (k === 'TEMPLE_PRATHISTA_YANTRA') {
-      whereClause = `(order_type = 'TEMPLE_PRATHISTA_YANTRA' OR order_number LIKE 'TPY%' OR order_number LIKE '#TPY%')`;
+      // Temple Prathista Yantra has no active-order lock; users can submit freely.
+      return null;
     } else if (k === 'YANTRAS' || k.includes('YANTRA')) {
       whereClause = `(order_type = 'YANTRAS' OR lower(item_name) LIKE '%yantra%' OR order_number LIKE 'YT%' OR order_number LIKE '#YT%')`;
     } else if (k.startsWith('HUB_')) {

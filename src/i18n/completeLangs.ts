@@ -63,7 +63,7 @@ export const kn: TranslationDict = {
   tileTempleReclaimSub: 'ಪವಿತ್ರ ದೇವಾಲಯಗಳ ಪುನರುಜ್ಜೀವನಕ್ಕೆ ಸಹಕರಿಸಿ',
   tileLekhanaGrandhalu: 'ಲೇಖನ ಗ್ರಂಥಗಳು',
   tileLekhanaGrandhaluSub: 'ಪವಿತ್ರ ಆಧ್ಯಾತ್ಮಿಕ ಬರವಣಿಗೆಯ ಪುಸ್ತಕಗಳು',
-  heroOngoingJapaCount: 'ನಮ್ಮ ಆ್ಯಪ್‌ನಲ್ಲಿ ಪ್ರಪಂಚದಾದ್ಯಂತ ನಡೆಯುತ್ತಿರುವ ಜಪ ಸಂಖ್ಯೆ',
+  heroOngoingJapaCount: 'ಪ್ರಪಂಚದಾದ್ಯಂತ ನಮ್ಮ ಆ್ಯಪ್‌ನಲ್ಲಿ ನಡೆಯುತ್ತಿರುವ ಜಪ ಸಂಖ್ಯೆ',
   templePrathistaYantras: 'ದೇವಾಲಯ ಪ್ರತಿಷ್ಠಾ ಯಂತ್ರಗಳು',
   templePrathistaYantrasSub: 'ಪವಿತ್ರ 5x5 ದೇವಾಲಯ ಪ್ರತಿಷ್ಠಾ ಯಂತ್ರವನ್ನು ಕೇಳಿ',
   specifyYourYantra: 'ನಿಮ್ಮ ಯಂತ್ರವನ್ನು ನಮೂದಿಸಿ',

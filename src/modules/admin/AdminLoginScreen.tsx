@@ -63,7 +63,7 @@ const AdminLoginScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
       <View style={[styles.body, {paddingBottom: bottomPad}]}>
         <AppHeader title="Admin Login" showBack />
         <Text style={styles.heading}>Admin Login</Text>

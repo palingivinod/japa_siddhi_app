@@ -63,7 +63,7 @@ export const ml: TranslationDict = {
   tileTempleReclaimSub: 'പവിത്ര ക്ഷേത്രങ്ങളുടെ പുനരുദ്ധാരണത്തിന് സഹായിക്കൂ',
   tileLekhanaGrandhalu: 'ലേഖന ഗ്രന്ഥങ്ങൾ',
   tileLekhanaGrandhaluSub: 'പവിത്ര ആത്മീയ എഴുത്തു പുസ്തകങ്ങൾ',
-  heroOngoingJapaCount: 'നമ്മുടെ ആപ്പിൽ ലോകമെമ്പാടും നടക്കുന്ന ജപ സംഖ്യ',
+  heroOngoingJapaCount: 'ലോകമെമ്പാടും നമ്മുടെ ആപ്പിൽ നടക്കുന്ന ജപ സംഖ്യ',
   templePrathistaYantras: 'ക്ഷേത്ര പ്രതിഷ്ഠാ യന്ത്രങ്ങൾ',
   templePrathistaYantrasSub: 'പവിത്ര 5x5 ക്ഷേത്ര പ്രതിഷ്ഠാ യന്ത്രം അഭ്യർത്ഥിക്കുക',
   specifyYourYantra: 'നിങ്ങളുടെ യന്ത്രം വ്യക്തമാക്കുക',

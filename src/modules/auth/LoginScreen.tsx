@@ -288,7 +288,7 @@ const LoginScreen = () => {
   const busy = submitting || googleBusy || appleBusy;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
       <ScrollView
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"

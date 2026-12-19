@@ -364,7 +364,7 @@ const OtpScreen = ({route, navigation}: any) => {
   return (
     <SafeAreaView
       style={[styles.container, {paddingHorizontal: BODY_PAD}]}
-      edges={['top', 'left', 'right']}>
+      edges={['top', 'bottom', 'left', 'right']}>
       <AuthLoadingOverlay
         visible={loading}
         title={t('loggingIn') || 'Please wait...'}

@@ -1,4 +1,4 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -21,6 +21,11 @@ import {resolveProfilePhone} from '../../utils/profilePhone';
 import SelectField from '../common/SelectField';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminOrder} from './adminData';
+import {
+  DynamicOrderFilterItem,
+  fetchDynamicOrderFilterItems,
+  matchesDynamicItemFilter,
+} from './adminOrderFilters';
 import {compactText, phoneSearchCandidates} from './adminSearch';
 
 const digitsOnly = (value?: string) => String(value || '').replace(/\D/g, '');
@@ -125,7 +130,10 @@ export type HistoryItemFilter =
   | 'BP'
   | 'HB'
   | 'PB'
-  | 'REWARD';
+  | 'YT'
+  | 'TPY'
+  | 'REWARD'
+  | (string & {});
 export type HistoryStatusFilter = 'ALL' | 'SHIPPED' | 'DELIVERED';
 
 const HISTORY_FILTERS: Array<{id: HistoryItemFilter; label: string}> = [
@@ -136,6 +144,8 @@ const HISTORY_FILTERS: Array<{id: HistoryItemFilter; label: string}> = [
   {id: 'BP', label: 'Bhirava Pendant'},
   {id: 'HB', label: 'Homa Bhasmam'},
   {id: 'PB', label: 'Pooja Bhasmam'},
+  {id: 'YT', label: 'Yantras'},
+  {id: 'TPY', label: 'Temple Prathista Yantra'},
   {id: 'REWARD', label: 'Rewards'},
 ];
 
@@ -217,119 +227,8 @@ const formatOrderWhen = (raw?: string | null): string => {
   return str.replace(/:\d{2}(?=\s|$)/, '').slice(0, 16);
 };
 
-const matchesHistoryCategory = (order: AdminOrder, filterId: HistoryItemFilter): boolean => {
-  if (filterId === 'ALL') return true;
-  if (filterId === 'REWARD') return order.orderGroup === 'reward';
-  const num = String(order.orderNo || '').toUpperCase();
-  const prod = String(order.product || '').toLowerCase();
-  const type = String(order.orderType || '').toUpperCase();
-  const remarks = String(order.remarks || '').toLowerCase();
-
-  if (filterId === 'RK') {
-    return (
-      num.startsWith('#RK') ||
-      num.startsWith('RK') ||
-      num.includes('RK') ||
-      type === 'RAMAKOTI_BOOKS' ||
-      type.includes('RAMAKOTI') ||
-      prod.includes('ramakoti') ||
-      remarks.includes('ramakoti')
-    );
-  }
-  if (filterId === 'BP') {
-    return (
-      num.startsWith('#BP') ||
-      num.startsWith('BP') ||
-      num.includes('BP') ||
-      type === 'BIRAVA_PENDANT' ||
-      type.includes('BIRAVA') ||
-      type.includes('PENDANT') ||
-      prod.includes('birava') ||
-      prod.includes('bhirava') ||
-      prod.includes('pendant') ||
-      prod.includes('pendent') ||
-      remarks.includes('birava') ||
-      remarks.includes('bhirava') ||
-      remarks.includes('pendant')
-    );
-  }
-  if (filterId === 'SK') {
-    return (
-      num.startsWith('#SK') ||
-      num.startsWith('SK') ||
-      type === 'SHIVAKOTI_BOOKS' ||
-      type.includes('SHIVAKOTI') ||
-      prod.includes('shivakoti') ||
-      prod.includes('siva koti') ||
-      prod.includes('sivakoti') ||
-      remarks.includes('shivakoti') ||
-      remarks.includes('siva koti') ||
-      remarks.includes('sivakoti')
-    );
-  }
-  if (filterId === 'PB') {
-    return (
-      num.startsWith('#PB') ||
-      num.startsWith('PB') ||
-      num.startsWith('#GM') ||
-      num.startsWith('GM') ||
-      type === 'GOU_MAYA_BHASMA' ||
-      type.includes('GOU_MAYA') ||
-      prod.includes('gou maya') ||
-      prod.includes('goumaya') ||
-      prod.includes('pooja bhasmam') ||
-      prod.includes('pooja bhasma') ||
-      remarks.includes('gou maya') ||
-      remarks.includes('pooja bhasmam')
-    );
-  }
-  if (filterId === 'HB') {
-    if (
-      type === 'GOU_MAYA_BHASMA' ||
-      prod.includes('gou maya') ||
-      prod.includes('goumaya') ||
-      prod.includes('pooja bhasmam') ||
-      prod.includes('pooja bhasma') ||
-      num.startsWith('PB') ||
-      num.startsWith('#PB') ||
-      num.startsWith('GM') ||
-      num.startsWith('#GM')
-    ) {
-      return false;
-    }
-    return (
-      num.startsWith('#HB') ||
-      num.startsWith('HB') ||
-      type === 'HOMA_BHASMA' ||
-      (prod.includes('homa') && prod.includes('bhasma')) ||
-      (remarks.includes('homa') && remarks.includes('bhasma'))
-    );
-  }
-  if (filterId === 'BL') {
-    if (
-      type === 'GOU_MAYA_BHASMA' ||
-      type === 'HOMA_BHASMA' ||
-      prod.includes('pooja bhasmam') ||
-      prod.includes('pooja bhasma') ||
-      (prod.includes('homa') && prod.includes('bhasma'))
-    ) {
-      return false;
-    }
-    return (
-      num.startsWith('#BL') ||
-      num.startsWith('BL') ||
-      num.includes('BL-') ||
-      type === 'BANA_LINGAM' ||
-      type.includes('LINGAM') ||
-      prod.includes('baanalingam') ||
-      prod.includes('banalingam') ||
-      prod.includes('lingam') ||
-      remarks.includes('baanalingam') ||
-      remarks.includes('banalingam')
-    );
-  }
-  return true;
-};
+const matchesHistoryCategory = (order: AdminOrder, filterId: HistoryItemFilter): boolean =>
+  matchesDynamicItemFilter(order, filterId);
 
 const mapAdminOrderStatus = (raw: string): AdminOrder['status'] => {
   const r = String(raw || '').trim();
@@ -381,6 +280,9 @@ const orderGroupOf = (row: any): AdminOrder['orderGroup'] => {
     type === 'SHIVAKOTI_BOOKS' ||
     type === 'GOU_MAYA_BHASMA' ||
     type === 'YANTRAS' ||
+    type === 'TEMPLE_PRATHISTA_YANTRA' ||
+    type === 'SEVA_HUB' ||
+    type.startsWith('HUB_') ||
     number.startsWith('BL-') ||
     number.startsWith('RK') ||
     number.startsWith('HB') ||
@@ -389,6 +291,8 @@ const orderGroupOf = (row: any): AdminOrder['orderGroup'] => {
     number.startsWith('PB') ||
     number.startsWith('GM') ||
     number.startsWith('YT') ||
+    number.startsWith('TPY') ||
+    number.startsWith('SV') ||
     product.includes('baanalingam') ||
     product.includes('banalingam') ||
     product.includes('ramakoti') ||
@@ -595,18 +499,35 @@ const AdminOrderHistoryScreen = () => {
     });
   }, [orders, search, categoryFilter, statusFilter, sortMode]);
 
+  const [dynamicFilterItems, setDynamicFilterItems] = useState<
+    DynamicOrderFilterItem[]
+  >([]);
+
+  useEffect(() => {
+    fetchDynamicOrderFilterItems().then(setDynamicFilterItems);
+  }, []);
+
+  const allHistoryFilters = useMemo(
+    () => [
+      ...HISTORY_FILTERS,
+      ...dynamicFilterItems.map(d => ({
+        id: d.id as HistoryItemFilter,
+        label: d.label,
+      })),
+    ],
+    [dynamicFilterItems],
+  );
+
   const categoryCounts = useMemo(() => {
-    return {
+    const counts: Record<string, number> = {
       ALL: orders.length,
-      BL: orders.filter(o => matchesHistoryCategory(o, 'BL')).length,
-      RK: orders.filter(o => matchesHistoryCategory(o, 'RK')).length,
-      SK: orders.filter(o => matchesHistoryCategory(o, 'SK')).length,
-      PB: orders.filter(o => matchesHistoryCategory(o, 'PB')).length,
-      BP: orders.filter(o => matchesHistoryCategory(o, 'BP')).length,
-      HB: orders.filter(o => matchesHistoryCategory(o, 'HB')).length,
-      REWARD: orders.filter(o => matchesHistoryCategory(o, 'REWARD')).length,
     };
-  }, [orders]);
+    for (const f of allHistoryFilters) {
+      if (f.id === 'ALL') continue;
+      counts[f.id] = orders.filter(o => matchesHistoryCategory(o, f.id)).length;
+    }
+    return counts;
+  }, [orders, allHistoryFilters]);
 
   const statusCounts = useMemo(() => {
     return {
@@ -697,7 +618,7 @@ const AdminOrderHistoryScreen = () => {
           title="Filter by item"
           placeholder="All Orders"
           value={categoryFilter}
-          options={HISTORY_FILTERS.map(f => ({
+          options={allHistoryFilters.map(f => ({
             value: f.id,
             label: `${f.label} (${categoryCounts[f.id] || 0})`,
           }))}

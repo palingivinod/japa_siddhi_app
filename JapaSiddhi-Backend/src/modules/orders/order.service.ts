@@ -24,7 +24,9 @@ class OrderService {
     // Homam / Annadanam seva rows are excluded.
     const orderType = String(order.orderType || '').toUpperCase();
     const isSevaRow =
-      orderType === 'NITHYA_HOMAM' || orderType === 'ANNADANAM';
+      orderType === 'NITHYA_HOMAM' ||
+      orderType === 'ANNADANAM' ||
+      orderType === 'TEMPLE_PRATHISTA_YANTRA';
     if (order.userId && order.orderType && !isSevaRow) {
       // Admin Order Blocked Users — hard block until unblocked.
       try {

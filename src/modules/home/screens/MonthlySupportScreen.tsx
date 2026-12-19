@@ -524,6 +524,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.leafGreen,
     marginBottom: 8,
+    textAlign: 'center',
   },
   sectionTitle: {
     fontSize: 15,

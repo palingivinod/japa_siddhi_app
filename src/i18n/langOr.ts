@@ -63,7 +63,7 @@ export const or: TranslationDict = {
   tileTempleReclaimSub: 'ପବିତ୍ର ମନ୍ଦିର ପୁନରୁଦ୍ଧାରରେ ସହଯୋଗ କରନ୍ତୁ',
   tileLekhanaGrandhalu: 'ଲେଖନ ଗ୍ରନ୍ଥାଳୁ',
   tileLekhanaGrandhaluSub: 'ପବିତ୍ର ଆଧ୍ୟାତ୍ମିକ ଲେଖା ପୁସ୍ତକ',
-  heroOngoingJapaCount: 'ଆମ ଆପ୍‌ରେ ବିଶ୍ୱବ୍ୟାପୀ ଜପ ସଂଖ୍ୟା',
+  heroOngoingJapaCount: 'ବିଶ୍ୱବ୍ୟାପୀ ଆମ ଆପ୍‌ରେ ଜପ ସଂଖ୍ୟା',
   templePrathistaYantras: 'ମନ୍ଦିର ପ୍ରତିଷ୍ଠା ଯନ୍ତ୍ର',
   templePrathistaYantrasSub: 'ପବିତ୍ର 5x5 ମନ୍ଦିର ପ୍ରତିଷ୍ଠା ଯନ୍ତ୍ର ଅନୁରୋଧ କରନ୍ତୁ',
   specifyYourYantra: 'ଆପଣଙ୍କ ଯନ୍ତ୍ର ଉଲ୍ଲେଖ କରନ୍ତୁ',

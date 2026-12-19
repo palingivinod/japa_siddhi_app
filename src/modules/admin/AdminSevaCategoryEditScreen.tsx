@@ -85,6 +85,9 @@ const AdminSevaCategoryEditScreen = () => {
     String(route.params?.imageUrl || ''),
   );
   const [inStock, setInStock] = useState(route.params?.inStock !== false);
+  const [showInOrderFilters, setShowInOrderFilters] = useState(
+    route.params?.showInOrderFilters !== false,
+  );
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [translating, setTranslating] = useState(false);
@@ -256,6 +259,7 @@ const AdminSevaCategoryEditScreen = () => {
         description: primaryDescription,
         imageUrl: imageUrl.trim(),
         inStock,
+        showInOrderFilters,
         translations,
       };
       if (isEdit) {
@@ -371,6 +375,16 @@ const AdminSevaCategoryEditScreen = () => {
           onValueChange={setInStock}
           trackColor={{false: '#FCE7F3', true: '#C8E6C9'}}
           thumbColor={inStock ? Colors.leafGreen : '#BE185D'}
+        />
+      </View>
+
+      <View style={styles.stockRow}>
+        <Text style={styles.label}>Add to Order Filters</Text>
+        <Switch
+          value={showInOrderFilters}
+          onValueChange={setShowInOrderFilters}
+          trackColor={{false: '#FCE7F3', true: '#C8E6C9'}}
+          thumbColor={showInOrderFilters ? Colors.leafGreen : '#BE185D'}
         />
       </View>
 

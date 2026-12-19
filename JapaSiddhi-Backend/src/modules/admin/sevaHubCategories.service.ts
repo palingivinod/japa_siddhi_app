@@ -18,6 +18,7 @@ export type SevaHubCategory = {
   description: string;
   imageUrl: string;
   inStock: boolean;
+  showInOrderFilters: boolean;
   displayOrder: number;
   translations: Record<string, SevaHubLangFields>;
   createdAt: string;
@@ -31,6 +32,7 @@ export type SevaHubProduct = {
   description: string;
   imageUrl: string;
   inStock: boolean;
+  showInOrderFilters: boolean;
   displayOrder: number;
   /** Absolute completed japas required to order. 0 = unlocked for everyone. */
   japaUnlockCount: number;
@@ -196,6 +198,24 @@ const ensureTables = async () => {
       // column already exists
     }
   }
+  try {
+    await mysql.query(
+      engine === 'mysql'
+        ? `ALTER TABLE seva_hub_categories ADD COLUMN show_in_order_filters TINYINT(1) NOT NULL DEFAULT 1`
+        : `ALTER TABLE seva_hub_categories ADD COLUMN show_in_order_filters INTEGER NOT NULL DEFAULT 1`,
+    );
+  } catch {
+    // column already exists
+  }
+  try {
+    await mysql.query(
+      engine === 'mysql'
+        ? `ALTER TABLE seva_hub_products ADD COLUMN show_in_order_filters TINYINT(1) NOT NULL DEFAULT 1`
+        : `ALTER TABLE seva_hub_products ADD COLUMN show_in_order_filters INTEGER NOT NULL DEFAULT 1`,
+    );
+  } catch {
+    // column already exists
+  }
   tablesReady = true;
 };
 
@@ -221,6 +241,10 @@ const toCategory = (row: any): SevaHubCategory => {
     description,
     imageUrl: str(row.imageUrl),
     inStock: Number(row.inStock) !== 0 && row.inStock !== false,
+    showInOrderFilters:
+      row.showInOrderFilters === undefined || row.showInOrderFilters === null
+        ? true
+        : Number(row.showInOrderFilters) !== 0 && row.showInOrderFilters !== false,
     displayOrder: Number(row.displayOrder) || 100,
     translations,
     createdAt: str(row.createdAt),
@@ -242,6 +266,10 @@ const toProduct = (row: any): SevaHubProduct => {
     description,
     imageUrl: str(row.imageUrl),
     inStock: Number(row.inStock) !== 0 && row.inStock !== false,
+    showInOrderFilters:
+      row.showInOrderFilters === undefined || row.showInOrderFilters === null
+        ? true
+        : Number(row.showInOrderFilters) !== 0 && row.showInOrderFilters !== false,
     displayOrder: Number(row.displayOrder) || 100,
     japaUnlockCount: parseUnlockCount(row.japaUnlockCount),
     shippedNotifyTitle: str(row.shippedNotifyTitle),
@@ -256,13 +284,17 @@ const toProduct = (row: any): SevaHubProduct => {
 
 const CATEGORY_SELECT = `
   id, category_key AS categoryKey, name, description,
-  image_url AS imageUrl, in_stock AS inStock, display_order AS displayOrder,
+  image_url AS imageUrl, in_stock AS inStock,
+  COALESCE(show_in_order_filters, 1) AS showInOrderFilters,
+  display_order AS displayOrder,
   translations, created_at AS createdAt, updated_at AS updatedAt
 `;
 
 const PRODUCT_SELECT = `
   id, category_id AS categoryId, title, description,
-  image_url AS imageUrl, in_stock AS inStock, display_order AS displayOrder,
+  image_url AS imageUrl, in_stock AS inStock,
+  COALESCE(show_in_order_filters, 1) AS showInOrderFilters,
+  display_order AS displayOrder,
   IFNULL(japa_unlock_count, 0) AS japaUnlockCount,
   IFNULL(shipped_notify_title, '') AS shippedNotifyTitle,
   IFNULL(shipped_notify_message, '') AS shippedNotifyMessage,
@@ -308,6 +340,7 @@ export const createSevaHubCategory = async (input: {
   description?: unknown;
   imageUrl?: unknown;
   inStock?: unknown;
+  showInOrderFilters?: unknown;
   displayOrder?: unknown;
   translations?: unknown;
   key?: unknown;
@@ -348,6 +381,8 @@ export const createSevaHubCategory = async (input: {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const imageUrl = str(input.imageUrl).slice(0, 2000);
   const inStock = input.inStock === false || input.inStock === 0 ? 0 : 1;
+  const showInOrderFilters =
+    input.showInOrderFilters === false || input.showInOrderFilters === 0 ? 0 : 1;
   const displayOrder = Number.isFinite(Number(input.displayOrder))
     ? Math.max(0, Math.floor(Number(input.displayOrder)))
     : 100;
@@ -355,8 +390,8 @@ export const createSevaHubCategory = async (input: {
   await mysql.query(
     `
     INSERT INTO seva_hub_categories
-      (id, category_key, name, description, image_url, in_stock, display_order, translations, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, category_key, name, description, image_url, in_stock, show_in_order_filters, display_order, translations, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
     [
       id,
@@ -365,6 +400,7 @@ export const createSevaHubCategory = async (input: {
       description,
       imageUrl,
       inStock,
+      showInOrderFilters,
       displayOrder,
       JSON.stringify(translations),
       now,
@@ -388,6 +424,7 @@ export const updateSevaHubCategory = async (
     description?: unknown;
     imageUrl?: unknown;
     inStock?: unknown;
+    showInOrderFilters?: unknown;
     displayOrder?: unknown;
     translations?: unknown;
   },
@@ -436,6 +473,14 @@ export const updateSevaHubCategory = async (
       : existing.inStock
         ? 1
         : 0;
+  const showInOrderFilters =
+    input.showInOrderFilters !== undefined
+      ? input.showInOrderFilters === false || input.showInOrderFilters === 0
+        ? 0
+        : 1
+      : existing.showInOrderFilters
+        ? 1
+        : 0;
   const displayOrder =
     input.displayOrder !== undefined &&
     Number.isFinite(Number(input.displayOrder))
@@ -446,7 +491,7 @@ export const updateSevaHubCategory = async (
   await mysql.query(
     `
     UPDATE seva_hub_categories
-    SET name = ?, description = ?, image_url = ?, in_stock = ?, display_order = ?,
+    SET name = ?, description = ?, image_url = ?, in_stock = ?, show_in_order_filters = ?, display_order = ?,
         translations = ?, updated_at = ?
     WHERE id = ?
     `,
@@ -455,6 +500,7 @@ export const updateSevaHubCategory = async (
       description,
       imageUrl,
       inStock,
+      showInOrderFilters,
       displayOrder,
       JSON.stringify(translations),
       now,
@@ -525,6 +571,7 @@ export const createSevaHubProduct = async (
     description?: unknown;
     imageUrl?: unknown;
     inStock?: unknown;
+    showInOrderFilters?: unknown;
     displayOrder?: unknown;
     japaUnlockCount?: unknown;
     shippedNotifyTitle?: unknown;
@@ -565,6 +612,8 @@ export const createSevaHubProduct = async (
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const imageUrl = str(input.imageUrl).slice(0, 2000);
   const inStock = input.inStock === false || input.inStock === 0 ? 0 : 1;
+  const showInOrderFilters =
+    input.showInOrderFilters === false || input.showInOrderFilters === 0 ? 0 : 1;
   const displayOrder = Number.isFinite(Number(input.displayOrder))
     ? Math.max(0, Math.floor(Number(input.displayOrder)))
     : 100;
@@ -579,10 +628,10 @@ export const createSevaHubProduct = async (
   await mysql.query(
     `
     INSERT INTO seva_hub_products
-      (id, category_id, title, description, image_url, in_stock, display_order, japa_unlock_count,
+      (id, category_id, title, description, image_url, in_stock, show_in_order_filters, display_order, japa_unlock_count,
        shipped_notify_title, shipped_notify_message, shipped_notify_image_url, shipped_notify_video_url,
        translations, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
     [
       id,
@@ -591,6 +640,7 @@ export const createSevaHubProduct = async (
       description,
       imageUrl,
       inStock,
+      showInOrderFilters,
       displayOrder,
       japaUnlockCount,
       shippedNotifyTitle,
@@ -619,6 +669,7 @@ export const updateSevaHubProduct = async (
     description?: unknown;
     imageUrl?: unknown;
     inStock?: unknown;
+    showInOrderFilters?: unknown;
     displayOrder?: unknown;
     japaUnlockCount?: unknown;
     shippedNotifyTitle?: unknown;
@@ -672,6 +723,14 @@ export const updateSevaHubProduct = async (
       : existing.inStock
         ? 1
         : 0;
+  const showInOrderFilters =
+    input.showInOrderFilters !== undefined
+      ? input.showInOrderFilters === false || input.showInOrderFilters === 0
+        ? 0
+        : 1
+      : existing.showInOrderFilters
+        ? 1
+        : 0;
   const displayOrder =
     input.displayOrder !== undefined &&
     Number.isFinite(Number(input.displayOrder))
@@ -706,6 +765,7 @@ export const updateSevaHubProduct = async (
     `
     UPDATE seva_hub_products
     SET title = ?, description = ?, image_url = ?, in_stock = ?,
+        show_in_order_filters = ?,
         display_order = ?, japa_unlock_count = ?,
         shipped_notify_title = ?, shipped_notify_message = ?,
         shipped_notify_image_url = ?, shipped_notify_video_url = ?,
@@ -717,6 +777,7 @@ export const updateSevaHubProduct = async (
       description,
       imageUrl,
       inStock,
+      showInOrderFilters,
       displayOrder,
       japaUnlockCount,
       shippedNotifyTitle,
@@ -761,4 +822,49 @@ export const findSevaHubProductByTitle = async (
     [needle],
   );
   return rows?.[0] ? toProduct(rows[0]) : null;
+};
+
+export type DynamicOrderFilterItem = {
+  id: string;
+  label: string;
+  categoryKey: string;
+  productTitle?: string;
+};
+
+/**
+ * Returns dynamic order-filter items for Admin dropdowns (Orders, Order History, Cancelled).
+ * - If a Seva Hub category has showInOrderFilters = true:
+ *   - If it has products with showInOrderFilters = true, emit each product (e.g. the 2 Lekhana books)
+ *     so Admin can filter each item separately; if it has no products, emit the category itself.
+ */
+export const listOrderFilterItems = async (): Promise<DynamicOrderFilterItem[]> => {
+  await ensureTables();
+  const categories = await listSevaHubCategories();
+  const items: DynamicOrderFilterItem[] = [];
+  for (const cat of categories) {
+    if (!cat.showInOrderFilters) {
+      continue;
+    }
+    const products = await listSevaHubProducts(cat.id);
+    if (products.length > 0) {
+      for (const prod of products) {
+        if (!prod.showInOrderFilters) {
+          continue;
+        }
+        items.push({
+          id: `HUB_PROD:${cat.key}:${prod.title}`,
+          label: prod.title,
+          categoryKey: cat.key,
+          productTitle: prod.title,
+        });
+      }
+    } else {
+      items.push({
+        id: `HUB_CAT:${cat.key}`,
+        label: cat.name,
+        categoryKey: cat.key,
+      });
+    }
+  }
+  return items;
 };

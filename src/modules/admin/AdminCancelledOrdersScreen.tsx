@@ -16,85 +16,42 @@ import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminOrder} from './adminData';
+import {
+  DynamicOrderFilterItem,
+  fetchDynamicOrderFilterItems,
+  matchesDynamicItemFilter,
+} from './adminOrderFilters';
 
 const PAGE_SIZE = 50;
 
-export type CancelledItemFilter = 'ALL' | 'BL' | 'RK' | 'BP' | 'HB' | 'REWARD';
+export type CancelledItemFilter =
+  | 'ALL'
+  | 'BL'
+  | 'RK'
+  | 'SK'
+  | 'BP'
+  | 'HB'
+  | 'PB'
+  | 'YT'
+  | 'TPY'
+  | 'REWARD'
+  | (string & {});
 
 const CANCELLED_FILTERS: Array<{id: CancelledItemFilter; label: string}> = [
   {id: 'ALL', label: 'All Cancelled'},
   {id: 'BL', label: 'Baanalingam'},
   {id: 'RK', label: 'Ramakoti'},
+  {id: 'SK', label: 'Siva Koti'},
   {id: 'BP', label: 'Bhirava Pendant'},
   {id: 'HB', label: 'Homa Bhasmam'},
+  {id: 'PB', label: 'Pooja Bhasmam'},
+  {id: 'YT', label: 'Yantras'},
+  {id: 'TPY', label: 'Temple Prathista Yantra'},
   {id: 'REWARD', label: 'Rewards'},
 ];
 
-const matchesCancelledCategory = (order: AdminOrder, filterId: CancelledItemFilter): boolean => {
-  if (filterId === 'ALL') return true;
-  if (filterId === 'REWARD') return order.orderGroup === 'reward';
-  const num = String(order.orderNo || '').toUpperCase();
-  const prod = String(order.product || '').toLowerCase();
-  const type = String(order.orderType || '').toUpperCase();
-  const remarks = String(order.remarks || '').toLowerCase();
-
-  if (filterId === 'RK') {
-    return (
-      num.startsWith('#RK') ||
-      num.startsWith('RK') ||
-      num.includes('RK') ||
-      type === 'RAMAKOTI_BOOKS' ||
-      type.includes('RAMAKOTI') ||
-      prod.includes('ramakoti') ||
-      remarks.includes('ramakoti')
-    );
-  }
-  if (filterId === 'BP') {
-    return (
-      num.startsWith('#BP') ||
-      num.startsWith('BP') ||
-      num.includes('BP') ||
-      type === 'BIRAVA_PENDANT' ||
-      type.includes('BIRAVA') ||
-      type.includes('PENDANT') ||
-      prod.includes('birava') ||
-      prod.includes('bhirava') ||
-      prod.includes('pendant') ||
-      prod.includes('pendent') ||
-      remarks.includes('birava') ||
-      remarks.includes('bhirava') ||
-      remarks.includes('pendant')
-    );
-  }
-  if (filterId === 'HB') {
-    return (
-      num.startsWith('#HB') ||
-      num.startsWith('HB') ||
-      num.includes('HB') ||
-      type === 'HOMA_BHASMA' ||
-      type.includes('BHASMA') ||
-      prod.includes('homa') ||
-      prod.includes('bhasma') ||
-      remarks.includes('homa') ||
-      remarks.includes('bhasma')
-    );
-  }
-  if (filterId === 'BL') {
-    return (
-      num.startsWith('#BL') ||
-      num.startsWith('BL') ||
-      num.includes('BL-') ||
-      type === 'BANA_LINGAM' ||
-      type.includes('LINGAM') ||
-      prod.includes('baanalingam') ||
-      prod.includes('banalingam') ||
-      prod.includes('lingam') ||
-      remarks.includes('baanalingam') ||
-      remarks.includes('banalingam')
-    );
-  }
-  return true;
-};
+const matchesCancelledCategory = (order: AdminOrder, filterId: CancelledItemFilter): boolean =>
+  matchesDynamicItemFilter(order, filterId);
 
 const mapAdminOrderStatus = (raw: string): AdminOrder['status'] => {
   const r = String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
@@ -138,9 +95,16 @@ const orderGroupOf = (row: any): AdminOrder['orderGroup'] => {
     type === 'RAMAKOTI_BOOKS' ||
     type === 'HOMA_BHASMA' ||
     type === 'BIRAVA_PENDANT' ||
+    type === 'SHIVAKOTI_BOOKS' ||
+    type === 'GOU_MAYA_BHASMA' ||
     type === 'YANTRAS' ||
+    type === 'TEMPLE_PRATHISTA_YANTRA' ||
+    type === 'SEVA_HUB' ||
+    type.startsWith('HUB_') ||
     type === 'SEVA_BOOKING' ||
     number.startsWith('YT') ||
+    number.startsWith('TPY') ||
+    number.startsWith('SV') ||
     product.includes('yantra')
   ) {
     return 'normal';
@@ -281,17 +245,35 @@ const AdminCancelledOrdersScreen = () => {
       .sort((a, b) => Number(b.id) - Number(a.id));
   }, [orders, activeFilter]);
 
+  const [dynamicFilterItems, setDynamicFilterItems] = useState<
+    DynamicOrderFilterItem[]
+  >([]);
+
+  useEffect(() => {
+    fetchDynamicOrderFilterItems().then(setDynamicFilterItems);
+  }, []);
+
+  const allCancelledFilters = useMemo(
+    () => [
+      ...CANCELLED_FILTERS,
+      ...dynamicFilterItems.map(d => ({
+        id: d.id as CancelledItemFilter,
+        label: d.label,
+      })),
+    ],
+    [dynamicFilterItems],
+  );
+
   const filterCounts = useMemo(() => {
-    const counts: Record<CancelledItemFilter, number> = {
+    const counts: Record<string, number> = {
       ALL: orders.length,
-      BL: orders.filter(o => matchesCancelledCategory(o, 'BL')).length,
-      RK: orders.filter(o => matchesCancelledCategory(o, 'RK')).length,
-      BP: orders.filter(o => matchesCancelledCategory(o, 'BP')).length,
-      HB: orders.filter(o => matchesCancelledCategory(o, 'HB')).length,
-      REWARD: orders.filter(o => matchesCancelledCategory(o, 'REWARD')).length,
     };
+    for (const f of allCancelledFilters) {
+      if (f.id === 'ALL') continue;
+      counts[f.id] = orders.filter(o => matchesCancelledCategory(o, f.id)).length;
+    }
     return counts;
-  }, [orders]);
+  }, [orders, allCancelledFilters]);
 
   return (
     <AdminScreenLayout
@@ -336,7 +318,7 @@ const AdminCancelledOrdersScreen = () => {
         showsHorizontalScrollIndicator={false}
         style={styles.filterScroll}
         contentContainerStyle={styles.filterScrollContent}>
-        {CANCELLED_FILTERS.map(f => {
+        {allCancelledFilters.map(f => {
           const active = activeFilter === f.id;
           const count = filterCounts[f.id] || 0;
           return (
