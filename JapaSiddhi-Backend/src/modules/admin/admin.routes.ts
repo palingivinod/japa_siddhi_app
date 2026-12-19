@@ -3876,6 +3876,7 @@ const isNormalBaanalingamOrder = (row: any) => {
     type === 'SHIVAKOTI_BOOKS' ||
     type === 'GOU_MAYA_BHASMA' ||
     type === 'YANTRAS' ||
+    type === 'TEMPLE_PRATHISTA_YANTRA' ||
     number.startsWith('BL-') ||
     number.startsWith('RK') ||
     number.startsWith('HB') ||
@@ -3884,6 +3885,7 @@ const isNormalBaanalingamOrder = (row: any) => {
     number.startsWith('PB') ||
     number.startsWith('GM') ||
     number.startsWith('YT') ||
+    number.startsWith('TPY') ||
     item.includes('baanalingam') ||
     item.includes('banalingam') ||
     item.includes('ramakoti') ||

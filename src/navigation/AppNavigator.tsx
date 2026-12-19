@@ -446,6 +446,8 @@ export type RootStackParamList = {
   RamakotiBooksReview: any;
   HomaBhasma: undefined;
   HomaBhasmaReview: any;
+  TemplePrathistaYantras: undefined;
+  TemplePrathistaYantrasReview: any;
   BiravaPendant: undefined;
   BiravaPendantReview: any;
   ShivakotiBooks: undefined;
@@ -1085,6 +1087,14 @@ const AppNavigator = () => {
         <Stack.Screen name="RamakotiBooksReview" component={ProtectedRamakotiReview} />
         <Stack.Screen name="HomaBhasma" component={ProtectedSevaRequest} />
         <Stack.Screen name="HomaBhasmaReview" component={ProtectedSevaRequestReview} />
+        <Stack.Screen
+          name="TemplePrathistaYantras"
+          component={ProtectedSevaRequest}
+        />
+        <Stack.Screen
+          name="TemplePrathistaYantrasReview"
+          component={ProtectedSevaRequestReview}
+        />
         <Stack.Screen name="BiravaPendant" component={ProtectedSevaRequest} />
         <Stack.Screen name="BiravaPendantReview" component={ProtectedSevaRequestReview} />
         <Stack.Screen name="ShivakotiBooks" component={ProtectedSevaRequest} />

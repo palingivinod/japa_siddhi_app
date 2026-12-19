@@ -52,7 +52,8 @@ export type AppIconName =
   | 'ramakoti'
   | 'shivakoti'
   | 'gouMayaBhasma'
-  | 'yantras';
+  | 'yantras'
+  | 'templePrathistaYantra';
 
 interface Props {
   name: AppIconName;
@@ -497,6 +498,25 @@ function renderLineIcon(name: AppIconName, size: number, color: string) {
               borderColor: color,
             }}
           />
+        </View>
+      );
+    case 'templePrathistaYantra':
+      return (
+        <View
+          style={[
+            styles.center,
+            {
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              backgroundColor: '#FEF3C7',
+              borderWidth: 1.5,
+              borderColor: '#D97706',
+            },
+          ]}>
+          <Text style={{fontSize: size * 0.54, lineHeight: size * 0.64}}>
+            🛕
+          </Text>
         </View>
       );
     default:

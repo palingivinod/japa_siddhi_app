@@ -34,7 +34,7 @@ const SevaRequestReviewScreen = () => {
   const sevaProductId = String(params.sevaProductId || '').trim();
   const sevaProductTitle = String(params.sevaProductTitle || '').trim();
   const selectedTitle =
-    request.kind === 'YANTRAS'
+    request.kind === 'YANTRAS' || request.kind === 'TEMPLE_PRATHISTA_YANTRA'
       ? yantraTitle
       : request.kind === 'SEVA_HUB'
         ? sevaProductTitle || sevaCategoryName

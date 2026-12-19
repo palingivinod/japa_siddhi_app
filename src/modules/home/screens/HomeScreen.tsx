@@ -413,6 +413,16 @@ const HomeScreen = () => {
     imageUrl?: string;
     translations?: any;
   } | null>(null);
+  const [lekhanaBooks, setLekhanaBooks] = useState<
+    Array<{
+      id: string;
+      title: string;
+      description?: string;
+      imageUrl?: string;
+      japaUnlockCount?: number;
+      translations?: any;
+    }>
+  >([]);
   const [showTotalJapaBanner, setShowTotalJapaBanner] = useState(true);
   const [globalTotalJapaCount, setGlobalTotalJapaCount] = useState(0);
 
@@ -540,31 +550,40 @@ const HomeScreen = () => {
         icon: 'homam' as AppIconName,
         tone: 'gold' as const,
       },
-      (() => {
-        const localized = lekhanaCategory
-          ? getLocalizedYantra(
-              {
-                title: lekhanaCategory.name,
-                description: lekhanaCategory.description,
-                translations: lekhanaCategory.translations,
-              },
-              language,
-            )
-          : null;
-        const name = localized?.title || t('tileLekhanaGrandhalu');
+      {
+        title: t('templePrathistaYantras'),
+        itemName: t('templePrathistaYantras'),
+        sub: t('templePrathistaYantrasSub'),
+        route: 'TemplePrathistaYantras',
+        icon: 'templePrathistaYantra' as AppIconName,
+        tone: 'gold' as const,
+        freeOfCost: true,
+      },
+      ...lekhanaBooks.map(book => {
+        const localized = getLocalizedYantra(
+          {
+            title: book.title,
+            description: book.description,
+            translations: book.translations,
+          },
+          language,
+        );
+        const name = localized?.title || book.title;
         return {
+          tileKey: `lekhana_${book.id}`,
           title: name,
           itemName: name,
           sub: localized?.description || t('tileLekhanaGrandhaluSub'),
-          route: 'SevaHubCatalog',
+          route: 'SevaHubForm',
           icon: 'ramakoti' as AppIconName,
           tone: 'gold' as const,
           freeOfCost: true,
-          imageUrl: lekhanaCategory?.imageUrl || '',
+          imageUrl: book.imageUrl || '',
+          sevaProduct: book,
         };
-      })(),
+      }),
     ],
-    [t, language, lekhanaCategory],
+    [t, language, lekhanaCategory, lekhanaBooks],
   );
 
   const loadSecondaryHome = async () => {
@@ -668,6 +687,26 @@ const HomeScreen = () => {
             imageUrl: String(found.imageUrl || ''),
             translations: found.translations,
           });
+          apiService
+            .get(
+              `/home/seva-hub-categories/${encodeURIComponent(String(found.id))}/products`,
+            )
+            .then(pRes => {
+              const prods: any[] = Array.isArray(pRes?.data?.data?.products)
+                ? pRes.data.data.products
+                : [];
+              setLekhanaBooks(
+                prods.map(p => ({
+                  id: String(p.id || ''),
+                  title: String(p.title || ''),
+                  description: String(p.description || ''),
+                  imageUrl: String(p.imageUrl || ''),
+                  japaUnlockCount: Number(p.japaUnlockCount || 0),
+                  translations: p.translations,
+                })),
+              );
+            })
+            .catch(() => {});
         }
       }
     } catch (error) {
@@ -1585,7 +1624,7 @@ const HomeScreen = () => {
                     : item.sub;
               return (
                 <TouchableOpacity
-                  key={item.route}
+                  key={(item as any).tileKey || item.route}
                   style={[
                     styles.tile,
                     isOddLastTile && styles.tileFullWidth,
@@ -1630,13 +1669,23 @@ const HomeScreen = () => {
                       navigation.navigate(item.route);
                       return;
                     }
-                    if (item.route === 'SevaHubCatalog') {
-                      if (lekhanaCategory?.id) {
-                        navigation.navigate('SevaHubCatalog', {
-                          categoryId: String(lekhanaCategory.id),
-                          categoryKey: String(lekhanaCategory.key || ''),
-                          categoryName: String(
+                    if (item.route === 'SevaHubForm') {
+                      const book = (item as any).sevaProduct;
+                      if (lekhanaCategory?.id && book?.id) {
+                        navigation.navigate('SevaHubForm', {
+                          sevaCategoryId: String(lekhanaCategory.id),
+                          sevaCategoryKey: String(lekhanaCategory.key || ''),
+                          sevaCategoryName: String(
                             lekhanaCategory.name || 'Lekhana Grandhalu',
+                          ),
+                          sevaProductId: String(book.id),
+                          sevaProductTitle: String(item.itemName || book.title),
+                          sevaProductDescription: String(
+                            item.sub || book.description || '',
+                          ),
+                          sevaProductImageUrl: String(book.imageUrl || ''),
+                          sevaProductJapaUnlockCount: Number(
+                            book.japaUnlockCount || 0,
                           ),
                         });
                       } else {
@@ -1668,18 +1717,7 @@ const HomeScreen = () => {
                         />
                       )}
                     </View>
-                    {item.route === 'TempleReclaim' ? (
-                      <View style={styles.tileTextBesideIcon}>
-                        <Text
-                          style={styles.tileTitleBesideIcon}
-                          numberOfLines={2}>
-                          {item.title}
-                        </Text>
-                        <Text style={styles.tileSub} numberOfLines={2}>
-                          {servicesSub}
-                        </Text>
-                      </View>
-                    ) : item.freeOfCost ? (
+                    {item.freeOfCost ? (
                       <Text style={styles.tileFreeLabel} numberOfLines={2}>
                         {t('freeOfCost')}
                       </Text>
@@ -1692,16 +1730,14 @@ const HomeScreen = () => {
                       </Text>
                     </View>
                   ) : null}
-                  {item.route === 'TempleReclaim' ? null : (
-                    <Text style={styles.tileTitle} numberOfLines={2}>
-                      {item.title}
-                    </Text>
-                  )}
+                  <Text style={styles.tileTitle} numberOfLines={2}>
+                    {item.title}
+                  </Text>
                   {noticeCount > 0 ? (
                     <Text style={styles.tileNoticeText}>
                       🔔 {t('homamNewNotifications', {count: noticeCount})}
                     </Text>
-                  ) : item.route === 'TempleReclaim' ? null : (
+                  ) : (
                     <Text style={styles.tileSub} numberOfLines={3}>
                       {servicesSub}
                     </Text>
@@ -2433,18 +2469,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '800',
     color: Colors.leafGreen,
-    includeFontPadding: false,
-  },
-  tileTextBesideIcon: {
-    flex: 1,
-    flexShrink: 1,
-    paddingRight: 24,
-  },
-  tileTitleBesideIcon: {
-    fontSize: 15,
-    lineHeight: 19,
-    fontWeight: '800',
-    color: Colors.sacredBrown,
     includeFontPadding: false,
   },
   tileTitle: {

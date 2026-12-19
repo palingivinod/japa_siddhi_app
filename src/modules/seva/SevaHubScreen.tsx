@@ -45,10 +45,18 @@ type SevaItem = {
   /** Short name for OOS popup (without free-of-cost suffix). */
   itemName: string;
   sub: string;
-  route: BookingScreen | 'Yantras' | 'SevaHubCatalog';
+  route:
+    | BookingScreen
+    | 'Yantras'
+    | 'SevaHubCatalog'
+    | 'SevaHubForm'
+    | 'TemplePrathistaYantras';
   stockKey?: string;
   categoryId?: string;
   categoryKey?: string;
+  categoryName?: string;
+  productId?: string;
+  productJapaUnlockCount?: number;
   imageUrl?: string;
 };
 
@@ -79,6 +87,7 @@ const SevaHubScreen = () => {
   const [annadanamEnabled, setAnnadanamEnabled] = useState(true);
   const [sevaStock, setSevaStock] = useState<SevaOfferingsStockMap>({});
   const [customCategories, setCustomCategories] = useState<any[]>([]);
+  const [lekhanaProducts, setLekhanaProducts] = useState<any[]>([]);
   const tabSwipe = useTabSwipe('SevaHub');
 
   useFocusEffect(
@@ -111,6 +120,24 @@ const SevaHubScreen = () => {
         setAnnadanamEnabled(nextEnabled);
         setSevaStock(nextStock);
         setCustomCategories(nextCategories);
+        const lekhanaCat = nextCategories.find((c: any) => {
+          const nm = String(c?.name || '').toLowerCase();
+          return nm.includes('lekhana') || nm.includes('grandh');
+        });
+        if (lekhanaCat?.id) {
+          apiService
+            .get(
+              `/home/seva-hub-categories/${encodeURIComponent(String(lekhanaCat.id))}/products`,
+            )
+            .then(pRes => {
+              if (!active) return;
+              const prods: any[] = Array.isArray(pRes?.data?.data?.products)
+                ? pRes.data.data.products
+                : [];
+              setLekhanaProducts(prods);
+            })
+            .catch(() => {});
+        }
         setReadCache(
           'seva:hub',
           {
@@ -194,8 +221,47 @@ const SevaHubScreen = () => {
         sub: t('tileYantrasSub'),
         route: 'Yantras',
       },
+      {
+        icon: 'templePrathistaYantra' as AppIconName,
+        title: `${t('templePrathistaYantras')} ${freeOfCostBracket}`,
+        itemName: t('templePrathistaYantras'),
+        sub: t('templePrathistaYantrasSub'),
+        route: 'TemplePrathistaYantras',
+      },
     ];
     customCategories.forEach(category => {
+      const catNameLower = String(category.name || '').toLowerCase();
+      const isLekhana =
+        catNameLower.includes('lekhana') || catNameLower.includes('grandh');
+      if (isLekhana && lekhanaProducts.length > 0) {
+        lekhanaProducts.forEach(product => {
+          const localizedProd = getLocalizedYantra(
+            {
+              title: product.title,
+              description: product.description,
+              translations: product.translations,
+            },
+            language,
+          );
+          const prodName =
+            localizedProd.title || String(product.title || 'Seva item');
+          all.push({
+            icon: 'ramakoti' as AppIconName,
+            title: `${prodName} ${freeOfCostBracket}`,
+            itemName: prodName,
+            sub: localizedProd.description || t('tileLekhanaGrandhaluSub'),
+            route: 'SevaHubForm',
+            stockKey: String(category.key || ''),
+            categoryId: String(category.id || ''),
+            categoryKey: String(category.key || ''),
+            categoryName: String(category.name || 'Lekhana Grandhalu'),
+            productId: String(product.id || ''),
+            productJapaUnlockCount: Number(product.japaUnlockCount || 0),
+            imageUrl: String(product.imageUrl || category.imageUrl || ''),
+          });
+        });
+        return;
+      }
       const localized = getLocalizedYantra(
         {
           title: category.name,
@@ -222,7 +288,7 @@ const SevaHubScreen = () => {
       .sort((a, b) =>
         a.itemName.localeCompare(b.itemName, undefined, {sensitivity: 'base'}),
       );
-  }, [t, language, annadanamEnabled, freeOfCostBracket, customCategories]);
+  }, [t, language, annadanamEnabled, freeOfCostBracket, customCategories, lekhanaProducts]);
 
   const onSevaPress = (item: SevaItem) => {
     const stockRoute = item.stockKey || item.route;
@@ -243,6 +309,19 @@ const SevaHubScreen = () => {
         t,
         onAllow: () => navigation.navigate(item.route),
         onAlreadyOrderedOk: () => navigation.navigate('SevaHub'),
+      });
+      return;
+    }
+    if (item.route === 'SevaHubForm') {
+      navigation.navigate('SevaHubForm', {
+        sevaCategoryId: item.categoryId,
+        sevaCategoryKey: item.categoryKey,
+        sevaCategoryName: item.categoryName || item.itemName,
+        sevaProductId: item.productId,
+        sevaProductTitle: item.itemName,
+        sevaProductDescription: item.sub,
+        sevaProductImageUrl: item.imageUrl,
+        sevaProductJapaUnlockCount: item.productJapaUnlockCount,
       });
       return;
     }

@@ -188,6 +188,11 @@ const OtherActivitiesScreen = () => {
       {!loading && !error
         ? posts.map(post => (
             <View key={post.id} style={styles.post}>
+              {feed === 'homam' && homamEnrolled ? (
+                <Text style={styles.subscriptionHeading}>
+                  Monthly Subscription Post
+                </Text>
+              ) : null}
               {post.dateLabel ? (
                 <Text style={styles.date}>{post.dateLabel}</Text>
               ) : null}
@@ -252,6 +257,12 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.leafGreen,
     marginBottom: 4,
+  },
+  subscriptionHeading: {
+    color: '#B45309',
+    fontWeight: '900',
+    fontSize: 15,
+    marginBottom: 6,
   },
   post: {
     backgroundColor: Colors.white,

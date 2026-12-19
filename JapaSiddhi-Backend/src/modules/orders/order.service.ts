@@ -352,6 +352,7 @@ class OrderService {
       type === 'SHIVAKOTI_BOOKS' ||
       type === 'BIRAVA_PENDANT' ||
       type === 'YANTRAS' ||
+      type === 'TEMPLE_PRATHISTA_YANTRA' ||
       number.startsWith('PB') ||
       number.startsWith('GM') ||
       number.startsWith('HB') ||
@@ -359,6 +360,7 @@ class OrderService {
       number.startsWith('SK') ||
       number.startsWith('BP') ||
       number.startsWith('YT') ||
+      number.startsWith('TPY') ||
       item.includes('pooja bhasmam') ||
       item.includes('pooja bhasma') ||
       item.includes('gou maya') ||

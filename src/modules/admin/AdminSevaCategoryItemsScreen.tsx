@@ -172,6 +172,9 @@ const AdminSevaCategoryItemsScreen = () => {
           )}
           <View style={styles.copy}>
             <Text style={styles.name}>{item.title}</Text>
+            <Text selectable style={styles.meta}>
+              Item ID: {item.id}
+            </Text>
             {item.description ? (
               <Text style={styles.desc} numberOfLines={2}>
                 {item.description}

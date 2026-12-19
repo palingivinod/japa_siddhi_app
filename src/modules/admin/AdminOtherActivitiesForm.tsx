@@ -152,7 +152,8 @@ const AdminOtherActivitiesForm = ({
   const [maxVisible, setMaxVisible] = useState(DEFAULT_MAX_VISIBLE);
   const [live, setLive] = useState<LivePost[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [standaloneTitle, setStandaloneTitle] = useState('');
+  const defaultHomamTitle = feed === 'homam' ? 'Monthly Subscription Post' : '';
+  const [standaloneTitle, setStandaloneTitle] = useState(defaultHomamTitle);
   const [standaloneDescription, setStandaloneDescription] = useState('');
   const [standaloneLink, setStandaloneLink] = useState('');
   const [standaloneLinkLabel, setStandaloneLinkLabel] = useState('');
@@ -411,7 +412,7 @@ const AdminOtherActivitiesForm = ({
       });
       applyServerData(response.data?.data || {});
       setDrafts([]);
-      setStandaloneTitle('');
+      setStandaloneTitle(defaultHomamTitle);
       setStandaloneLinkLabel('');
       setStandaloneDescription('');
       setStandaloneLink('');
@@ -599,7 +600,11 @@ const AdminOtherActivitiesForm = ({
 
       {drafts.length === 0 ? (
         <>
-          <Text style={styles.fieldLabel}>1. Title (optional)</Text>
+          <Text style={styles.fieldLabel}>
+            {feed === 'homam'
+              ? '1. Title for enrolled users (editable)'
+              : '1. Title (optional)'}
+          </Text>
           <TextInput
             style={styles.inputSingle}
             value={standaloneTitle}

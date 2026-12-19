@@ -174,7 +174,7 @@ const HomeBanner: React.FC<Props> = ({
           </View>
         ) : showTotalJapa ? (
           <View style={[styles.slot, styles.slotTop]} pointerEvents="none">
-            <View style={[styles.card, styles.cardTopFull, styles.totalCountCard]}>
+            <View style={styles.totalCountPlain}>
               <Text
                 style={styles.totalCountLabel}
                 numberOfLines={1}
@@ -303,20 +303,33 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     paddingHorizontal: 6,
   },
+  totalCountPlain: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+  },
   totalCountLabel: {
-    color: Colors.sacredBrown,
-    fontWeight: '700',
-    fontSize: 12.5,
-    lineHeight: 16,
+    color: '#4A2511',
+    fontWeight: '800',
+    fontSize: 14,
+    lineHeight: 18,
     textAlign: 'center',
+    textShadowColor: 'rgba(255, 250, 235, 0.95)',
+    textShadowOffset: {width: 0, height: 1},
+    textShadowRadius: 4,
   },
   totalCountNumber: {
-    color: '#B45309',
+    color: '#9A3412',
     fontWeight: '900',
-    fontSize: 19,
-    lineHeight: 22,
+    fontSize: 23,
+    lineHeight: 26,
     textAlign: 'center',
-    marginTop: 3,
+    marginTop: 2,
     fontVariant: ['tabular-nums'],
+    textShadowColor: 'rgba(255, 250, 235, 0.98)',
+    textShadowOffset: {width: 0, height: 1},
+    textShadowRadius: 5,
   },
 });

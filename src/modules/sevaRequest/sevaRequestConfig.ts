@@ -6,6 +6,7 @@ export type SevaRequestKey =
   | 'ShivakotiBooks'
   | 'GouMayaBhasma'
   | 'Yantras'
+  | 'TemplePrathistaYantras'
   | 'SevaHub';
 
 export type SevaRequestKind =
@@ -14,6 +15,7 @@ export type SevaRequestKind =
   | 'SHIVAKOTI_BOOKS'
   | 'GOU_MAYA_BHASMA'
   | 'YANTRAS'
+  | 'TEMPLE_PRATHISTA_YANTRA'
   | 'SEVA_HUB';
 
 export type SevaRequestConfig = {
@@ -25,6 +27,7 @@ export type SevaRequestConfig = {
     | 'ShivakotiBooksReview'
     | 'GouMayaBhasmaReview'
     | 'YantrasReview'
+    | 'TemplePrathistaYantrasReview'
     | 'SevaHubReview';
   icon: AppIconName;
   titleKey:
@@ -32,13 +35,15 @@ export type SevaRequestConfig = {
     | 'biravaPendant'
     | 'shivakotiBooks'
     | 'gouMayaBhasma'
-    | 'yantras';
+    | 'yantras'
+    | 'specifyYourYantra';
   detailKey:
     | 'homaBhasmaDesc'
     | 'biravaPendantSub'
     | 'shivakotiBooksIntro'
     | 'gouMayaBhasmaDesc'
-    | 'yantrasDesc';
+    | 'yantrasDesc'
+    | 'templePrathistaYantrasSub';
   pendingTitleKey:
     | 'homaBhasmaPendingOrderTitle'
     | 'biravaPendingOrderTitle'
@@ -189,6 +194,19 @@ export const SEVA_REQUESTS: Record<SevaRequestKey, SevaRequestConfig> = {
     registerNoteKey: 'yantrasRegisterNote',
     matchOrder: matchYantras,
   },
+  TemplePrathistaYantras: {
+    kind: 'TEMPLE_PRATHISTA_YANTRA',
+    formRoute: 'TemplePrathistaYantras',
+    reviewRoute: 'TemplePrathistaYantrasReview',
+    icon: 'templePrathistaYantra',
+    titleKey: 'specifyYourYantra',
+    detailKey: 'templePrathistaYantrasSub',
+    pendingTitleKey: 'yantrasPendingOrderTitle',
+    pendingMessageKey: 'yantrasPendingOrderMessage',
+    registerNoteKey: 'yantrasRegisterNote',
+    matchOrder: (type: string, _name: string, num: string) =>
+      type === 'TEMPLE_PRATHISTA_YANTRA' || num.startsWith('TPY'),
+  },
   SevaHub: {
     kind: 'SEVA_HUB',
     formRoute: 'SevaHub',
@@ -212,6 +230,9 @@ export const sevaRequestFromRoute = (name: string): SevaRequestConfig => {
   }
   if (name.startsWith('GouMaya')) {
     return SEVA_REQUESTS.GouMayaBhasma;
+  }
+  if (name.startsWith('TemplePrathistaYantra')) {
+    return SEVA_REQUESTS.TemplePrathistaYantras;
   }
   if (name.startsWith('Yantra')) {
     return SEVA_REQUESTS.Yantras;

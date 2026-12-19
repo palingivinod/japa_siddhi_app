@@ -167,6 +167,9 @@ const HomamUpdatesScreen = () => {
               <View
                 key={item.id}
                 style={[styles.card, !item.isRead && styles.cardNew]}>
+                <Text style={styles.subscriptionHeading}>
+                  Monthly Subscription Post
+                </Text>
                 <View style={styles.cardHead}>
                   <Text style={styles.cardTitle}>{item.title || '🔥'}</Text>
                   {!item.isRead ? (
@@ -256,6 +259,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   retryText: {color: Colors.sacredBrown, fontWeight: '800'},
+  subscriptionHeading: {
+    color: '#B45309',
+    fontWeight: '900',
+    fontSize: 15,
+    marginBottom: 6,
+  },
   card: {
     backgroundColor: Colors.white,
     borderRadius: 16,

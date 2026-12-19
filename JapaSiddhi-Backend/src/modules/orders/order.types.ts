@@ -6,6 +6,7 @@ export type OrderType =
   | 'SHIVAKOTI_BOOKS'
   | 'GOU_MAYA_BHASMA'
   | 'YANTRAS'
+  | 'TEMPLE_PRATHISTA_YANTRA'
   | 'SEVA_HUB'
   | 'SPIRITUAL_PRODUCT'
   | 'ANNADANAM'

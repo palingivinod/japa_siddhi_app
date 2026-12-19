@@ -205,6 +205,11 @@ const AdminProductsScreen = () => {
           <View key={item.key} style={styles.card}>
             <View style={styles.copy}>
               <Text style={styles.name}>{item.name}</Text>
+              {item.categoryId || item.key ? (
+                <Text selectable style={styles.meta}>
+                  ID: {item.categoryId || item.key}
+                </Text>
+              ) : null}
               <Text
                 style={[
                   styles.meta,

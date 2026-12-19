@@ -495,7 +495,9 @@ const AdminSevaDetailListScreen = () => {
 
   // Checklist & Broadcast State
   const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
-  const [broadcastTitle, setBroadcastTitle] = useState('');
+  const [broadcastTitle, setBroadcastTitle] = useState(
+    sevaType === 'NITHYA_HOMAM' ? 'Monthly Subscription Post' : '',
+  );
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [broadcastSchedule, setBroadcastSchedule] = useState<'Now' | 'Later'>(
     'Now',

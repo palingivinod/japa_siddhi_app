@@ -474,6 +474,7 @@ class DonationService {
       kind === 'SHIVAKOTI_BOOKS' ||
       kind === 'GOU_MAYA_BHASMA' ||
       kind === 'YANTRAS' ||
+      kind === 'TEMPLE_PRATHISTA_YANTRA' ||
       kind === 'SEVA_HUB';
 
     // Delivery orders: alternative phone is mandatory for smooth delivery.
@@ -701,6 +702,12 @@ class DonationService {
         itemName = requestedName || 'Yantras';
       }
       orderType = 'YANTRAS';
+    } else if (kind === 'TEMPLE_PRATHISTA_YANTRA') {
+      const requestedName = String((data as any).yantraTitle || '').trim();
+      itemName = requestedName
+        ? `Temple Prathista Yantra - ${requestedName}`
+        : 'Temple Prathista Yantras';
+      orderType = 'TEMPLE_PRATHISTA_YANTRA';
     } else if (kind === 'SEVA_HUB') {
       const {
         getSevaHubCategory,
@@ -767,6 +774,7 @@ class DonationService {
       kind === 'SHIVAKOTI_BOOKS' ||
       kind === 'GOU_MAYA_BHASMA' ||
       kind === 'YANTRAS' ||
+      kind === 'TEMPLE_PRATHISTA_YANTRA' ||
       kind === 'SEVA_HUB';
 
     if (!isRequestOrder) {
@@ -804,6 +812,7 @@ class DonationService {
       kind === 'SHIVAKOTI_BOOKS' ||
       kind === 'GOU_MAYA_BHASMA' ||
       kind === 'YANTRAS' ||
+      kind === 'TEMPLE_PRATHISTA_YANTRA' ||
       kind === 'SEVA_HUB' ||
       kind === 'BANA_LINGAM'
         ? deliveryLines
@@ -821,7 +830,9 @@ class DonationService {
                 ? 'PB'
                 : kind === 'YANTRAS'
                   ? 'YT'
-                  : kind === 'SEVA_HUB'
+                  : kind === 'TEMPLE_PRATHISTA_YANTRA'
+                    ? 'TPY'
+                    : kind === 'SEVA_HUB'
                     ? 'SV'
                     : undefined;
     const order = await orderService.create({

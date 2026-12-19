@@ -128,6 +128,8 @@ const SevaRequestScreen = () => {
   const [savedAddresses, setSavedAddresses] = useState<string[]>([]);
   const [savedModalVisible, setSavedModalVisible] = useState(false);
   const [comments, setComments] = useState('');
+  const [customYantraType, setCustomYantraType] = useState('');
+  const isTemplePrathistaYantra = request.kind === 'TEMPLE_PRATHISTA_YANTRA';
   const [largePhoto, setLargePhoto] = useState<number | null>(null);
   const [hasActiveOrder, setHasActiveOrder] = useState(false);
   const [activeOrder, setActiveOrder] = useState<any>(null);
@@ -442,7 +444,9 @@ const SevaRequestScreen = () => {
       pinCode: parsed.pinCode,
       comments: comments.trim(),
       yantraId: yantraId || undefined,
-      yantraTitle: yantraTitle || undefined,
+      yantraTitle: isTemplePrathistaYantra
+        ? customYantraType.trim()
+        : yantraTitle || undefined,
       yantraDescription: yantraDescription || undefined,
       yantraImageUrl: yantraImageUrl || undefined,
       sevaCategoryId: sevaCategoryId || undefined,
@@ -461,6 +465,7 @@ const SevaRequestScreen = () => {
       fullName.trim() &&
       isMobile(mobile) &&
       address.trim() &&
+      (!isTemplePrathistaYantra || customYantraType.trim()) &&
       !hasActiveOrder &&
       !reorderCooldown,
   );
@@ -498,6 +503,16 @@ const SevaRequestScreen = () => {
           subtitle={t(request.detailKey)}
         />
       )}
+      {isTemplePrathistaYantra ? (
+        <View style={styles.prathistaNoteBox}>
+          <Text style={styles.prathistaNoteLine}>
+            {t('templePrathistaFreeNote')}
+          </Text>
+          <Text style={styles.prathistaNoteSubLine}>
+            {t('templePrathistaSizeNote')}
+          </Text>
+        </View>
+      ) : null}
       {hasActiveOrder ? (
         <View style={styles.pendingOrderBanner}>
           <Text style={styles.pendingOrderIcon}>⏳</Text>
@@ -624,6 +639,15 @@ const SevaRequestScreen = () => {
           {t('flatDoorStreetAreaNote')}
         </Text>
       </View>
+      {isTemplePrathistaYantra ? (
+        <FormField
+          label={`${t('specifyTemplePrathistaYantra')} *`}
+          placeholder={t('specifyTemplePrathistaYantra')}
+          value={customYantraType}
+          onChangeText={setCustomYantraType}
+          maxLength={200}
+        />
+      ) : null}
       <FormField
         label={t('comments')}
         placeholder={t('generalCommentsPlaceholder')}
@@ -656,6 +680,16 @@ const SevaRequestScreen = () => {
           disabled={!ready && !gatesError}
         />
       )}
+      {isTemplePrathistaYantra ? (
+        <TouchableOpacity
+          style={styles.donateLinkBtn}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('MonthlySupport')}>
+          <Text style={styles.donateLinkText}>
+            🙏 {t('willingToDonateClickHere')}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
       <SavedAddressSelectorModal
         visible={savedModalVisible}
         addresses={savedAddresses}
@@ -721,6 +755,44 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontSize: 14,
     lineHeight: 20,
+  },
+  prathistaNoteBox: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+  prathistaNoteLine: {
+    color: Colors.sacredBrown,
+    fontWeight: '800',
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  prathistaNoteSubLine: {
+    color: Colors.textPrimary,
+    fontWeight: '600',
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 3,
+  },
+  donateLinkBtn: {
+    marginTop: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.templeGold,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+  },
+  donateLinkText: {
+    color: Colors.sacredBrown,
+    fontWeight: '800',
+    fontSize: 14,
+    textAlign: 'center',
   },
   label: {
     color: Colors.leafGreen,
