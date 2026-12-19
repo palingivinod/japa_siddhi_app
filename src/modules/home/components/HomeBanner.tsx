@@ -175,16 +175,56 @@ const HomeBanner: React.FC<Props> = ({
         ) : showTotalJapa ? (
           <View style={[styles.slot, styles.slotTop]} pointerEvents="none">
             <View style={styles.totalCountPlain}>
-              <Text
-                style={styles.totalCountLabel}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.78}>
-                {t('heroOngoingJapaCount')}
-              </Text>
-              <Text style={styles.totalCountNumber} numberOfLines={1}>
-                {displayCount.toLocaleString('en-IN')}
-              </Text>
+              <View style={styles.strokeWrap}>
+                {[
+                  [-1, 0],
+                  [1, 0],
+                  [0, -1],
+                  [0, 1],
+                ].map(([dx, dy], idx) => (
+                  <Text
+                    key={idx}
+                    style={[
+                      styles.totalCountLabel,
+                      styles.strokeLayer,
+                      {transform: [{translateX: dx}, {translateY: dy}]},
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}>
+                    {t('heroOngoingJapaCount')}
+                  </Text>
+                ))}
+                <Text
+                  style={styles.totalCountLabel}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}>
+                  {t('heroOngoingJapaCount')}
+                </Text>
+              </View>
+              <View style={[styles.strokeWrap, {marginTop: 2}]}>
+                {[
+                  [-1.2, 0],
+                  [1.2, 0],
+                  [0, -1.2],
+                  [0, 1.2],
+                ].map(([dx, dy], idx) => (
+                  <Text
+                    key={idx}
+                    style={[
+                      styles.totalCountNumber,
+                      styles.strokeLayer,
+                      {transform: [{translateX: dx}, {translateY: dy}]},
+                    ]}
+                    numberOfLines={1}>
+                    {displayCount.toLocaleString('en-IN')}
+                  </Text>
+                ))}
+                <Text style={styles.totalCountNumber} numberOfLines={1}>
+                  {displayCount.toLocaleString('en-IN')}
+                </Text>
+              </View>
             </View>
           </View>
         ) : null}
@@ -309,6 +349,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 2,
     paddingHorizontal: 4,
+  },
+  strokeWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+  },
+  strokeLayer: {
+    position: 'absolute',
+    color: '#FFFDF5',
+    textShadowColor: 'transparent',
   },
   totalCountLabel: {
     color: '#4A2511',
