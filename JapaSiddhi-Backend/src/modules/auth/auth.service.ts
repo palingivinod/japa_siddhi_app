@@ -1791,7 +1791,7 @@ class AuthService {
   }
 
   latestAppRelease(lang?: string) {
-    const latestVersion = environment.LATEST_APP_VERSION || '1.3.7';
+    const latestVersion = environment.LATEST_APP_VERSION || '1.3.8';
     return {
       latestVersion,
       releaseNotes: getAppReleaseNotes(latestVersion, lang),
