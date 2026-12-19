@@ -417,6 +417,16 @@ const AdminSevaCategoryItemEditScreen = () => {
       title={isEdit ? `Edit ${categoryName} item` : `Add ${categoryName} item`}
       tab="AdminDashboard"
       showBack>
+      {existingId ? (
+        <Text selectable style={styles.idText}>
+          Item ID: {existingId}
+        </Text>
+      ) : null}
+      {categoryId ? (
+        <Text selectable style={styles.idText}>
+          Category ID: {categoryId}
+        </Text>
+      ) : null}
       <Text style={styles.label}>Picture</Text>
       <TouchableOpacity
         style={styles.photoBox}
@@ -553,7 +563,7 @@ const AdminSevaCategoryItemEditScreen = () => {
 
       <Text style={styles.label}>Notification description</Text>
       <TextInput
-        style={[styles.input, styles.textArea]}
+        style={[styles.input, styles.area]}
         value={shippedNotifyMessage}
         onChangeText={setShippedNotifyMessage}
         placeholder="After you receive it, please send us a photo of you with the item. This helps us confirm delivery. Thank you for your devotion. 🙏"
@@ -638,6 +648,12 @@ const AdminSevaCategoryItemEditScreen = () => {
 export default AdminSevaCategoryItemEditScreen;
 
 const styles = StyleSheet.create({
+  idText: {
+    color: Colors.textSecondary,
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
   sectionTitle: {
     marginTop: 22,
     marginBottom: 4,

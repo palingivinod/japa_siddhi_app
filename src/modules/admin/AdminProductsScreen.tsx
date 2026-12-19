@@ -244,6 +244,7 @@ const AdminProductsScreen = () => {
                     onPress={() =>
                       navigation.navigate('AdminSevaCategoryEdit', {
                         id: item.categoryId,
+                        key: item.key,
                         name: item.name,
                         description: item.description,
                         imageUrl: item.imageUrl,

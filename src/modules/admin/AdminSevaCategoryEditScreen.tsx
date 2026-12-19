@@ -67,6 +67,9 @@ const AdminSevaCategoryEditScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const existingId = String(route.params?.id || '').trim();
+  const categoryKey = String(
+    route.params?.key || route.params?.categoryKey || '',
+  ).trim();
   const isEdit = Boolean(existingId);
 
   const initialTranslations = useMemo(
@@ -286,6 +289,16 @@ const AdminSevaCategoryEditScreen = () => {
       title={isEdit ? 'Edit Seva item' : 'Add Seva item'}
       tab="AdminDashboard"
       showBack>
+      {existingId ? (
+        <Text selectable style={styles.idText}>
+          Category ID: {existingId}
+        </Text>
+      ) : null}
+      {categoryKey ? (
+        <Text selectable style={styles.idText}>
+          Category Key: {categoryKey}
+        </Text>
+      ) : null}
       <Text style={styles.hint}>
         This creates a new Seva Hub category. After saving, use Manage items to
         add subcategories (picture, title, description, stock).
@@ -400,6 +413,12 @@ const AdminSevaCategoryEditScreen = () => {
 export default AdminSevaCategoryEditScreen;
 
 const styles = StyleSheet.create({
+  idText: {
+    color: Colors.textSecondary,
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
   hint: {
     color: Colors.textSecondary,
     fontSize: 13,

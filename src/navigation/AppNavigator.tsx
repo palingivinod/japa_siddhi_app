@@ -592,6 +592,7 @@ export type RootStackParamList = {
   AdminSevaCategoryEdit:
     | {
         id?: string;
+        key?: string;
         name?: string;
         description?: string;
         imageUrl?: string;
