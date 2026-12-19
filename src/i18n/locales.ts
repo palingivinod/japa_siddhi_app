@@ -76,7 +76,7 @@ export const hi: TranslationDict = {
   tileTempleReclaimSub: 'पवित्र मंदिरों के जीर्णोद्धार में सहयोग करें',
   tileLekhanaGrandhalu: 'लेखन ग्रंथालु',
   tileLekhanaGrandhaluSub: 'पवित्र आध्यात्मिक लेखन पुस्तकें',
-  heroOngoingJapaCount: 'दुनिया भर में वर्तमान जप संख्या',
+  heroOngoingJapaCount: 'दुनिया भर में जप संख्या',
   yantras: 'यंत्र',
   yantrasDesc:
     'आपको अपने आध्यात्मिक अभ्यास और घर की वेदी के लिए पवित्र यंत्र निःशुल्क प्राप्त होंगे।',
@@ -1270,7 +1270,7 @@ export const te: TranslationDict = {
   tileTempleReclaimSub: 'పవిత్ర ఆలయాల పునరుద్ధరణకు సహకరించండి',
   tileLekhanaGrandhalu: 'లేఖన గ్రంథాలు',
   tileLekhanaGrandhaluSub: 'పవిత్ర ఆధ్యాత్మిక రచనా పుస్తకాలు',
-  heroOngoingJapaCount: 'ప్రపంచవ్యాప్తంగా ప్రస్తుతం జరుగుతున్న జప సంఖ్య',
+  heroOngoingJapaCount: 'ప్రపంచవ్యాప్తంగా జరుగుతున్న జప సంఖ్య',
   yantras: 'యంత్రాలు',
   yantrasDesc:
     'మీ ఆధ్యాత్మిక సాధన మరియు ఇంటి పూజా స్థలం కోసం పవిత్ర యంత్రాలు ఉచితంగా అందుతాయి.',

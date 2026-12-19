@@ -63,7 +63,7 @@ export const kn: TranslationDict = {
   tileTempleReclaimSub: 'ಪವಿತ್ರ ದೇವಾಲಯಗಳ ಪುನರುಜ್ಜೀವನಕ್ಕೆ ಸಹಕರಿಸಿ',
   tileLekhanaGrandhalu: 'ಲೇಖನ ಗ್ರಂಥಗಳು',
   tileLekhanaGrandhaluSub: 'ಪವಿತ್ರ ಆಧ್ಯಾತ್ಮಿಕ ಬರವಣಿಗೆಯ ಪುಸ್ತಕಗಳು',
-  heroOngoingJapaCount: 'ಪ್ರಪಂಚದಾದ್ಯಂತ ಪ್ರಸ್ತುತ ನಡೆಯುತ್ತಿರುವ ಜಪ ಸಂಖ್ಯೆ',
+  heroOngoingJapaCount: 'ಪ್ರಪಂಚದಾದ್ಯಂತ ನಡೆಯುತ್ತಿರುವ ಜಪ ಸಂಖ್ಯೆ',
   gouMayaBhasma: 'ಪೂಜಾ ಭಸ್ಮ',
   gouMayaBhasmaDesc:
     'ಪೂಜೆ, ಅಭಿಷೇಕ ಮತ್ತು ಅಲಂಕಾರಕ್ಕಾಗಿ ಭಸ್ಮ. ಈ ಭಸ್ಮವನ್ನು ದೇಸಿ ಹಸುವಿನ ಸಗಣಿಯಿಂದ ತಯಾರಿಸಲಾಗುತ್ತದೆ.',

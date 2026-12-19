@@ -445,7 +445,7 @@ const en = {
   tileTempleReclaimSub: 'Support now to Restore & revive sacred temples',
   tileLekhanaGrandhalu: 'Lekhana Grandhalu',
   tileLekhanaGrandhaluSub: 'Sacred spiritual writing books',
-  heroOngoingJapaCount: 'Current ongoing japa count around world',
+  heroOngoingJapaCount: 'Ongoing japa count around world',
   yantras: 'Yantras',
   yantrasDesc:
     'You will receive sacred yantras free of charge for your spiritual practice and home altar.',

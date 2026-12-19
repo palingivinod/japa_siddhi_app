@@ -63,7 +63,7 @@ export const or: TranslationDict = {
   tileTempleReclaimSub: 'ପବିତ୍ର ମନ୍ଦିର ପୁନରୁଦ୍ଧାରରେ ସହଯୋଗ କରନ୍ତୁ',
   tileLekhanaGrandhalu: 'ଲେଖନ ଗ୍ରନ୍ଥାଳୁ',
   tileLekhanaGrandhaluSub: 'ପବିତ୍ର ଆଧ୍ୟାତ୍ମିକ ଲେଖା ପୁସ୍ତକ',
-  heroOngoingJapaCount: 'ବିଶ୍ୱବ୍ୟାପୀ ବର୍ତ୍ତମାନର ଜପ ସଂଖ୍ୟା',
+  heroOngoingJapaCount: 'ବିଶ୍ୱବ୍ୟାପୀ ଜପ ସଂଖ୍ୟା',
   gouMayaBhasma: 'ପୂଜା ଭସ୍ମ',
   gouMayaBhasmaDesc:
     'ପୂଜା, ଅଭିଷେକ ଓ ଅଲଙ୍କାର ପାଇଁ ଭସ୍ମ। ଏହି ଭସ୍ମ ଦେଶୀ ଗାଈ ଗୋବରରୁ ତିଆରି ହୁଏ।',
