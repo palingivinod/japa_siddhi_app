@@ -163,6 +163,37 @@ export const getPanchangForToday = async (
   return data as PanchangPayload;
 };
 
+const panchangDateMemoryCache = new Map<string, PanchangPayload>();
+
+/**
+ * Fetch panchang for a specific YYYY-MM-DD date (cached in memory per date/lang;
+ * delegates to the daily persistent cache when requesting today's IST date).
+ */
+export const getPanchangForDate = async (
+  isoDate: string,
+  lang: string,
+): Promise<PanchangPayload> => {
+  const language = String(lang || 'en').toLowerCase() || 'en';
+  const date = String(isoDate || '').slice(0, 10);
+  if (!date || date === istIsoDate()) {
+    return getPanchangForToday(language);
+  }
+  const cacheKey = `${date}_${language}`;
+  const cached = panchangDateMemoryCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+  const response = await apiService.get('/festivals/panchang', {
+    params: {date, lang: language},
+  });
+  const data = response.data?.data;
+  if (!data || typeof data !== 'object') {
+    throw new Error('Panchangam data missing from API.');
+  }
+  panchangDateMemoryCache.set(cacheKey, data as PanchangPayload);
+  return data as PanchangPayload;
+};
+
 const DAY_KEYS: TranslationKey[] = [
   'daySun',
   'dayMon',
