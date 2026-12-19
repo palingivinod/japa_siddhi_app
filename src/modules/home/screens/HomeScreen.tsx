@@ -507,6 +507,29 @@ const HomeScreen = () => {
         tone: 'green' as const,
         freeOfCost: true,
       },
+      ...lekhanaBooks.map(book => {
+        const localized = getLocalizedYantra(
+          {
+            title: book.title,
+            description: book.description,
+            translations: book.translations,
+          },
+          language,
+        );
+        const name = localized?.title || book.title;
+        return {
+          tileKey: `lekhana_${book.id}`,
+          title: name,
+          itemName: name,
+          sub: localized?.description || t('tileLekhanaGrandhaluSub'),
+          route: 'SevaHubForm',
+          icon: 'ramakoti' as AppIconName,
+          tone: 'gold' as const,
+          freeOfCost: true,
+          imageUrl: book.imageUrl || '',
+          sevaProduct: book,
+        };
+      }),
       {
         title: t('tileHomaBhasma'),
         itemName: t('tileHomaBhasma'),
@@ -559,29 +582,6 @@ const HomeScreen = () => {
         tone: 'gold' as const,
         freeOfCost: true,
       },
-      ...lekhanaBooks.map(book => {
-        const localized = getLocalizedYantra(
-          {
-            title: book.title,
-            description: book.description,
-            translations: book.translations,
-          },
-          language,
-        );
-        const name = localized?.title || book.title;
-        return {
-          tileKey: `lekhana_${book.id}`,
-          title: name,
-          itemName: name,
-          sub: localized?.description || t('tileLekhanaGrandhaluSub'),
-          route: 'SevaHubForm',
-          icon: 'ramakoti' as AppIconName,
-          tone: 'gold' as const,
-          freeOfCost: true,
-          imageUrl: book.imageUrl || '',
-          sevaProduct: book,
-        };
-      }),
     ],
     [t, language, lekhanaCategory, lekhanaBooks],
   );
