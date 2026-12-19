@@ -129,21 +129,13 @@ const NithyaHomamScreen = () => {
           }
         }
 
-        // Enrolled + Homam updates → open updates only (never the enroll UI).
-        if (
-          active &&
-          nextEnrollment?.status === 'Active' &&
-          nextUpdatesTotal > 0
-        ) {
-          navigation.replace('HomamUpdates', {source: 'services'});
-        }
       };
 
       void load();
       return () => {
         active = false;
       };
-    }, [navigation]),
+    }, []),
   );
 
   return (
@@ -192,52 +184,15 @@ const NithyaHomamScreen = () => {
         </View>
       ) : null}
 
-      {!loading && enrollment ? (
-        <View style={styles.statusCard}>
-          <Text style={styles.statusLabel}>{t('yourEnrollment')}</Text>
-          <Text style={styles.statusCode}>{enrollment.code}</Text>
-          <Text style={styles.statusMeta}>
-            {t(
-              enrollment.stage === 'Verified'
-                ? 'stageVerified'
-                : enrollment.stage === 'Inactive'
-                  ? 'stageInactive'
-                  : 'stagePendingVerification',
-            )}{' '}
-            •{' '}
-            {t(
-              enrollment.status === 'Active'
-                ? 'statusActive'
-                : enrollment.status === 'Inactive'
-                  ? 'statusInactive'
-                  : 'statusPending',
-            )}
-          </Text>
-          {enrollment.status === 'Pending' ? (
-            <Text style={styles.hint}>{t('homamPendingHint')}</Text>
-          ) : null}
-          {enrollment.status === 'Inactive' ? (
-            <Text style={styles.hint}>{t('homamInactiveHint')}</Text>
-          ) : null}
-          {enrollment.status === 'Active' ? (
-            <Text style={styles.hint}>{t('homamActiveHint')}</Text>
-          ) : null}
-        </View>
-      ) : null}
-
       {!loading ? (
         <>
-          {!enrollment ? (
-            <>
-              <Text style={styles.section}>{t('benefitsLabel')}</Text>
-              {BENEFITS.map(item => (
-                <View key={item.key} style={styles.row}>
-                  <Text style={styles.benefitEmoji}>{item.emoji}</Text>
-                  <Text style={styles.item}>{t(item.key)}</Text>
-                </View>
-              ))}
-            </>
-          ) : null}
+          <Text style={styles.section}>{t('benefitsLabel')}</Text>
+          {BENEFITS.map(item => (
+            <View key={item.key} style={styles.row}>
+              <Text style={styles.benefitEmoji}>{item.emoji}</Text>
+              <Text style={styles.item}>{t(item.key)}</Text>
+            </View>
+          ))}
 
           <Text style={styles.howTitle}>
             {t('howWeDoHomam') || 'How we do homam'}
@@ -249,14 +204,10 @@ const NithyaHomamScreen = () => {
               {t('introVideoPlayError') || 'Could not play this video.'}
             </Text>
           )}
-        </>
-      ) : null}
 
-      {!loading && (!enrollment || enrollment.status === 'Inactive') ? (
-        <>
           <View style={styles.gap} />
           <PrimaryButton
-            title={enrollment ? 'ENROLL AGAIN' : 'ENROLL NOW'}
+            title="ENROLL NOW"
             onPress={() => navigation.navigate('HomamEnroll')}
           />
         </>

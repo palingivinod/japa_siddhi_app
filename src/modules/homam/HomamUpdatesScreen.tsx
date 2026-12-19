@@ -12,6 +12,7 @@ import {
 import {useFocusEffect, useRoute} from '@react-navigation/native';
 
 import {useLanguage} from '../../i18n/LanguageContext';
+import apiService from '../../services/apiService';
 import {logEngagement} from '../../services/engagement';
 import {playIntroVideo} from '../../services/introVideos';
 import {resolveMediaUrl} from '../../services/profilePhoto';
@@ -67,12 +68,25 @@ const HomamUpdatesScreen = () => {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState('');
+  const [homamEnrolled, setHomamEnrolled] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setFailed(false);
     try {
-      const raw = await fetchHomamUpdatesRaw();
+      const [raw, homamRes] = await Promise.all([
+        fetchHomamUpdatesRaw(),
+        apiService.get('/donations/homam-status').catch(() => null),
+      ]);
+      if (homamRes) {
+        const st = homamRes.data?.data || null;
+        const pay = String(st?.paymentStatus || '').toUpperCase();
+        const ord = String(st?.orderStatus || '').toUpperCase();
+        const isInactive = ord === 'INACTIVE' || ord === 'CANCELLED';
+        setHomamEnrolled(
+          Boolean(st?.id) && !isInactive && (pay === 'SUCCESS' || ord === 'ACTIVE'),
+        );
+      }
       const rows = filterVisibleSevaUpdates(raw);
       setItems(rows);
       // Admin analytics: opened from the Services card or from a notification.
@@ -200,7 +214,11 @@ const HomamUpdatesScreen = () => {
                   </TouchableOpacity>
                 ) : null}
 
-                {item.linkUrl ? (
+                {item.linkUrl &&
+                !(
+                  homamEnrolled &&
+                  /\/book(\/|$|\?)/i.test(item.linkUrl)
+                ) ? (
                   <TouchableOpacity
                     style={styles.linkBtn}
                     activeOpacity={0.85}

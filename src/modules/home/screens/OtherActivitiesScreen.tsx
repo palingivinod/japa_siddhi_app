@@ -18,7 +18,7 @@ import {
   fetchFeedPosts,
   OtherPost,
 } from '../../../services/activities';
-import {getApiError} from '../../../services/apiService';
+import apiService, {getApiError} from '../../../services/apiService';
 import {logEngagement} from '../../../services/engagement';
 import {playIntroVideo} from '../../../services/introVideos';
 import {resolveMediaUrl} from '../../../services/profilePhoto';
@@ -45,13 +45,30 @@ const OtherActivitiesScreen = () => {
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState('');
   const [viewerUri, setViewerUri] = useState<string | null>(null);
+  const [homamEnrolled, setHomamEnrolled] = useState(false);
   const postOpensLogged = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const rows = await fetchFeedPosts(feed);
+      const [rows, homamRes] = await Promise.all([
+        fetchFeedPosts(feed),
+        feed === 'homam'
+          ? apiService.get('/donations/homam-status').catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (feed === 'homam' && homamRes) {
+        const st = homamRes.data?.data || null;
+        const pay = String(st?.paymentStatus || '').toUpperCase();
+        const ord = String(st?.orderStatus || '').toUpperCase();
+        const isInactive = ord === 'INACTIVE' || ord === 'CANCELLED';
+        setHomamEnrolled(
+          Boolean(st?.id) &&
+            !isInactive &&
+            (pay === 'SUCCESS' || ord === 'ACTIVE'),
+        );
+      }
       setPosts(rows);
       // Per-post analytics: one open per visible post when the list is shown.
       if (!postOpensLogged.current && rows.length) {
@@ -181,7 +198,12 @@ const OtherActivitiesScreen = () => {
               {post.description ? (
                 <Text style={styles.description}>{post.description}</Text>
               ) : null}
-              {post.linkUrl ? (
+              {post.linkUrl &&
+              !(
+                feed === 'homam' &&
+                homamEnrolled &&
+                /\/book(\/|$|\?)/i.test(post.linkUrl)
+              ) ? (
                 <TouchableOpacity
                   style={styles.linkBtn}
                   activeOpacity={0.85}

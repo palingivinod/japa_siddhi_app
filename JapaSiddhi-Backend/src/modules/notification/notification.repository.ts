@@ -526,7 +526,7 @@ class NotificationRepository {
         user_opened = 1,
         opened_at = CASE
           WHEN IFNULL(user_opened, 0) = 1 THEN opened_at
-          ELSE CURRENT_TIMESTAMP
+          ELSE ?
         END,
         expires_at = CASE
           WHEN IFNULL(action_type, '') IN (
@@ -553,7 +553,7 @@ class NotificationRepository {
       WHERE id = ?
       AND user_id = ?
       `,
-      [id, userId],
+      [new Date().toISOString(), id, userId],
     );
 
     if (Number(result?.affectedRows || 0) > 0) {
@@ -783,12 +783,12 @@ class NotificationRepository {
           user_opened = 1,
           opened_at = CASE
             WHEN IFNULL(user_opened, 0) = 1 THEN opened_at
-            ELSE CURRENT_TIMESTAMP
+            ELSE ?
           END
         WHERE user_id = ?
           AND (IFNULL(is_read, 0) = 0 OR IFNULL(user_opened, 0) = 0)
         `,
-        [userId],
+        [new Date().toISOString(), userId],
       );
     } catch {
       await mysql.query(
@@ -886,13 +886,13 @@ class NotificationRepository {
           user_opened = 1,
           opened_at = CASE
             WHEN IFNULL(user_opened, 0) = 1 THEN opened_at
-            ELSE CURRENT_TIMESTAMP
+            ELSE ?
           END
         WHERE user_id = ?
           AND (IFNULL(is_read, 0) = 0 OR IFNULL(user_opened, 0) = 0)
           AND (${matchSql})
         `,
-        [userId, ...matchParams],
+        [new Date().toISOString(), userId, ...matchParams],
       );
     } catch {
       await mysql.query(
@@ -966,13 +966,13 @@ class NotificationRepository {
           user_opened = 1,
           opened_at = CASE
             WHEN IFNULL(user_opened, 0) = 1 THEN opened_at
-            ELSE CURRENT_TIMESTAMP
+            ELSE ?
           END
         WHERE user_id = ?
           AND action_type = ?
           AND (IFNULL(is_read, 0) = 0 OR IFNULL(user_opened, 0) = 0)
         `,
-        [userId, actionType],
+        [new Date().toISOString(), userId, actionType],
       );
     } catch {
       await mysql.query(
