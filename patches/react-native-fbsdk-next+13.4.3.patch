@@ -1,0 +1,37 @@
+diff --git a/node_modules/react-native-fbsdk-next/ios/RCTFBSDK/login/RCTFBSDKLoginManager.m b/node_modules/react-native-fbsdk-next/ios/RCTFBSDK/login/RCTFBSDKLoginManager.m
+index 3ffb92f..a0b4ba2 100644
+--- a/node_modules/react-native-fbsdk-next/ios/RCTFBSDK/login/RCTFBSDKLoginManager.m
++++ b/node_modules/react-native-fbsdk-next/ios/RCTFBSDK/login/RCTFBSDKLoginManager.m
+@@ -78,18 +78,20 @@ + (BOOL)requiresMainQueueSetup
+     FBSDKLoginConfiguration *configuration;
+     FBSDKLoginTracking tracking = [loginTracking  isEqualToString: @"limited"] ? FBSDKLoginTrackingLimited : FBSDKLoginTrackingEnabled;
+ 
+-    if ( ( ![nonce isEqual:[NSNull null]] ) && ( [nonce length] != 0 ) ) {
+-        configuration =
+-        [[FBSDKLoginConfiguration alloc] initWithPermissions:permissions
+-                                                    tracking: tracking
+-                                                       nonce:nonce
+-         ];
+-    } else {
+-        configuration =
+-        [[FBSDKLoginConfiguration alloc] initWithPermissions:permissions
+-                                                    tracking: tracking
+-         ];
+-    }
++    // Keep Facebook login in the in-app Safari View Controller. Do not switch
++    // to the Facebook app or the default Safari browser (App Review Guideline 4).
++    FBSDKCodeVerifier *codeVerifier = [[FBSDKCodeVerifier alloc] init];
++    NSString *loginNonce = ((nonce != nil) && ![nonce isEqual:[NSNull null]] && ([nonce length] != 0))
++      ? nonce
++      : [[NSUUID UUID] UUIDString];
++    configuration =
++    [[FBSDKLoginConfiguration alloc] initWithPermissions:permissions
++                                                tracking:tracking
++                                                   nonce:loginNonce
++                                         messengerPageId:nil
++                                                authType:nil
++                                               appSwitch:FBSDKAppSwitchDisabled
++                                            codeVerifier:codeVerifier];
+ 
+     [_loginManager
+      logInFromViewController: nil
