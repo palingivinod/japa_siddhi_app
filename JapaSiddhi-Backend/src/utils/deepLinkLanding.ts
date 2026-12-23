@@ -137,9 +137,13 @@ export const renderDeepLinkLanding = (input: {
         }
         return false;
       };
-      setTimeout(function () {
-        window.location.href = target;
-      }, 150);
+      // iOS Safari shows "address is invalid" if the installed build lacks the scheme.
+      if (!isIOS) {
+        setTimeout(function () {
+          window.location.href = target;
+        }, 150);
+      }
+      window.__isIOSLanding = isIOS;
       setTimeout(function () {
         var hint = document.getElementById('dl-hint');
         if (hint) { hint.className = 'hint show'; }
@@ -151,17 +155,6 @@ export const renderDeepLinkLanding = (input: {
           window.location.href = url.toString();
         } catch (e) {}
       };
-      if (isIOS) {
-        document.addEventListener('DOMContentLoaded', function () {
-          var appBtn = document.getElementById('dl-app');
-          if (appBtn) { appBtn.setAttribute('href', deepLink); }
-          var storeBtn = document.getElementById('dl-store');
-          if (storeBtn) {
-            storeBtn.setAttribute('href', ${JSON.stringify(APPSTORE)});
-            storeBtn.textContent = storeBtn.textContent.replace('Play Store', 'App Store');
-          }
-        });
-      }
     })();
   </script>
 </head>
@@ -180,6 +173,18 @@ export const renderDeepLinkLanding = (input: {
     <a id="dl-app" href="${escapeHtml(intentUrl)}" class="btn-app" onclick="return window.__openAppDeepLink(event);">${openInApp}</a>
     <a id="dl-store" href="${PLAYSTORE}" class="btn-play">${downloadPlay}</a>
   </div>
+  <script>
+    (function () {
+      if (!window.__isIOSLanding) { return; }
+      var appBtn = document.getElementById('dl-app');
+      if (appBtn) { appBtn.setAttribute('href', ${JSON.stringify(input.appDeepLink)}); }
+      var storeBtn = document.getElementById('dl-store');
+      if (storeBtn) {
+        storeBtn.setAttribute('href', ${JSON.stringify(APPSTORE)});
+        storeBtn.textContent = storeBtn.textContent.replace('Play Store', 'App Store');
+      }
+    })();
+  </script>
 </body>
 </html>
   `.trim();
