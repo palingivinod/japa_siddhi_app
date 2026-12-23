@@ -1106,6 +1106,35 @@ const AdminSevaDetailListScreen = () => {
     );
   }, [manualDevotees, sevaType, activeTab, preferDateFilter, paymentMonth]);
 
+  const preferDateDaySummary = useMemo(() => {
+    if (
+      sevaType !== 'ANNADANAM' ||
+      !preferDateFilter ||
+      preferDateFilter === '__none__' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(preferDateFilter)
+    ) {
+      return null;
+    }
+    let dayTotalAmount = 0;
+    for (const item of items) {
+      const amt = Number(item.amount) || 0;
+      if (amt <= 0) {
+        continue;
+      }
+      const dates = parsePreferDates(item.preferDate);
+      const dayCount = Math.max(1, dates.length);
+      dayTotalAmount += amt / dayCount;
+    }
+    const roundedAmount = Math.round(dayTotalAmount);
+    const persons = Math.round(dayTotalAmount / 80);
+    return {
+      dateLabel: formatPreferDate(preferDateFilter) || preferDateFilter,
+      devotees: items.length,
+      amount: roundedAmount,
+      persons,
+    };
+  }, [sevaType, preferDateFilter, items]);
+
   const tabCounts = useMemo(() => {
     if (sevaType !== 'ANNADANAM') {
       return counts;
@@ -1622,6 +1651,34 @@ const AdminSevaDetailListScreen = () => {
         ) : null}
 
         {/* Empty Notice */}
+        {!loading && !error && preferDateDaySummary ? (
+          <View style={styles.daySummaryCard}>
+            <Text style={styles.daySummaryTitle}>
+              📅 {preferDateDaySummary.dateLabel} — Anna Santharpana Summary
+            </Text>
+            <View style={styles.daySummaryRow}>
+              <View style={styles.daySummaryStat}>
+                <Text style={styles.daySummaryValue}>
+                  {preferDateDaySummary.devotees}
+                </Text>
+                <Text style={styles.daySummaryLabel}>Devotees</Text>
+              </View>
+              <View style={styles.daySummaryStat}>
+                <Text style={styles.daySummaryValue}>
+                  ₹{preferDateDaySummary.amount.toLocaleString('en-IN')}
+                </Text>
+                <Text style={styles.daySummaryLabel}>Day Amount</Text>
+              </View>
+              <View style={styles.daySummaryStat}>
+                <Text style={[styles.daySummaryValue, styles.daySummaryPersons]}>
+                  {preferDateDaySummary.persons}
+                </Text>
+                <Text style={styles.daySummaryLabel}>Persons (÷ ₹80)</Text>
+              </View>
+            </View>
+          </View>
+        ) : null}
+
         {!loading &&
         !error &&
         items.length === 0 &&
@@ -3244,6 +3301,49 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.sacredBrown,
     flex: 1,
+  },
+  daySummaryCard: {
+    backgroundColor: '#FFF7E6',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: Colors.templeGold,
+    padding: 14,
+    marginBottom: 14,
+  },
+  daySummaryTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+    marginBottom: 10,
+  },
+  daySummaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  daySummaryStat: {
+    flex: 1,
+    backgroundColor: Colors.white,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#F3E6D0',
+  },
+  daySummaryValue: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: Colors.sacredBrown,
+  },
+  daySummaryPersons: {
+    color: Colors.leafGreen,
+  },
+  daySummaryLabel: {
+    marginTop: 2,
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.textSecondary,
   },
   preferDateBadge: {
     paddingHorizontal: 9,

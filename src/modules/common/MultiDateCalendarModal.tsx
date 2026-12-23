@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {
+  Alert,
   Modal,
   StyleSheet,
   Text,
@@ -9,15 +10,28 @@ import {
 import {Calendar, DateData} from 'react-native-calendars';
 
 import Colors from '../../theme/colors';
-import {parsePreferDates} from '../../utils/preferDates';
+import {formatPreferDateLabel, parsePreferDates} from '../../utils/preferDates';
 import {useSheetBottomPad} from '../../utils/safeArea';
 
 type Props = {
   visible: boolean;
   dates: string[];
   minimumDate?: string;
+  /** If set, tapping a date more than N days from today shows a confirm alert. */
+  confirmAfterDays?: number;
   onCancel: () => void;
   onConfirm: (dates: string[]) => void;
+};
+
+const daysBetweenIso = (fromIso: string, toIso: string): number => {
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fromIso);
+  const b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toIso);
+  if (!a || !b) {
+    return 0;
+  }
+  const t1 = Date.UTC(Number(a[1]), Number(a[2]) - 1, Number(a[3]));
+  const t2 = Date.UTC(Number(b[1]), Number(b[2]) - 1, Number(b[3]));
+  return Math.round((t2 - t1) / 86400000);
 };
 
 const todayStamp = (): string => {
@@ -35,6 +49,7 @@ const MultiDateCalendarModal: React.FC<Props> = ({
   visible,
   dates,
   minimumDate,
+  confirmAfterDays,
   onCancel,
   onConfirm,
 }) => {
@@ -72,12 +87,35 @@ const MultiDateCalendarModal: React.FC<Props> = ({
     if (iso < minDate) {
       return;
     }
-    setDraft(prev => {
-      if (prev.includes(iso)) {
-        return prev.filter(d => d !== iso);
+    if (draft.includes(iso)) {
+      setDraft(prev => prev.filter(d => d !== iso));
+      return;
+    }
+    if (confirmAfterDays && confirmAfterDays > 0) {
+      const diffDays = daysBetweenIso(todayStamp(), iso);
+      if (diffDays > confirmAfterDays) {
+        const label = formatPreferDateLabel(iso);
+        Alert.alert(
+          'Confirm Prefer Date',
+          `You are selecting ${label}, which is ${diffDays} days from today. Are you sure you want to select this date?`,
+          [
+            {text: 'Change Date', style: 'cancel'},
+            {
+              text: 'OK',
+              onPress: () => {
+                setDraft(prev =>
+                  prev.includes(iso)
+                    ? prev
+                    : parsePreferDates([...prev, iso].join(',')),
+                );
+              },
+            },
+          ],
+        );
+        return;
       }
-      return parsePreferDates([...prev, iso].join(','));
-    });
+    }
+    setDraft(prev => parsePreferDates([...prev, iso].join(',')));
   };
 
   if (!visible) {

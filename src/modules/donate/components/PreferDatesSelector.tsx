@@ -107,6 +107,7 @@ const PreferDatesSelector = ({dates, onChangeDates, persons = 0}: Props) => {
       <MultiDateCalendarModal
         visible={showCalendar}
         dates={sorted}
+        confirmAfterDays={30}
         onCancel={() => setShowCalendar(false)}
         onConfirm={applyDates}
       />
