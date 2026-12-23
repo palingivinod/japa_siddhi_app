@@ -410,7 +410,7 @@ const en = {
   bhasmamReorderCooldownMessage:
     'You ordered {{item}} on {{orderedOn}}. You can order again after 30 days, on {{availableOn}}.',
   tileAnnadanam: 'Anna Santharpana',
-  tileAnnadanamSub: 'Book Here',
+  tileAnnadanamSub: 'Book Seva',
   tileNithyaHomam: 'Homam & Abhishekam',
   tileNithyaHomamSub: 'Enroll Here',
   tileRamakoti: 'Rama Koti Books',
@@ -1431,7 +1431,7 @@ const en = {
   dailyGoalLabel: 'DAILY GOAL',
   dailyGoalCompletedLine: 'You completed daily goal {{count}}',
   extraJapasTodayLine: 'You chanted extra {{count}}',
-  todayChantedTotalLine: 'Today you chanted {{count}} japas',
+  todayChantedTotalLine: 'Total you chanted {{count}} japas',
   japasPerDay: 'Japas / day',
   deadlineLabel: 'DEADLINE',
   overallProgressJapas: 'Overall: {{completed}} / {{target}} Japas',

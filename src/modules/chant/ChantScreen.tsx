@@ -1760,7 +1760,7 @@ const ChantScreen = () => {
                 {t('todayChantedTotalLine', {
                   count: todayTotal.toLocaleString(),
                 }) ||
-                  `Today you chanted ${todayTotal.toLocaleString()} japas`}
+                  `Total you chanted ${todayTotal.toLocaleString()} japas`}
               </Text>
         </View>
           ) : (

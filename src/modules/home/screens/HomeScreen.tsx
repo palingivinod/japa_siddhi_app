@@ -1799,9 +1799,6 @@ const HomeScreen = () => {
                   </Text>
                 </View>
               </View>
-              <View style={styles.panchangButtonRight}>
-                <Text style={styles.panchangButtonArrow}>→</Text>
-              </View>
             </TouchableOpacity>
           </View>
 
@@ -1960,8 +1957,8 @@ const styles = StyleSheet.create({
     color: DONE_COLOR,
   },
   todoCardWrapper: {
-    marginTop: 14,
-    marginBottom: 4,
+    marginTop: 0,
+    marginBottom: 16,
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: '#E8D2A6',
