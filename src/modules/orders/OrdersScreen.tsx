@@ -61,6 +61,30 @@ const isShippedStatus = (raw: string) => {
   );
 };
 
+const ORDER_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+const formatOrderedDate = (raw?: string | null): string => {
+  const s = String(raw || '').trim();
+  if (!s) {
+    return '';
+  }
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (iso) {
+    const m = ORDER_MONTHS[Number(iso[2]) - 1];
+    if (m) {
+      return `${Number(iso[3])} ${m} ${iso[1]}`;
+    }
+  }
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) {
+    return `${d.getDate()} ${ORDER_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  }
+  return s.slice(0, 10);
+};
+
 const isCancelledStatus = (raw: string) => {
   const s = String(raw || '')
     .toLowerCase()
@@ -351,6 +375,11 @@ const OrdersScreen = () => {
                 <Text style={styles.name}>
                   {item.orderNumber || `Order #${item.id}`}
                 </Text>
+                {formatOrderedDate(item.createdAt || item.created_at) ? (
+                  <Text style={styles.orderedDate}>
+                    Ordered Date: {formatOrderedDate(item.createdAt || item.created_at)}
+                  </Text>
+                ) : null}
                 <Text style={styles.meta}>
                   {tt(
                     String(
@@ -625,4 +654,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   confirmCancelText: { color: Colors.white, fontWeight: '800' },
+  orderedDate: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.leafGreen,
+    marginTop: 2,
+  },
 });
