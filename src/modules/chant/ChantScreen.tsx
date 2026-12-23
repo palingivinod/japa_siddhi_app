@@ -1756,6 +1756,12 @@ const ChantScreen = () => {
                 }) ||
                   `You chanted extra ${extrasToday.toLocaleString()}`}
               </Text>
+              <Text style={styles.todayTotalLine}>
+                {t('todayChantedTotalLine', {
+                  count: todayTotal.toLocaleString(),
+                }) ||
+                  `Today you chanted ${todayTotal.toLocaleString()} japas`}
+              </Text>
         </View>
           ) : (
             <Text style={styles.dailyGoalLine}>
@@ -2121,6 +2127,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     color: Colors.sacredBrown,
+    textAlign: 'center',
+  },
+  todayTotalLine: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: Colors.templeGold,
     textAlign: 'center',
   },
   countZone: {

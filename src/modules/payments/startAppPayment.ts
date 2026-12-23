@@ -18,6 +18,8 @@ export type AppPaymentInput = {
   gothram?: string;
   nakshatram?: string;
   comments?: string;
+  /** Anna Santharpana: shown on the thank-you greeting card only. */
+  persons?: number;
   onVerified?: (info: {
     paymentId: string;
     orderId: string;
@@ -213,12 +215,21 @@ export async function startAppPayment(input: AppPaymentInput) {
     const isMonthlySupport = /monthly\s*support/i.test(
       String(input.seva || input.purpose || ''),
     );
+    const isAnnadanam = /annadanam/i.test(String(input.seva || ''));
     if (input.skipNavigation) {
       return;
     }
     navigateTo(
-      isMonthlySupport ? 'MonthlySupportThankYou' : 'PaymentConfirmation',
-      confirmationParams,
+      isMonthlySupport || isAnnadanam
+        ? 'MonthlySupportThankYou'
+        : 'PaymentConfirmation',
+      isAnnadanam
+        ? {
+            ...confirmationParams,
+            variant: 'annadanam',
+            persons: Number(input.persons) || 0,
+          }
+        : confirmationParams,
     );
   } catch {
     await websiteFallback(input);

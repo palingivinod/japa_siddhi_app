@@ -168,7 +168,7 @@ const AdminDashboardScreen = () => {
                 ? 'Who opened Anna Santharpana messages (readers A–Z)'
                 : item.title === 'Nithya Homam Analytics'
                 ? 'Who opened homam messages (readers A–Z)'
-                : item.title === 'Galary'
+                : item.title === 'Gallery'
                 ? 'Categories and photo, video, audio posts for users'
                 : item.title === 'Todo List'
                 ? 'Tasks by area — Daily Activities, Seva Hub, Rewards and more'

@@ -92,7 +92,7 @@ const ADMIN_CONTROL_ITEMS_RAW: Array<{
   {title: 'Donation Analytics', route: 'AdminDonationAnalytics'},
   {title: 'Feedback', route: 'AdminFeedback'},
   {title: 'Festival Analytics', route: 'AdminFestivalAnalytics'},
-  {title: 'Galary', route: 'AdminGallery'},
+  {title: 'Gallery', route: 'AdminGallery'},
   {title: 'Japa Analytics', route: 'AdminJapaAnalytics'},
   {title: 'Japa Management', route: 'AdminJapa'},
   {title: 'Samuhika Japa Analytics', route: 'AdminSamuhikaAnalytics'},

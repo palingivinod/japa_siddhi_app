@@ -276,6 +276,7 @@ const PrivateJapaScreen = () => {
       const endDateStr = istIsoDate(endDate);
 
       let createdGoalId: number | undefined;
+      let resolvedDailyTarget = finalDailyTarget;
       try {
         const goalRes = await apiService.post('/japa-goals', {
           mantraType: 'PERSONAL',
@@ -290,6 +291,10 @@ const PrivateJapaScreen = () => {
         createdGoalId =
           Number(goalRes?.data?.data?.goalId || goalRes?.data?.data?.id || 0) ||
           undefined;
+        const serverDaily = Number(goalRes?.data?.data?.dailyTarget || 0);
+        if (serverDaily > 0) {
+          resolvedDailyTarget = serverDaily;
+        }
       } catch (err) {
         console.warn('Could not save japa goal:', err);
       }
@@ -302,7 +307,7 @@ const PrivateJapaScreen = () => {
         personalMantraId,
         goal: finalGoal,
         totalGoal: finalGoal,
-        dailyTarget: finalDailyTarget,
+        dailyTarget: resolvedDailyTarget,
         japaGoalId: createdGoalId,
         goalType: 'date',
         endDate: formatDate(endDate),

@@ -20,6 +20,9 @@ import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import SelectField from '../common/SelectField';
 import AnnadanamMembersSelector, {RATE_PER_PERSON} from './components/AnnadanamMembersSelector';
+import AnnadanamConfirmModal, {
+  formatConfirmDate,
+} from './components/AnnadanamConfirmModal';
 import PreferDatesSelector from './components/PreferDatesSelector';
 import {startAppPayment} from '../payments/startAppPayment';
 import {
@@ -45,8 +48,10 @@ const GeneralAnnadanamScreen = () => {
   const [profileHasSpouse, setProfileHasSpouse] = useState(false);
   const [preferDates, setPreferDates] = useState<string[]>([]);
   const [comments, setComments] = useState('');
+  const [gothram, setGothram] = useState('');
   const [persons, setPersons] = useState(0);
   const [enabled, setEnabled] = useState(true);
+  const [confirmVisible, setConfirmVisible] = useState(false);
 
   const daysCount = preferDates.length;
   const totalAmount = persons * RATE_PER_PERSON * Math.max(daysCount, 0);
@@ -120,6 +125,10 @@ const GeneralAnnadanamScreen = () => {
           if (savedComments) {
             setComments(current => current || savedComments);
           }
+          setGothram(
+            current =>
+              current || String(profile?.gothram || stored?.gothram || ''),
+          );
           setGender(String(profile?.gender || stored?.gender || ''));
           const profileSpouse = String(
             profile?.spouseName ||
@@ -218,6 +227,26 @@ const GeneralAnnadanamScreen = () => {
       return;
     }
 
+    setConfirmVisible(true);
+  };
+
+  const effectiveForWhom = noForWhom
+    ? ''
+    : occasion === 'Anniversary'
+      ? anniversaryForWhom
+      : forWhom;
+  const effectivePersonName = noForWhom
+    ? ''
+    : (occasion === 'Anniversary'
+        ? spouseName
+        : forWhom === 'Self'
+          ? fullName
+          : personName
+      ).trim();
+
+  const proceedPay = async () => {
+    setConfirmVisible(false);
+    const cleanMobile = mobile.replace(/\D/g, '');
     const trimmedComments = comments.trim();
     void saveFormComments('general_annadanam', trimmedComments);
 
@@ -226,23 +255,14 @@ const GeneralAnnadanamScreen = () => {
       purpose: occasion,
       occasion,
       preferDate: serializePreferDates(preferDates),
-      forWhom: noForWhom
-        ? ''
-        : occasion === 'Anniversary'
-          ? anniversaryForWhom
-          : forWhom,
-      personName: noForWhom
-        ? ''
-        : (occasion === 'Anniversary'
-            ? spouseName
-            : forWhom === 'Self'
-              ? fullName
-              : personName
-          ).trim(),
+      forWhom: effectiveForWhom,
+      personName: effectivePersonName,
       seva: 'Annadanam',
       name: fullName.trim(),
       phone: cleanMobile,
+      gothram: gothram.trim(),
       comments: trimmedComments,
+      persons,
     });
   };
 
@@ -280,6 +300,40 @@ const GeneralAnnadanamScreen = () => {
     {label: t('occasionVardhanti'), value: 'Vardhanti'},
     {label: t('occasionPuja'), value: 'Puja related'},
     {label: t('occasionOthers'), value: 'Others'},
+  ];
+
+  const forWhomLabels: Record<string, string> = {
+    Self: t('forWhomSelf'),
+    Father: t('forWhomFather'),
+    Mother: t('forWhomMother'),
+    Children: t('forWhomChildren'),
+    Husband: t('forWhomHusband'),
+    Wife: t('forWhomWife'),
+    Other: t('forWhomOther'),
+  };
+
+  const confirmRows = [
+    {label: t('nameLabel'), value: fullName.trim()},
+    {label: t('mobileNumber'), value: cleanMobileReady},
+    {label: t('gothram'), value: gothram.trim()},
+    {
+      label: t('occasionLabel'),
+      value: occasions.find(o => o.value === occasion)?.label || occasion,
+    },
+    {
+      label: t('forWhom'),
+      value: forWhomLabels[effectiveForWhom] || effectiveForWhom,
+    },
+    {
+      label: t('personNameLabel'),
+      value: forWhom === 'Self' ? '' : effectivePersonName,
+    },
+    {label: t('noOfPersonsLabel'), value: persons > 0 ? String(persons) : ''},
+    {
+      label: `${t('preferDates')} (${daysCount})`,
+      value: preferDates.map(formatConfirmDate).join(', '),
+    },
+    {label: t('comments'), value: comments.trim()},
   ];
 
   return (
@@ -418,6 +472,13 @@ const GeneralAnnadanamScreen = () => {
               ) : null}
             </>
           ) : null}
+          <FormField
+            label={t('gothramOptional') || 'Gothram (Optional)'}
+            placeholder={t('gothram') || 'Enter Gothram'}
+            value={gothram}
+            onChangeText={setGothram}
+            maxLength={80}
+          />
           <AnnadanamMembersSelector
             persons={persons}
             onChangePersons={setPersons}
@@ -449,6 +510,20 @@ const GeneralAnnadanamScreen = () => {
             }
             disabled={!detailsReady}
             onPress={continuePay}
+          />
+          <AnnadanamConfirmModal
+            visible={confirmVisible}
+            title={t('annaConfirmTitle')}
+            hint={t('annaConfirmHint')}
+            rows={confirmRows}
+            totalLabel={t('totalAmount')}
+            totalAmount={totalAmount}
+            editLabel={t('editDetails')}
+            confirmLabel={t('proceedToPay')}
+            onEdit={() => setConfirmVisible(false)}
+            onConfirm={() => {
+              void proceedPay();
+            }}
           />
         </>
       )}

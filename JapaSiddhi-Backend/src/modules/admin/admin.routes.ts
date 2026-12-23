@@ -4863,6 +4863,79 @@ router.get('/orders/:id', async (req: Request, res: Response) => {
     } catch {
       merge = null;
     }
+    let userJapaCount = 0;
+    let userLastChantedAt = '';
+    let previousOrders: Array<{
+      id: string;
+      orderNo: string;
+      product: string;
+      orderType: string;
+      status: string;
+      createdAt: string;
+      userReceived: boolean;
+      userReceivedAt: string;
+    }> = [];
+    if (userIdNum > 0) {
+      try {
+        const japaRows = await mysql.query<any[]>(
+          `
+          SELECT
+            COALESCE(SUM(session_count), 0) AS totalJapa,
+            MAX(created_at) AS lastChantedAt
+          FROM japa_sessions
+          WHERE user_id = ?
+          `,
+          [userIdNum],
+        );
+        userJapaCount = Number(japaRows?.[0]?.totalJapa || 0) || 0;
+        userLastChantedAt = cleanTimestamp(japaRows?.[0]?.lastChantedAt) || '';
+      } catch {
+        userJapaCount = 0;
+        userLastChantedAt = '';
+      }
+      try {
+        const prevRows = await mysql.query<any[]>(
+          `
+          SELECT
+            o.id,
+            o.order_number AS orderNumber,
+            o.item_name AS itemName,
+            o.order_type AS orderType,
+            o.order_status AS orderStatus,
+            o.created_at AS createdAt,
+            COALESCE(o.user_received, 0) AS userReceived,
+            o.user_received_at AS userReceivedAt
+          FROM orders o
+          WHERE o.user_id = ?
+            AND o.id <> ?
+          ORDER BY o.id DESC
+          LIMIT 50
+          `,
+          [userIdNum, id],
+        );
+        previousOrders = (prevRows || []).map((r: any) => {
+          const rawNo = String(r.orderNumber || r.id || '');
+          return {
+            id: String(r.id),
+            orderNo: rawNo.startsWith('#') ? rawNo : `#${rawNo}`,
+            product: String(
+              r.itemName ||
+                (r.orderType ? String(r.orderType).replace(/_/g, ' ') : 'Order'),
+            ),
+            orderType: String(r.orderType || ''),
+            status: String(r.orderStatus || 'Processing')
+              .replace(/_/g, ' ')
+              .toLowerCase()
+              .replace(/\b\w/g, c => c.toUpperCase()),
+            createdAt: cleanTimestamp(r.createdAt) || '',
+            userReceived: Boolean(Number(r.userReceived || 0)),
+            userReceivedAt: cleanTimestamp(r.userReceivedAt) || '',
+          };
+        });
+      } catch {
+        previousOrders = [];
+      }
+    }
     return res.json({
       success: true,
       data: {
@@ -4870,6 +4943,9 @@ router.get('/orders/:id', async (req: Request, res: Response) => {
         statusHistory,
         savedAddresses,
         merge,
+        userJapaCount,
+        userLastChantedAt,
+        previousOrders,
         ...(shopify ? {shopify} : {}),
       },
     });

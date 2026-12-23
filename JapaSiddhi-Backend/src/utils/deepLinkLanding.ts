@@ -15,6 +15,11 @@ import {
 const PLAYSTORE =
   'https://play.google.com/store/apps/details?id=com.japasiddhi';
 
+// Set IOS_APP_STORE_URL (e.g. https://apps.apple.com/app/id123…) once live.
+const APPSTORE =
+  String(process.env.IOS_APP_STORE_URL || '').trim() ||
+  'https://apps.apple.com/search?term=Japa%20Siddhi';
+
 const escapeHtml = (value: string) =>
   String(value)
     .replace(/&/g, '&amp;')
@@ -118,6 +123,9 @@ export const renderDeepLinkLanding = (input: {
       var deepLink = ${JSON.stringify(input.appDeepLink)};
       var intentUrl = ${JSON.stringify(intentUrl)};
       var isAndroid = /Android/i.test(navigator.userAgent || '');
+      var isIOS =
+        /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       // Chrome/Brave often ignore custom japasiddhi:// taps; Intent URLs open the app.
       var target = isAndroid ? intentUrl : deepLink;
       window.__openAppDeepLink = function (e) {
@@ -143,6 +151,17 @@ export const renderDeepLinkLanding = (input: {
           window.location.href = url.toString();
         } catch (e) {}
       };
+      if (isIOS) {
+        document.addEventListener('DOMContentLoaded', function () {
+          var appBtn = document.getElementById('dl-app');
+          if (appBtn) { appBtn.setAttribute('href', deepLink); }
+          var storeBtn = document.getElementById('dl-store');
+          if (storeBtn) {
+            storeBtn.setAttribute('href', ${JSON.stringify(APPSTORE)});
+            storeBtn.textContent = storeBtn.textContent.replace('Play Store', 'App Store');
+          }
+        });
+      }
     })();
   </script>
 </head>
@@ -158,8 +177,8 @@ export const renderDeepLinkLanding = (input: {
     <h1>${title}</h1>
     <p>${subtitle}</p>
     <p id="dl-hint" class="hint">${notOpening}</p>
-    <a href="${escapeHtml(intentUrl)}" class="btn-app" onclick="return window.__openAppDeepLink(event);">${openInApp}</a>
-    <a href="${PLAYSTORE}" class="btn-play">${downloadPlay}</a>
+    <a id="dl-app" href="${escapeHtml(intentUrl)}" class="btn-app" onclick="return window.__openAppDeepLink(event);">${openInApp}</a>
+    <a id="dl-store" href="${PLAYSTORE}" class="btn-play">${downloadPlay}</a>
   </div>
 </body>
 </html>

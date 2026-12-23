@@ -253,6 +253,41 @@ app.get(['/book', '/book/:slug', '/booking', '/booking/:slug'], (req, res) => {
   );
 });
 
+app.get(
+  ['/.well-known/apple-app-site-association', '/apple-app-site-association'],
+  (_req, res) => {
+    // iOS Universal Links. appID = Apple Team ID + bundle id.
+    // Served as JSON with no redirect, otherwise iOS rejects it.
+    const appID = 'A3UN672L57.com.japasiddhi';
+    const paths = [
+      '/book',
+      '/book/*',
+      '/booking',
+      '/booking/*',
+      '/ms',
+      '/ms/*',
+      '/annasantharpana',
+      '/annadanam',
+      '/samuhika',
+      '/samuhika/*',
+    ];
+    res.setHeader('Content-Type', 'application/json');
+    res.json({
+      applinks: {
+        apps: [],
+        details: [
+          {
+            appID,
+            appIDs: [appID],
+            paths,
+            components: paths.map(p => ({'/': p})),
+          },
+        ],
+      },
+    });
+  },
+);
+
 app.get('/.well-known/assetlinks.json', (_req, res) => {
   // Must match applicationId + signing certs (upload/release + debug).
   // If Play App Signing is on, also add the Play Console "App signing key" SHA-256.

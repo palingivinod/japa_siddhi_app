@@ -11,6 +11,9 @@ import MenuCard from '../common/MenuCard';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import AnnadanamMembersSelector, {RATE_PER_PERSON} from './components/AnnadanamMembersSelector';
+import AnnadanamConfirmModal, {
+  formatConfirmDate,
+} from './components/AnnadanamConfirmModal';
 import PreferDatesSelector from './components/PreferDatesSelector';
 import {startAppPayment} from '../payments/startAppPayment';
 import {
@@ -55,6 +58,7 @@ const DonationFormScreen = () => {
   const [comments, setComments] = useState(
     String(params.comments || '').trim(),
   );
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const daysCount = preferDates.length;
   const [persons, setPersons] = useState(() => {
     const fromParam = Number(params.persons);
@@ -162,6 +166,13 @@ const DonationFormScreen = () => {
       return;
     }
 
+    setConfirmVisible(true);
+  };
+
+  const proceedPay = async () => {
+    setConfirmVisible(false);
+    const cleanMobile = mobile.replace(/\D/g, '');
+    const code = mobileCountry.callingCode.replace(/\D/g, '') || '91';
     const trimmedComments = comments.trim();
     void saveFormComments(commentSaveKey, trimmedComments);
 
@@ -177,6 +188,7 @@ const DonationFormScreen = () => {
       gothram: gothram.trim(),
       nakshatram: nakshatram.trim(),
       comments: trimmedComments,
+      persons,
     });
   };
 
@@ -255,6 +267,38 @@ const DonationFormScreen = () => {
         }
         disabled={!detailsReady}
         onPress={pay}
+      />
+      <AnnadanamConfirmModal
+        visible={confirmVisible}
+        title={t('annaConfirmTitle')}
+        hint={t('annaConfirmHint')}
+        rows={[
+          {label: t('nameLabel'), value: fullName.trim()},
+          {
+            label: t('mobileNumber'),
+            value: cleanMobile ? `+${countryCode} ${cleanMobile}` : '',
+          },
+          {label: t('gothram'), value: gothram.trim()},
+          {label: t('nakshatram'), value: nakshatram.trim()},
+          {label: t('occasionLabel'), value: occasion.trim()},
+          {
+            label: t('noOfPersonsLabel'),
+            value: persons > 0 ? String(persons) : '',
+          },
+          {
+            label: `${t('preferDates')} (${daysCount})`,
+            value: preferDates.map(formatConfirmDate).join(', '),
+          },
+          {label: t('comments'), value: comments.trim()},
+        ]}
+        totalLabel={t('totalAmount')}
+        totalAmount={totalAmount}
+        editLabel={t('editDetails')}
+        confirmLabel={t('proceedToPay')}
+        onEdit={() => setConfirmVisible(false)}
+        onConfirm={() => {
+          void proceedPay();
+        }}
       />
     </ScreenLayout>
   );

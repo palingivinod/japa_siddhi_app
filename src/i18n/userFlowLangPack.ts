@@ -9,6 +9,10 @@ type Pack = Partial<Record<TranslationKey, string>>;
  */
 export const userFlowLangPack: Record<string, Pack> = {
   hi: {
+    tapAnywhereToChant: 'जप करने के लिए कहीं भी टैप करें',
+    dailyGoalCompletedLine: 'आपने दैनिक लक्ष्य {{count}} पूरा कर लिया',
+    extraJapasTodayLine: 'आपने अतिरिक्त {{count}} जप किया',
+    todayChantedTotalLine: 'आज आपने कुल {{count}} जप किया',
     chooseHowToSignIn: 'साइन इन कैसे करें चुनें',
     loginWithEmail: 'ईमेल से लॉगिन',
     loginWithPhoneNumber: 'फ़ोन नंबर से लॉगिन',
@@ -109,6 +113,10 @@ export const userFlowLangPack: Record<string, Pack> = {
       'खाली छोड़ें तो सभी ऑर्डर कर सकते हैं। उदाहरण: 1 लाख के लिए 100000, 2 लाख के लिए 200000।',
   },
   te: {
+    tapAnywhereToChant: 'జపించడానికి ఎక్కడైనా తాకండి',
+    dailyGoalCompletedLine: 'మీరు రోజువారీ లక్ష్యం {{count}} పూర్తి చేశారు',
+    extraJapasTodayLine: 'మీరు అదనంగా {{count}} జపించారు',
+    todayChantedTotalLine: 'ఈరోజు మీరు మొత్తం {{count}} జపాలు జపించారు',
     chooseHowToSignIn: 'సైన్ ఇన్ ఎలా చేయాలో ఎంచుకోండి',
     loginWithEmail: 'ఇమెయిల్‌తో లాగిన్',
     loginWithPhoneNumber: 'ఫోన్ నంబర్‌తో లాగిన్',
@@ -208,6 +216,10 @@ export const userFlowLangPack: Record<string, Pack> = {
       'ఖాళీగా ఉంచితే అందరూ ఆర్డర్ చేయవచ్చు. ఉదా: 1 లక్షకు 100000, 2 లక్షలకు 200000.',
   },
   kn: {
+    tapAnywhereToChant: 'ಜಪಿಸಲು ಎಲ್ಲಿ ಬೇಕಾದರೂ ಟ್ಯಾಪ್ ಮಾಡಿ',
+    dailyGoalCompletedLine: 'ನೀವು ದೈನಂದಿನ ಗುರಿ {{count}} ಪೂರ್ಣಗೊಳಿಸಿದ್ದೀರಿ',
+    extraJapasTodayLine: 'ನೀವು ಹೆಚ್ಚುವರಿ {{count}} ಜಪಿಸಿದ್ದೀರಿ',
+    todayChantedTotalLine: 'ಇಂದು ನೀವು ಒಟ್ಟು {{count}} ಜಪಗಳನ್ನು ಜಪಿಸಿದ್ದೀರಿ',
     chooseHowToSignIn: 'ಹೇಗೆ ಸೈನ್ ಇನ್ ಮಾಡುವುದು ಆಯ್ಕೆಮಾಡಿ',
     loginWithEmail: 'ಇಮೇಲ್‌ನೊಂದಿಗೆ ಲಾಗಿನ್',
     loginWithPhoneNumber: 'ಫೋನ್ ಸಂಖ್ಯೆಯೊಂದಿಗೆ ಲಾಗಿನ್',
@@ -306,6 +318,10 @@ export const userFlowLangPack: Record<string, Pack> = {
       'ಖಾಲಿ ಬಿಟ್ಟರೆ ಎಲ್ಲರೂ ಆರ್ಡರ್ ಮಾಡಬಹುದು. ಉದಾ: 1 ಲಕ್ಷಕ್ಕೆ 100000, 2 ಲಕ್ಷಕ್ಕೆ 200000.',
   },
   ta: {
+    tapAnywhereToChant: 'ஜபிக்க எங்கேயும் தட்டவும்',
+    dailyGoalCompletedLine: 'நீங்கள் தினசரி இலக்கு {{count}} முடித்துவிட்டீர்கள்',
+    extraJapasTodayLine: 'நீங்கள் கூடுதலாக {{count}} ஜபித்தீர்கள்',
+    todayChantedTotalLine: 'இன்று நீங்கள் மொத்தம் {{count}} ஜபங்கள் ஜபித்தீர்கள்',
     chooseHowToSignIn: 'எப்படி உள்நுழைவது என்பதைத் தேர்ந்தெடுக்கவும்',
     loginWithEmail: 'மின்னஞ்சலில் உள்நுழைக',
     loginWithPhoneNumber: 'தொலைபேசி எண்ணில் உள்நுழைக',
@@ -404,6 +420,10 @@ export const userFlowLangPack: Record<string, Pack> = {
       'காலியாக விட்டால் அனைவரும் ஆர்டர் செய்யலாம். எ.கா: 1 லட்சத்திற்கு 100000, 2 லட்சத்திற்கு 200000.',
   },
   ml: {
+    tapAnywhereToChant: 'ജപിക്കാൻ എവിടെയെങ്കിലും ടാപ്പ് ചെയ്യുക',
+    dailyGoalCompletedLine: 'നിങ്ങൾ ദൈനംദിന ലക്ഷ്യം {{count}} പൂർത്തിയാക്കി',
+    extraJapasTodayLine: 'നിങ്ങൾ അധികമായി {{count}} ജപിച്ചു',
+    todayChantedTotalLine: 'ഇന്ന് നിങ്ങൾ ആകെ {{count}} ജപങ്ങൾ ജപിച്ചു',
     chooseHowToSignIn: 'എങ്ങനെ സൈൻ ഇൻ ചെയ്യണമെന്ന് തിരഞ്ഞെടുക്കുക',
     loginWithEmail: 'ഇമെയിൽ ഉപയോഗിച്ച് ലോഗിൻ',
     loginWithPhoneNumber: 'ഫോൺ നമ്പർ ഉപയോഗിച്ച് ലോഗിൻ',
@@ -502,6 +522,10 @@ export const userFlowLangPack: Record<string, Pack> = {
       'ശൂന്യമായി വിട്ടാൽ എല്ലാവർക്കും ഓർഡർ ചെയ്യാം. ഉദാ: 1 ലക്ഷത്തിന് 100000, 2 ലക്ഷത്തിന് 200000.',
   },
   mr: {
+    tapAnywhereToChant: 'जप करण्यासाठी कुठेही टॅप करा',
+    dailyGoalCompletedLine: 'तुम्ही दैनंदिन ध्येय {{count}} पूर्ण केले',
+    extraJapasTodayLine: 'तुम्ही अतिरिक्त {{count}} जप केला',
+    todayChantedTotalLine: 'आज तुम्ही एकूण {{count}} जप केला',
     chooseHowToSignIn: 'साइन इन कसे करायचे ते निवडा',
     loginWithEmail: 'ईमेलने लॉगिन',
     loginWithPhoneNumber: 'फोन नंबरने लॉगिन',
@@ -600,6 +624,10 @@ export const userFlowLangPack: Record<string, Pack> = {
       'रिकामे ठेवल्यास सर्वांना ऑर्डर करता येते. उदा: १ लाख साठी 100000, २ लाख साठी 200000.',
   },
   bn: {
+    tapAnywhereToChant: 'জপ করতে যেকোনো জায়গায় ট্যাপ করুন',
+    dailyGoalCompletedLine: 'আপনি দৈনিক লক্ষ্য {{count}} সম্পূর্ণ করেছেন',
+    extraJapasTodayLine: 'আপনি অতিরিক্ত {{count}} জপ করেছেন',
+    todayChantedTotalLine: 'আজ আপনি মোট {{count}} জপ করেছেন',
     chooseHowToSignIn: 'কীভাবে সাইন ইন করবেন বেছে নিন',
     loginWithEmail: 'ইমেইল দিয়ে লগইন',
     loginWithPhoneNumber: 'ফোন নম্বর দিয়ে লগইন',
@@ -698,6 +726,10 @@ export const userFlowLangPack: Record<string, Pack> = {
       'খালি রাখলে সবাই অর্ডার করতে পারবে। উদা: ১ লাখের জন্য 100000, ২ লাখের জন্য 200000।',
   },
   or: {
+    tapAnywhereToChant: 'ଜପ କରିବାକୁ ଯେକୌଣସି ସ୍ଥାନରେ ଟ୍ୟାପ୍ କରନ୍ତୁ',
+    dailyGoalCompletedLine: 'ଆପଣ ଦୈନିକ ଲକ୍ଷ୍ୟ {{count}} ସମ୍ପୂର୍ଣ୍ଣ କରିଛନ୍ତି',
+    extraJapasTodayLine: 'ଆପଣ ଅତିରିକ୍ତ {{count}} ଜପ କରିଛନ୍ତି',
+    todayChantedTotalLine: 'ଆଜି ଆପଣ ମୋଟ {{count}} ଜପ କରିଛନ୍ତି',
     chooseHowToSignIn: 'କିପରି ସାଇନ୍ ଇନ୍ କରିବେ ବାଛନ୍ତୁ',
     loginWithEmail: 'ଇମେଲ୍ ରେ ଲଗଇନ୍',
     loginWithPhoneNumber: 'ଫୋନ୍ ନମ୍ବରରେ ଲଗଇନ୍',

@@ -51,6 +51,11 @@ const MonthlySupportThankYouScreen = () => {
   ]);
   const amountLabel =
     paidAmount > 0 ? `₹${paidAmount.toLocaleString('en-IN')}` : '₹—';
+  // Same greeting card, reused for Anna Santharpana (General / Japa) payments.
+  const isAnna = route.params?.variant === 'annadanam';
+  const persons = Math.max(0, Math.floor(Number(route.params?.persons) || 0));
+  const personsText =
+    persons > 0 ? `${persons} ${persons === 1 ? 'person' : 'persons'}` : '';
 
   const paymentId = String(
     route.params?.confirmationId ||
@@ -109,7 +114,11 @@ const MonthlySupportThankYouScreen = () => {
   const displayName = name || 'Devotee';
   const shareCaption = [
     '🙏 Japa Siddhi – Bilva Patra Trust 🙏',
-    `I, ${displayName}, have contributed ${amountLabel} per month towards our temple Seva 🙏`,
+    isAnna
+      ? `I, ${displayName}, have offered Anna Santharpana Seva${
+          personsText ? ` for ${personsText}` : ''
+        } (${amountLabel}) 🙏 Let’s all join together!`
+      : `I, ${displayName}, have contributed ${amountLabel} per month towards our temple Seva 🙏`,
   ].join('\n');
 
   /** Capture thank-you card image (no Close / receipt buttons) and share it. */
@@ -224,12 +233,16 @@ const MonthlySupportThankYouScreen = () => {
             <Text style={styles.checkMark}>✓</Text>
           </View>
           <Text style={styles.heroTitle}>
-            {t('monthlySupportThankYouTitle') ||
-              'Thank You! Your Monthly Support is Confirmed'}
+            {isAnna
+              ? 'Thank You! Your Anna Santharpana Seva is Confirmed'
+              : t('monthlySupportThankYouTitle') ||
+                'Thank You! Your Monthly Support is Confirmed'}
           </Text>
           <Text style={styles.heroSub}>
-            {t('monthlySupportThankYouSub') ||
-              'Your devotion helps our temple Seva continue every month.'}
+            {isAnna
+              ? 'Your sacred offering helps serve Anna Prasadam to devotees.'
+              : t('monthlySupportThankYouSub') ||
+                'Your devotion helps our temple Seva continue every month.'}
           </Text>
         </View>
 
@@ -239,8 +252,15 @@ const MonthlySupportThankYouScreen = () => {
           </Text>
           <Text style={styles.amountValue}>
             {amountLabel}
-            <Text style={styles.amountSuffix}> / Month</Text>
+            {isAnna ? null : (
+              <Text style={styles.amountSuffix}> / Month</Text>
+            )}
           </Text>
+          {isAnna && persons > 0 ? (
+            <Text style={styles.personsLine}>
+              {t('noOfPersonsLabel')}: {persons}
+            </Text>
+          ) : null}
           <Text style={styles.amountFoot}>
             {t('togetherDivine') || 'Together for a cause divine'} 🙏
           </Text>
@@ -272,7 +292,11 @@ const MonthlySupportThankYouScreen = () => {
           <View style={styles.previewCopy}>
             <Text style={styles.previewName}>{displayName}</Text>
             <Text style={styles.previewText}>
-              {`I have contributed ${amountLabel} per month towards our temple Seva 🙏 Let’s all join together!`}
+              {isAnna
+                ? `I have offered Anna Santharpana Seva${
+                    personsText ? ` for ${personsText}` : ''
+                  } (${amountLabel}) 🙏 Let’s all join together!`
+                : `I have contributed ${amountLabel} per month towards our temple Seva 🙏 Let’s all join together!`}
             </Text>
             <Text style={styles.previewBrand}>
               Japa Siddhi · Bilva Patra Trust
@@ -435,6 +459,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: Colors.textSecondary,
+  },
+  personsLine: {
+    marginTop: 6,
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.leafGreen,
   },
   amountFoot: {
     marginTop: 8,

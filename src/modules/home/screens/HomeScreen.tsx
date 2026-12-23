@@ -1616,12 +1616,8 @@ const HomeScreen = () => {
                 sevaUnread + activityNewCount > 0
                   ? sevaUnread + activityNewCount
                   : 0;
-              const servicesSub =
-                item.route === 'NithyaHomam' && homamEnrolledActive
-                  ? t('activityHomamSub')
-                  : item.route === 'Donate' && annaEnrolledActive
-                    ? t('activityAnnaSub')
-                    : item.sub;
+              // Our Services tiles always show their Book Here / Enroll Here subtitle.
+              const servicesSub = item.sub;
               return (
                 <TouchableOpacity
                   key={(item as any).tileKey || item.route}
@@ -1787,6 +1783,28 @@ const HomeScreen = () => {
           ) : null}
 
           {/* After all Our Services tiles */}
+          <View style={styles.todoCardWrapper}>
+            <TouchableOpacity
+              style={styles.panchangButton}
+              onPress={() => navigation.navigate('Calendar')}
+              activeOpacity={0.85}>
+              <View style={styles.panchangButtonLeft}>
+                <Text style={styles.panchangButtonIcon}>✅</Text>
+                <View>
+                  <Text style={styles.panchangButtonText}>
+                    {t('todoList') || 'To-Do List'}
+                  </Text>
+                  <Text style={styles.todoCardSub}>
+                    {t('todoListSub') || 'Manage your daily spiritual tasks'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.panchangButtonRight}>
+                <Text style={styles.panchangButtonArrow}>→</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+
           <Animated.View
             style={[
               styles.panchangCardWrapper,
@@ -1940,6 +1958,21 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     color: DONE_COLOR,
+  },
+  todoCardWrapper: {
+    marginTop: 14,
+    marginBottom: 4,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#E8D2A6',
+    backgroundColor: Colors.white,
+    overflow: 'hidden',
+  },
+  todoCardSub: {
+    marginTop: 2,
+    fontSize: 12,
+    color: Colors.textSecondary,
+    fontWeight: '600',
   },
   panchangCardWrapper: {
     backgroundColor: '#FFFDF7',

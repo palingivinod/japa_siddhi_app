@@ -12,7 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {useFocusEffect, useRoute} from '@react-navigation/native';
+import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
 
 import Colors from '../../theme/colors';
 import PrimaryButton from '../common/PrimaryButton';
@@ -257,6 +257,18 @@ type OrderDetail = {
     statusCode?: string;
     at: string;
   }>;
+  userJapaCount?: number;
+  userLastChantedAt?: string;
+  previousOrders?: Array<{
+    id: string;
+    orderNo: string;
+    product: string;
+    orderType?: string;
+    status: string;
+    createdAt: string;
+    userReceived: boolean;
+    userReceivedAt?: string;
+  }>;
 };
 
 const formatWhen = (raw?: string | null): string => {
@@ -447,6 +459,7 @@ const EmailDetailRow = ({
 };
 
 const AdminOrderDetailsScreen = () => {
+  const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const {t} = useLanguage();
   const orderId = String(
@@ -576,6 +589,20 @@ const AdminOrderDetailsScreen = () => {
             status: String(row.status || row.statusCode || ''),
             statusCode: String(row.statusCode || ''),
             at: String(row.at || ''),
+          }))
+        : [],
+      userJapaCount: Number(data.userJapaCount || 0) || 0,
+      userLastChantedAt: String(data.userLastChantedAt || ''),
+      previousOrders: Array.isArray(data.previousOrders)
+        ? data.previousOrders.map((row: any) => ({
+            id: String(row.id || ''),
+            orderNo: String(row.orderNo || ''),
+            product: String(row.product || 'Order'),
+            orderType: String(row.orderType || ''),
+            status: String(row.status || ''),
+            createdAt: String(row.createdAt || ''),
+            userReceived: Boolean(row.userReceived),
+            userReceivedAt: String(row.userReceivedAt || ''),
           }))
         : [],
     };
@@ -1299,11 +1326,53 @@ const AdminOrderDetailsScreen = () => {
               </View>
             </View>
             <DetailRow label="User id" value={order.userId} />
+            <DetailRow
+              label="Overall Japa Count"
+              value={Number(order.userJapaCount || 0).toLocaleString('en-IN')}
+            />
+            <DetailRow
+              label="Last Chanted Date"
+              value={formatWhen(order.userLastChantedAt)}
+            />
             <EmailDetailRow label="Email" value={order.customerEmail} />
             <MobileDetailRow
               label="Mobile"
               value={order.customerMobile}
             />
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardLabel}>
+              Previous / Received Orders ({(order.previousOrders || []).length})
+            </Text>
+            {(order.previousOrders || []).length === 0 ? (
+              <Text style={styles.historyHint}>No previous orders</Text>
+            ) : (
+              (order.previousOrders || []).map(prev => (
+                <TouchableOpacity
+                  key={prev.id}
+                  style={styles.prevOrderRow}
+                  activeOpacity={0.75}
+                  onPress={() =>
+                    navigation.push('AdminOrderDetails', {orderId: prev.id})
+                  }>
+                  <View style={styles.prevOrderTop}>
+                    <Text style={styles.prevOrderNo} numberOfLines={1}>
+                      {prev.orderNo} · {prev.product}
+                    </Text>
+                    <Text style={styles.prevOrderStatus}>{prev.status}</Text>
+                  </View>
+                  <View style={styles.prevOrderMetaRow}>
+                    <Text style={styles.prevOrderDate}>
+                      {formatWhen(prev.createdAt)}
+                    </Text>
+                    {prev.userReceived ? (
+                      <Text style={styles.prevOrderReceived}>✓ Received</Text>
+                    ) : null}
+                  </View>
+                </TouchableOpacity>
+              ))
+            )}
           </View>
 
           <View style={styles.card}>
@@ -1815,6 +1884,43 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   centerBox: {paddingVertical: 20, alignItems: 'center'},
+  prevOrderRow: {
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: Colors.cardBorder,
+  },
+  prevOrderTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  prevOrderNo: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+  },
+  prevOrderStatus: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: Colors.templeGold,
+  },
+  prevOrderMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  prevOrderDate: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  prevOrderReceived: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.leafGreen,
+  },
   errorText: {color: Colors.error, marginBottom: 12, fontWeight: '600'},
   card: {
     backgroundColor: Colors.white,

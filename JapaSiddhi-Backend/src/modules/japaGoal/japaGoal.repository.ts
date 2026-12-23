@@ -341,7 +341,11 @@ class JapaGoalRepository {
     const catalogMantraId = isPersonal ? null : data.mantraId ?? null;
     const sameMantra = await mysql.query<any[]>(
       `
-      SELECT id, created_at AS createdAt
+      SELECT
+        id,
+        created_at AS createdAt,
+        end_date AS endDate,
+        notes
       FROM japa_goals
       WHERE user_id = ?
         AND status = 'ACTIVE'
@@ -365,12 +369,22 @@ class JapaGoalRepository {
         data.mantraId ?? null,
       ],
     );
-    const recentCutoff = Date.now() - 20000;
-    let recentId = 0;
+    const today = istToday();
+    const isIncomingCampaign = String(data.notes || '')
+      .toLowerCase()
+      .includes('samuhika campaign');
+    let existingId = 0;
     for (const row of sameMantra || []) {
-      const created = new Date(row.createdAt).getTime();
-      if (!recentId && Number.isFinite(created) && created >= recentCutoff) {
-        recentId = Number(row.id);
+      const rowNotes = String(row.notes || '').toLowerCase();
+      const rowIsCampaign = rowNotes.includes('samuhika campaign');
+      const rowEnd = this.asIsoDate(row.endDate);
+      if (
+        !existingId &&
+        !isIncomingCampaign &&
+        !rowIsCampaign &&
+        !this.isPastGrace(rowEnd, today)
+      ) {
+        existingId = Number(row.id);
         continue;
       }
       await mysql.query(
@@ -384,7 +398,49 @@ class JapaGoalRepository {
         [row.id, data.userId],
       );
     }
-    if (recentId) {
+    if (existingId) {
+      const dayExpr =
+        mysql.getEngineName() === 'mysql'
+          ? `DATE_FORMAT(DATE_ADD(created_at, INTERVAL 330 MINUTE), '%Y-%m-%d')`
+          : `DATE(created_at, '+5 hours', '30 minutes')`;
+      const sumRows = await mysql.query<any[]>(
+        `
+        SELECT
+          ${dayExpr} AS day,
+          COALESCE(SUM(session_count), 0) AS total
+        FROM japa_sessions
+        WHERE user_id = ?
+          AND japa_goal_id = ?
+        GROUP BY ${dayExpr}
+        `,
+        [data.userId, existingId],
+      );
+      let completedCount = 0;
+      let completedBeforeToday = 0;
+      for (const r of sumRows || []) {
+        const count = Number(r.total || 0);
+        completedCount += count;
+        const day = this.asIsoDate(r.day);
+        if (day && day < today) {
+          completedBeforeToday += count;
+        }
+      }
+      const remainingCount = Math.max(0, data.targetCount - completedCount);
+      const atStartOfToday = Math.max(
+        0,
+        data.targetCount - completedBeforeToday,
+      );
+      const days = Math.max(1, this.inclusiveDays(today, data.endDate));
+      const minDaily =
+        atStartOfToday > 0 ? Math.max(1, Math.ceil(atStartOfToday / days)) : 0;
+      const dailyTarget =
+        atStartOfToday <= 0
+          ? 0
+          : data.dailyTarget >= minDaily
+            ? data.dailyTarget
+            : minDaily;
+      const status =
+        completedCount >= data.targetCount ? 'COMPLETED' : 'ACTIVE';
       await mysql.query(
         `
         UPDATE japa_goals
@@ -394,14 +450,14 @@ class JapaGoalRepository {
           personal_mantra_id = ?,
           goal_name = ?,
           target_count = ?,
-          completed_count = 0,
+          completed_count = ?,
           remaining_count = ?,
-          start_date = ?,
           end_date = ?,
           daily_target = ?,
           daily_plan_date = ?,
+          deadline_prompt_at = NULL,
           notes = ?,
-          status = 'ACTIVE',
+          status = ?,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
         AND user_id = ?
@@ -412,17 +468,18 @@ class JapaGoalRepository {
           data.personalMantraId ?? null,
           data.goalName,
           data.targetCount,
-          data.remainingCount,
-          data.startDate,
+          completedCount,
+          remainingCount,
           data.endDate,
-          data.dailyTarget,
-          data.startDate,
+          dailyTarget,
+          today,
           data.notes ?? null,
-          recentId,
+          status,
+          existingId,
           data.userId,
         ],
       );
-      return recentId;
+      return existingId;
     }
     const result =
       await mysql.query<ResultSetHeader>(
@@ -1043,16 +1100,32 @@ class JapaGoalRepository {
         {statusCode: 400},
       );
     }
+    const dayExpr =
+      mysql.getEngineName() === 'mysql'
+        ? `DATE_FORMAT(DATE_ADD(created_at, INTERVAL 330 MINUTE), '%Y-%m-%d')`
+        : `DATE(created_at, '+5 hours', '30 minutes')`;
     const sumRows = await mysql.query<any[]>(
       `
-      SELECT COALESCE(SUM(session_count), 0) AS total
+      SELECT
+        ${dayExpr} AS day,
+        COALESCE(SUM(session_count), 0) AS total
       FROM japa_sessions
       WHERE user_id = ?
         AND japa_goal_id = ?
+      GROUP BY ${dayExpr}
       `,
       [userId, id],
     );
-    const completedCount = Number(sumRows?.[0]?.total || 0);
+    let completedCount = 0;
+    let completedBeforeToday = 0;
+    for (const r of sumRows || []) {
+      const count = Number(r.total || 0);
+      completedCount += count;
+      const d = this.asIsoDate(r.day);
+      if (d && d < today) {
+        completedBeforeToday += count;
+      }
+    }
     const targetCount = Number(goal.target_count ?? goal.targetCount ?? 0);
     const remainingCount = Math.max(0, targetCount - completedCount);
     if (remainingCount <= 0) {
@@ -1061,8 +1134,9 @@ class JapaGoalRepository {
         {statusCode: 400},
       );
     }
+    const atStartOfToday = Math.max(0, targetCount - completedBeforeToday);
     const days = Math.max(1, this.inclusiveDays(today, day));
-    const dailyTarget = Math.max(1, Math.ceil(remainingCount / days));
+    const dailyTarget = Math.max(1, Math.ceil(atStartOfToday / days));
 
     await mysql.query(
       `

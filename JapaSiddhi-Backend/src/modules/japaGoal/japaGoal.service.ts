@@ -101,11 +101,16 @@ class JapaGoalService {
       });
 
 
+    const savedGoal = await japaGoalRepository.getGoalById(goalId, userId);
+    const resolvedDailyTarget = Number(
+      savedGoal?.dailyTarget ?? savedGoal?.daily_target ?? dailyTarget,
+    );
+
     return {
 
       goalId,
 
-      dailyTarget,
+      dailyTarget: resolvedDailyTarget,
 
     };
 

@@ -219,6 +219,7 @@ const GoalSelectScreen = () => {
     dismissKeyboardThen(async () => {
       const challengeId = Number(route.params?.challengeId || 0) || undefined;
       let createdGoalId: number | undefined;
+      let resolvedDailyTarget = finalDailyTarget;
       const isPersonal = route.params?.mode === 'private';
       const isCommunity = route.params?.mode === 'community';
       const mName = String(
@@ -249,6 +250,10 @@ const GoalSelectScreen = () => {
           createdGoalId =
             Number(goalRes?.data?.data?.goalId || goalRes?.data?.data?.id || 0) ||
             undefined;
+          const serverDaily = Number(goalRes?.data?.data?.dailyTarget || 0);
+          if (serverDaily > 0) {
+            resolvedDailyTarget = serverDaily;
+          }
         } catch {
           undefined;
         }
@@ -266,7 +271,7 @@ const GoalSelectScreen = () => {
         totalGoal: finalGoal,
         goalType: 'date',
         endDate: formatDate(endDate),
-        dailyTarget: finalDailyTarget,
+        dailyTarget: resolvedDailyTarget,
         japaGoalId: createdGoalId,
         challengeId,
         initialCount: route.params?.initialCount,
