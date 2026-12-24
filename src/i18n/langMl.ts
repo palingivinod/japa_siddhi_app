@@ -2,6 +2,9 @@ import en, {TranslationDict} from './en';
 
 export const ml: TranslationDict = {
   ...en,
+  share: 'പങ്കിടുക',
+  calculatedTotalCount: 'ആകെ എണ്ണം : {{count}}',
+  autoSaveFailedNote: 'ഓട്ടോ-സേവ് ഇപ്പോൾ സേവ് ചെയ്യാനായില്ല. നിങ്ങളുടെ പുരോഗതി സേവ് ചെയ്യാൻ “സെഷൻ സേവ് ചെയ്യുക” അമർത്തുക.',
   preferDate: 'ഇഷ്ട തീയതി',
   selectPreferDate: 'ഇഷ്ട തീയതി തിരഞ്ഞെടുക്കുക.',
   selectOccasion: 'ഒരു അവസരം തിരഞ്ഞെടുക്കുക.',

@@ -2,6 +2,9 @@ import en, {TranslationDict} from './en';
 
 export const kn: TranslationDict = {
   ...en,
+  share: 'ಹಂಚಿಕೊಳ್ಳಿ',
+  calculatedTotalCount: 'ಒಟ್ಟು ಸಂಖ್ಯೆ : {{count}}',
+  autoSaveFailedNote: 'ಆಟೋ-ಸೇವ್ ಈಗ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಪ್ರಗತಿಯನ್ನು ಉಳಿಸಲು “ಸೆಷನ್ ಉಳಿಸಿ” ಒತ್ತಿರಿ.',
   preferDate: 'ಆದ್ಯತೆಯ ದಿನಾಂಕ',
   selectPreferDate: 'ಆದ್ಯತೆಯ ದಿನಾಂಕವನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
   selectOccasion: 'ಸಂದರ್ಭವನ್ನು ಆಯ್ಕೆಮಾಡಿ.',

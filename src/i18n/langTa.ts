@@ -2,6 +2,9 @@ import en, {TranslationDict} from './en';
 
 export const ta: TranslationDict = {
   ...en,
+  share: 'பகிரவும்',
+  calculatedTotalCount: 'மொத்த எண்ணிக்கை : {{count}}',
+  autoSaveFailedNote: 'தானாகச் சேமிப்பு இப்போது சேமிக்க முடியவில்லை. உங்கள் முன்னேற்றத்தைச் சேமிக்க “அமர்வைச் சேமி” என்பதை அழுத்தவும்.',
   preferDate: 'விருப்ப தேதி',
   selectPreferDate: 'விருப்ப தேதியைத் தேர்ந்தெடுக்கவும்.',
   selectOccasion: 'ஒரு சந்தர்ப்பத்தைத் தேர்ந்தெடுக்கவும்.',

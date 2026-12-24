@@ -15,6 +15,9 @@ import {calLangPack} from './calLangPack';
 /** Hindi */
 export const hi: TranslationDict = {
   ...en,
+  share: 'शेयर करें',
+  calculatedTotalCount: 'कुल संख्या : {{count}}',
+  autoSaveFailedNote: 'ऑटो-सेव अभी सहेज नहीं सका। अपनी प्रगति सहेजने के लिए “सत्र सहेजें” दबाएँ।',
   preferDate: 'पसंदीदा तिथि',
   selectPreferDate: 'पसंदीदा तिथि चुनें।',
   selectOccasion: 'अवसर चुनें।',
@@ -1216,6 +1219,9 @@ export const hi: TranslationDict = {
 /** Telugu */
 export const te: TranslationDict = {
   ...en,
+  share: 'షేర్ చేయండి',
+  calculatedTotalCount: 'మొత్తం సంఖ్య : {{count}}',
+  autoSaveFailedNote: 'ఆటో-సేవ్ ఇప్పుడు సేవ్ చేయలేకపోయింది. మీ పురోగతిని సేవ్ చేయడానికి “సెషన్ సేవ్ చేయండి” నొక్కండి.',
   preferDate: 'ఇష్టపడే తేదీ',
   selectPreferDate: 'ఇష్టపడే తేదీని ఎంచుకోండి.',
   selectOccasion: 'సందర్భాన్ని ఎంచుకోండి.',

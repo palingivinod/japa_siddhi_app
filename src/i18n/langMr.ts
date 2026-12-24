@@ -2,6 +2,9 @@ import en, {TranslationDict} from './en';
 
 export const mr: TranslationDict = {
   ...en,
+  share: 'शेअर करा',
+  calculatedTotalCount: 'एकूण संख्या : {{count}}',
+  autoSaveFailedNote: 'ऑटो-सेव्ह आता जतन करू शकले नाही. तुमची प्रगती जतन करण्यासाठी “सत्र जतन करा” दाबा.',
   preferDate: 'पसंतीची तारीख',
   selectPreferDate: 'पसंतीची तारीख निवडा.',
   selectOccasion: 'प्रसंग निवडा.',

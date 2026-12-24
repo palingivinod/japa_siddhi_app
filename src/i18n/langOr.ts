@@ -2,6 +2,9 @@ import en, {TranslationDict} from './en';
 
 export const or: TranslationDict = {
   ...en,
+  share: 'ସେୟାର୍ କରନ୍ତୁ',
+  calculatedTotalCount: 'ମୋଟ ସଂଖ୍ୟା : {{count}}',
+  autoSaveFailedNote: 'ଅଟୋ-ସେଭ୍ ଏବେ ସେଭ୍ କରିପାରିଲା ନାହିଁ। ଆପଣଙ୍କ ଅଗ୍ରଗତି ସେଭ୍ କରିବାକୁ “ସେସନ୍ ସେଭ୍ କରନ୍ତୁ” ଦବାନ୍ତୁ।',
   preferDate: 'ପସନ୍ଦର ତାରିଖ',
   selectPreferDate: 'ପସନ୍ଦର ତାରିଖ ବାଛନ୍ତୁ।',
   selectOccasion: 'ଏକ ଅବସର ବାଛନ୍ତୁ।',
