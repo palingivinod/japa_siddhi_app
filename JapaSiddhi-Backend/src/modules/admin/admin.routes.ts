@@ -304,9 +304,12 @@ const istDayUtcRange = (offsetDays = 0) => {
   );
   const startUtc = new Date(startIstMs - IST_OFFSET_MINUTES * 60_000);
   const endUtc = new Date(startUtc.getTime() + 24 * 60 * 60 * 1000);
+  // created_at is TEXT like "2026-12-24 05:29:40+00"; an ISO "T" bound sorts
+  // after the space and drops 12:00–5:29 AM IST rows.
+  const toDbStamp = (d: Date) => d.toISOString().slice(0, 19).replace('T', ' ');
   return {
-    start: startUtc.toISOString(),
-    end: endUtc.toISOString(),
+    start: toDbStamp(startUtc),
+    end: toDbStamp(endUtc),
   };
 };
 

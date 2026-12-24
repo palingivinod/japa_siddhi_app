@@ -689,17 +689,10 @@ export const getActivityAnalytics = async () => {
     })),
   ]);
 
-  // Seed live posts/versions so "Each post" lists content even at 0 opens.
-  for (const post of currentHomam) {
-    if (!refsByFeed.homam.includes(post.refId)) {
-      refsByFeed.homam.push(post.refId);
-    }
-  }
-  for (const post of currentOther) {
-    if (!refsByFeed.other.includes(post.refId)) {
-      refsByFeed.other.push(post.refId);
-    }
-  }
+  // Only show currently active posts for homam / other (hide deleted posts so
+  // removed items never appear as raw "Post <id>" rows).
+  refsByFeed.homam = currentHomam.map(post => post.refId);
+  refsByFeed.other = currentOther.map(post => post.refId);
   if (annaMeta.version) {
     const annaRef = `annasantharpana|${annaMeta.version}`.slice(0, 60);
     if (!refsByFeed.annasantharpana.includes(annaRef)) {
