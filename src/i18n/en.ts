@@ -541,7 +541,7 @@ const en = {
     'Add your address in Personal Details. This form will fill it in, and you can still change it.',
   tileOrders: 'Orders & Tracking',
   tileOrdersSub: 'View orders',
-  tileCustomerCare: 'Customer Care',
+  tileCustomerCare: 'Seva Connect',
   tileCustomerCareSub: 'Need help?',
 
   // Japa hub
@@ -733,7 +733,7 @@ const en = {
   calculatedTotalCount: 'Total count : {{count}}',
   dailyTimesDaysHint: '{{daily}} japas/day × {{days}} days',
   familyJapa: 'Family Japa',
-  customerCare: 'Customer Care',
+  customerCare: 'Seva Connect',
   enrollmentConfirmed: 'Enrollment Confirmed',
   whatsappSupport: 'WhatsApp Support',
   donationConfirmed: 'Offering Confirmed',
@@ -885,7 +885,7 @@ const en = {
   annaConfirmHint: 'Check your details below before payment.',
   noOfPersonsLabel: 'No. of Persons',
   todoList: 'To-Do List',
-  todoListSub: 'Manage your daily spiritual tasks',
+  todoListSub: 'Plan your daily tasks',
   overviewBtn: 'OVERVIEW',
   enterRequiredDetails: 'ENTER REQUIRED DETAILS',
   selectOrEnterNoOfPersons: 'SELECT OR ENTER NO OF PERSONS',

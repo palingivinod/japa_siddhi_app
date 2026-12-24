@@ -1795,7 +1795,7 @@ const HomeScreen = () => {
                     {t('todoList') || 'To-Do List'}
                   </Text>
                   <Text style={styles.todoCardSub}>
-                    {t('todoListSub') || 'Manage your daily spiritual tasks'}
+                    {t('todoListSub') || 'Plan your daily tasks'}
                   </Text>
                 </View>
               </View>

@@ -10,7 +10,7 @@ const CustomerCareScreen = () => {
   const {t} = useLanguage();
 
   return (
-    <ScreenLayout title="Customer Care" showBack tab="Profile">
+    <ScreenLayout title={t('customerCare')} showBack tab="Profile">
       <MenuCard
         emoji="🎫"
         title={t('raiseTicket')}

@@ -74,7 +74,7 @@ const fallbackHome: HomeResponse = {
     },
     {
       id: 9,
-      title: 'Customer Care',
+      title: 'Seva Connect',
       description: 'Tickets, WhatsApp, and FAQ',
       icon: 'customer_care',
       route: 'CUSTOMER_CARE',

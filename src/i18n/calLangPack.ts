@@ -6,6 +6,8 @@ type Pack = Partial<Record<TranslationKey, string>>;
 const shared: Record<string, Pack> = {
   hi: {
     calTitle: 'टू डू लिस्ट',
+    todoList: 'टू डू लिस्ट',
+    todoListSub: 'अपने दैनिक कार्यों की योजना बनाएँ',
     calProfileSub: 'तारीख के हिसाब से काम और रिमाइंडर',
     calToday: 'आज',
     calPanchangam: 'पंचांग',
@@ -77,6 +79,8 @@ const shared: Record<string, Pack> = {
   },
   kn: {
     calTitle: 'ಟು ಡು ಲಿಸ್ಟ್',
+    todoList: 'ಟು ಡು ಲಿಸ್ಟ್',
+    todoListSub: 'ನಿಮ್ಮ ದೈನಂದಿನ ಕೆಲಸಗಳನ್ನು ಯೋಜಿಸಿ',
     calProfileSub: 'ದಿನಾಂಕದ ಪ್ರಕಾರ ಕೆಲಸಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳು',
     calToday: 'ಇಂದು',
     calPanchangam: 'ಪಂಚಾಂಗ',
@@ -150,6 +154,8 @@ const shared: Record<string, Pack> = {
   },
   ta: {
     calTitle: 'டு டூ லிஸ்ட்',
+    todoList: 'டு டூ லிஸ்ட்',
+    todoListSub: 'உங்கள் தினசரி பணிகளைத் திட்டமிடுங்கள்',
     calProfileSub: 'தேதி வாரியான பணிகள் மற்றும் நினைவூட்டல்கள்',
     calToday: 'இன்று',
     calPanchangam: 'பஞ்சாங்கம்',
@@ -223,6 +229,8 @@ const shared: Record<string, Pack> = {
   },
   ml: {
     calTitle: 'ടു ഡു ലിസ്റ്റ്',
+    todoList: 'ടു ഡു ലിസ്റ്റ്',
+    todoListSub: 'നിങ്ങളുടെ ദൈനംദിന ജോലികൾ ആസൂത്രണം ചെയ്യുക',
     calProfileSub: 'തീയതി അനുസരിച്ചുള്ള ജോലികളും ഓർമ്മപ്പെടുത്തലുകളും',
     calToday: 'ഇന്ന്',
     calPanchangam: 'പഞ്ചാംഗം',
@@ -296,6 +304,8 @@ const shared: Record<string, Pack> = {
   },
   mr: {
     calTitle: 'टू डू लिस्ट',
+    todoList: 'टू डू लिस्ट',
+    todoListSub: 'तुमच्या दैनंदिन कामांचे नियोजन करा',
     calProfileSub: 'तारखेनुसार कामे आणि रिमाइंडर्स',
     calToday: 'आज',
     calPanchangam: 'पंचांग',
@@ -367,6 +377,8 @@ const shared: Record<string, Pack> = {
   },
   bn: {
     calTitle: 'টু ডু লিস্ট',
+    todoList: 'টু ডু লিস্ট',
+    todoListSub: 'আপনার দৈনন্দিন কাজের পরিকল্পনা করুন',
     calProfileSub: 'তারিখ অনুযায়ী কাজ ও রিমাইন্ডার',
     calToday: 'আজ',
     calPanchangam: 'পঞ্জিকা',
@@ -438,6 +450,8 @@ const shared: Record<string, Pack> = {
   },
   or: {
     calTitle: 'ଟୁ ଡୁ ଲିସ୍ଟ',
+    todoList: 'ଟୁ ଡୁ ଲିସ୍ଟ',
+    todoListSub: 'ଆପଣଙ୍କ ଦୈନନ୍ଦିନ କାର୍ଯ୍ୟ ଯୋଜନା କରନ୍ତୁ',
     calProfileSub: 'ତାରିଖ ଅନୁଯାୟୀ କାର୍ଯ୍ୟ ଏବଂ ରିମାଇଣ୍ଡର',
     calToday: 'ଆଜି',
     calPanchangam: 'ପଞ୍ଚାଙ୍ଗ',
