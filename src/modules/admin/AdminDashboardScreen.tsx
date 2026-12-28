@@ -160,6 +160,8 @@ const AdminDashboardScreen = () => {
                 ? 'Read counts and readers A–Z for broadcast notifications'
                 : item.title === 'Banner Analytics'
                 ? 'How many members tapped each Home banner'
+                : item.title === 'Notification Templates'
+                ? 'Reusable templates for notifications and Home cards'
                 : item.title === 'Daily Activities'
                 ? 'Anna Santharpana & Homam cards on Home'
                 : item.title === 'Daily Activities Analytics'

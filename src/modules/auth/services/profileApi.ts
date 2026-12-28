@@ -116,6 +116,18 @@ export const mapProfile = (data: any) => {
   };
 };
 
+const pinLookups = new Map<string, Promise<any>>();
+
+/** The saved city when it is one of this PIN's places, else the default. */
+export const savedPinPlace = (found: any, saved: unknown): string => {
+  const wanted = String(saved || '').trim().toLowerCase();
+  const places: string[] = Array.isArray(found?.places) ? found.places : [];
+  return (
+    (wanted && places.find(name => String(name).toLowerCase() === wanted)) ||
+    String(found?.cityName || '')
+  );
+};
+
 class ProfileApi {
   async getLanguages() {
     const response = await apiService.get('/master/languages');
@@ -242,9 +254,21 @@ class ProfileApi {
     return response.data;
   }
 
-  async lookupPin(pin: string) {
-    const response = await apiService.get(`/master/pincode/${pin}`);
-    return response.data?.data;
+  async lookupPin(pin: string, place?: string): Promise<any> {
+    const key = `${pin}|${place || ''}`;
+    const cached = pinLookups.get(key);
+    if (cached) {
+      return cached;
+    }
+    const request = apiService
+      .get(`/master/pincode/${pin}`, place ? {params: {place}} : undefined)
+      .then(response => response.data?.data)
+      .catch(error => {
+        pinLookups.delete(key);
+        throw error;
+      });
+    pinLookups.set(key, request);
+    return request;
   }
 
   async uploadPhoto(photo: PickedPhoto) {

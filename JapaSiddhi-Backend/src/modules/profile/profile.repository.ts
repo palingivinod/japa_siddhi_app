@@ -330,6 +330,7 @@ class ProfileRepository {
     extras?: {
       postalCode?: string | null;
       region?: string | null;
+      cityName?: string | null;
       cityId?: number | null;
       stateId?: number | null;
       countryId?: number | null;
@@ -375,8 +376,18 @@ class ProfileRepository {
     // Prefer PIN lookup so city/state names resolve for profile + admin.
     if (pinFromText && /^[0-9]{6}$/.test(pinFromText)) {
       try {
-        const masterService = (await import('../master/master.service')).default;
-        const lookedUp = await masterService.lookupPincode(pinFromText);
+        const master = await import('../master/master.service');
+        const masterService = master.default;
+        let place =
+          String(extras?.cityName || '').trim() || master.cityFromSavedAddress(next);
+        if (!place && cityId) {
+          const rows = await mysql.query<any[]>(
+            `SELECT name FROM cities WHERE id = ? LIMIT 1`,
+            [cityId],
+          );
+          place = String(rows?.[0]?.name || '');
+        }
+        const lookedUp = await masterService.lookupPincode(pinFromText, place);
         cityId = Number(lookedUp.cityId) || cityId;
         stateId = Number(lookedUp.stateId) || stateId;
         countryId = Number(lookedUp.countryId) || countryId || 1;

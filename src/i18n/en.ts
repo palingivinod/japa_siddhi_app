@@ -954,6 +954,8 @@ const en = {
   regionRequiredMessage:
     'Please add your region or place. This is required.',
   pinNotFound: 'Could not find that PIN code. Check it and try again.',
+  pinSelectPlace: 'Select your place',
+  pinShowAllPlaces: 'Show all places',
   couldNotLoadMilestones: 'Could not load milestones.',
   noNotificationsYet: 'No notifications yet.',
   changePhoto: 'Change photo',
@@ -1093,6 +1095,8 @@ const en = {
   undoStatusTo: 'Undo status to',
   newOrSelectedAddress: 'New or selected address',
   deliveryAddress: 'Delivery address',
+  addressEnglishOnlyError: 'Please enter address in English language only.',
+  addressEnglishOnlyNote: 'Please enter the address in English only.',
   addressDetailedHint:
     'Please ensure to enter Door No., Flat No., Street and Area name.',
   annadanamCommentsPlaceholder:

@@ -4,6 +4,7 @@ import {useNavigation} from '@react-navigation/native';
 
 import apiService, {getApiError} from '../../services/apiService';
 import Colors from '../../theme/colors';
+import {ensureEnglishAddress} from '../../utils/englishAddress';
 import {useLanguage} from '../../i18n/LanguageContext';
 import FormField from '../common/FormField';
 import OutlineButton from '../common/OutlineButton';
@@ -20,6 +21,9 @@ const WelcomeGiftScreen = () => {
   const claim = async () => {
     if (address.trim().length < 6) {
       Alert.alert(t('address'), t('confirmShippingAddress'));
+      return;
+    }
+    if (!ensureEnglishAddress(t, address, city)) {
       return;
     }
     setSaving(true);
@@ -56,6 +60,7 @@ const WelcomeGiftScreen = () => {
         value={address}
         onChangeText={setAddress}
       />
+      <Text style={styles.addressNote}>{t('addressEnglishOnlyNote')}</Text>
       <FormField
         label={t('city')}
         placeholder={t('city')}
@@ -93,6 +98,14 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     lineHeight: 22,
     marginBottom: 18,
+  },
+  addressNote: {
+    color: '#D32F2F',
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: -8,
+    marginBottom: 14,
+    lineHeight: 20,
   },
   gap: {height: 12},
 });

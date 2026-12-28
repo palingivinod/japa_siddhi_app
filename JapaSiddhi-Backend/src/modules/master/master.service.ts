@@ -47,6 +47,20 @@ type PostalLookup = {
 type ResolvedPin = {
   stateName: string;
   cityName: string;
+  /** Every place under this PIN, default first. */
+  places?: string[];
+};
+
+const uniquePlaces = (names: string[]) => {
+  const seen = new Set<string>();
+  return names.filter(name => {
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
 };
 
 const fetchWithTimeout = async (url: string, ms = 8000) => {
@@ -80,7 +94,11 @@ const lookupFromPostalPincodeIn = async (
     if (!stateName || !cityName) {
       return null;
     }
-    return {stateName, cityName};
+    const places = uniquePlaces([
+      cityName,
+      ...(body[0].PostOffice || []).map(cityFromPostalOffice),
+    ]);
+    return {stateName, cityName, places};
   } catch (err) {
     console.warn('Primary pincode API failed', code, err);
     return null;
@@ -122,7 +140,11 @@ const lookupFromDharunFallback = async (
     if (!stateName || !cityName) {
       return null;
     }
-    return {stateName, cityName};
+    const places = uniquePlaces([
+      cityName,
+      ...(data.offices || []).map(cityFromPostalOffice),
+    ]);
+    return {stateName, cityName, places};
   } catch (err) {
     console.warn('Fallback pincode API failed', code, err);
     return null;
@@ -138,6 +160,48 @@ const resolvePin = async (code: string): Promise<ResolvedPin | null> =>
   PIN_CITY_OVERRIDES[code] ||
   (await lookupFromPostalPincodeIn(code)) ||
   (await lookupFromDharunFallback(code));
+
+const resolvedPinCache = new Map<string, ResolvedPin>();
+
+const lookupDirectory = async (code: string) =>
+  (await lookupFromPostalPincodeIn(code)) || (await lookupFromDharunFallback(code));
+
+/** Default place plus every other place under the PIN. */
+const resolvePinWithPlaces = async (code: string): Promise<ResolvedPin | null> => {
+  const hit = resolvedPinCache.get(code);
+  if (hit) {
+    return hit;
+  }
+  const override = PIN_CITY_OVERRIDES[code];
+  const directory = await lookupDirectory(code);
+  const base = override || directory;
+  if (!base) {
+    return null;
+  }
+  const resolved = {
+    stateName: base.stateName,
+    cityName: base.cityName,
+    places: uniquePlaces([base.cityName, ...(directory?.places || [])]),
+  };
+  if (directory) {
+    if (resolvedPinCache.size > 5000) {
+      resolvedPinCache.clear();
+    }
+    resolvedPinCache.set(code, resolved);
+  }
+  return resolved;
+};
+
+/** City from an address saved as "street, city, state, 123456". */
+export const cityFromSavedAddress = (address: string) => {
+  const parts = String(address || '')
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean);
+  return parts.length >= 3 && /^\d{6}$/.test(parts[parts.length - 1])
+    ? parts[parts.length - 3]
+    : '';
+};
 
 /** In-memory pincode → city cache for read-only admin display lookups. */
 const pinCityCache = new Map<string, {city: string; at: number}>();
@@ -177,19 +241,25 @@ class MasterService {
     return masterRepository.getCities(stateId);
   }
 
-  async lookupPincode(pin: string) {
+  /** `place` is honoured only when it is one of this PIN's places. */
+  async lookupPincode(pin: string, place?: string) {
     const code = String(pin || '').replace(/\D/g, '').slice(0, 6);
     if (!/^[0-9]{6}$/.test(code)) {
       throw new AppError('Enter a 6-digit PIN code.', 400);
     }
 
-    const resolved = await resolvePin(code);
+    const resolved = await resolvePinWithPlaces(code);
 
     if (!resolved) {
       throw new AppError('Could not find that PIN code.', 400);
     }
 
-    const {stateName, cityName} = resolved;
+    const places = resolved.places || [resolved.cityName];
+    const wanted = String(place || '').trim().toLowerCase();
+    const stateName = resolved.stateName;
+    const cityName =
+      (wanted && places.find(name => name.toLowerCase() === wanted)) ||
+      resolved.cityName;
     const countryId = await masterRepository.findIndiaId();
     const state = await masterRepository.findOrCreateState(countryId, stateName);
     const city = await masterRepository.findOrCreateCity(
@@ -208,6 +278,7 @@ class MasterService {
       stateName: state.name,
       cityId: city.id,
       cityName: city.name,
+      places,
     };
   }
 

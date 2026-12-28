@@ -232,16 +232,47 @@ export const createAutopayRequest = async (input: CreateAutopayInput) => {
 export const getAutopayRequests = async () => {
   await ensureAutopayTable();
   const rows = await mysql.query<any[]>(
-    `SELECT id, user_id AS userId, full_name AS fullName, mobile, amount, status, notes,
-            preferred_date AS preferredDate, upi_mobile AS upiMobile, created_at AS createdAt
-     FROM autopay_requests
-     ORDER BY id DESC`,
+    `SELECT a.id, a.user_id AS userId, a.full_name AS fullName, a.mobile, a.amount, a.status, a.notes,
+            a.preferred_date AS preferredDate, a.upi_mobile AS upiMobile, a.created_at AS createdAt,
+            u.email AS email
+     FROM autopay_requests a
+     LEFT JOIN users u ON u.id = a.user_id
+     ORDER BY a.id DESC`,
   );
-  return (rows || []).map(r => ({
+  const list = rows || [];
+
+  // Older requests may have no user_id; match those by mobile number.
+  const unlinked = Array.from(
+    new Set(
+      list
+        .filter(r => !r.userId)
+        .map(r => normalizeMobile(String(r.mobile || '')))
+        .filter(m => m.length === 10),
+    ),
+  );
+  const emailByMobile = new Map<string, string>();
+  if (unlinked.length) {
+    const users = await mysql.query<any[]>(
+      `SELECT mobile_number AS mobileNumber, email FROM users
+       WHERE mobile_number IN (${unlinked.map(() => '?').join(',')})`,
+      unlinked,
+    );
+    for (const user of users || []) {
+      const email = String(user.email || '').trim();
+      if (email) {
+        emailByMobile.set(normalizeMobile(String(user.mobileNumber || '')), email);
+      }
+    }
+  }
+
+  return list.map(r => ({
     id: String(r.id),
     userId: r.userId ? Number(r.userId) : null,
     fullName: String(r.fullName || r.full_name || 'Devotee'),
     mobile: String(r.mobile || ''),
+    email: r.userId
+      ? String(r.email || '').trim()
+      : emailByMobile.get(normalizeMobile(String(r.mobile || ''))) || '',
     amount: r.amount ? Number(r.amount) : null,
     status: String(r.status || 'Pending'),
     notes: r.notes ? String(r.notes) : '',

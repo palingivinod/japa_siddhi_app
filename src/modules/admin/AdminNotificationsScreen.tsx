@@ -2,7 +2,6 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   StyleSheet,
   Text,
   TextInput,
@@ -16,9 +15,8 @@ import {dismissKeyboardThen} from '../../utils/keyboard';
 import PrimaryButton from '../common/PrimaryButton';
 import DatePickerModal from '../common/DatePickerModal';
 import apiService, {getApiError} from '../../services/apiService';
-import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
-import {pickCroppedPhoto} from '../../services/cropPhoto';
-import {resolveMediaUrl} from '../../services/profilePhoto';
+import {TemplateMedia} from '../../services/activities';
+import AdminMultiMediaPicker, {firstMediaUrl} from './AdminMultiMediaPicker';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminLanguageTabs, {
   ADMIN_LANGUAGES,
@@ -177,13 +175,11 @@ const AdminNotificationsScreen = () => {
   const [sending, setSending] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [lastAutoTranslatedAt, setLastAutoTranslatedAt] = useState<number | null>(null);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [localPreview, setLocalPreview] = useState<string | null>(null);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [uploadingVideo, setUploadingVideo] = useState(false);
-  const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [media, setMedia] = useState<TemplateMedia[]>([]);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const imageUrl = firstMediaUrl(media, 'image');
+  const videoUrl = firstMediaUrl(media, 'video');
+  const audioUrl = firstMediaUrl(media, 'audio');
   const [linkUrl, setLinkUrl] = useState('');
   const [linkLabel, setLinkLabel] = useState('');
 
@@ -275,161 +271,6 @@ const AdminNotificationsScreen = () => {
     d.setHours(0, 0, 0, 0);
     return d;
   }, []);
-
-  const pickAndUploadImage = async () => {
-    try {
-      const picked = await pickCroppedPhoto({
-        title: 'Notification media',
-        camera: 'Camera',
-        gallery: 'Gallery',
-        cancel: 'Cancel',
-      });
-      if (!picked?.uri) {
-        return;
-      }
-      setLocalPreview(picked.uri);
-      setUploadingImage(true);
-      const formData = new FormData();
-      formData.append('image', {
-        uri: picked.uri,
-        type: picked.type || 'image/jpeg',
-        name: picked.fileName || 'notification.jpg',
-      } as any);
-      const response = await apiService.post(
-        '/admin/notifications/upload-image',
-        formData,
-      );
-      const uploaded =
-        response.data?.data?.imageUrl || response.data?.data?.path || null;
-      if (!uploaded) {
-        throw new Error('No image URL returned');
-      }
-      // Keep any attached video — photo + video can both be sent.
-      setImageUrl(String(uploaded));
-    } catch (err: any) {
-      setLocalPreview(null);
-      setImageUrl(null);
-      if (String(err?.message || '') === 'native_module_missing') {
-        Alert.alert(
-          'Photo picker unavailable',
-          'Rebuild the app so the image picker native module is linked.',
-        );
-        return;
-      }
-      Alert.alert(
-        'Upload failed',
-        getApiError(err, 'Could not upload notification photo.'),
-      );
-    } finally {
-      setUploadingImage(false);
-    }
-  };
-
-  const pickAndUploadVideo = async () => {
-    try {
-      const picked = await pickFeedbackVideo();
-      if (!picked?.uri) {
-        return;
-      }
-      setUploadingVideo(true);
-      const formData = new FormData();
-      formData.append('video', {
-        uri: picked.uri,
-        type: picked.type || 'video/mp4',
-        name: picked.fileName || 'notification.mp4',
-      } as any);
-      const response = await apiService.post(
-        '/admin/notifications/upload-video',
-        formData,
-      );
-      const uploaded =
-        response.data?.data?.videoUrl || response.data?.data?.path || null;
-      if (!uploaded) {
-        throw new Error('No video URL returned');
-      }
-      // Keep any attached photo — photo + video can both be sent.
-      setVideoUrl(String(uploaded));
-    } catch (err: any) {
-      setVideoUrl(null);
-      if (String(err?.message || '') === 'native_module_missing') {
-        Alert.alert(
-          'Video picker unavailable',
-          'Rebuild the app so the media picker native module is linked.',
-        );
-        return;
-      }
-      if (String(err?.message || '') === 'permission') {
-        Alert.alert(
-          'Permission needed',
-          'Please allow camera or gallery access to attach a video.',
-        );
-        return;
-      }
-      Alert.alert(
-        'Upload failed',
-        getApiError(err, 'Could not upload notification video.'),
-      );
-    } finally {
-      setUploadingVideo(false);
-    }
-  };
-
-  const clearPhoto = () => {
-    setImageUrl(null);
-    setLocalPreview(null);
-  };
-
-  const clearVideo = () => {
-    setVideoUrl(null);
-  };
-
-  const clearAudio = () => {
-    setAudioUrl(null);
-  };
-
-  const clearMedia = () => {
-    clearPhoto();
-    clearVideo();
-    clearAudio();
-  };
-
-  const pickAndUploadAudio = async () => {
-    try {
-      setUploadingAudio(true);
-      const picked = await pickAudioFile();
-      if (!picked?.uri) {
-        return;
-      }
-      const formData = new FormData();
-      formData.append('audio', {
-        uri: picked.uri,
-        type: picked.type || 'audio/mpeg',
-        name: picked.fileName || 'notification.mp3',
-      } as any);
-      const response = await apiService.post(
-        '/admin/notifications/upload-audio',
-        formData,
-      );
-      const uploaded =
-        response.data?.data?.audioUrl || response.data?.data?.path || null;
-      if (!uploaded) {
-        throw new Error('No audio URL returned');
-      }
-      setAudioUrl(String(uploaded));
-    } catch (err: any) {
-      setAudioUrl(null);
-      if (String(err?.message || '') === 'not_audio') {
-        Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
-        return;
-      }
-      Alert.alert(
-        'Upload failed',
-        getApiError(err, 'Could not upload audio file.'),
-      );
-    } finally {
-      setUploadingAudio(false);
-    }
-  };
 
   const selectedUserIds = useMemo(
     () =>
@@ -630,6 +471,7 @@ const AdminNotificationsScreen = () => {
         imageUrl: imageUrl || undefined,
         videoUrl: videoUrl || undefined,
         audioUrl: audioUrl || undefined,
+        mediaList: media,
         url: extractedLink || undefined,
         link: extractedLink || undefined,
         linkUrl: extractedLink || undefined,
@@ -696,7 +538,7 @@ const AdminNotificationsScreen = () => {
       setScheduledAt(defaultLater());
       setLinkUrl('');
       setLinkLabel('');
-      clearMedia();
+      setMedia([]);
       if (selectedMode) {
         setSelectedUsers([]);
         setUserSearch('');
@@ -845,102 +687,14 @@ const AdminNotificationsScreen = () => {
 
       <Text style={styles.sectionHeading}>Upload media (optional)</Text>
       <Text style={styles.imageHint}>
-        Add a photo, video, and/or audio for the notification popup.
+        Add photos, videos, and audio for the notification.
       </Text>
-      {localPreview || imageUrl ? (
-        <Image
-          source={{uri: localPreview || resolveMediaUrl(imageUrl) || undefined}}
-          style={styles.imagePreview}
-          resizeMode="cover"
-        />
-      ) : null}
-      {imageUrl || localPreview ? (
-        <Text style={styles.videoAttached}>Photo attached ✓</Text>
-      ) : null}
-      {videoUrl ? (
-        <Text style={styles.videoAttached}>Video attached ✓</Text>
-      ) : null}
-      {audioUrl ? (
-        <Text style={styles.videoAttached}>Audio attached ✓</Text>
-      ) : null}
-      <View style={styles.imageActions}>
-        <TouchableOpacity
-          style={styles.imageBtn}
-          onPress={pickAndUploadImage}
-          disabled={
-            uploadingImage || uploadingVideo || uploadingAudio || sending
-          }>
-          <Text style={styles.imageBtnText}>
-            {uploadingImage
-              ? 'UPLOADING...'
-              : imageUrl
-                ? 'CHANGE PHOTO'
-                : 'UPLOAD PHOTO'}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.imageBtn}
-          onPress={() => void pickAndUploadVideo()}
-          disabled={
-            uploadingImage || uploadingVideo || uploadingAudio || sending
-          }>
-          <Text style={styles.imageBtnText}>
-            {uploadingVideo
-              ? 'UPLOADING...'
-              : videoUrl
-                ? 'CHANGE VIDEO'
-                : 'UPLOAD VIDEO'}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.imageBtn}
-          onPress={() => void pickAndUploadAudio()}
-          disabled={
-            uploadingImage || uploadingVideo || uploadingAudio || sending
-          }>
-          <Text style={styles.imageBtnText}>
-            {uploadingAudio
-              ? 'UPLOADING...'
-              : audioUrl
-                ? 'CHANGE AUDIO'
-                : 'UPLOAD AUDIO'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-      {imageUrl || localPreview || videoUrl || audioUrl ? (
-        <View style={styles.imageActions}>
-          {imageUrl || localPreview ? (
-            <TouchableOpacity
-              style={styles.imageBtnClear}
-              onPress={clearPhoto}
-              disabled={
-                uploadingImage || uploadingVideo || uploadingAudio || sending
-              }>
-              <Text style={styles.imageBtnClearText}>REMOVE PHOTO</Text>
-            </TouchableOpacity>
-          ) : null}
-          {videoUrl ? (
-            <TouchableOpacity
-              style={styles.imageBtnClear}
-              onPress={clearVideo}
-              disabled={
-                uploadingImage || uploadingVideo || uploadingAudio || sending
-              }>
-              <Text style={styles.imageBtnClearText}>REMOVE VIDEO</Text>
-            </TouchableOpacity>
-          ) : null}
-          {audioUrl ? (
-            <TouchableOpacity
-              style={styles.imageBtnClear}
-              onPress={clearAudio}
-              disabled={
-                uploadingImage || uploadingVideo || uploadingAudio || sending
-              }>
-              <Text style={styles.imageBtnClearText}>REMOVE AUDIO</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      ) : null}
+      <AdminMultiMediaPicker
+        media={media}
+        onChange={setMedia}
+        onUploadingChange={setUploadingMedia}
+        disabled={sending}
+      />
       <View style={styles.divider} />
 
       <Text style={styles.sectionHeading}>Delivery Settings</Text>
@@ -1163,7 +917,7 @@ const AdminNotificationsScreen = () => {
               : 'SEND NOTIFICATION'
         }
         onPress={send}
-        disabled={sending}
+        disabled={sending || uploadingMedia}
       />
     </AdminScreenLayout>
   );

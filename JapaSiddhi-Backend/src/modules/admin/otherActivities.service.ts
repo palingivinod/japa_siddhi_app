@@ -161,6 +161,7 @@ const toPost = (row: any): OtherPost => {
 /** The posts members see: newest first, at most MAX_OTHER_POSTS. */
 export const listFeedPosts = async (
   feed: ActivityFeedKey,
+  withExtras = true,
 ): Promise<OtherPost[]> => {
   await ensureTable(feed);
   const table = TABLE_BY_FEED[feed];
@@ -173,12 +174,21 @@ export const listFeedPosts = async (
     LIMIT ${MAX_OTHER_POSTS}
     `,
   );
-  return (rows || []).map(toPost);
+  const posts = (rows || []).map(toPost);
+  if (!withExtras || !posts.length) {
+    return posts;
+  }
+  try {
+    const {withFeedMedia} = await import('./notificationTemplates.service');
+    return await withFeedMedia(feed, posts);
+  } catch {
+    return posts;
+  }
 };
 
 /** For the Home card: whether there is anything, the latest date, and a version. */
 export const getFeedSummary = async (feed: ActivityFeedKey) => {
-  const posts = await listFeedPosts(feed);
+  const posts = await listFeedPosts(feed, false);
   const latest = posts[0];
   return {
     key: feed,
@@ -205,6 +215,8 @@ const trimToLimit = async (feed: ActivityFeedKey) => {
 type NewPostInput = {
   mediaType?: unknown;
   mediaUrl?: unknown;
+  /** Several files shown together in this one post. */
+  mediaList?: unknown;
   title?: unknown;
   description?: unknown;
   linkUrl?: unknown;
@@ -239,9 +251,13 @@ export const addFeedPosts = async (
     throw error;
   }
 
+  const hasLists = list.some(item => Array.isArray(item?.mediaList));
+  const bundles = hasLists ? await import('./notificationTemplates.service') : null;
+
   const clean = list.map(item => {
-    const mediaUrl = str(item?.mediaUrl).slice(0, 2000);
-    let mediaType = str(item?.mediaType);
+    const mediaList = bundles ? bundles.cleanFeedMedia(item?.mediaList) : [];
+    const mediaUrl = mediaList[0]?.url || str(item?.mediaUrl).slice(0, 2000);
+    let mediaType: string = mediaList[0]?.type || str(item?.mediaType);
     const title = str(item?.title).slice(0, 200);
     const description = str(item?.description).slice(0, 2000);
     const linkUrl = normalizeLink(str(item?.linkUrl));
@@ -275,6 +291,7 @@ export const addFeedPosts = async (
     return {
       mediaType: mediaType as OtherMediaType,
       mediaUrl: mediaType === 'text' ? '' : mediaUrl,
+      mediaList,
       title,
       description,
       linkUrl,
@@ -289,6 +306,9 @@ export const addFeedPosts = async (
     const post = clean[index];
     const id = `${base}-${index}-${Math.random().toString(36).slice(2, 8)}`;
     const createdAt = new Date(base + (count - 1 - index)).toISOString();
+    if (bundles && post.mediaList.length > 1) {
+      await bundles.saveFeedMedia(feed, id, post.mediaList);
+    }
     await mysql.query(
       `
       INSERT INTO ${table}

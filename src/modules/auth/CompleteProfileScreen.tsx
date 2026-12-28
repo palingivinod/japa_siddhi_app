@@ -16,6 +16,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 
 import Colors from '../../theme/colors';
+import {ensureEnglishAddress} from '../../utils/englishAddress';
 import {useLanguage} from '../../i18n/LanguageContext';
 import {istIsoDate} from '../../utils/dateUtils';
 import {dismissKeyboardThen} from '../../utils/keyboard';
@@ -28,6 +29,7 @@ import CountryPickerField from './components/CountryPickerField';
 import CountrySelector from './components/CountrySelector';
 import StateSelector from './components/StateSelector';
 import CitySelector from './components/CitySelector';
+import PinPlacePicker from '../common/PinPlacePicker';
 import LanguageSelector from './components/LanguageSelector';
 import ContinueButton from './components/ContinueButton';
 
@@ -288,6 +290,10 @@ const CompleteProfileScreen = ({
 
   if (false && maritalStatus === 'Married' && spouseName.trim().length < 3) {
     Alert.alert(t('validation'), t('spouseNameRequiredMarried'));
+    return;
+  }
+
+  if (!ensureEnglishAddress(t, address)) {
     return;
   }
 
@@ -660,6 +666,14 @@ const CompleteProfileScreen = ({
             }
           }}
         />
+        <PinPlacePicker
+          pin={pinCode}
+          selected={cityModel?.name || ''}
+          onSelect={place => {
+            setStateModel({id: place.stateId, name: place.stateName});
+            setCityModel({id: place.cityId, name: place.cityName});
+          }}
+        />
 
         <Text style={styles.label}>
           {t('state')}
@@ -698,7 +712,10 @@ const CompleteProfileScreen = ({
           value={address}
           onChangeText={setAddress}
         />
-        <Text style={styles.addressNote}>* {t('addressDetailedHint')}</Text>
+        <Text style={styles.addressNote}>
+          * {t('addressDetailedHint')}
+          {'\n'}* {t('addressEnglishOnlyNote')}
+        </Text>
 
         <Text style={styles.label}>
           {t('maritalStatus')} *

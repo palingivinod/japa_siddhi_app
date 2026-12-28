@@ -11,7 +11,8 @@ import {
 import {useNavigation, useRoute} from '@react-navigation/native';
 
 import {useLanguage} from '../../i18n/LanguageContext';
-import ProfileApi from '../auth/services/profileApi';
+import ProfileApi, {savedPinPlace} from '../auth/services/profileApi';
+import PinPlacePicker from '../common/PinPlacePicker';
 import {getStoredUser} from '../../services/session';
 import apiService, {getApiError} from '../../services/apiService';
 import Colors from '../../theme/colors';
@@ -20,6 +21,7 @@ import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import {MOBILE_DIGITS, digitsOnly} from '../../utils/validators';
 import {isValidPin} from '../../utils/deliveryAddress';
+import {ensureEnglishAddress} from '../../utils/englishAddress';
 import {
   isValidProfileMobile,
   resolveCallingCountry,
@@ -101,7 +103,7 @@ const ChallengeRewardDeliveryScreen = () => {
               return;
             }
             if (found?.cityName) {
-              setCity(String(found.cityName));
+              setCity(savedPinPlace(found, profile?.cityName || stored?.cityName));
             }
             if (found?.stateName) {
               setState(String(found.stateName));
@@ -155,6 +157,9 @@ const ChallengeRewardDeliveryScreen = () => {
       !pinCode.trim()
     ) {
       Alert.alert(t('required'), t('enterAllDeliveryDetails'));
+      return;
+    }
+    if (!ensureEnglishAddress(t, address)) {
       return;
     }
     const countryCode =
@@ -268,6 +273,7 @@ const ChallengeRewardDeliveryScreen = () => {
           value={address}
           onChangeText={setAddress}
         />
+        <Text style={styles.addressNote}>{t('addressEnglishOnlyNote')}</Text>
         <FormField
           label={t('pinCode')}
           placeholder={t('enterHere')}
@@ -281,7 +287,16 @@ const ChallengeRewardDeliveryScreen = () => {
             <ActivityIndicator size="small" color={Colors.leafGreen} />
             <Text style={styles.detectingText}>{t('pinCodeAutoDetect')}</Text>
           </View>
-        ) : null}
+        ) : (
+          <PinPlacePicker
+            pin={pinCode}
+            selected={city}
+            onSelect={place => {
+              setCity(place.cityName);
+              setState(place.stateName);
+            }}
+          />
+        )}
         <FormField
           label={t('city')}
           placeholder={t('pinCodeAutoDetect')}
@@ -310,6 +325,14 @@ const ChallengeRewardDeliveryScreen = () => {
 export default ChallengeRewardDeliveryScreen;
 
 const styles = StyleSheet.create({
+  addressNote: {
+    color: '#D32F2F',
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: -8,
+    marginBottom: 14,
+    lineHeight: 20,
+  },
   heading: {
     fontSize: 24,
     fontWeight: '800',

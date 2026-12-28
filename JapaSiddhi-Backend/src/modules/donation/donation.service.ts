@@ -521,7 +521,7 @@ class DonationService {
         throw new AppError('PIN code is mandatory (6 digits) for delivery orders.', 400);
       }
       try {
-        const lookedUp = await masterService.lookupPincode(deliveryPin);
+        const lookedUp = await masterService.lookupPincode(deliveryPin, deliveryCity);
         deliveryCity = String(lookedUp.cityName || deliveryCity).trim();
         deliveryState = String(lookedUp.stateName || deliveryState).trim();
         deliveryCityId = Number(lookedUp.cityId) || null;
@@ -573,6 +573,11 @@ class DonationService {
     let itemName = 'Annadanam';
     let orderType: string = 'ANNADANAM';
     let donationType: 'ANNADANAM' | 'GENERAL' | 'NITHYA_HOMAM' = 'ANNADANAM';
+    let sevaPrefixTarget: {
+      yantraId?: string;
+      categoryId?: string;
+      productId?: string;
+    } = {};
 
     if (needsDeliveryAddress) {
       const unconfirmed = await orderRepository.findUnconfirmedShippedOrder(
@@ -697,6 +702,7 @@ class DonationService {
           );
         }
         itemName = yantra.title || 'Yantras';
+        sevaPrefixTarget = {yantraId: String(yantra.id)};
       } else {
         const requestedName = String((data as any).yantraTitle || '').trim();
         itemName = requestedName || 'Yantras';
@@ -754,6 +760,7 @@ class DonationService {
         itemName = requestedName || category.name;
       }
       orderType = category.key.slice(0, 64) || 'SEVA_HUB';
+      sevaPrefixTarget = {categoryId: category.id, productId};
     } else if (kind === 'NITHYA_HOMAM') {
       itemName = 'Nithya Homam';
       orderType = 'NITHYA_HOMAM';
@@ -817,7 +824,7 @@ class DonationService {
       kind === 'BANA_LINGAM'
         ? deliveryLines
         : remarks || `Paid ₹${amount} via UPI QR`;
-    const numberPrefix =
+    const defaultNumberPrefix =
       kind === 'RAMAKOTI_BOOKS'
         ? 'RK'
         : kind === 'HOMA_BHASMA'
@@ -835,6 +842,15 @@ class DonationService {
                     : kind === 'SEVA_HUB'
                     ? 'SV'
                     : undefined;
+    const numberPrefix = isRequestOrder
+      ? await (
+          await import('../orders/sevaOrderPrefix.service')
+        ).resolveSevaOrderPrefix({
+          kind,
+          fallback: defaultNumberPrefix,
+          ...sevaPrefixTarget,
+        })
+      : defaultNumberPrefix;
     const order = await orderService.create({
       userId,
       orderType,

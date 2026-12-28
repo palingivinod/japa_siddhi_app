@@ -37,6 +37,8 @@ export const mr: TranslationDict = {
   regionRequiredTitle: 'ठिकाण जोडा',
   regionRequiredMessage: 'कृपया तुमचा प्रदेश किंवा ठिकाण जोडा. हे आवश्यक आहे.',
   pinNotFound: 'तो पिन कोड सापडला नाही. तपासा आणि पुन्हा प्रयत्न करा.',
+  pinSelectPlace: 'तुमचे ठिकाण निवडा',
+  pinShowAllPlaces: 'सर्व ठिकाणे दाखवा',
   socialDetailsMessage: 'कृपया मोबाइल, जन्मतारीख आणि पिन कोड टाका.',
   enterDateOfBirth: 'जन्मतारीख DD-MM-YYYY या स्वरूपात लिहा.',
   tileRamakoti: 'राम कोटी पुस्तके',
@@ -620,6 +622,8 @@ export const mr: TranslationDict = {
   savedAddresses: 'जतन केलेले पत्ते',
   newOrSelectedAddress: 'नवीन किंवा निवडलेला पत्ता',
   deliveryAddress: 'वितरण पत्ता',
+  addressEnglishOnlyError: 'कृपया पत्ता फक्त इंग्रजी भाषेत टाका.',
+  addressEnglishOnlyNote: 'कृपया पत्ता फक्त इंग्रजीत टाका.',
   addressDetailedHint:
     'कृपया घर क्रमांक, फ्लॅट क्रमांक, रस्ता आणि परिसराचे नाव नक्की टाका.',
   annadanamCommentsPlaceholder:

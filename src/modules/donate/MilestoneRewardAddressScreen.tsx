@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
 
-import ProfileApi from '../auth/services/profileApi';
+import ProfileApi, {savedPinPlace} from '../auth/services/profileApi';
+import PinPlacePicker from '../common/PinPlacePicker';
 import {getStoredUser} from '../../services/session';
 import {useLanguage} from '../../i18n/LanguageContext';
 import Colors from '../../theme/colors';
@@ -19,6 +20,7 @@ import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import {MOBILE_DIGITS, digitsOnly} from '../../utils/validators';
 import {isValidPin} from '../../utils/deliveryAddress';
+import {ensureEnglishAddress} from '../../utils/englishAddress';
 import {
   isValidProfileMobile,
   resolveCallingCountry,
@@ -131,7 +133,7 @@ const MilestoneRewardAddressScreen = () => {
               return;
             }
             if (found?.cityName) {
-              setCity(String(found.cityName));
+              setCity(savedPinPlace(found, profile?.cityName || stored?.cityName));
             }
             if (found?.stateName) {
               setStateName(String(found.stateName));
@@ -185,6 +187,9 @@ const MilestoneRewardAddressScreen = () => {
       !pinCode.trim()
     ) {
       Alert.alert(t('required'), t('enterAllDeliveryDetails'));
+      return;
+    }
+    if (!ensureEnglishAddress(t, address)) {
       return;
     }
     const countryCode =
@@ -265,6 +270,7 @@ const MilestoneRewardAddressScreen = () => {
         />
         <AlternatePhoneField value={alternate} onChange={setAlternate} />
         <Field label={t('address')} value={address} onChangeText={setAddress} />
+        <Text style={styles.addressNote}>{t('addressEnglishOnlyNote')}</Text>
         <Field
           label={`${t('pinCode')} *`}
           value={pinCode}
@@ -277,7 +283,16 @@ const MilestoneRewardAddressScreen = () => {
             <ActivityIndicator size="small" color={Colors.leafGreen} />
             <Text style={styles.detectingText}>{t('pinCodeAutoDetect')}</Text>
           </View>
-        ) : null}
+        ) : (
+          <PinPlacePicker
+            pin={pinCode}
+            selected={city}
+            onSelect={place => {
+              setCity(place.cityName);
+              setStateName(place.stateName);
+            }}
+          />
+        )}
         <Field
           label={t('city')}
           value={city}
@@ -315,6 +330,14 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   field: {marginBottom: 14},
+  addressNote: {
+    color: '#D32F2F',
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: -8,
+    marginBottom: 14,
+    lineHeight: 20,
+  },
   label: {
     color: Colors.sacredBrown,
     fontWeight: '800',

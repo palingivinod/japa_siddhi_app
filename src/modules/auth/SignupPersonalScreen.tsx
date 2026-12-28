@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Alert, StyleSheet, Text, TextInput, TouchableOpacity, View} from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import Colors from '../../theme/colors';
+import {ensureEnglishAddress} from '../../utils/englishAddress';
 import {useLanguage} from '../../i18n/LanguageContext';
 import {dismissKeyboardThen} from '../../utils/keyboard';
 import ScreenLayout from '../common/ScreenLayout';
@@ -213,6 +214,9 @@ const SignupPersonalScreen = () => {
       Alert.alert(t('required'), `${t('anniversaryDate')}: ${DATE_PLACEHOLDER}`);
       return;
     }
+    if (!ensureEnglishAddress(t, address, city, stateName)) {
+      return;
+    }
     navigation.navigate('SignupSpiritual', {
       ...route.params,
       fullName: fullName.trim(),
@@ -333,7 +337,10 @@ const SignupPersonalScreen = () => {
         onChangeText={setAddress}
         placeholderTextColor={Colors.placeholder}
       />
-      <Text style={styles.addressNote}>* {t('addressDetailedHint')}</Text>
+      <Text style={styles.addressNote}>
+        * {t('addressDetailedHint')}
+        {'\n'}* {t('addressEnglishOnlyNote')}
+      </Text>
       <Text style={styles.label}>{t('city')}</Text>
       <TextInput
         style={styles.input}

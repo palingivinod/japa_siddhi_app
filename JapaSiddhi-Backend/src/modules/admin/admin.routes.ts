@@ -2879,6 +2879,14 @@ router.post('/notifications/send', async (req: Request, res: Response) => {
     const rawUserIds = Array.isArray(req.body?.userIds)
       ? req.body.userIds
       : [];
+    let mediaBundleId = '';
+    if (Array.isArray(req.body?.mediaList)) {
+      const {saveNotificationMedia} = await import('./notificationTemplates.service');
+      mediaBundleId = await saveNotificationMedia(
+        req.body.mediaList,
+        url => absoluteMediaUrl(req, url) || url,
+      );
+    }
     const result = await sendAdminNotification({
       title: String(req.body?.title || ''),
       message: String(req.body?.message || ''),
@@ -2909,6 +2917,7 @@ router.post('/notifications/send', async (req: Request, res: Response) => {
           ? req.body.extraData
           : {}),
         ...(audioUrl ? {audioUrl} : {}),
+        ...(mediaBundleId ? {mediaBundleId} : {}),
       },
     });
     const status =
@@ -8605,7 +8614,12 @@ const findRewardPrefixConflict = async (
       return {id: String(row.id), name: String(row.name || '')};
     }
   }
-  return null;
+  try {
+    const {findSevaPrefixConflict} = await import('../orders/sevaOrderPrefix.service');
+    return await findSevaPrefixConflict(wanted);
+  } catch {
+    return null;
+  }
 };
 
 const isMarakataShivlingRewardName = (name: string) => {
@@ -9748,6 +9762,34 @@ router.get('/order-filter-items', async (_req: Request, res: Response) => {
   }
 });
 
+router.get('/seva-order-prefixes', async (_req: Request, res: Response) => {
+  try {
+    const {listSevaOrderPrefixes} = await import('../orders/sevaOrderPrefix.service');
+    return res.json({success: true, data: await listSevaOrderPrefixes()});
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Unable to load order IDs.',
+    });
+  }
+});
+
+router.put('/seva-order-prefixes', async (req: Request, res: Response) => {
+  try {
+    const {updateSevaOrderPrefix} = await import('../orders/sevaOrderPrefix.service');
+    const data = await updateSevaOrderPrefix(
+      String(req.body?.key || ''),
+      req.body?.prefix,
+    );
+    return res.json({success: true, data});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to save order ID.',
+    });
+  }
+});
+
 router.get('/seva-hub-categories', async (_req: Request, res: Response) => {
   try {
     const {listSevaHubCategories} = await import('./sevaHubCategories.service');
@@ -10829,6 +10871,11 @@ router.post('/seva-donations/notify', async (req: Request, res: Response) => {
     }
 
     const {sendAdminNotification} = await import('./adminNotification.service');
+    let mediaBundleId = '';
+    if (Array.isArray(req.body?.mediaList)) {
+      const {saveNotificationMedia} = await import('./notificationTemplates.service');
+      mediaBundleId = await saveNotificationMedia(req.body.mediaList);
+    }
     const result = await sendAdminNotification({
       title,
       message,
@@ -10853,6 +10900,7 @@ router.post('/seva-donations/notify', async (req: Request, res: Response) => {
       extraData: {
         ...(audioUrl ? {audioUrl} : {}),
         ...(linkLabel ? {linkLabel, linkName: linkLabel} : {}),
+        ...(mediaBundleId ? {mediaBundleId} : {}),
       },
     });
 
@@ -11960,6 +12008,65 @@ router.delete('/todos/:id/audio', async (req: Request, res: Response) => {
 });
 
 // ---- Our Activities (Home cards: Anna Santharpana + Homam) ----
+const templateRoute =
+  (handler: (req: Request) => Promise<unknown>, fallback: string) =>
+  async (req: Request, res: Response) => {
+    try {
+      return res.json({success: true, data: await handler(req)});
+    } catch (error: any) {
+      return res.status(error?.statusCode || 500).json({
+        success: false,
+        message: error?.message || fallback,
+      });
+    }
+  };
+
+router.get(
+  '/notification-templates',
+  templateRoute(async () => {
+    const {listTemplates} = await import('./notificationTemplates.service');
+    return listTemplates();
+  }, 'Unable to load templates.'),
+);
+
+router.post(
+  '/notification-templates',
+  templateRoute(async req => {
+    const {createTemplate} = await import('./notificationTemplates.service');
+    return createTemplate(req.body || {});
+  }, 'Unable to save template.'),
+);
+
+router.put(
+  '/notification-templates/:id',
+  templateRoute(async req => {
+    const {updateTemplate} = await import('./notificationTemplates.service');
+    return updateTemplate(String(req.params.id || ''), req.body || {});
+  }, 'Unable to update template.'),
+);
+
+router.delete(
+  '/notification-templates/:id',
+  templateRoute(async req => {
+    const {deleteTemplate} = await import('./notificationTemplates.service');
+    return deleteTemplate(String(req.params.id || ''));
+  }, 'Unable to delete template.'),
+);
+
+router.post(
+  '/notification-templates/:id/send',
+  templateRoute(async req => {
+    const {sendTemplate} = await import('./notificationTemplates.service');
+    const {absoluteMediaUrl} = await import('../../utils/mediaUrl');
+    return sendTemplate(String(req.params.id || ''), {
+      mode: req.body?.mode,
+      target: req.body?.target,
+      testQuery: req.body?.testQuery,
+      toAbsolute: url => absoluteMediaUrl(req, url) || url,
+    });
+  }, 'Unable to send template.'),
+);
+
 router.get('/activities/:key', async (req: Request, res: Response) => {
   try {
     const {getActivityForAdmin, isActivityKey} = await import(
@@ -11969,7 +12076,13 @@ router.get('/activities/:key', async (req: Request, res: Response) => {
     if (!isActivityKey(key)) {
       return res.status(400).json({success: false, message: 'Unknown activity.'});
     }
-    return res.json({success: true, data: await getActivityForAdmin(key)});
+    const activity = await getActivityForAdmin(key);
+    const {activityExtraMedia} = await import('./notificationTemplates.service');
+    const extraMedia = await activityExtraMedia(key, activity.version);
+    return res.json({
+      success: true,
+      data: extraMedia.length ? {...activity, extraMedia} : activity,
+    });
   } catch (error: any) {
     return res.status(500).json({
       success: false,

@@ -985,7 +985,7 @@ class MilestoneRewardService {
     let city = '';
     let state = '';
     try {
-      const lookedUp = await masterService.lookupPincode(pinCode);
+      const lookedUp = await masterService.lookupPincode(pinCode, delivery.city);
       city = String(lookedUp.cityName || '').trim();
       state = String(lookedUp.stateName || '').trim();
     } catch {
@@ -1153,6 +1153,7 @@ class MilestoneRewardService {
         .default;
       await profileRepository.saveAddress(userId, address, {
         postalCode: pinCode,
+        cityName: city,
       });
     } catch {
       // Non-fatal — order already created.
@@ -1333,7 +1334,7 @@ class MilestoneRewardService {
     let city = '';
     let state = '';
     try {
-      const lookedUp = await masterService.lookupPincode(pinCode);
+      const lookedUp = await masterService.lookupPincode(pinCode, delivery.city);
       city = String(lookedUp.cityName || '').trim();
       state = String(lookedUp.stateName || '').trim();
     } catch {
@@ -1502,6 +1503,7 @@ class MilestoneRewardService {
         .default;
       await profileRepository.saveAddress(userId, address, {
         postalCode: pinCode,
+        cityName: city,
       });
     } catch {
       // Non-fatal — order already created.

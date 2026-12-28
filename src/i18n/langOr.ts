@@ -37,6 +37,8 @@ export const or: TranslationDict = {
   regionRequiredTitle: 'ସ୍ଥାନ ଯୋଡନ୍ତୁ',
   regionRequiredMessage: 'ଦୟାକରି ଆପଣଙ୍କ ଅଞ୍ଚଳ କିମ୍ବା ସ୍ଥାନ ଯୋଡନ୍ତୁ। ଏହା ଆବଶ୍ୟକ।',
   pinNotFound: 'ସେହି ପିନ୍ କୋଡ୍ ମିଳିଲା ନାହିଁ। ଯାଞ୍ଚ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+  pinSelectPlace: 'ଆପଣଙ୍କ ସ୍ଥାନ ବାଛନ୍ତୁ',
+  pinShowAllPlaces: 'ସମସ୍ତ ସ୍ଥାନ ଦେଖାନ୍ତୁ',
   socialDetailsMessage: 'ଦୟାକରି ମୋବାଇଲ୍, ଜନ୍ମତାରିଖ ଏବଂ ପିନ୍ କୋଡ୍ ଲେଖନ୍ତୁ।',
   enterDateOfBirth: 'ଜନ୍ମ ତାରିଖ DD-MM-YYYY ଭାବରେ ଲେଖନ୍ତୁ।',
   tileRamakoti: 'ରାମ କୋଟି ବହି',
@@ -622,6 +624,8 @@ export const or: TranslationDict = {
   savedAddresses: 'ସଞ୍ଚିତ ଠିକଣା',
   newOrSelectedAddress: 'ନୂଆ କିମ୍ବା ବାଛିଥିବା ଠିକଣା',
   deliveryAddress: 'ଡିଲିଭାରି ଠିକଣା',
+  addressEnglishOnlyError: 'ଦୟାକରି ଠିକଣା କେବଳ ଇଂରାଜୀ ଭାଷାରେ ଲେଖନ୍ତୁ।',
+  addressEnglishOnlyNote: 'ଦୟାକରି ଠିକଣା କେବଳ ଇଂରାଜୀରେ ଲେଖନ୍ତୁ।',
   addressDetailedHint:
     'ଦୟାକରି ଘର ନମ୍ବର, ଫ୍ଲାଟ୍ ନମ୍ବର, ରାସ୍ତା ଏବଂ ଅଞ୍ଚଳର ନାମ ଦର୍ଜ କରିବାକୁ ନିଶ୍ଚିତ କରନ୍ତୁ।',
   annadanamCommentsPlaceholder:

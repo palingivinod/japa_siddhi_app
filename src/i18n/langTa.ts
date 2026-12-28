@@ -37,6 +37,8 @@ export const ta: TranslationDict = {
   regionRequiredTitle: 'இடத்தைச் சேர்க்கவும்',
   regionRequiredMessage: 'உங்கள் பகுதி அல்லது இடத்தைச் சேர்க்கவும். இது அவசியம்.',
   pinNotFound: 'அந்த பின்கோடு கிடைக்கவில்லை. சரிபார்த்து மீண்டும் முயலவும்.',
+  pinSelectPlace: 'உங்கள் இடத்தைத் தேர்ந்தெடுக்கவும்',
+  pinShowAllPlaces: 'அனைத்து இடங்களையும் காட்டு',
   socialDetailsMessage: 'உங்கள் மொபைல், பிறந்த தேதி மற்றும் பின்கோடை உள்ளிடவும்.',
   enterDateOfBirth: 'பிறந்த தேதியை DD-MM-YYYY வடிவத்தில் உள்ளிடுங்கள்.',
   tileRamakoti: 'ராம கோடி புத்தகங்கள்',
@@ -673,6 +675,8 @@ export const ta: TranslationDict = {
   updating: 'புதுப்பிக்கிறது...',
   newOrSelectedAddress: 'புதிய அல்லது தேர்ந்தெடுக்கப்பட்ட முகவரி',
   deliveryAddress: 'டெலிவரி முகவரி',
+  addressEnglishOnlyError: 'தயவுசெய்து முகவரியை ஆங்கில மொழியில் மட்டும் உள்ளிடவும்.',
+  addressEnglishOnlyNote: 'தயவுசெய்து முகவரியை ஆங்கிலத்தில் மட்டும் உள்ளிடவும்.',
   addressDetailedHint:
     'கதவு எண், பிளாட் எண், தெரு மற்றும் பகுதியின் பெயரை உள்ளிடுவதை உறுதிப்படுத்தவும்.',
   annadanamCommentsPlaceholder:

@@ -37,6 +37,7 @@ import {
   parseDeliveryAddress,
 } from '../../utils/deliveryAddress';
 import {ensureAddressHasPinOrEdit} from '../../utils/promptAddressPin';
+import {ensureEnglishAddress} from '../../utils/englishAddress';
 import {sevaRequestFromRoute} from './sevaRequestConfig';
 import AlternatePhoneField from '../common/AlternatePhoneField';
 import {
@@ -427,6 +428,9 @@ const SevaRequestScreen = () => {
       Alert.alert(screenTitle, t('alternatePhoneSameAsPrimary'));
       return;
     }
+    if (!ensureEnglishAddress(t, address)) {
+      return;
+    }
     if (
       !ensureAddressHasPinOrEdit(address, {
         t,
@@ -645,6 +649,8 @@ const SevaRequestScreen = () => {
         />
         <Text style={styles.addressRedNote}>
           {t('flatDoorStreetAreaNote')}
+          {'\n'}
+          {t('addressEnglishOnlyNote')}
         </Text>
       </View>
       {isTemplePrathistaYantra ? (

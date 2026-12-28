@@ -43,10 +43,13 @@ class NotificationController {
           String(req.query?.actionType || '').trim() || undefined,
         );
 
+      const {withNotificationMedia} = await import(
+        '../admin/notificationTemplates.service'
+      );
       return apiResponse.success(
         res,
         'Notifications fetched successfully',
-        result,
+        await withNotificationMedia(result),
       );
 
     } catch (error) {

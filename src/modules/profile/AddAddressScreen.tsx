@@ -25,7 +25,9 @@ import {
   updateDeliveryAddress,
 } from '../../services/savedAddresses';
 import {parseDeliveryAddress} from '../../utils/deliveryAddress';
+import {ensureEnglishAddress, isEnglishAddress} from '../../utils/englishAddress';
 import AlternatePhoneField from '../common/AlternatePhoneField';
+import PinPlacePicker from '../common/PinPlacePicker';
 import {
   emptyAlternatePhone,
   isAlternatePhoneOptionalValid,
@@ -92,7 +94,13 @@ const AddAddressScreen = () => {
       setStateName(parsed.state || '');
       scrollRef.current?.scrollTo({y: 0, animated: true});
 
-      if (parsed.pinCode.length === 6 && (!parsed.city || !parsed.state)) {
+      if (
+        parsed.pinCode.length === 6 &&
+        (!parsed.city ||
+          !parsed.state ||
+          !isEnglishAddress(parsed.city) ||
+          !isEnglishAddress(parsed.state))
+      ) {
         setDetectingPin(true);
         try {
           const found = await ProfileApi.lookupPin(parsed.pinCode);
@@ -164,6 +172,10 @@ const AddAddressScreen = () => {
       return;
     }
 
+    if (!ensureEnglishAddress(t, streetClean, area)) {
+      return;
+    }
+
     if (!isAlternatePhoneOptionalValid(alternate)) {
       Alert.alert(
         t('addNewAddress') || 'Add New Address',
@@ -199,11 +211,21 @@ const AddAddressScreen = () => {
 
     setSaving(true);
     try {
+      let cityClean = city.trim();
+      let stateClean = stateName.trim();
+      if (!isEnglishAddress(cityClean) || !isEnglishAddress(stateClean)) {
+        const found = await ProfileApi.lookupPin(pinClean).catch(() => null);
+        cityClean = String(found?.cityName || cityClean).trim();
+        stateClean = String(found?.stateName || stateClean).trim();
+        if (!ensureEnglishAddress(t, cityClean, stateClean)) {
+          return;
+        }
+      }
       const parts = [
         streetClean,
         area.trim(),
-        city.trim(),
-        stateName.trim(),
+        cityClean,
+        stateClean,
         pinClean,
       ].filter(Boolean);
       const fullAddress = parts.join(', ');
@@ -300,6 +322,8 @@ const AddAddressScreen = () => {
             <Text style={styles.redNote}>
               {t('flatDoorStreetAreaNote') ||
                 'Note: Please enter flat no, door no, street, area name and once recheck again before order\nIf these details are missing from the address your order will not be dispatched.'}
+              {'\n'}
+              {t('addressEnglishOnlyNote')}
             </Text>
 
             <Text style={styles.fieldLabel}>
@@ -335,6 +359,16 @@ const AddAddressScreen = () => {
               keyboardType="number-pad"
               maxLength={6}
             />
+            {!detectingPin ? (
+              <PinPlacePicker
+                pin={pinCode}
+                selected={city}
+                onSelect={place => {
+                  setCity(place.cityName);
+                  setStateName(place.stateName);
+                }}
+              />
+            ) : null}
 
             <Text style={styles.fieldLabel}>{t('city') || 'City'}</Text>
             <TextInput

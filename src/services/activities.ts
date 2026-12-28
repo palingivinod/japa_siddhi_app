@@ -16,7 +16,22 @@ export type OtherPost = {
   /** Button text; empty → show the raw URL. */
   linkLabel: string;
   dateLabel: string;
+  /** Every file on a post sent from a Notification Template. */
+  mediaList?: TemplateMedia[];
 };
+
+export type TemplateMedia = {type: 'image' | 'video' | 'audio'; url: string};
+
+export const parseTemplateMedia = (raw: unknown): TemplateMedia[] =>
+  Array.isArray(raw)
+    ? raw
+        .filter(
+          (item: any) =>
+            item?.url &&
+            (item.type === 'image' || item.type === 'video' || item.type === 'audio'),
+        )
+        .map((item: any) => ({type: item.type, url: String(item.url)}))
+    : [];
 
 export type ActivityFeedKey = 'other' | 'homam';
 
@@ -61,6 +76,9 @@ export const fetchFeedPosts = async (
       linkUrl: String(row.linkUrl || ''),
       linkLabel: String(row.linkLabel || '').trim(),
       dateLabel: String(row.dateLabel || ''),
+      ...(Array.isArray(row.mediaList)
+        ? {mediaList: parseTemplateMedia(row.mediaList)}
+        : {}),
     }));
 };
 

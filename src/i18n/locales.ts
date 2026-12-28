@@ -50,6 +50,8 @@ export const hi: TranslationDict = {
   regionRequiredTitle: 'स्थान जोड़ें',
   regionRequiredMessage: 'कृपया अपना क्षेत्र या स्थान जोड़ें। यह जरूरी है।',
   pinNotFound: 'यह पिन कोड नहीं मिला। जाँच करें और फिर कोशिश करें।',
+  pinSelectPlace: 'अपना स्थान चुनें',
+  pinShowAllPlaces: 'सभी स्थान दिखाएँ',
   socialDetailsMessage: 'कृपया अपना मोबाइल, जन्मतिथि और पिन कोड दर्ज करें।',
   enterDateOfBirth: 'जन्म तिथि DD-MM-YYYY के रूप में लिखें।',
   tileRamakoti: 'राम कोटि पुस्तकें',
@@ -739,6 +741,8 @@ export const hi: TranslationDict = {
   updating: 'अपडेट हो रहा है...',
   newOrSelectedAddress: 'नया या चुना हुआ पता',
   deliveryAddress: 'डिलीवरी पता',
+  addressEnglishOnlyError: 'कृपया पता केवल अंग्रेज़ी भाषा में दर्ज करें।',
+  addressEnglishOnlyNote: 'कृपया पता केवल अंग्रेज़ी में दर्ज करें।',
   addressDetailedHint:
     'कृपया मकान नंबर, फ्लैट नंबर, सड़क और इलाके का नाम अवश्य दर्ज करें।',
   annadanamCommentsPlaceholder:
@@ -1254,6 +1258,8 @@ export const te: TranslationDict = {
   regionRequiredTitle: 'స్థలాన్ని జోడించండి',
   regionRequiredMessage: 'దయచేసి మీ ప్రాంతం లేదా స్థలం జోడించండి. ఇది తప్పనిసరి.',
   pinNotFound: 'ఆ పిన్ కోడ్ కనబడలేదు. చూసి మళ్లీ ప్రయత్నించండి.',
+  pinSelectPlace: 'మీ ప్రాంతాన్ని ఎంచుకోండి',
+  pinShowAllPlaces: 'అన్ని ప్రాంతాలు చూపించు',
   socialDetailsMessage: 'దయచేసి మీ మొబైల్, పుట్టిన తేదీ మరియు పిన్ కోడ్ నమోదు చేయండి.',
   enterDateOfBirth: 'పుట్టిన తేదీని DD-MM-YYYY రూపంలో నమోదు చేయండి.',
   tileRamakoti: 'రామ కోటి పుస్తకాలు',
@@ -1855,6 +1861,8 @@ export const te: TranslationDict = {
   updating: 'నవీకరిస్తోంది...',
   newOrSelectedAddress: 'కొత్త లేదా ఎంచుకున్న చిరునామా',
   deliveryAddress: 'డెలివరీ చిరునామా',
+  addressEnglishOnlyError: 'దయచేసి చిరునామాను ఇంగ్లీష్ భాషలో మాత్రమే నమోదు చేయండి.',
+  addressEnglishOnlyNote: 'దయచేసి చిరునామాను ఇంగ్లీష్‌లో మాత్రమే నమోదు చేయండి.',
   addressDetailedHint:
     'దయచేసి డోర్ నంబర్, ఫ్లాట్ నంబర్, వీధి మరియు ప్రాంతం పేరు తప్పకుండా నమోదు చేయండి.',
   annadanamCommentsPlaceholder:

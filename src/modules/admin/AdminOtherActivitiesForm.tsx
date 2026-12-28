@@ -19,6 +19,12 @@ import {
 } from '../../services/mediaPick';
 import {pickAndCropPhotos} from '../../services/cropPhoto';
 import {resolveMediaUrl} from '../../services/profilePhoto';
+import {parseTemplateMedia, TemplateMedia} from '../../services/activities';
+import AdminActivityPreview, {
+  ActivityPreviewData,
+  previewFeedLink,
+  previewTodayLabel,
+} from './AdminActivityPreview';
 
 type MediaKind = 'image' | 'video' | 'audio' | 'text';
 
@@ -32,13 +38,13 @@ type LivePost = {
   linkUrl: string;
   linkLabel: string;
   dateLabel: string;
+  mediaList?: TemplateMedia[];
 };
 
-/** A file picked and uploaded, waiting for the admin to press POST. */
+/** One post being prepared, with all of its files, waiting for POST. */
 type Draft = {
   key: string;
-  mediaType: 'image' | 'video' | 'audio';
-  mediaUrl: string;
+  media: TemplateMedia[];
   title: string;
   description: string;
   linkUrl: string;
@@ -47,7 +53,26 @@ type Draft = {
 
 const DEFAULT_MAX_VISIBLE = 4;
 /** Soft cap for one admin batch (users still see only the latest 4). */
-const MAX_PICK_AT_ONCE = 20;
+const MAX_DRAFTS = 20;
+const MAX_MEDIA_PER_POST = 100;
+const PICK_BATCH = 10;
+
+const newDraft = (title: string): Draft => ({
+  key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  media: [],
+  title,
+  description: '',
+  linkUrl: '',
+  linkLabel: '',
+});
+
+const draftReady = (item: Draft) =>
+  Boolean(
+    item.media.length ||
+      item.title.trim() ||
+      item.description.trim() ||
+      item.linkUrl.trim(),
+  );
 
 const KIND_LABEL: Record<MediaKind, string> = {
   image: 'Photo',
@@ -103,6 +128,9 @@ const toLivePosts = (raw: unknown): LivePost[] =>
           linkUrl: String(row.linkUrl || ''),
           linkLabel: String(row.linkLabel || '').trim(),
           dateLabel: String(row.dateLabel || ''),
+          ...(Array.isArray(row.mediaList)
+            ? {mediaList: parseTemplateMedia(row.mediaList)}
+            : {}),
         }))
     : [];
 
@@ -134,8 +162,8 @@ const FEED_API: Record<ActivityFeedKey, string> = {
 
 /**
  * Admin multi-post form for Homam or Other Spiritual Activities.
- * Title + description + link (no media required). Media drafts each have
- * their own title, description and link. Admin may add more than 4; members
+ * Title + description + link (no media required). Each draft post can hold
+ * several files and has its own title, description and link. Admin may add more than 4; members
  * see only the latest 4, newest on top. Live posts can be edited in place.
  */
 const AdminOtherActivitiesForm = ({
@@ -151,18 +179,45 @@ const AdminOtherActivitiesForm = ({
   );
   const [maxVisible, setMaxVisible] = useState(DEFAULT_MAX_VISIBLE);
   const [live, setLive] = useState<LivePost[]>([]);
-  const [drafts, setDrafts] = useState<Draft[]>([]);
   const defaultHomamTitle = feed === 'homam' ? 'Monthly Subscription Post' : '';
-  const [standaloneTitle, setStandaloneTitle] = useState(defaultHomamTitle);
-  const [standaloneDescription, setStandaloneDescription] = useState('');
-  const [standaloneLink, setStandaloneLink] = useState('');
-  const [standaloneLinkLabel, setStandaloneLinkLabel] = useState('');
+  const [drafts, setDrafts] = useState<Draft[]>(() => [newDraft(defaultHomamTitle)]);
+  const [uploadingKey, setUploadingKey] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editLink, setEditLink] = useState('');
   const [editLinkLabel, setEditLinkLabel] = useState('');
   const uploading = uploadingKind !== '';
+  const [preview, setPreview] = useState<ActivityPreviewData | null>(null);
+
+  const openPreview = (posts: LivePost[]) => {
+    setPreview({
+      kind: 'feed',
+      feed,
+      posts: posts.map(post => {
+        const linkUrl = previewFeedLink(post.linkUrl);
+        return {
+          ...post,
+          title: post.title.trim(),
+          description: post.description.trim(),
+          linkUrl,
+          linkLabel: linkUrl ? post.linkLabel.trim() : '',
+        };
+      }),
+    });
+  };
+
+  const draftPost = (item: Draft): LivePost => ({
+    id: item.key,
+    title: item.title,
+    description: item.description,
+    mediaType: item.media[0]?.type || 'text',
+    mediaUrl: item.media[0]?.url || '',
+    mediaList: item.media,
+    linkUrl: item.linkUrl,
+    linkLabel: item.linkLabel,
+    dateLabel: previewTodayLabel(),
+  });
 
   const applyServerData = useCallback((data: any) => {
     setLive(toLivePosts(data?.posts));
@@ -240,13 +295,14 @@ const AdminOtherActivitiesForm = ({
     );
   };
 
-  /** Picks files, uploads them, and adds each as its own draft post. */
-  const addFiles = async (kind: 'image' | 'video' | 'audio') => {
-    const room = MAX_PICK_AT_ONCE - drafts.length;
+  /** Picks files, uploads them, and adds them all to the same draft post. */
+  const addFiles = async (key: string, kind: 'image' | 'video' | 'audio') => {
+    const count = drafts.find(item => item.key === key)?.media.length || 0;
+    const room = Math.min(PICK_BATCH, MAX_MEDIA_PER_POST - count);
     if (room <= 0) {
       Alert.alert(
         'Limit reached',
-        `You can prepare up to ${MAX_PICK_AT_ONCE} media posts at a time. Press POST first.`,
+        `A post can hold up to ${MAX_MEDIA_PER_POST} files.`,
       );
       return;
     }
@@ -262,6 +318,7 @@ const AdminOtherActivitiesForm = ({
         return;
       }
       setUploadingKind(kind);
+      setUploadingKey(key);
       for (const file of picked.slice(0, room)) {
         uploaded.push(await uploadOne(kind, file));
       }
@@ -269,26 +326,40 @@ const AdminOtherActivitiesForm = ({
       reportUploadError(err, kind);
     } finally {
       if (uploaded.length) {
-        // Prefill from the shared Title / Description / Link above media.
-        const sharedTitle = standaloneTitle.trim();
-        const sharedDescription = standaloneDescription.trim();
-        const sharedLink = standaloneLink.trim();
-        const sharedLinkLabel = standaloneLinkLabel.trim();
-        setDrafts(prev => [
-          ...prev,
-          ...uploaded.map((url, index) => ({
-            key: `${Date.now()}-${prev.length + index}-${url}`,
-            mediaType: kind,
-            mediaUrl: url,
-            title: sharedTitle,
-            description: sharedDescription,
-            linkUrl: sharedLink,
-            linkLabel: sharedLinkLabel,
-          })),
-        ]);
+        setDrafts(prev =>
+          prev.map(item =>
+            item.key === key
+              ? {
+                  ...item,
+                  media: [...item.media, ...uploaded.map(url => ({type: kind, url}))],
+                }
+              : item,
+          ),
+        );
       }
       setUploadingKind('');
+      setUploadingKey('');
     }
+  };
+
+  const removeFile = (key: string, index: number) =>
+    setDrafts(prev =>
+      prev.map(item =>
+        item.key === key
+          ? {...item, media: item.media.filter((_, i) => i !== index)}
+          : item,
+      ),
+    );
+
+  const addDraft = () => {
+    if (drafts.length >= MAX_DRAFTS) {
+      Alert.alert(
+        'Limit reached',
+        `You can prepare up to ${MAX_DRAFTS} posts at a time. Press POST first.`,
+      );
+      return;
+    }
+    setDrafts(prev => [...prev, newDraft(defaultHomamTitle)]);
   };
 
   const updateDraft = (
@@ -303,14 +374,8 @@ const AdminOtherActivitiesForm = ({
   const removeDraft = (key: string) =>
     setDrafts(prev => prev.filter(item => item.key !== key));
 
-  // With media drafts, each draft is one full post (title → media → desc → link).
-  // Without media, the shared title / description / link is one text post.
-  const standaloneReady =
-    drafts.length === 0 &&
-    (Boolean(standaloneTitle.trim()) ||
-      Boolean(standaloneDescription.trim()) ||
-      Boolean(standaloneLink.trim()));
-  const postCount = drafts.length + (standaloneReady ? 1 : 0);
+  const readyDrafts = drafts.filter(draftReady);
+  const postCount = readyDrafts.length;
 
   const startEdit = (post: LivePost) => {
     setEditingId(post.id);
@@ -373,36 +438,17 @@ const AdminOtherActivitiesForm = ({
       );
       return;
     }
-    const posts: Array<{
-      mediaType: string;
-      mediaUrl: string;
-      title: string;
-      description: string;
-      linkUrl: string;
-      linkLabel: string;
-    }> = [];
-    // Standalone text/link goes on top (newest) when posted with media.
-    if (standaloneReady) {
-      const link = standaloneLink.trim();
-      posts.push({
-        mediaType: 'text',
-        mediaUrl: '',
-        title: standaloneTitle.trim(),
-        description: standaloneDescription.trim(),
-        linkUrl: link,
-        linkLabel: link ? standaloneLinkLabel.trim() : '',
-      });
-    }
-    drafts.forEach(item => {
+    const posts = readyDrafts.map(item => {
       const link = item.linkUrl.trim();
-      posts.push({
-        mediaType: item.mediaType,
-        mediaUrl: item.mediaUrl,
+      return {
+        mediaType: item.media[0]?.type || 'text',
+        mediaUrl: item.media[0]?.url || '',
+        mediaList: item.media,
         title: item.title.trim(),
         description: item.description.trim(),
         linkUrl: link,
         linkLabel: link ? item.linkLabel.trim() : '',
-      });
+      };
     });
 
     setPosting(true);
@@ -411,11 +457,7 @@ const AdminOtherActivitiesForm = ({
         posts,
       });
       applyServerData(response.data?.data || {});
-      setDrafts([]);
-      setStandaloneTitle(defaultHomamTitle);
-      setStandaloneLinkLabel('');
-      setStandaloneDescription('');
-      setStandaloneLink('');
+      setDrafts([newDraft(defaultHomamTitle)]);
       Alert.alert(
         'Posted',
         `Members now see the latest ${maxVisible} posts, newest on top.`,
@@ -426,6 +468,8 @@ const AdminOtherActivitiesForm = ({
       setPosting(false);
     }
   };
+
+  const previewNew = () => openPreview(readyDrafts.map(draftPost));
 
   const confirmDelete = (post: LivePost) =>
     Alert.alert('Delete post', 'Members will no longer see this post.', [
@@ -485,6 +529,9 @@ const AdminOtherActivitiesForm = ({
                     {index === 0 ? 'Top · ' : ''}
                     {KIND_LABEL[post.mediaType]}
                     {post.dateLabel ? ` · ${post.dateLabel}` : ''}
+                    {(post.mediaList?.length || 0) > 1
+                      ? ` · ${post.mediaList?.length} files`
+                      : ''}
                   </Text>
                   {!isEditing ? (
                     <>
@@ -502,6 +549,11 @@ const AdminOtherActivitiesForm = ({
                 </View>
                 {!isEditing ? (
                   <View style={styles.liveActions}>
+                    <TouchableOpacity
+                      style={styles.previewBtn}
+                      onPress={() => openPreview([post])}>
+                      <Text style={styles.previewText}>PREVIEW</Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.editBtn}
                       onPress={() => startEdit(post)}
@@ -533,9 +585,11 @@ const AdminOtherActivitiesForm = ({
                   <View style={styles.editMediaRow}>
                     <MediaThumb kind={post.mediaType} url={post.mediaUrl} />
                     <Text style={styles.editMediaHint}>
-                      {post.mediaUrl
-                        ? KIND_LABEL[post.mediaType]
-                        : 'No media on this post'}
+                      {(post.mediaList?.length || 0) > 1
+                        ? `${post.mediaList?.length} files`
+                        : post.mediaUrl
+                          ? KIND_LABEL[post.mediaType]
+                          : 'No media on this post'}
                     </Text>
                   </View>
                   <Text style={styles.editLabel}>3. Description</Text>
@@ -569,6 +623,21 @@ const AdminOtherActivitiesForm = ({
                     placeholder="https://example.com"
                     placeholderTextColor={Colors.placeholder}
                   />
+                  <TouchableOpacity
+                    style={styles.previewWideBtn}
+                    onPress={() =>
+                      openPreview([
+                        {
+                          ...post,
+                          title: editTitle,
+                          description: editDescription,
+                          linkUrl: editLink,
+                          linkLabel: editLinkLabel,
+                        },
+                      ])
+                    }>
+                    <Text style={styles.previewWideText}>PREVIEW</Text>
+                  </TouchableOpacity>
                   <View style={styles.editActions}>
                     <TouchableOpacity
                       style={styles.cancelBtn}
@@ -598,8 +667,26 @@ const AdminOtherActivitiesForm = ({
         see only the latest {maxVisible}.
       </Text>
 
-      {drafts.length === 0 ? (
-        <>
+      {drafts.map((item, index) => (
+        <View key={item.key} style={styles.draftCard}>
+          <View style={styles.draftTop}>
+            <Text style={styles.draftLabel}>Post {index + 1}</Text>
+            {drafts.length > 1 ? (
+              <>
+                <TouchableOpacity
+                  style={[styles.previewBtn, styles.draftPreview]}
+                  onPress={() => openPreview([draftPost(item)])}>
+                  <Text style={styles.previewText}>PREVIEW</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.deleteBtn}
+                  onPress={() => removeDraft(item.key)}
+                  disabled={posting || uploading}>
+                  <Text style={styles.deleteText}>REMOVE</Text>
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </View>
           <Text style={styles.fieldLabel}>
             {feed === 'homam'
               ? '1. Title for enrolled users (editable)'
@@ -607,58 +694,72 @@ const AdminOtherActivitiesForm = ({
           </Text>
           <TextInput
             style={styles.inputSingle}
-            value={standaloneTitle}
-            onChangeText={setStandaloneTitle}
+            value={item.title}
+            onChangeText={value => updateDraft(item.key, 'title', value)}
             maxLength={200}
             placeholder="e.g. Homam Miracles"
             placeholderTextColor={Colors.placeholder}
           />
-
-          <Text style={styles.fieldLabel}>2. Media (optional)</Text>
+          <Text style={styles.fieldLabel}>
+            2. Media {item.media.length ? `(${item.media.length})` : '(optional)'}
+          </Text>
+          {item.media.map((file, fileIndex) => {
+            const ordinal = item.media
+              .slice(0, fileIndex + 1)
+              .filter(entry => entry.type === file.type).length;
+            return (
+              <View key={`${fileIndex}-${file.url}`} style={styles.editMediaRow}>
+                <MediaThumb kind={file.type} url={file.url} />
+                <Text style={styles.editMediaHint}>
+                  {KIND_LABEL[file.type]} {ordinal}
+                </Text>
+                <TouchableOpacity
+                  style={styles.deleteBtn}
+                  onPress={() => removeFile(item.key, fileIndex)}
+                  disabled={posting || uploading}>
+                  <Text style={styles.deleteText}>REMOVE</Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })}
           <View style={styles.mediaRow}>
-            <TouchableOpacity
-              style={styles.mediaBtn}
-              onPress={() => void addFiles('image')}
-              disabled={uploading || posting}>
-              <Text style={styles.mediaBtnText}>
-                {uploadingKind === 'image' ? 'UPLOADING...' : 'ADD PHOTOS'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.mediaBtn}
-              onPress={() => void addFiles('video')}
-              disabled={uploading || posting}>
-              <Text style={styles.mediaBtnText}>
-                {uploadingKind === 'video' ? 'UPLOADING...' : 'ADD VIDEOS'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.mediaBtn}
-              onPress={() => void addFiles('audio')}
-              disabled={uploading || posting}>
-              <Text style={styles.mediaBtnText}>
-                {uploadingKind === 'audio' ? 'UPLOADING...' : 'ADD AUDIO'}
-              </Text>
-            </TouchableOpacity>
+            {(['image', 'video', 'audio'] as const).map(kind => (
+              <TouchableOpacity
+                key={kind}
+                style={styles.mediaBtn}
+                onPress={() => void addFiles(item.key, kind)}
+                disabled={uploading || posting}>
+                <Text style={styles.mediaBtnText}>
+                  {uploadingKind === kind && uploadingKey === item.key
+                    ? 'UPLOADING...'
+                    : kind === 'image'
+                      ? 'ADD PHOTOS'
+                      : kind === 'video'
+                        ? 'ADD VIDEOS'
+                        : 'ADD AUDIO'}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
-
+          <Text style={styles.hint}>
+            All files added here are shown together in this one post.
+          </Text>
           <Text style={styles.fieldLabel}>3. Description (optional)</Text>
           <TextInput
             style={[styles.input, styles.inputMultiline]}
-            value={standaloneDescription}
-            onChangeText={setStandaloneDescription}
+            value={item.description}
+            onChangeText={value => updateDraft(item.key, 'description', value)}
             multiline
             textAlignVertical="top"
             maxLength={2000}
             placeholder="Description"
             placeholderTextColor={Colors.placeholder}
           />
-
           <Text style={styles.fieldLabel}>4. Link name (optional)</Text>
           <TextInput
             style={styles.inputSingle}
-            value={standaloneLinkLabel}
-            onChangeText={setStandaloneLinkLabel}
+            value={item.linkLabel}
+            onChangeText={value => updateDraft(item.key, 'linkLabel', value)}
             maxLength={60}
             placeholder="e.g. Watch video / Enroll here"
             placeholderTextColor={Colors.placeholder}
@@ -669,111 +770,23 @@ const AdminOtherActivitiesForm = ({
           <Text style={styles.fieldLabel}>5. Link (optional)</Text>
           <TextInput
             style={styles.inputSingle}
-            value={standaloneLink}
-            onChangeText={setStandaloneLink}
+            value={item.linkUrl}
+            onChangeText={value => updateDraft(item.key, 'linkUrl', value)}
             autoCapitalize="none"
             keyboardType="url"
             maxLength={2000}
             placeholder="https://example.com"
             placeholderTextColor={Colors.placeholder}
           />
-        </>
-      ) : (
-        <>
-          {drafts.map((item, index) => (
-            <View key={item.key} style={styles.draftCard}>
-              <View style={styles.draftTop}>
-                <Text style={styles.draftLabel}>Post {index + 1}</Text>
-                <TouchableOpacity
-                  style={styles.deleteBtn}
-                  onPress={() => removeDraft(item.key)}
-                  disabled={posting || uploading}>
-                  <Text style={styles.deleteText}>REMOVE</Text>
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.fieldLabel}>1. Title</Text>
-              <TextInput
-                style={styles.inputSingle}
-                value={item.title}
-                onChangeText={value => updateDraft(item.key, 'title', value)}
-                maxLength={200}
-                placeholder="Title (optional)"
-                placeholderTextColor={Colors.placeholder}
-              />
-              <Text style={styles.fieldLabel}>2. Media</Text>
-              <View style={styles.editMediaRow}>
-                <MediaThumb kind={item.mediaType} url={item.mediaUrl} />
-                <Text style={styles.editMediaHint}>
-                  {KIND_LABEL[item.mediaType]}
-                </Text>
-              </View>
-              <Text style={styles.fieldLabel}>3. Description</Text>
-              <TextInput
-                style={[styles.input, styles.inputMultiline]}
-                value={item.description}
-                onChangeText={value =>
-                  updateDraft(item.key, 'description', value)
-                }
-                multiline
-                textAlignVertical="top"
-                maxLength={2000}
-                placeholder="Description (optional)"
-                placeholderTextColor={Colors.placeholder}
-              />
-              <Text style={styles.fieldLabel}>4. Link name (optional)</Text>
-              <TextInput
-                style={styles.inputSingle}
-                value={item.linkLabel}
-                onChangeText={value =>
-                  updateDraft(item.key, 'linkLabel', value)
-                }
-                maxLength={60}
-                placeholder="e.g. Watch video / Enroll here"
-                placeholderTextColor={Colors.placeholder}
-              />
-              <Text style={styles.fieldLabel}>5. Link</Text>
-              <TextInput
-                style={styles.inputSingle}
-                value={item.linkUrl}
-                onChangeText={value => updateDraft(item.key, 'linkUrl', value)}
-                autoCapitalize="none"
-                keyboardType="url"
-                maxLength={2000}
-                placeholder="https://example.com"
-                placeholderTextColor={Colors.placeholder}
-              />
-            </View>
-          ))}
+        </View>
+      ))}
 
-          <Text style={styles.fieldLabel}>Add more media</Text>
-          <View style={styles.mediaRow}>
-            <TouchableOpacity
-              style={styles.mediaBtn}
-              onPress={() => void addFiles('image')}
-              disabled={uploading || posting}>
-              <Text style={styles.mediaBtnText}>
-                {uploadingKind === 'image' ? 'UPLOADING...' : 'ADD PHOTOS'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.mediaBtn}
-              onPress={() => void addFiles('video')}
-              disabled={uploading || posting}>
-              <Text style={styles.mediaBtnText}>
-                {uploadingKind === 'video' ? 'UPLOADING...' : 'ADD VIDEOS'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.mediaBtn}
-              onPress={() => void addFiles('audio')}
-              disabled={uploading || posting}>
-              <Text style={styles.mediaBtnText}>
-                {uploadingKind === 'audio' ? 'UPLOADING...' : 'ADD AUDIO'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </>
-      )}
+      <TouchableOpacity
+        style={styles.addPostBtn}
+        onPress={addDraft}
+        disabled={uploading || posting}>
+        <Text style={styles.addPostText}>+ ADD ANOTHER POST</Text>
+      </TouchableOpacity>
 
       {postCount > 0 && overflow > 0 ? (
         <Text style={styles.warn}>
@@ -784,12 +797,25 @@ const AdminOtherActivitiesForm = ({
       ) : null}
 
       <View style={styles.postWrap}>
+        <TouchableOpacity
+          style={[
+            styles.previewWideBtn,
+            styles.previewPostBtn,
+            postCount === 0 && styles.disabled,
+          ]}
+          onPress={previewNew}
+          disabled={posting || uploading || postCount === 0}>
+          <Text style={styles.previewWideText}>
+            {postCount > 1 ? 'PREVIEW ALL' : 'PREVIEW'}
+          </Text>
+        </TouchableOpacity>
         <PrimaryButton
           title={posting ? 'POSTING...' : 'POST'}
           onPress={() => void postNow()}
           disabled={posting || uploading || postCount === 0}
         />
       </View>
+      <AdminActivityPreview data={preview} onClose={() => setPreview(null)} />
     </View>
   );
 };
@@ -990,4 +1016,36 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   postWrap: {marginTop: 20},
+  addPostBtn: {
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: Colors.sacredBrown,
+    borderRadius: 12,
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  addPostText: {fontSize: 13, fontWeight: '800', color: Colors.sacredBrown},
+  previewBtn: {
+    borderWidth: 1,
+    borderColor: Colors.sacredBrown,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  previewText: {fontSize: 10.5, fontWeight: '800', color: Colors.sacredBrown},
+  draftPreview: {marginRight: 6},
+  previewWideBtn: {
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.leafGreen,
+    borderRadius: 12,
+    alignItems: 'center',
+    paddingVertical: 11,
+    backgroundColor: Colors.white,
+  },
+  previewPostBtn: {marginTop: 0, marginBottom: 10},
+  previewWideText: {fontSize: 13, fontWeight: '800', color: Colors.leafGreen},
+  disabled: {opacity: 0.4},
 });

@@ -11,6 +11,7 @@ import {
   listHomamPosts,
   listOtherPosts,
 } from '../admin/otherActivities.service';
+import {activityExtraMedia} from '../admin/notificationTemplates.service';
 
 const router = Router();
 
@@ -89,7 +90,11 @@ router.get('/:key', async (req: Request, res: Response) => {
         .json({success: false, message: 'Unknown activity.'});
     }
     const data = await getActivity(key, langOf(req));
-    return res.json({success: true, data});
+    const extra = await activityExtraMedia(key, data.version);
+    return res.json({
+      success: true,
+      data: extra.length ? {...data, media: [...data.media, ...extra]} : data,
+    });
   } catch (error: any) {
     return res.status(500).json({
       success: false,

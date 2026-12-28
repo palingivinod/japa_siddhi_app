@@ -1160,6 +1160,7 @@ export const flushDueAdminNotifications = async () => {
         url?: string;
         linkLabel?: string;
         linkName?: string;
+        mediaBundleId?: string;
       } = {};
       try {
         queuedExtra = job.extraJson ? JSON.parse(String(job.extraJson)) : {};
@@ -1193,6 +1194,9 @@ export const flushDueAdminNotifications = async () => {
         ...(queuedActionType ? {actionType: queuedActionType} : {}),
         extraData: {
           ...(queuedExtra.audioUrl ? {audioUrl: queuedExtra.audioUrl} : {}),
+          ...(queuedExtra.mediaBundleId
+            ? {mediaBundleId: queuedExtra.mediaBundleId}
+            : {}),
           ...(queuedLinkLabel
             ? {linkLabel: queuedLinkLabel, linkName: queuedLinkLabel}
             : {}),
@@ -1432,9 +1436,11 @@ export const sendAdminNotification = async (input: {
           .trim()
           .slice(0, 60)
       : '';
+    const queuedBundleId = String(input.extraData?.mediaBundleId || '').trim();
     const queuedExtraJson =
-      videoUrl || queuedAudioUrl || queuedLinkUrl
+      videoUrl || queuedAudioUrl || queuedLinkUrl || queuedBundleId
         ? JSON.stringify({
+            ...(queuedBundleId ? {mediaBundleId: queuedBundleId} : {}),
             ...(videoUrl ? {videoUrl} : {}),
             ...(queuedAudioUrl ? {audioUrl: queuedAudioUrl} : {}),
             ...(queuedLinkUrl ? {url: queuedLinkUrl} : {}),

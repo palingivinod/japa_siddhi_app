@@ -163,6 +163,10 @@ const HomamUpdatesScreen = () => {
         ? items.map(item => {
             const imageUri = resolveMediaUrl(item.imageUrl);
             const audioKey = `a${item.id}`;
+            const extras = (type: 'image' | 'video' | 'audio', shown: string) =>
+              (item.mediaList || [])
+                .filter(entry => entry.type === type && entry.url !== shown)
+                .map(entry => entry.url);
             return (
               <View
                 key={item.id}
@@ -190,6 +194,15 @@ const HomamUpdatesScreen = () => {
                   />
                 ) : null}
 
+                {extras('image', item.imageUrl).map(url => (
+                  <Image
+                    key={url}
+                    source={{uri: resolveMediaUrl(url) || undefined}}
+                    style={styles.image}
+                    resizeMode="cover"
+                  />
+                ))}
+
                 {item.message ? (
                   <Text style={styles.message}>{item.message}</Text>
                 ) : null}
@@ -197,6 +210,10 @@ const HomamUpdatesScreen = () => {
                 {item.videoUrl ? (
                   <InlineVideoPlayer uri={item.videoUrl} height={220} />
                 ) : null}
+
+                {extras('video', item.videoUrl).map(url => (
+                  <InlineVideoPlayer key={url} uri={url} height={220} />
+                ))}
 
                 {item.audioUrl ? (
                   <TouchableOpacity
@@ -216,6 +233,29 @@ const HomamUpdatesScreen = () => {
                     </Text>
                   </TouchableOpacity>
                 ) : null}
+
+                {extras('audio', item.audioUrl).map((url, index) => {
+                  const key = `${audioKey}-${index}`;
+                  return (
+                    <TouchableOpacity
+                      key={url}
+                      style={styles.mediaCard}
+                      activeOpacity={0.85}
+                      disabled={Boolean(playing)}
+                      onPress={() => void playMedia(key, 'audio', url)}>
+                      {playing === key ? (
+                        <ActivityIndicator size="small" color={Colors.templeGold} />
+                      ) : (
+                        <Text style={styles.mediaIcon}>🔊</Text>
+                      )}
+                      <Text style={styles.mediaLabel}>
+                        {playing === key
+                          ? 'Opening audio…'
+                          : `Tap to play audio ${index + 2}`}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
 
                 {item.linkUrl &&
                 !(

@@ -28,6 +28,7 @@ import {
   lingamAdviceMilestone,
 } from '../../utils/lingamAdviceBanner';
 import {resolveMediaUrl} from '../../services/profilePhoto';
+import {parseTemplateMedia} from '../../services/activities';
 import {getStoredUser} from '../../services/session';
 import {clearAppBadge, setAppBadgeCount} from '../../services/appBadge';
 import {playIntroVideo} from '../../services/introVideos';
@@ -768,6 +769,15 @@ const NotificationsScreen = () => {
                   extra.audio ||
                   null;
                 const noteAudio = resolveMediaUrl(rawAudio);
+                const templateMedia = parseTemplateMedia(item.mediaList);
+                const extraMedia = (
+                  type: 'image' | 'video' | 'audio',
+                  shown: string | null | undefined,
+                ) =>
+                  templateMedia
+                    .filter(entry => entry.type === type)
+                    .map(entry => resolveMediaUrl(entry.url))
+                    .filter((uri): uri is string => Boolean(uri) && uri !== shown);
                 const cleanLink = extractNotificationLink(item, subject, bodyLine);
                 const linkLabel = String(
                   extra.linkLabel || extra.linkName || '',
@@ -791,7 +801,17 @@ const NotificationsScreen = () => {
                         onPress={() => setSelectedImage(noteImage)}
                       />
                     ) : null}
+                    {extraMedia('image', noteImage).map(uri => (
+                      <NotificationCardImage
+                        key={uri}
+                        uri={uri}
+                        onPress={() => setSelectedImage(uri)}
+                      />
+                    ))}
                     {noteVideo ? <NotificationCardVideo uri={noteVideo} /> : null}
+                    {extraMedia('video', noteVideo).map(uri => (
+                      <NotificationCardVideo key={uri} uri={uri} />
+                    ))}
                     {noteAudio ? (
                       <Text
                         style={[styles.linkText, styles.standaloneLink]}
@@ -809,6 +829,24 @@ const NotificationsScreen = () => {
                         🔊 Play audio
                       </Text>
                     ) : null}
+                    {extraMedia('audio', noteAudio).map((uri, index) => (
+                      <Text
+                        key={uri}
+                        style={[styles.linkText, styles.standaloneLink]}
+                        onPress={() => {
+                          void (async () => {
+                            const ok = await playIntroVideo(uri);
+                            if (!ok) {
+                              Alert.alert(
+                                'Audio',
+                                'Could not play this audio. Check your connection.',
+                              );
+                            }
+                          })();
+                        }}>
+                        🔊 Play audio {index + 2}
+                      </Text>
+                    ))}
                     {subject ? (
                       renderTextWithLinks(
                         subject,

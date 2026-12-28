@@ -81,7 +81,10 @@ class MasterController {
     next: NextFunction,
   ) {
     try {
-      const result = await masterService.lookupPincode(String(req.params.pin || ''));
+      const result = await masterService.lookupPincode(
+        String(req.params.pin || ''),
+        String(req.query.place || ''),
+      );
       return apiResponse.success(res, 'PIN code found', result);
     } catch (error) {
       next(error);

@@ -707,7 +707,7 @@ class ChallengeService {
     let city = '';
     let state = '';
     try {
-      const lookedUp = await masterService.lookupPincode(pinCode);
+      const lookedUp = await masterService.lookupPincode(pinCode, delivery.city);
       city = String(lookedUp.cityName || '').trim();
       state = String(lookedUp.stateName || '').trim();
     } catch {

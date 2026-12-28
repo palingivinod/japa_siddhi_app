@@ -27,75 +27,19 @@ import FullScreenImage from '../../common/FullScreenImage';
 import InlineVideoPlayer from '../../common/InlineVideoPlayer';
 import ScreenLayout from '../../common/ScreenLayout';
 
-/**
- * Opens from the Home Homam or Other Spiritual Activities card.
- * Shows the latest posts (up to 4), newest on top. A post may be text, a link,
- * and/or one photo, video or audio file.
- */
-const OtherActivitiesScreen = () => {
-  const {t} = useLanguage();
-  const route = useRoute();
-  const params = (route.params || {}) as {feed?: ActivityFeedKey};
-  const feed: ActivityFeedKey = params.feed === 'homam' ? 'homam' : 'other';
-  const title =
-    feed === 'homam' ? t('tileHomamActivity') : t('tileOtherActivities');
+/** The post cards members see. Also used by the admin preview. */
+export const OtherActivityPosts = ({
+  feed,
+  posts,
+  homamEnrolled,
+}: {
+  feed: ActivityFeedKey;
+  posts: OtherPost[];
+  homamEnrolled: boolean;
+}) => {
   const {width: screenWidth} = useWindowDimensions();
-  const [posts, setPosts] = useState<OtherPost[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [playing, setPlaying] = useState('');
   const [viewerUri, setViewerUri] = useState<string | null>(null);
-  const [homamEnrolled, setHomamEnrolled] = useState(false);
-  const postOpensLogged = useRef(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [rows, homamRes] = await Promise.all([
-        fetchFeedPosts(feed),
-        feed === 'homam'
-          ? apiService.get('/donations/homam-status').catch(() => null)
-          : Promise.resolve(null),
-      ]);
-      if (feed === 'homam' && homamRes) {
-        const st = homamRes.data?.data || null;
-        const pay = String(st?.paymentStatus || '').toUpperCase();
-        const ord = String(st?.orderStatus || '').toUpperCase();
-        const isInactive = ord === 'INACTIVE' || ord === 'CANCELLED';
-        setHomamEnrolled(
-          Boolean(st?.id) &&
-            !isInactive &&
-            (pay === 'SUCCESS' || ord === 'ACTIVE'),
-        );
-      }
-      setPosts(rows);
-      // Per-post analytics: one open per visible post when the list is shown.
-      if (!postOpensLogged.current && rows.length) {
-        postOpensLogged.current = true;
-        for (const post of rows) {
-          const id = String(post.id || '').trim();
-          if (!id) {
-            continue;
-          }
-          logEngagement(
-            'ACTIVITY_POST_OPEN',
-            `${feed}|${id}`.slice(0, 60),
-            'home',
-          );
-        }
-      }
-    } catch (err) {
-      setPosts([]);
-      setError(getApiError(err, 'Could not load this page.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [feed]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   // Photos use a fixed 4:3 frame so a mix of sizes lines up.
   const photoWidth = Math.max(160, screenWidth - 64);
@@ -163,6 +107,132 @@ const OtherActivitiesScreen = () => {
   };
 
   return (
+    <>
+      {posts.map(post => (
+        <View key={post.id} style={styles.post}>
+          {feed === 'homam' && homamEnrolled ? (
+            <Text style={styles.subscriptionHeading}>
+              Monthly Subscription Post
+            </Text>
+          ) : null}
+          {post.dateLabel ? (
+            <Text style={styles.date}>{post.dateLabel}</Text>
+          ) : null}
+          {post.title ? (
+            <Text style={styles.postTitle}>{post.title}</Text>
+          ) : null}
+          {renderMedia(post)}
+          {(post.mediaList || [])
+            .filter(item => item.url !== post.mediaUrl)
+            .map(item => (
+              <View key={item.url} style={styles.extraMedia}>
+                {renderMedia({
+                  ...post,
+                  id: `${post.id}:${item.url}`,
+                  mediaType: item.type,
+                  mediaUrl: item.url,
+                })}
+              </View>
+            ))}
+          {post.description ? (
+            <Text style={styles.description}>{post.description}</Text>
+          ) : null}
+          {post.linkUrl &&
+          !(
+            feed === 'homam' &&
+            homamEnrolled &&
+            /\/book(\/|$|\?)/i.test(post.linkUrl)
+          ) ? (
+            <TouchableOpacity
+              style={styles.linkBtn}
+              activeOpacity={0.85}
+              onPress={() => void openLink(post.linkUrl)}>
+              <Text style={styles.linkText} numberOfLines={1}>
+                🔗{' '}
+                {post.linkLabel ||
+                  post.linkUrl.replace(/^https?:\/\//i, '')}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ))}
+      <FullScreenImage
+        uri={viewerUri || ''}
+        visible={Boolean(viewerUri)}
+        onClose={() => setViewerUri(null)}
+      />
+    </>
+  );
+};
+
+/**
+ * Opens from the Home Homam or Other Spiritual Activities card.
+ * Shows the latest posts (up to 4), newest on top. A post may be text, a link,
+ * and/or one photo, video or audio file.
+ */
+const OtherActivitiesScreen = () => {
+  const {t} = useLanguage();
+  const route = useRoute();
+  const params = (route.params || {}) as {feed?: ActivityFeedKey};
+  const feed: ActivityFeedKey = params.feed === 'homam' ? 'homam' : 'other';
+  const title =
+    feed === 'homam' ? t('tileHomamActivity') : t('tileOtherActivities');
+  const [posts, setPosts] = useState<OtherPost[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [homamEnrolled, setHomamEnrolled] = useState(false);
+  const postOpensLogged = useRef(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [rows, homamRes] = await Promise.all([
+        fetchFeedPosts(feed),
+        feed === 'homam'
+          ? apiService.get('/donations/homam-status').catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (feed === 'homam' && homamRes) {
+        const st = homamRes.data?.data || null;
+        const pay = String(st?.paymentStatus || '').toUpperCase();
+        const ord = String(st?.orderStatus || '').toUpperCase();
+        const isInactive = ord === 'INACTIVE' || ord === 'CANCELLED';
+        setHomamEnrolled(
+          Boolean(st?.id) &&
+            !isInactive &&
+            (pay === 'SUCCESS' || ord === 'ACTIVE'),
+        );
+      }
+      setPosts(rows);
+      // Per-post analytics: one open per visible post when the list is shown.
+      if (!postOpensLogged.current && rows.length) {
+        postOpensLogged.current = true;
+        for (const post of rows) {
+          const id = String(post.id || '').trim();
+          if (!id) {
+            continue;
+          }
+          logEngagement(
+            'ACTIVITY_POST_OPEN',
+            `${feed}|${id}`.slice(0, 60),
+            'home',
+          );
+        }
+      }
+    } catch (err) {
+      setPosts([]);
+      setError(getApiError(err, 'Could not load this page.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [feed]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
     <ScreenLayout title="Japa Siddhi" showBack>
       <Text style={styles.cardName}>{title}</Text>
 
@@ -185,50 +255,13 @@ const OtherActivitiesScreen = () => {
         <Text style={styles.messageText}>{t('activityNoData')}</Text>
       ) : null}
 
-      {!loading && !error
-        ? posts.map(post => (
-            <View key={post.id} style={styles.post}>
-              {feed === 'homam' && homamEnrolled ? (
-                <Text style={styles.subscriptionHeading}>
-                  Monthly Subscription Post
-                </Text>
-              ) : null}
-              {post.dateLabel ? (
-                <Text style={styles.date}>{post.dateLabel}</Text>
-              ) : null}
-              {post.title ? (
-                <Text style={styles.postTitle}>{post.title}</Text>
-              ) : null}
-              {renderMedia(post)}
-              {post.description ? (
-                <Text style={styles.description}>{post.description}</Text>
-              ) : null}
-              {post.linkUrl &&
-              !(
-                feed === 'homam' &&
-                homamEnrolled &&
-                /\/book(\/|$|\?)/i.test(post.linkUrl)
-              ) ? (
-                <TouchableOpacity
-                  style={styles.linkBtn}
-                  activeOpacity={0.85}
-                  onPress={() => void openLink(post.linkUrl)}>
-                  <Text style={styles.linkText} numberOfLines={1}>
-                    🔗{' '}
-                    {post.linkLabel ||
-                      post.linkUrl.replace(/^https?:\/\//i, '')}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          ))
-        : null}
-
-      <FullScreenImage
-        uri={viewerUri || ''}
-        visible={Boolean(viewerUri)}
-        onClose={() => setViewerUri(null)}
-      />
+      {!loading && !error ? (
+        <OtherActivityPosts
+          feed={feed}
+          posts={posts}
+          homamEnrolled={homamEnrolled}
+        />
+      ) : null}
     </ScreenLayout>
   );
 };
@@ -284,6 +317,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.sacredBrown,
   },
+  extraMedia: {marginTop: 10},
   image: {
     borderRadius: 12,
     backgroundColor: Colors.cream,

@@ -228,6 +228,7 @@ export async function startAppPayment(input: AppPaymentInput) {
             ...confirmationParams,
             variant: 'annadanam',
             persons: Number(input.persons) || 0,
+            preferDate: String(input.preferDate || ''),
           }
         : confirmationParams,
     );

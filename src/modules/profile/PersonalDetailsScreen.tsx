@@ -12,6 +12,7 @@ import {
 import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
 
 import Colors from '../../theme/colors';
+import {ensureEnglishAddress} from '../../utils/englishAddress';
 import countryList, {CountryItem} from '../../constants/countries';
 import {DEFAULT_LANGUAGE, Language} from '../../constants/languages';
 import {useLanguage} from '../../i18n/LanguageContext';
@@ -21,6 +22,7 @@ import SelectField from '../common/SelectField';
 import MobileWithCountryField from '../auth/components/MobileWithCountryField';
 import StateSelector from '../auth/components/StateSelector';
 import CitySelector from '../auth/components/CitySelector';
+import PinPlacePicker from '../common/PinPlacePicker';
 import ProfileApi from '../auth/services/profileApi';
 import {hydrateSession, saveSession} from '../../services/session';
 import DatePickerModal from '../common/DatePickerModal';
@@ -271,6 +273,9 @@ const PersonalDetailsScreen = () => {
     }
     if (pinCode && pinCode.trim() && !/^[0-9]{6}$/.test(pinCode.trim())) {
       Alert.alert(t('required'), t('enterPinCode'));
+      return;
+    }
+    if (!ensureEnglishAddress(t, address)) {
       return;
     }
 
@@ -526,6 +531,14 @@ const PersonalDetailsScreen = () => {
           }
         }}
       />
+      <PinPlacePicker
+        pin={pinCode}
+        selected={cityModel?.name || ''}
+        onSelect={place => {
+          setStateModel({id: place.stateId, name: place.stateName});
+          setCityModel({id: place.cityId, name: place.cityName});
+        }}
+      />
 
       <Text style={styles.label}>{t('state')}</Text>
       <StateSelector
@@ -551,7 +564,11 @@ const PersonalDetailsScreen = () => {
         onChangeText={setAddress}
         placeholder={t('enterAddress')}
       />
-      <Text style={styles.addressNote}>{t('flatDoorStreetAreaNote')}</Text>
+      <Text style={styles.addressNote}>
+        {t('flatDoorStreetAreaNote')}
+        {'\n'}
+        {t('addressEnglishOnlyNote')}
+      </Text>
 
       <Text style={styles.label}>{t('maritalStatus')}</Text>
       <SelectField

@@ -33,6 +33,7 @@ import {
   parseDeliveryAddress,
 } from '../../utils/deliveryAddress';
 import {ensureAddressHasPinOrEdit} from '../../utils/promptAddressPin';
+import {ensureEnglishAddress} from '../../utils/englishAddress';
 import {
   describeOpenProductOrder,
   openOrderBlockFallbackMessage,
@@ -256,6 +257,9 @@ const RamakotiBooksScreen = () => {
       );
       return;
     }
+    if (!ensureEnglishAddress(t, address)) {
+      return;
+    }
     if (
       !ensureAddressHasPinOrEdit(address, {
         t,
@@ -390,6 +394,8 @@ const RamakotiBooksScreen = () => {
         />
         <Text style={styles.addressRedNote}>
           {t('flatDoorStreetAreaNote')}
+          {'\n'}
+          {t('addressEnglishOnlyNote')}
         </Text>
       </View>
       <FormField

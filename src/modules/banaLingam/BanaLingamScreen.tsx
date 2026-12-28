@@ -41,6 +41,7 @@ import {
   parseDeliveryAddress,
 } from '../../utils/deliveryAddress';
 import {ensureAddressHasPinOrEdit} from '../../utils/promptAddressPin';
+import {ensureEnglishAddress} from '../../utils/englishAddress';
 import {
   describeOpenProductOrder,
   openOrderBlockFallbackMessage,
@@ -319,6 +320,9 @@ const BanaLingamScreen = () => {
       Alert.alert(t('baanalingamSeva'), t('banaSankalpRequired'));
       return;
     }
+    if (!ensureEnglishAddress(t, address)) {
+      return;
+    }
     if (
       !ensureAddressHasPinOrEdit(address, {
         t,
@@ -460,6 +464,8 @@ const BanaLingamScreen = () => {
         />
         <Text style={styles.addressRedNote}>
           {t('flatDoorStreetAreaNote')}
+          {'\n'}
+          {t('addressEnglishOnlyNote')}
         </Text>
       </View>
 

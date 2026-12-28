@@ -38,6 +38,7 @@ export type AutopayRequestItem = {
   userId?: number | null;
   fullName: string;
   mobile: string;
+  email?: string | null;
   amount?: number | null;
   status: 'Pending' | 'Contacted' | 'Completed' | string;
   notes?: string;
@@ -191,7 +192,7 @@ const AdminAutopayRequestsScreen = () => {
       // Ignores spaces, dashes and +91 / 91 in phone numbers.
       return matchesAdminSearch(
         search,
-        [item.fullName, item.status, item.notes, item.amount],
+        [item.fullName, item.email, item.status, item.notes, item.amount],
         [item.mobile, item.upiMobile],
       );
     });
@@ -453,6 +454,30 @@ const AdminAutopayRequestsScreen = () => {
                 </View>
               ) : null}
             </View>
+
+            {item.email ? (
+              <View style={styles.contactRow}>
+                <TouchableOpacity
+                  style={styles.phoneInfo}
+                  activeOpacity={0.85}
+                  onPress={() => copyDetail(item.email, 'Email')}
+                  onLongPress={() => copyDetail(item.email, 'Email')}
+                  delayLongPress={280}>
+                  <Text style={styles.phoneLabel}>Email:</Text>
+                  <Text style={styles.phoneNumber}>{item.email}</Text>
+                </TouchableOpacity>
+                <View style={styles.contactActions}>
+                  <TouchableOpacity
+                    style={[styles.contactBtn, styles.copyBtn]}
+                    onPress={() => copyDetail(item.email, 'Email')}
+                    activeOpacity={0.7}
+                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                    <Text style={styles.contactBtnIcon}>📋</Text>
+                    <Text style={styles.contactBtnText}>Copy</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
 
             {item.upiMobile ? (
               <View style={styles.contactRow}>

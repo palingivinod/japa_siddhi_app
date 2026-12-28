@@ -2,7 +2,6 @@ import React, {useCallback, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Linking,
   RefreshControl,
   StyleSheet,
@@ -16,9 +15,8 @@ import {useFocusEffect} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
-import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
-import {pickCroppedPhoto} from '../../services/cropPhoto';
-import {resolveMediaUrl} from '../../services/profilePhoto';
+import {TemplateMedia} from '../../services/activities';
+import AdminMultiMediaPicker, {firstMediaUrl} from './AdminMultiMediaPicker';
 
 type MasterDevotee = {
   userId: number;
@@ -92,9 +90,7 @@ const AdminHomamMasterListScreen = () => {
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [broadcasting, setBroadcasting] = useState(false);
-  const [imageUrl, setImageUrl] = useState('');
-  const [videoUrl, setVideoUrl] = useState('');
-  const [audioUrl, setAudioUrl] = useState('');
+  const [media, setMedia] = useState<TemplateMedia[]>([]);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkLabel, setLinkLabel] = useState('');
   const [uploading, setUploading] = useState<'image' | 'video' | 'audio' | ''>(
@@ -184,83 +180,6 @@ const AdminHomamMasterListScreen = () => {
     setSelectedIds(prev => ({...prev, [userId]: !prev[userId]}));
   };
 
-  const uploadMedia = async (kind: 'image' | 'video' | 'audio') => {
-    try {
-      const formData = new FormData();
-      let endpoint = '';
-      if (kind === 'image') {
-        const picked = await pickCroppedPhoto({
-          title: 'Homam photo',
-          camera: 'Camera',
-          gallery: 'Gallery',
-          cancel: 'Cancel',
-        });
-        if (!picked?.uri) {
-          return;
-        }
-        setUploading('image');
-        formData.append('image', {
-          uri: picked.uri,
-          type: picked.type || 'image/jpeg',
-          name: picked.fileName || 'homam.jpg',
-        } as any);
-        endpoint = '/admin/notifications/upload-image';
-      } else if (kind === 'video') {
-        const picked = await pickFeedbackVideo();
-        if (!picked?.uri) {
-          return;
-        }
-        setUploading('video');
-        formData.append('video', {
-          uri: picked.uri,
-          type: picked.type || 'video/mp4',
-          name: picked.fileName || 'homam.mp4',
-        } as any);
-        endpoint = '/admin/notifications/upload-video';
-      } else {
-        const picked = await pickAudioFile();
-        if (!picked?.uri) {
-          return;
-        }
-        setUploading('audio');
-        formData.append('audio', {
-          uri: picked.uri,
-          type: picked.type || 'audio/mpeg',
-          name: picked.fileName || 'homam.mp3',
-        } as any);
-        endpoint = '/admin/notifications/upload-audio';
-      }
-      const response = await apiService.post(endpoint, formData);
-      const data = response.data?.data || {};
-      const uploaded = String(
-        (kind === 'image'
-          ? data.imageUrl
-          : kind === 'video'
-            ? data.videoUrl
-            : data.audioUrl) ||
-          data.path ||
-          '',
-      );
-      if (!uploaded) {
-        throw new Error('Upload returned no file URL');
-      }
-      if (kind === 'image') {
-        setImageUrl(uploaded);
-      } else if (kind === 'video') {
-        setVideoUrl(uploaded);
-      } else {
-        setAudioUrl(uploaded);
-      }
-    } catch (err: any) {
-      Alert.alert(
-        'Upload failed',
-        getApiError(err, 'Could not upload the file.'),
-      );
-    } finally {
-      setUploading('');
-    }
-  };
-
   const sendBroadcast = async () => {
     if (!selectedUserIds.length) {
       Alert.alert('Select Devotees', 'Select at least one devotee.');
@@ -278,9 +197,10 @@ const AdminHomamMasterListScreen = () => {
         userIds: selectedUserIds,
         title: broadcastTitle.trim() || 'Nithya Homam Blessing 🙏',
         message: cleanMsg,
-        imageUrl: imageUrl || undefined,
-        videoUrl: videoUrl || undefined,
-        audioUrl: audioUrl || undefined,
+        imageUrl: firstMediaUrl(media, 'image'),
+        videoUrl: firstMediaUrl(media, 'video'),
+        audioUrl: firstMediaUrl(media, 'audio'),
+        mediaList: media,
         linkUrl: linkUrl.trim()
           ? /^https?:\/\//i.test(linkUrl.trim())
             ? linkUrl.trim()
@@ -295,9 +215,7 @@ const AdminHomamMasterListScreen = () => {
           `Sent to ${selectedUserIds.length} devotee(s).`,
       );
       setBroadcastMessage('');
-      setImageUrl('');
-      setVideoUrl('');
-      setAudioUrl('');
+      setMedia([]);
       setLinkUrl('');
       setLinkLabel('');
       setSelectedIds({});
@@ -499,45 +417,12 @@ const AdminHomamMasterListScreen = () => {
           <Text style={[styles.inputLabel, styles.inputLabelSpaced]}>
             Photo, Video, Audio & Link (optional)
           </Text>
-          {imageUrl ? (
-            <Image
-              source={{uri: resolveMediaUrl(imageUrl) || undefined}}
-              style={styles.imagePreview}
-              resizeMode="cover"
-            />
-          ) : null}
-          <View style={styles.mediaRow}>
-            {(
-              [
-                ['image', '📷 Photo', imageUrl, setImageUrl],
-                ['video', '🎬 Video', videoUrl, setVideoUrl],
-                ['audio', '🎵 Audio', audioUrl, setAudioUrl],
-              ] as const
-            ).map(([kind, label, value, setValue]) => (
-              <View key={kind} style={styles.mediaItem}>
-                <TouchableOpacity
-                  style={[styles.mediaBtn, value ? styles.mediaBtnDone : null]}
-                  disabled={uploading !== '' || broadcasting}
-                  onPress={() => void uploadMedia(kind)}
-                  activeOpacity={0.8}>
-                  {uploading === kind ? (
-                    <ActivityIndicator size="small" color={Colors.sacredBrown} />
-                  ) : (
-                    <Text style={styles.mediaBtnText}>
-                      {value ? `${label} ✓` : label}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-                {value ? (
-                  <TouchableOpacity
-                    onPress={() => setValue('')}
-                    disabled={broadcasting}>
-                    <Text style={styles.mediaRemove}>Remove</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            ))}
-          </View>
+          <AdminMultiMediaPicker
+            media={media}
+            onChange={setMedia}
+            onUploadingChange={busy => setUploading(busy ? 'image' : '')}
+            disabled={broadcasting}
+          />
           <TextInput
             style={styles.input}
             value={linkLabel}

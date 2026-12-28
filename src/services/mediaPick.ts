@@ -207,6 +207,24 @@ export const pickFeedbackVideo = (labels?: {
     );
   });
 
+/** Records one short video with the camera. Resolves null when cancelled. */
+export const recordVideo = async (): Promise<PickedMedia | null> => {
+  assertPickerReady();
+  const result = await launchCamera({
+    mediaType: 'video',
+    videoQuality: 'medium',
+    durationLimit: 60,
+    saveToPhotos: false,
+  });
+  if (result.didCancel) {
+    return null;
+  }
+  if (result.errorCode) {
+    throw new Error(result.errorCode);
+  }
+  return fromAsset(result.assets?.[0], 'video.mp4', 'video/mp4');
+};
+
 /** Several photos from the gallery in one go (at most `limit`). */
 export const pickGalleryPhotos = async (
   limit: number,

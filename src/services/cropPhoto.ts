@@ -130,6 +130,19 @@ export const pickCroppedPhoto = (labels: {
     }, 80);
   });
 
+/** One camera photo, then cropped. Resolves null when cancelled. */
+export const takeCroppedPhoto = async (): Promise<PickedPhoto | null> => {
+  try {
+    const shot = await ImageCropPicker.openCamera({mediaType: 'photo'});
+    return shot?.path ? await cropFile(shot.path) : null;
+  } catch (error) {
+    if (isCancel(error)) {
+      return null;
+    }
+    throw error;
+  }
+};
+
 /**
  * Several gallery photos (at most `limit`), each cropped in turn. Cancelling a
  * crop skips that photo and keeps the others.

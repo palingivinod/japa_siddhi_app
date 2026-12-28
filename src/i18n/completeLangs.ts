@@ -37,6 +37,8 @@ export const kn: TranslationDict = {
   regionRequiredTitle: 'ಸ್ಥಳ ಸೇರಿಸಿ',
   regionRequiredMessage: 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರದೇಶ ಅಥವಾ ಸ್ಥಳವನ್ನು ಸೇರಿಸಿ. ಇದು ಅಗತ್ಯ.',
   pinNotFound: 'ಆ ಪಿನ್ ಕೋಡ್ ಸಿಗಲಿಲ್ಲ. ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  pinSelectPlace: 'ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಆಯ್ಕೆಮಾಡಿ',
+  pinShowAllPlaces: 'ಎಲ್ಲಾ ಸ್ಥಳಗಳನ್ನು ತೋರಿಸಿ',
   socialDetailsMessage: 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಮೊಬೈಲ್, ಜನ್ಮದಿನಾಂಕ ಮತ್ತು ಪಿನ್ ಕೋಡ್ ನಮೂದಿಸಿ.',
   enterDateOfBirth: 'ಜನ್ಮ ದಿನಾಂಕವನ್ನು DD-MM-YYYY ರೂಪದಲ್ಲಿ ನಮೂದಿಸಿ.',
   tileRamakoti: 'ರಾಮ ಕೋಟಿ ಪುಸ್ತಕಗಳು',
@@ -672,6 +674,8 @@ export const kn: TranslationDict = {
   updating: 'ನವೀಕರಿಸಲಾಗುತ್ತಿದೆ...',
   newOrSelectedAddress: 'ಹೊಸ ಅಥವಾ ಆಯ್ಕೆ ಮಾಡಿದ ವಿಳಾಸ',
   deliveryAddress: 'ವಿತರಣೆ ವಿಳಾಸ',
+  addressEnglishOnlyError: 'ದಯವಿಟ್ಟು ವಿಳಾಸವನ್ನು ಇಂಗ್ಲಿಷ್ ಭಾಷೆಯಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ.',
+  addressEnglishOnlyNote: 'ದಯವಿಟ್ಟು ವಿಳಾಸವನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ.',
   addressDetailedHint:
     'ದಯವಿಟ್ಟು ಡೋರ್ ನಂಬರ್, ಫ್ಲಾಟ್ ನಂಬರ್, ರಸ್ತೆ ಮತ್ತು ಪ್ರದೇಶದ ಹೆಸರನ್ನು ನಮೂದಿಸುವುದನ್ನು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.',
   annadanamCommentsPlaceholder:

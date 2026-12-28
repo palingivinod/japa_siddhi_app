@@ -1,4 +1,5 @@
 import apiService from '../../services/apiService';
+import {parseTemplateMedia, TemplateMedia} from '../../services/activities';
 import {filterVisibleSevaUpdates} from '../../services/sevaUpdateVisibility';
 
 /** Notification type the admin uses for Nithya Homam messages. */
@@ -15,6 +16,7 @@ export type HomamUpdate = {
   linkLabel: string;
   isRead: boolean;
   createdAt: string;
+  mediaList?: TemplateMedia[];
 };
 
 const text = (value: unknown) => String(value ?? '').trim();
@@ -33,6 +35,9 @@ const mapRows = (rows: any[]): HomamUpdate[] =>
       linkLabel: text(extra.linkLabel || extra.linkName),
       isRead: Number(row.isRead) === 1 || row.isRead === true,
       createdAt: text(row.sentAt || row.createdAt),
+      ...(Array.isArray(row.mediaList)
+        ? {mediaList: parseTemplateMedia(row.mediaList)}
+        : {}),
     };
   });
 

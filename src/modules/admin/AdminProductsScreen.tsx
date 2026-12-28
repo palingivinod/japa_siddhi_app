@@ -13,6 +13,7 @@ import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import PrimaryButton from '../common/PrimaryButton';
 import AdminScreenLayout from './AdminScreenLayout';
+import AdminSevaOrderPrefixes from './AdminSevaOrderPrefixes';
 
 type SevaOffering = {
   key: string;
@@ -283,6 +284,8 @@ const AdminProductsScreen = () => {
           </View>
         );
       })}
+
+      <AdminSevaOrderPrefixes />
     </AdminScreenLayout>
   );
 };

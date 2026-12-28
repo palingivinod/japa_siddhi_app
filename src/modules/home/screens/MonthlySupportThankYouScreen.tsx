@@ -19,6 +19,7 @@ import ProfileApi from '../../auth/services/profileApi';
 import {getStoredUser} from '../../../services/session';
 import {resolveMediaUrl} from '../../../services/profilePhoto';
 import Colors from '../../../theme/colors';
+import {formatPreferDateLabel, parsePreferDates} from '../../../utils/preferDates';
 import PrimaryButton from '../../common/PrimaryButton';
 import ScreenLayout from '../../common/ScreenLayout';
 import {
@@ -56,6 +57,13 @@ const MonthlySupportThankYouScreen = () => {
   const persons = Math.max(0, Math.floor(Number(route.params?.persons) || 0));
   const personsText =
     persons > 0 ? `${persons} ${persons === 1 ? 'person' : 'persons'}` : '';
+  // Non-breaking spaces keep each date together when the list wraps.
+  const preferDatesText = isAnna
+    ? parsePreferDates(route.params?.preferDate)
+        .map(iso => formatPreferDateLabel(iso).replace(/ /g, '\u00A0'))
+        .join(', ')
+    : '';
+  const onDatesText = preferDatesText ? ` on ${preferDatesText}` : '';
 
   const paymentId = String(
     route.params?.confirmationId ||
@@ -117,7 +125,7 @@ const MonthlySupportThankYouScreen = () => {
     isAnna
       ? `I, ${displayName}, have offered Anna Santharpana Seva${
           personsText ? ` for ${personsText}` : ''
-        } (${amountLabel}) 🙏 Let’s all join together!`
+        } (${amountLabel})${onDatesText} 🙏 Let’s all join together!`
       : `I, ${displayName}, have contributed ${amountLabel} per month towards our temple Seva 🙏`,
   ].join('\n');
 
@@ -261,6 +269,9 @@ const MonthlySupportThankYouScreen = () => {
               {t('noOfPersonsLabel')}: {persons}
             </Text>
           ) : null}
+          {preferDatesText ? (
+            <Text style={styles.preferDateLine}>On: {preferDatesText}</Text>
+          ) : null}
           <Text style={styles.amountFoot}>
             {t('togetherDivine') || 'Together for a cause divine'} 🙏
           </Text>
@@ -295,7 +306,7 @@ const MonthlySupportThankYouScreen = () => {
               {isAnna
                 ? `I have offered Anna Santharpana Seva${
                     personsText ? ` for ${personsText}` : ''
-                  } (${amountLabel}) 🙏 Let’s all join together!`
+                  } (${amountLabel})${onDatesText} 🙏 Let’s all join together!`
                 : `I have contributed ${amountLabel} per month towards our temple Seva 🙏 Let’s all join together!`}
             </Text>
             <Text style={styles.previewBrand}>
@@ -465,6 +476,14 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     color: Colors.leafGreen,
+  },
+  preferDateLine: {
+    marginTop: 6,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+    textAlign: 'center',
   },
   amountFoot: {
     marginTop: 8,

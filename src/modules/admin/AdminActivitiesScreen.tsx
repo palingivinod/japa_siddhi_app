@@ -24,6 +24,10 @@ import {pickAndCropPhotos, pickCroppedPhoto} from '../../services/cropPhoto';
 import {resolveMediaUrl} from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminOtherActivitiesForm from './AdminOtherActivitiesForm';
+import AdminActivityPreview, {
+  ActivityPreviewData,
+  parsePreviewActivityLink,
+} from './AdminActivityPreview';
 import AdminLanguageTabs, {
   ADMIN_LANGUAGES,
   AdminSupportedLang,
@@ -78,6 +82,9 @@ interface SavedInfo {
   linkUrl: string;
   dateLabel: string;
   savedAt: string;
+  description: string;
+  linkLabel: string;
+  translations: Partial<Record<AdminSupportedLang, Partial<LangFields>>>;
 }
 
 const toMediaList = (raw: unknown): MediaItem[] =>
@@ -97,10 +104,16 @@ const toSavedInfo = (data: any): SavedInfo | null =>
     ? {
         title: String(data.title || ''),
         subtitle: String(data.subtitle || ''),
-        media: toMediaList(data.media),
+        media: [...toMediaList(data.media), ...toMediaList(data.extraMedia)],
         linkUrl: String(data.linkUrl || ''),
         dateLabel: String(data.dateLabel || ''),
         savedAt: String(data.version || ''),
+        description: String(data.description || ''),
+        linkLabel: String(data.linkLabel || ''),
+        translations:
+          data.translations && typeof data.translations === 'object'
+            ? data.translations
+            : {},
       }
     : null;
 
@@ -215,6 +228,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
   const [linkLabel, setLinkLabel] = useState(DEFAULT_LINK_LABEL[activityKey]);
   const [uploadingKind, setUploadingKind] = useState<'' | MediaKind>('');
   const uploading = uploadingKind !== '';
+  const [preview, setPreview] = useState<ActivityPreviewData | null>(null);
 
   const latestEnRef = useRef({title: '', subtitle: '', description: ''});
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -587,6 +601,67 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
   };
   saveRef.current = save;
 
+  const previewLive = () => {
+    if (!saved) {
+      return;
+    }
+    setPreview({
+      kind: 'activity',
+      lang: 'en',
+      translations: saved.translations,
+      item: {
+        key: activityKey,
+        hasData: true,
+        title: saved.title,
+        subtitle: saved.subtitle,
+        description: saved.description,
+        dateLabel: saved.dateLabel,
+        media: saved.media,
+        linkUrl: saved.linkUrl,
+        linkLabel: saved.linkLabel,
+        version: saved.savedAt,
+      },
+    });
+  };
+
+  const previewDraft = () => {
+    const pick = (field: keyof LangFields) =>
+      translations.en[field].trim() || translations[activeLang][field].trim();
+    const title = pick('title');
+    if (!title) {
+      Alert.alert('Required', 'Enter at least an English title.');
+      return;
+    }
+    const link = parsePreviewActivityLink(linkUrl);
+    const seen = new Set<string>();
+    const uniqueMedia = media.filter(item => {
+      if (seen.has(item.url)) {
+        return false;
+      }
+      seen.add(item.url);
+      return true;
+    });
+    setPreview({
+      kind: 'activity',
+      lang: activeLang,
+      translations,
+      item: {
+        key: activityKey,
+        hasData: true,
+        title,
+        subtitle: pick('subtitle'),
+        description: pick('description'),
+        dateLabel: formatDate(eventDate),
+        media: uniqueMedia,
+        linkUrl: link.url,
+        linkLabel: link.url
+          ? (linkLabel.trim() || link.hint || DEFAULT_LINK_LABEL[activityKey]).slice(0, 60)
+          : '',
+        version: '',
+      },
+    });
+  };
+
   const clearContent = () => {
     Alert.alert(
       'Clear content',
@@ -669,13 +744,27 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
           <Text style={styles.statusText}>
             To edit, change the fields below and press REPLACE CONTENT.
           </Text>
-          <TouchableOpacity
-            style={styles.deleteBtn}
-            activeOpacity={0.85}
-            onPress={clearContent}
-            disabled={saving || uploading}>
-            <Text style={styles.clearText}>DELETE CONTENT</Text>
-          </TouchableOpacity>
+          {saved.media.length > MAX_MEDIA ? (
+            <Text style={styles.statusText}>
+              This content came from a template with {saved.media.length} files.
+              Replacing it here keeps only the files listed below.
+            </Text>
+          ) : null}
+          <View style={styles.liveActions}>
+            <TouchableOpacity
+              style={[styles.previewBtn, styles.liveAction]}
+              activeOpacity={0.85}
+              onPress={previewLive}>
+              <Text style={styles.previewText}>PREVIEW</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.deleteBtn, styles.liveAction]}
+              activeOpacity={0.85}
+              onPress={clearContent}
+              disabled={saving || uploading}>
+              <Text style={styles.clearText}>DELETE CONTENT</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : (
         <View style={styles.statusCard}>
@@ -897,12 +986,20 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
       />
 
       <View style={styles.saveWrap}>
+        <TouchableOpacity
+          style={[styles.previewBtn, styles.previewDraftBtn]}
+          activeOpacity={0.85}
+          onPress={previewDraft}
+          disabled={saving || uploading}>
+          <Text style={styles.previewText}>PREVIEW</Text>
+        </TouchableOpacity>
         <PrimaryButton
           title={saving ? 'SAVING...' : hasContent ? 'REPLACE CONTENT' : 'SAVE'}
           onPress={() => void save()}
           disabled={saving || uploading}
         />
       </View>
+      <AdminActivityPreview data={preview} onClose={() => setPreview(null)} />
       <DatePickerModal
         visible={datePickerOpen}
         mode="date"
@@ -1147,5 +1244,18 @@ const styles = StyleSheet.create({
   },
   mediaClearText: {fontSize: 11, fontWeight: '800', color: '#D32F2F'},
   saveWrap: {marginTop: 20},
+  liveActions: {flexDirection: 'row', gap: 8},
+  liveAction: {flex: 1},
+  previewBtn: {
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.leafGreen,
+    borderRadius: 12,
+    alignItems: 'center',
+    paddingVertical: 12,
+    backgroundColor: Colors.white,
+  },
+  previewDraftBtn: {marginTop: 0, marginBottom: 10},
+  previewText: {fontSize: 13, fontWeight: '800', color: Colors.leafGreen},
   clearText: {fontSize: 13, fontWeight: '800', color: '#D32F2F'},
 });

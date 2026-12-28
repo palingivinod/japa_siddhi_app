@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Linking,
   Modal,
   RefreshControl,
@@ -30,9 +29,8 @@ import { useSheetBottomPad } from '../../utils/safeArea';
 import { alertExcelError, downloadAdminExcel } from './adminExcelDownload';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { TranslationKey } from '../../i18n/en';
-import { pickAudioFile, pickFeedbackVideo } from '../../services/mediaPick';
-import { pickCroppedPhoto } from '../../services/cropPhoto';
-import { resolveMediaUrl } from '../../services/profilePhoto';
+import { TemplateMedia } from '../../services/activities';
+import AdminMultiMediaPicker, { firstMediaUrl } from './AdminMultiMediaPicker';
 import {
   formatPreferDatesList,
   hasPastPreferDate,
@@ -178,6 +176,20 @@ const manualBucket = (devotee: ManualDevotee): 'upcoming' | 'past' =>
   manualEffectiveDate(devotee) >= istDateStamp(Date.now())
     ? 'upcoming'
     : 'past';
+
+const manualMatchesPreferDate = (
+  devotee: ManualDevotee,
+  preferDateFilter: string,
+): boolean => {
+  const preferred = String(devotee.preferDate || '').trim();
+  if (preferDateFilter === '__none__') {
+    return !preferred;
+  }
+  if (preferDateFilter) {
+    return preferDatesInclude(preferred, preferDateFilter);
+  }
+  return true;
+};
 
 /** Prefer date (first / only), else payment day — used for Homam single-date sort. */
 const donationEffectiveDate = (item: SevaDonationItem): string => {
@@ -508,9 +520,7 @@ const AdminSevaDetailListScreen = () => {
   const [showBroadcastTime, setShowBroadcastTime] = useState(false);
   const [broadcasting, setBroadcasting] = useState(false);
   // Optional photo / video / audio / link sent with a Nithya Homam message.
-  const [homamImageUrl, setHomamImageUrl] = useState('');
-  const [homamVideoUrl, setHomamVideoUrl] = useState('');
-  const [homamAudioUrl, setHomamAudioUrl] = useState('');
+  const [homamMedia, setHomamMedia] = useState<TemplateMedia[]>([]);
   const [homamLinkUrl, setHomamLinkUrl] = useState('');
   const [homamLinkLabel, setHomamLinkLabel] = useState('');
   const [homamUploading, setHomamUploading] = useState<
@@ -1088,14 +1098,7 @@ const AdminSevaDetailListScreen = () => {
       if (activeTab !== 'all' && manualBucket(devotee) !== activeTab) {
         return false;
       }
-      const preferred = String(devotee.preferDate || '').trim();
-      if (preferDateFilter === '__none__') {
-        return !preferred;
-      }
-      if (preferDateFilter) {
-        return preferDatesInclude(preferred, preferDateFilter);
-      }
-      return true;
+      return manualMatchesPreferDate(devotee, preferDateFilter);
     });
     // Upcoming: nearest date first. Past and All: latest date first.
     const direction = activeTab === 'upcoming' ? 1 : -1;
@@ -1139,15 +1142,19 @@ const AdminSevaDetailListScreen = () => {
     if (sevaType !== 'ANNADANAM') {
       return counts;
     }
-    const upcoming = manualDevotees.filter(
+    // Count only added devotees that the prefer date filter would list.
+    const matching = manualDevotees.filter(item =>
+      manualMatchesPreferDate(item, preferDateFilter),
+    );
+    const upcoming = matching.filter(
       item => manualBucket(item) === 'upcoming',
     ).length;
     return {
       upcoming: counts.upcoming + upcoming,
-      past: counts.past + (manualDevotees.length - upcoming),
-      total: counts.total + manualDevotees.length,
+      past: counts.past + (matching.length - upcoming),
+      total: counts.total + matching.length,
     };
-  }, [counts, manualDevotees, sevaType]);
+  }, [counts, manualDevotees, sevaType, preferDateFilter]);
 
   const notifyableItems = useMemo(
     () => items.filter(item => Boolean(item.userId && Number(item.userId) > 0)),
@@ -1187,101 +1194,6 @@ const AdminSevaDetailListScreen = () => {
 
   const toggleOne = (id: string) => {
     setSelectedIds(prev => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const uploadHomamMedia = async (kind: 'image' | 'video' | 'audio') => {
-    try {
-      const formData = new FormData();
-      let endpoint = '';
-      if (kind === 'image') {
-        const picked = await pickCroppedPhoto({
-          title: 'Homam photo',
-          camera: 'Camera',
-          gallery: 'Gallery',
-          cancel: 'Cancel',
-        });
-        if (!picked?.uri) {
-          return;
-        }
-        setHomamUploading('image');
-        formData.append('image', {
-          uri: picked.uri,
-          type: picked.type || 'image/jpeg',
-          name: picked.fileName || 'homam.jpg',
-        } as any);
-        endpoint = '/admin/notifications/upload-image';
-      } else if (kind === 'video') {
-        const picked = await pickFeedbackVideo();
-        if (!picked?.uri) {
-          return;
-        }
-        setHomamUploading('video');
-        formData.append('video', {
-          uri: picked.uri,
-          type: picked.type || 'video/mp4',
-          name: picked.fileName || 'homam.mp4',
-        } as any);
-        endpoint = '/admin/notifications/upload-video';
-      } else {
-        const picked = await pickAudioFile();
-        if (!picked?.uri) {
-          return;
-        }
-        setHomamUploading('audio');
-        formData.append('audio', {
-          uri: picked.uri,
-          type: picked.type || 'audio/mpeg',
-          name: picked.fileName || 'homam.mp3',
-        } as any);
-        endpoint = '/admin/notifications/upload-audio';
-      }
-      const response = await apiService.post(endpoint, formData);
-      const data = response.data?.data || {};
-      const uploaded = String(
-        (kind === 'image'
-          ? data.imageUrl
-          : kind === 'video'
-          ? data.videoUrl
-          : data.audioUrl) ||
-          data.path ||
-          '',
-      );
-      if (!uploaded) {
-        throw new Error('Upload returned no file URL');
-      }
-      if (kind === 'image') {
-        setHomamImageUrl(uploaded);
-      } else if (kind === 'video') {
-        setHomamVideoUrl(uploaded);
-      } else {
-        setHomamAudioUrl(uploaded);
-      }
-    } catch (err: any) {
-      const code = String(err?.message || '');
-      if (code === 'native_module_missing') {
-        Alert.alert(
-          'Picker unavailable',
-          'Rebuild the app so the media picker is linked.',
-        );
-      } else if (code === 'permission') {
-        Alert.alert(
-          'Permission needed',
-          'Please allow gallery access to attach a file.',
-        );
-      } else if (code === 'not_audio') {
-        Alert.alert(
-          'Audio only',
-          'Please select an audio file (MP3, M4A, WAV).',
-        );
-      } else {
-        Alert.alert(
-          'Upload failed',
-          getApiError(err, 'Could not upload the file.'),
-        );
-      }
-    } finally {
-      setHomamUploading('');
-    }
   };
 
   const sendBroadcastMessage = async () => {
@@ -1336,9 +1248,10 @@ const AdminSevaDetailListScreen = () => {
         title: finalTitle,
         message: cleanMsg,
         // Photo / video / audio / link are optional for Nithya Homam and Anna Santharpana.
-        imageUrl: homamImageUrl || undefined,
-        videoUrl: homamVideoUrl || undefined,
-        audioUrl: homamAudioUrl || undefined,
+        imageUrl: firstMediaUrl(homamMedia, 'image'),
+        videoUrl: firstMediaUrl(homamMedia, 'video'),
+        audioUrl: firstMediaUrl(homamMedia, 'audio'),
+        mediaList: homamMedia,
         linkUrl: homamLinkUrl.trim()
           ? /^https?:\/\//i.test(homamLinkUrl.trim())
             ? homamLinkUrl.trim()
@@ -1384,9 +1297,7 @@ const AdminSevaDetailListScreen = () => {
       );
 
       setBroadcastMessage('');
-      setHomamImageUrl('');
-      setHomamVideoUrl('');
-      setHomamAudioUrl('');
+      setHomamMedia([]);
       setHomamLinkUrl('');
       setHomamLinkLabel('');
       setBroadcastSchedule('Now');
@@ -2352,53 +2263,12 @@ const AdminSevaDetailListScreen = () => {
               >
                 Photo, Video, Audio & Link (optional)
               </Text>
-              {homamImageUrl ? (
-                <Image
-                  source={{ uri: resolveMediaUrl(homamImageUrl) || undefined }}
-                  style={styles.homamImagePreview}
-                  resizeMode="cover"
-                />
-              ) : null}
-              <View style={styles.homamMediaRow}>
-                {(
-                  [
-                    ['image', '📷 Photo', homamImageUrl, setHomamImageUrl],
-                    ['video', '🎬 Video', homamVideoUrl, setHomamVideoUrl],
-                    ['audio', '🎵 Audio', homamAudioUrl, setHomamAudioUrl],
-                  ] as const
-                ).map(([kind, label, value, setValue]) => (
-                  <View key={kind} style={styles.homamMediaItem}>
-                    <TouchableOpacity
-                      style={[
-                        styles.homamMediaBtn,
-                        value ? styles.homamMediaBtnDone : null,
-                      ]}
-                      disabled={homamUploading !== '' || broadcasting}
-                      onPress={() => void uploadHomamMedia(kind)}
-                      activeOpacity={0.8}
-                    >
-                      {homamUploading === kind ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={Colors.sacredBrown}
-                        />
-                      ) : (
-                        <Text style={styles.homamMediaBtnText}>
-                          {value ? `${label} ✓` : label}
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-                    {value ? (
-                      <TouchableOpacity
-                        onPress={() => setValue('')}
-                        disabled={broadcasting}
-                      >
-                        <Text style={styles.homamMediaRemove}>Remove</Text>
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
+              <AdminMultiMediaPicker
+                media={homamMedia}
+                onChange={setHomamMedia}
+                onUploadingChange={busy => setHomamUploading(busy ? 'image' : '')}
+                disabled={broadcasting}
+              />
               <TextInput
                 style={[styles.broadcastInput, styles.homamLinkInput]}
                 value={homamLinkLabel}

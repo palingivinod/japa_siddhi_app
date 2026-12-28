@@ -37,6 +37,8 @@ export const ml: TranslationDict = {
   regionRequiredTitle: 'സ്ഥലം ചേർക്കുക',
   regionRequiredMessage: 'നിങ്ങളുടെ പ്രദേശമോ സ്ഥലമോ ചേർക്കുക. ഇത് ആവശ്യമാണ്.',
   pinNotFound: 'ആ പിൻ കോഡ് കണ്ടെത്താനായില്ല. പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  pinSelectPlace: 'നിങ്ങളുടെ സ്ഥലം തിരഞ്ഞെടുക്കുക',
+  pinShowAllPlaces: 'എല്ലാ സ്ഥലങ്ങളും കാണിക്കുക',
   socialDetailsMessage: 'മൊബൈൽ, ജനനത്തീയതി, പിൻ കോഡ് എന്നിവ നൽകുക.',
   enterDateOfBirth: 'ജനനത്തീയതി DD-MM-YYYY രൂപത്തിൽ നൽകുക.',
   tileRamakoti: 'രാമ കോടി പുസ്തകങ്ങൾ',
@@ -617,6 +619,8 @@ export const ml: TranslationDict = {
   savedAddresses: 'സേവ് ചെയ്ത വിലാസങ്ങൾ',
   newOrSelectedAddress: 'പുതിയ അല്ലെങ്കിൽ തിരഞ്ഞെടുത്ത വിലാസം',
   deliveryAddress: 'ഡെലിവറി വിലാസം',
+  addressEnglishOnlyError: 'ദയവായി വിലാസം ഇംഗ്ലീഷ് ഭാഷയിൽ മാത്രം നൽകുക.',
+  addressEnglishOnlyNote: 'ദയവായി വിലാസം ഇംഗ്ലീഷിൽ മാത്രം നൽകുക.',
   addressDetailedHint:
     'ഡോർ നമ്പർ, ഫ്ലാറ്റ് നമ്പർ, തെരുവ്, പ്രദേശത്തിന്റെ പേര് എന്നിവ രേഖപ്പെടുത്താൻ ശ്രദ്ധിക്കുക.',
   annadanamCommentsPlaceholder:
