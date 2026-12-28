@@ -129,6 +129,16 @@ const lookupFromDharunFallback = async (
   }
 };
 
+/** Known PINs where the first post office in the directory is not the town name. */
+const PIN_CITY_OVERRIDES: Record<string, ResolvedPin> = {
+  '534211': {stateName: 'Andhra Pradesh', cityName: 'Tanuku'},
+};
+
+const resolvePin = async (code: string): Promise<ResolvedPin | null> =>
+  PIN_CITY_OVERRIDES[code] ||
+  (await lookupFromPostalPincodeIn(code)) ||
+  (await lookupFromDharunFallback(code));
+
 /** In-memory pincode → city cache for read-only admin display lookups. */
 const pinCityCache = new Map<string, {city: string; at: number}>();
 const PIN_MISS_TTL_MS = 10 * 60 * 1000;
@@ -149,9 +159,7 @@ class MasterService {
     if (hit && (hit.city || Date.now() - hit.at < PIN_MISS_TTL_MS)) {
       return hit.city;
     }
-    const resolved =
-      (await lookupFromPostalPincodeIn(code)) ||
-      (await lookupFromDharunFallback(code));
+    const resolved = await resolvePin(code);
     const city = resolved?.cityName || '';
     pinCityCache.set(code, {city, at: Date.now()});
     return city;
@@ -175,9 +183,7 @@ class MasterService {
       throw new AppError('Enter a 6-digit PIN code.', 400);
     }
 
-    const resolved =
-      (await lookupFromPostalPincodeIn(code)) ||
-      (await lookupFromDharunFallback(code));
+    const resolved = await resolvePin(code);
 
     if (!resolved) {
       throw new AppError('Could not find that PIN code.', 400);
