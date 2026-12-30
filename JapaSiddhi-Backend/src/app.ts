@@ -340,6 +340,17 @@ app.get('/.well-known/assetlinks.json', (_req, res) => {
   ]);
 });
 
+let healthDbCheck: Promise<unknown> | null = null;
+
+const checkHealthDatabase = () => {
+  if (!healthDbCheck) {
+    healthDbCheck = database.query('SELECT 1').finally(() => {
+      healthDbCheck = null;
+    });
+  }
+  return healthDbCheck;
+};
+
 app.get('/api/v1/health', async (_, res) => {
   // Liveness for Render. A slow database must not return 500 here:
   // failed health checks restart the instance, and every restart used to
@@ -347,7 +358,7 @@ app.get('/api/v1/health', async (_, res) => {
   let databaseState = database.getEngineName() || 'unknown';
   try {
     await Promise.race([
-      database.query('SELECT 1'),
+      checkHealthDatabase(),
       new Promise((_, reject) => {
         setTimeout(() => reject(new Error('database busy')), 2000);
       }),

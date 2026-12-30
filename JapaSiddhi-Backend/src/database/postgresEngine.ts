@@ -975,6 +975,7 @@ export const translateToPg = (rawSql: string): {sql: string; isInsertWithId: boo
 
 class PostgresEngine {
   private pool: Pool | null = null;
+  private authPool: Pool | null = null;
   private ready: Promise<void> | null = null;
 
   getPool(): Pool | null {
@@ -985,9 +986,12 @@ class PostgresEngine {
     if (!this.ready) {
       this.ready = this.open().catch(async error => {
         const failedPool = this.pool;
+        const failedAuthPool = this.authPool;
         this.pool = null;
+        this.authPool = null;
         this.ready = null;
         await failedPool?.end().catch(() => undefined);
+        await failedAuthPool?.end().catch(() => undefined);
         throw error;
       });
     }
@@ -1010,6 +1014,16 @@ class PostgresEngine {
       connectionString,
       ssl: useSsl ? {rejectUnauthorized: false} : false,
       max: Number(process.env.PG_POOL_MAX || 12),
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 15000,
+      keepAlive: true,
+    });
+    // Login and OTP keep their own connections, so a busy japa/home pool
+    // cannot make every sign-in wait 15 seconds and return 500.
+    this.authPool = new Pool({
+      connectionString,
+      ssl: useSsl ? {rejectUnauthorized: false} : false,
+      max: Number(process.env.PG_AUTH_POOL_MAX || 2),
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 15000,
       keepAlive: true,
@@ -1170,6 +1184,14 @@ class PostgresEngine {
       throw new Error('PostgreSQL pool is not initialized');
     }
     return this.executeOn(this.pool, sql, params);
+  }
+
+  async queryAuth<T = any>(sql: string, params: any[] = []): Promise<T> {
+    await this.init();
+    if (!this.authPool) {
+      throw new Error('PostgreSQL login pool is not initialized');
+    }
+    return this.executeOn(this.authPool, sql, params);
   }
 
   private async executeOn<T = any>(

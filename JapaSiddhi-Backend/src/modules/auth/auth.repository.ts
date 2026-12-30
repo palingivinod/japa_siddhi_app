@@ -98,7 +98,7 @@ class AuthRepository {
   async findUserByFirebaseUid(
     firebaseUid: string,
   ): Promise<AuthUser | null> {
-    const rows = await mysql.query<AuthUser[]>(
+    const rows = await mysql.queryAuth<AuthUser[]>(
       `
       SELECT *
       FROM users
@@ -120,7 +120,7 @@ class AuthRepository {
     const mobile = String(mobileNumber || '').replace(/\D/g, '');
     // Exact match can use idx_users_mobile. REPLACE() is only the fallback
     // for older rows that still contain spaces or a plus sign.
-    const exact = await mysql.query<AuthUser[]>(
+    const exact = await mysql.queryAuth<AuthUser[]>(
       `
       SELECT *
       FROM users
@@ -140,7 +140,7 @@ class AuthRepository {
       return mapUser(exact[0]);
     }
 
-    const rows = await mysql.query<AuthUser[]>(
+    const rows = await mysql.queryAuth<AuthUser[]>(
       `
       SELECT *
       FROM users
@@ -159,7 +159,7 @@ class AuthRepository {
       return mapUser(rows[0]);
     }
 
-    const byNumber = await mysql.query<AuthUser[]>(
+    const byNumber = await mysql.queryAuth<AuthUser[]>(
       `
       SELECT *
       FROM users
@@ -174,7 +174,7 @@ class AuthRepository {
   }
 
   async findUserByEmail(email: string): Promise<AuthUser | null> {
-    const rows = await mysql.query<AuthUser[]>(
+    const rows = await mysql.queryAuth<AuthUser[]>(
       `
       SELECT *
       FROM users
@@ -195,7 +195,7 @@ class AuthRepository {
       return null;
     }
 
-    const exact = await mysql.query<any[]>(
+    const exact = await mysql.queryAuth<any[]>(
       `
       SELECT *
       FROM users
@@ -209,7 +209,7 @@ class AuthRepository {
       return mapUser(exact[0]);
     }
 
-    const candidates = await mysql.query<any[]>(
+    const candidates = await mysql.queryAuth<any[]>(
       `
       SELECT *
       FROM users
@@ -239,7 +239,7 @@ class AuthRepository {
       return null;
     }
 
-    const candidates = await mysql.query<any[]>(
+    const candidates = await mysql.queryAuth<any[]>(
       `
       SELECT *
       FROM users
@@ -272,7 +272,7 @@ class AuthRepository {
     mobileCountryCode: string,
     mobileNumber: string,
   ): Promise<void> {
-    await mysql.query<ResultSetHeader>(
+    await mysql.queryAuth<ResultSetHeader>(
       `
       UPDATE users
       SET
@@ -306,7 +306,7 @@ class AuthRepository {
     mobileNumber: string,
     email: string,
   ): Promise<AuthUser | null> {
-    const rows = await mysql.query<AuthUser[]>(
+    const rows = await mysql.queryAuth<AuthUser[]>(
       `
       SELECT *
       FROM users
@@ -325,7 +325,7 @@ class AuthRepository {
   async findUserById(
     id: number,
   ): Promise<AuthUser | null> {
-    const rows = await mysql.query<AuthUser[]>(
+    const rows = await mysql.queryAuth<AuthUser[]>(
       `
       SELECT *
       FROM users
@@ -343,7 +343,7 @@ class AuthRepository {
     data: CreateUserData,
   ): Promise<number> {
     const result =
-      await mysql.query<ResultSetHeader>(
+      await mysql.queryAuth<ResultSetHeader>(
         `
         INSERT INTO users
         (
@@ -407,7 +407,7 @@ class AuthRepository {
     if (insertedId) {
       const generatedCode = `BPJS${String(insertedId).padStart(2, '0')}`;
       try {
-        await mysql.query(
+        await mysql.queryAuth(
           `UPDATE users SET user_code = ? WHERE id = ? AND (user_code IS NULL OR user_code = '')`,
           [generatedCode, insertedId],
         );
@@ -420,7 +420,7 @@ class AuthRepository {
   }
 
   async getPasswordHashByEmail(email: string): Promise<string | null> {
-    const rows = await mysql.query<Array<{password_hash?: string | null}>>(
+    const rows = await mysql.queryAuth<Array<{password_hash?: string | null}>>(
       `
       SELECT password_hash
       FROM users
@@ -438,7 +438,7 @@ class AuthRepository {
   }
 
   async getPasswordHashByUserId(userId: number): Promise<string | null> {
-    const rows = await mysql.query<Array<{password_hash?: string | null}>>(
+    const rows = await mysql.queryAuth<Array<{password_hash?: string | null}>>(
       `
       SELECT password_hash
       FROM users
@@ -455,7 +455,7 @@ class AuthRepository {
   }
 
   async linkFirebaseUid(userId: number, firebaseUid: string): Promise<void> {
-    await mysql.query(
+    await mysql.queryAuth(
       `
       UPDATE users
       SET firebase_uid = ?
@@ -473,14 +473,14 @@ class AuthRepository {
       return;
     }
     try {
-      await mysql.query(
+      await mysql.queryAuth(
         `ALTER TABLE users ADD COLUMN auth_provider VARCHAR(20) NULL`,
       );
     } catch {
       // Column already exists.
     }
     try {
-      await mysql.query(`
+      await mysql.queryAuth(`
         UPDATE users
         SET auth_provider = 'google'
         WHERE (auth_provider IS NULL OR auth_provider = '')
@@ -503,7 +503,7 @@ class AuthRepository {
     provider: 'google' | 'facebook' | 'apple',
   ): Promise<void> {
     await this.ensureAuthProviderColumn();
-    await mysql.query(
+    await mysql.queryAuth(
       `
       UPDATE users
       SET auth_provider = ?
@@ -514,7 +514,7 @@ class AuthRepository {
   }
 
   async setPasswordHash(userId: number, passwordHash: string): Promise<void> {
-    await mysql.query<ResultSetHeader>(
+    await mysql.queryAuth<ResultSetHeader>(
       `
       UPDATE users
       SET password_hash = ?, updated_at = CURRENT_TIMESTAMP
@@ -562,7 +562,7 @@ class AuthRepository {
     userId: number,
     data: {email: string; fullName: string},
   ): Promise<void> {
-    await mysql.query<ResultSetHeader>(
+    await mysql.queryAuth<ResultSetHeader>(
       `
       UPDATE users
       SET
@@ -590,7 +590,7 @@ class AuthRepository {
     deviceOs?: string,
     appVersion?: string,
   ): Promise<void> {
-    await mysql.query<ResultSetHeader>(
+    await mysql.queryAuth<ResultSetHeader>(
       `
       UPDATE users
       SET
@@ -616,7 +616,7 @@ class AuthRepository {
     if (!userId || !version) {
       return;
     }
-    await mysql.query<ResultSetHeader>(
+    await mysql.queryAuth<ResultSetHeader>(
       `
       UPDATE users
       SET app_version = ?
@@ -637,7 +637,7 @@ class AuthRepository {
     if (!country || mobile.length < 6) {
       return;
     }
-    await mysql.query<ResultSetHeader>(
+    await mysql.queryAuth<ResultSetHeader>(
       `
       UPDATE users
       SET
@@ -674,16 +674,16 @@ class AuthRepository {
     },
   ): Promise<void> {
     try {
-      await mysql.query(`ALTER TABLE users ADD COLUMN postal_code TEXT`);
+      await mysql.queryAuth(`ALTER TABLE users ADD COLUMN postal_code TEXT`);
     } catch {
       // The column is already on the table.
     }
     try {
-      await mysql.query(`ALTER TABLE users ADD COLUMN region TEXT`);
+      await mysql.queryAuth(`ALTER TABLE users ADD COLUMN region TEXT`);
     } catch {
       // The column is already on the table.
     }
-    await mysql.query<ResultSetHeader>(
+    await mysql.queryAuth<ResultSetHeader>(
       `
       UPDATE users
       SET
@@ -738,7 +738,7 @@ class AuthRepository {
     anonymizedMobile: string,
   ): Promise<void> {
     await biometricLoginRepository.deleteAllForUser(userId);
-    await mysql.query<ResultSetHeader>(
+    await mysql.queryAuth<ResultSetHeader>(
       `
       UPDATE users
       SET
@@ -755,7 +755,7 @@ class AuthRepository {
   }
 
   async clearPlaceholderMobile(userId: number): Promise<void> {
-    await mysql.query<ResultSetHeader>(
+    await mysql.queryAuth<ResultSetHeader>(
       `
       UPDATE users
       SET

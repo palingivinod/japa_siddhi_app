@@ -25,7 +25,7 @@ class OtpRepository {
     if (!key) {
       return null;
     }
-    const rows = await mysql.query<any[]>(
+    const rows = await mysql.queryAuth<any[]>(
       `
       SELECT
         id,
@@ -86,7 +86,7 @@ class OtpRepository {
         ? phoneSessionId(data.mobileCountryCode, data.mobileNumber)
         : emailSessionId(String(data.email || ''));
 
-    await mysql.query(
+    await mysql.queryAuth(
       `
       DELETE FROM otp_challenges
       WHERE session_id = ?
@@ -94,7 +94,7 @@ class OtpRepository {
       [sessionId],
     );
 
-    await mysql.query(
+    await mysql.queryAuth(
       `
       INSERT INTO otp_challenges
       (
@@ -120,7 +120,7 @@ class OtpRepository {
   }
 
   async incrementAttempts(id: number): Promise<void> {
-    await mysql.query(
+    await mysql.queryAuth(
       `
       UPDATE otp_challenges
       SET attempts = attempts + 1
@@ -131,7 +131,7 @@ class OtpRepository {
   }
 
   async deleteByEmail(email: string): Promise<void> {
-    await mysql.query(
+    await mysql.queryAuth(
       `
       DELETE FROM otp_challenges
       WHERE session_id = ?
@@ -144,7 +144,7 @@ class OtpRepository {
     mobileCountryCode: string,
     mobileNumber: string,
   ): Promise<void> {
-    await mysql.query(
+    await mysql.queryAuth(
       `
       DELETE FROM otp_challenges
       WHERE session_id = ?

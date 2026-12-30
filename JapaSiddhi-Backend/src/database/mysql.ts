@@ -141,6 +141,22 @@ class DatabaseFacade {
     return sqliteEngine.query<T>(sql, params);
   }
 
+  /** Login, OTP, and account lookup use reserved connections. */
+  async queryAuth<T = any>(sql: string, params: any[] = []): Promise<T> {
+    const engine = await this.resolveEngine();
+
+    if (engine === 'postgres') {
+      return postgresEngine.queryAuth<T>(sql, params);
+    }
+
+    if (engine === 'mysql') {
+      const [rows] = await mysqlPool.execute(sql, params);
+      return rows as T;
+    }
+
+    return sqliteEngine.query<T>(sql, params);
+  }
+
   async transaction(callback: any) {
     const engine = await this.resolveEngine();
 
