@@ -47,18 +47,7 @@ const loadWebsiteRaw = async (): Promise<WebsiteRaw> => {
         FROM global_japa_counter
         WHERE id = 1
       `),
-      mysql.query<any[]>(`
-        SELECT IFNULL(SUM(session_count), 0) AS totalJapa
-        FROM japa_sessions
-        WHERE (
-          remarks IS NULL
-          OR TRIM(remarks) = ''
-          OR (
-            lower(remarks) NOT LIKE 'challenge%'
-            AND lower(remarks) NOT LIKE '%challenge japa%'
-          )
-        )
-      `),
+      Promise.resolve([] as any[]),
     ]);
 
   return {
@@ -76,7 +65,7 @@ const loadWebsiteRaw = async (): Promise<WebsiteRaw> => {
     rewardRows: rewardRows || [],
     users: num(usersRows?.[0]?.totalUsers),
     globalJapa: num(japaGlobal?.[0]?.totalJapa),
-    sessionJapa: num(japaSessions?.[0]?.totalJapa),
+    sessionJapa: 0,
     fetchedAt: new Date().toISOString(),
   };
 };

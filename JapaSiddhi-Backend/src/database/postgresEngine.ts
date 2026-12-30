@@ -592,6 +592,7 @@ CREATE TABLE IF NOT EXISTS automated_wishes_log (
 );
 
 CREATE INDEX IF NOT EXISTS idx_japa_sessions_user_id ON japa_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_japa_sessions_user_created ON japa_sessions(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_japa_sessions_created_at ON japa_sessions(created_at);
 CREATE INDEX IF NOT EXISTS idx_japa_sessions_mantra_id ON japa_sessions(mantra_id);
 CREATE INDEX IF NOT EXISTS idx_japa_goals_user_id ON japa_goals(user_id);

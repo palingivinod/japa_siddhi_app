@@ -1165,9 +1165,15 @@ export const startDtdcTrackingScheduler = () => {
     return;
   }
   const tick = () => {
-    void syncOpenCourierShipments()
+    void import('../../database/minuteSchedulerLeader')
+      .then(({isMinuteSchedulerLeader}) => {
+        if (!isMinuteSchedulerLeader()) {
+          return;
+        }
+        return syncOpenCourierShipments();
+      })
       .then(summary => {
-        if (summary.scanned > 0) {
+        if (summary && summary.scanned > 0) {
           console.log(
             `[dtdc] track sweep scanned=${summary.scanned} updated=${summary.updated} delivered=${summary.delivered} failed=${summary.failed}`,
           );

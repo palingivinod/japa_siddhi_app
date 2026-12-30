@@ -1,4 +1,5 @@
 import appSettingsService from '../admin/appSettings.service';
+import {isMinuteSchedulerLeader} from '../../database/minuteSchedulerLeader';
 import japaRepository from './japa.repository';
 
 /**
@@ -392,6 +393,9 @@ export const startTopChantersScheduler = () => {
     return;
   }
   const tick = () => {
+    if (!isMinuteSchedulerLeader()) {
+      return;
+    }
     const candidate = publishedReportDate();
     ensureTopChantersReport(candidate).catch(error =>
       console.warn(

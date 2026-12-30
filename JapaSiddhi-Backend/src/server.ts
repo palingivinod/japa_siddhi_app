@@ -40,12 +40,12 @@ server.listen(PORT, '0.0.0.0', async () => {
             await ensureTables();
             await backfillTempleDonations(0);
             try {
-                // Sync the fast global counter row with the exact sessions
-                // total once per restart (repairs any small drift).
+                // Read the saved counter. A full SUM of every japa session on
+                // each restart was locking the database when instances came back.
                 const japaRepository = (await import('./modules/japa/japa.repository')).default;
-                await japaRepository.updateGlobalJapaCount(0);
+                await japaRepository.getGlobalJapaCount();
             } catch (error) {
-                console.warn('[japa] Global counter reconcile failed:', error);
+                console.warn('[japa] Global counter read failed:', error);
             }
         } catch (error) {
             console.warn('[temple] Startup warm-up failed:', error);

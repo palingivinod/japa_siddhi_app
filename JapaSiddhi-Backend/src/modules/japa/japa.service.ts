@@ -51,11 +51,11 @@ class JapaService {
         clientSaveId,
       );
       if (existing) {
-        const [userTotal, milestoneTotal, globalCount] = await Promise.all([
+        const [userTotal, globalCount] = await Promise.all([
           japaRepository.getUserTotalJapa(userId),
-          japaRepository.getUserMilestoneJapa(userId),
           japaRepository.getGlobalJapaCount(),
         ]);
+        const milestoneTotal = userTotal;
         return {
           sessionId: existing.id,
           count: existing.sessionCount,
@@ -159,11 +159,11 @@ class JapaService {
           clientSaveId,
         );
         if (existing) {
-          const [userTotal, milestoneTotal, globalCount] = await Promise.all([
+          const [userTotal, globalCount] = await Promise.all([
             japaRepository.getUserTotalJapa(userId),
-            japaRepository.getUserMilestoneJapa(userId),
             japaRepository.getGlobalJapaCount(),
           ]);
+          const milestoneTotal = userTotal;
           return {
             sessionId: existing.id,
             count: existing.sessionCount,
@@ -346,7 +346,6 @@ class JapaService {
         const side = await Promise.all([
           japaRepository.updateGlobalJapaCount(data.sessionCount),
           japaRepository.getUserTotalJapa(userId),
-          japaRepository.getUserMilestoneJapa(userId),
           challengeId
             ? this.applySessionToChallenge(
                 userId,
@@ -357,13 +356,13 @@ class JapaService {
         ]);
         globalCount = side[0];
         userTotal = side[1];
-        milestoneTotal = side[2];
-        challengeUpdates = side[3] as any[];
+        milestoneTotal = userTotal;
+        challengeUpdates = side[2] as any[];
       } catch (err) {
         console.warn('Post-session totals/challenge error:', err);
         try {
           userTotal = await japaRepository.getUserTotalJapa(userId);
-          milestoneTotal = await japaRepository.getUserMilestoneJapa(userId);
+          milestoneTotal = userTotal;
           globalCount = await japaRepository.getGlobalJapaCount();
         } catch {
           // Session already saved — return success with best-effort totals.
@@ -627,7 +626,6 @@ class JapaService {
       monthlyJapaCount,
       globalJapaCount,
       byMantra,
-      milestoneTotal,
       adminDailyGoal,
       dailyCountRows,
     ] = await Promise.all([
@@ -637,10 +635,10 @@ class JapaService {
       japaRepository.getMonthJapa(userId),
       japaRepository.getGlobalJapaCount(),
       japaRepository.getMantraTotals(userId),
-      japaRepository.getUserMilestoneJapa(userId),
       appSettingsService.getDailyGoal(),
       japaRepository.getDailyCountRows(userId),
     ]);
+    const milestoneTotal = totalJapaCount;
 
     return {
       totalJapaCount,
@@ -885,7 +883,6 @@ class JapaService {
       todayJapaCount,
       weeklyJapaCount,
       monthlyJapaCount,
-      milestoneTotal,
       goals,
       dailyCountRows,
       byMantra,
@@ -894,7 +891,6 @@ class JapaService {
       japaRepository.getTodayJapa(userId),
       japaRepository.getWeekJapa(userId),
       japaRepository.getMonthJapa(userId),
-      japaRepository.getUserMilestoneJapa(userId),
       japaGoalRepository.getUserGoals(userId),
       japaRepository.getDailyCountRows(userId),
       Promise.all([
@@ -905,6 +901,8 @@ class JapaService {
         japaRepository.getMantraTotals(userId, 'year'),
       ]),
     ]);
+
+    const milestoneTotal = totalJapaCount;
 
     const [
       byMantraAll,

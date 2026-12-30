@@ -1267,14 +1267,29 @@ export const startNotificationReminderScheduler = () => {
     return;
   }
   // First sweep shortly after boot, then every 30 minutes for deadlines.
+  // Only the lock-holding API instance runs these checks.
   setTimeout(() => {
-    runReminderSweep().catch(() => undefined);
-    import('../admin/meetingNotify.service')
-      .then(({checkAndNotifyMeetingLive}) => checkAndNotifyMeetingLive())
+    import('../../database/minuteSchedulerLeader')
+      .then(({isMinuteSchedulerLeader}) => {
+        if (!isMinuteSchedulerLeader()) {
+          return;
+        }
+        runReminderSweep().catch(() => undefined);
+        import('../admin/meetingNotify.service')
+          .then(({checkAndNotifyMeetingLive}) => checkAndNotifyMeetingLive())
+          .catch(() => undefined);
+      })
       .catch(() => undefined);
   }, 15_000);
   reminderTimer = setInterval(() => {
-    runReminderSweep().catch(() => undefined);
+    import('../../database/minuteSchedulerLeader')
+      .then(({isMinuteSchedulerLeader}) => {
+        if (!isMinuteSchedulerLeader()) {
+          return;
+        }
+        runReminderSweep().catch(() => undefined);
+      })
+      .catch(() => undefined);
   }, 30 * 60 * 1000);
   if (typeof reminderTimer.unref === 'function') {
     reminderTimer.unref();

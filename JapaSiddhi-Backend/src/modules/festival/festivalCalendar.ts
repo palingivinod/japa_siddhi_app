@@ -150,7 +150,14 @@ export const startFestivalCalendarSync = () => {
     return;
   }
   const run = () =>
-    void fillFestivalWindow().catch(error =>
+    void import('../../database/minuteSchedulerLeader').then(
+      ({isMinuteSchedulerLeader}) => {
+        if (!isMinuteSchedulerLeader()) {
+          return;
+        }
+        return fillFestivalWindow();
+      },
+    ).catch(error =>
       console.warn('[festival-calendar] sync failed:', error),
     );
   setTimeout(run, 20_000);

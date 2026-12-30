@@ -613,8 +613,17 @@ export const startShopifySyncScheduler = () => {
     return;
   }
   console.log(`[shopify] On for ${shopDomain()} (app -> Shopify only).`);
-  const boot = setTimeout(() => void runShopifySweepOnce(), 45_000);
+  const runIfLeader = () =>
+    void import('../../database/minuteSchedulerLeader').then(
+      ({isMinuteSchedulerLeader}) => {
+        if (!isMinuteSchedulerLeader()) {
+          return;
+        }
+        return runShopifySweepOnce();
+      },
+    );
+  const boot = setTimeout(() => runIfLeader(), 45_000);
   boot.unref?.();
-  sweepTimer = setInterval(() => void runShopifySweepOnce(), SWEEP_INTERVAL_MS);
+  sweepTimer = setInterval(() => runIfLeader(), SWEEP_INTERVAL_MS);
   sweepTimer.unref?.();
 };

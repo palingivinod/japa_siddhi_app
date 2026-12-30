@@ -118,6 +118,28 @@ class AuthRepository {
   ): Promise<AuthUser | null> {
     const country = String(mobileCountryCode || '').replace(/\D/g, '');
     const mobile = String(mobileNumber || '').replace(/\D/g, '');
+    // Exact match can use idx_users_mobile. REPLACE() is only the fallback
+    // for older rows that still contain spaces or a plus sign.
+    const exact = await mysql.query<AuthUser[]>(
+      `
+      SELECT *
+      FROM users
+      WHERE deleted_at IS NULL
+      AND mobile_number = ?
+      AND (
+        mobile_country_code = ?
+        OR mobile_country_code = ?
+        OR mobile_country_code IS NULL
+        OR mobile_country_code = ''
+      )
+      LIMIT 1
+      `,
+      [mobile, country, country ? `+${country}` : ''],
+    );
+    if (exact.length > 0) {
+      return mapUser(exact[0]);
+    }
+
     const rows = await mysql.query<AuthUser[]>(
       `
       SELECT *

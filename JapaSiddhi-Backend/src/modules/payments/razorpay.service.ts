@@ -687,7 +687,14 @@ export const startRazorpayCatchUpScheduler = () => {
     return;
   }
   const timer = setInterval(() => {
-    void catchUpRecentRazorpayPayments();
+    void import('../../database/minuteSchedulerLeader').then(
+      ({isMinuteSchedulerLeader}) => {
+        if (!isMinuteSchedulerLeader()) {
+          return;
+        }
+        void catchUpRecentRazorpayPayments();
+      },
+    );
   }, 5 * 60 * 1000);
   timer.unref?.();
 };
