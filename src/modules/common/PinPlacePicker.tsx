@@ -5,15 +5,13 @@ import {
   Keyboard,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 
 import Colors from '../../theme/colors';
 import {useLanguage} from '../../i18n/LanguageContext';
 import ProfileApi from '../auth/services/profileApi';
-
-const COLLAPSED = 8;
+import SelectField from './SelectField';
 
 export type PinPlace = {
   cityId: number;
@@ -22,7 +20,7 @@ export type PinPlace = {
   stateName: string;
 };
 
-/** Lists every place under a PIN code so the user can pick theirs. */
+/** Lets the user pick their place under a PIN code from a dropdown. */
 const PinPlacePicker = ({
   pin,
   selected,
@@ -38,14 +36,12 @@ const PinPlacePicker = ({
     pin: '',
     places: [],
   });
-  const [expanded, setExpanded] = useState(false);
-  const [busy, setBusy] = useState('');
+  const [busy, setBusy] = useState(false);
   const currentPin = useRef(code);
   currentPin.current = code;
 
   useEffect(() => {
-    setExpanded(false);
-    setBusy('');
+    setBusy(false);
     if (code.length !== 6) {
       return;
     }
@@ -70,18 +66,18 @@ const PinPlacePicker = ({
     return null;
   }
 
-  const isOn = (name: string) =>
-    name.toLowerCase() === String(selected || '').trim().toLowerCase();
-  const shown = expanded
-    ? places
-    : places.filter((name, index) => index < COLLAPSED || isOn(name));
+  const selectedValue =
+    places.find(
+      name =>
+        name.toLowerCase() === String(selected || '').trim().toLowerCase(),
+    ) || '';
 
   const choose = async (name: string) => {
-    if (busy || isOn(name)) {
+    if (busy || name.toLowerCase() === selectedValue.toLowerCase()) {
       return;
     }
     Keyboard.dismiss();
-    setBusy(name);
+    setBusy(true);
     try {
       const found = await ProfileApi.lookupPin(code, name);
       if (currentPin.current !== code) {
@@ -96,39 +92,26 @@ const PinPlacePicker = ({
     } catch {
       Alert.alert(t('pinCode'), t('pinNotFound'));
     } finally {
-      setBusy('');
+      setBusy(false);
     }
   };
 
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>{t('pinSelectPlace')}</Text>
-      <View style={styles.list}>
-        {shown.map(name => {
-          const on = isOn(name);
-          return (
-            <TouchableOpacity
-              key={name}
-              style={[styles.chip, on && styles.chipOn]}
-              activeOpacity={0.8}
-              accessibilityRole="radio"
-              accessibilityState={{checked: on}}
-              onPress={() => void choose(name)}>
-              {busy === name ? (
-                <ActivityIndicator size="small" color={Colors.leafGreen} />
-              ) : (
-                <Text style={[styles.chipText, on && styles.chipTextOn]}>
-                  {on ? `✓ ${name}` : name}
-                </Text>
-              )}
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-      {!expanded && shown.length < places.length ? (
-        <TouchableOpacity onPress={() => setExpanded(true)}>
-          <Text style={styles.more}>{t('pinShowAllPlaces')}</Text>
-        </TouchableOpacity>
+      <SelectField
+        value={selectedValue}
+        options={places.map(name => ({label: name, value: name}))}
+        onChange={name => void choose(name)}
+        placeholder={t('pinSelectPlace')}
+        title={t('pinSelectPlace')}
+      />
+      {busy ? (
+        <ActivityIndicator
+          size="small"
+          color={Colors.leafGreen}
+          style={styles.busy}
+        />
       ) : null}
     </View>
   );
@@ -137,19 +120,12 @@ const PinPlacePicker = ({
 export default PinPlacePicker;
 
 const styles = StyleSheet.create({
-  wrap: {marginTop: 8, marginBottom: 12},
-  title: {fontSize: 13, fontWeight: '700', color: Colors.sacredBrown, marginBottom: 8},
-  list: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  chip: {
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    backgroundColor: Colors.white,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+  wrap: {marginTop: 8, marginBottom: 4},
+  title: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.sacredBrown,
+    marginBottom: 8,
   },
-  chipOn: {borderColor: Colors.leafGreen, backgroundColor: '#E4EFDF'},
-  chipText: {fontSize: 13, color: Colors.textPrimary},
-  chipTextOn: {fontWeight: '800', color: Colors.leafGreen},
-  more: {marginTop: 8, fontSize: 13, fontWeight: '800', color: Colors.leafGreen},
+  busy: {alignSelf: 'flex-start', marginBottom: 8},
 });

@@ -23,10 +23,11 @@ type Vars = Record<string, string | number>;
 
 export function translate(
   dict: TranslationDict,
-  key: TranslationKey,
+  key: TranslationKey | string,
   vars?: Vars,
 ): string {
-  let value = dict[key] ?? en[key] ?? String(key);
+  const typedKey = key as TranslationKey;
+  let value = dict[typedKey] ?? en[typedKey] ?? String(key);
   if (Platform.OS === 'ios') {
     value = value.replace(/Google Play|Play Store/g, 'App Store');
   }

@@ -4,6 +4,7 @@ import {
   NativeSyntheticEvent,
   PanResponder,
   ScrollView,
+  ScrollViewProps,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -18,7 +19,7 @@ import AdminTabs, {AdminTabKey} from './AdminTabs';
 type Props = {
   title: string;
   children: React.ReactNode;
-  tab: AdminTabKey;
+  tab?: AdminTabKey;
   showBack?: boolean;
   pinned?: React.ReactNode;
   enableScrollToTop?: boolean;
@@ -29,7 +30,7 @@ type Props = {
    */
   enableScrollBottom?: boolean;
   /** Optional pull-to-refresh. Omitted on screens that do not refresh. */
-  refreshControl?: React.ReactElement;
+  refreshControl?: ScrollViewProps['refreshControl'];
 };
 
 const THUMB_HEIGHT = 44;

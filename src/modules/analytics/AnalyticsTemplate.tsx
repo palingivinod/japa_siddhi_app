@@ -185,7 +185,7 @@ const AnalyticsTemplate = ({
     setSharing(true);
     try {
       // Let the Share button leave the layout before the snapshot is taken.
-      await new Promise(resolve => setTimeout(resolve, 80));
+      await new Promise<void>(resolve => setTimeout(() => resolve(), 80));
       const capture = shotRef.current?.capture;
       if (!capture) {
         throw new Error('Capture unavailable');

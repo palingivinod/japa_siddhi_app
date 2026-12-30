@@ -41,6 +41,9 @@ const JapaProgressScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const {t} = useLanguage();
+  const shotRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const [sharing, setSharing] = useState(false);
   const seededGoal = Math.max(
     0,
     Number(route.params?.dailyTarget || route.params?.goal || 0),
@@ -82,9 +85,6 @@ const JapaProgressScreen = () => {
     todayCompletedCount: number;
   } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sharing, setSharing] = useState(false);
-  const shotRef = useRef<View>(null);
-  const scrollRef = useRef<ScrollView>(null);
   const [hasLoaded, setHasLoaded] = useState(hasSeed);
   const [weekReady, setWeekReady] = useState(false);
   const hasLoadedRef = useRef(hasSeed);
@@ -424,7 +424,8 @@ const JapaProgressScreen = () => {
     });
   };
 
-  const onShareProgress = async () => {
+  /** Capture the progress cards/chart (no Share button) like analytics screens. */
+  const shareScreen = async () => {
     if (sharing) {
       return;
     }
@@ -504,158 +505,160 @@ const JapaProgressScreen = () => {
             </View>
           ) : null}
           <View ref={shotRef} style={styles.shotRoot} collapsable={false}>
-          <View style={styles.topRow}>
-            {mantraLabel ? (
-              <Text style={styles.mantraName}>{mantraLabel}</Text>
-            ) : (
-              <View style={styles.mantraNameSpacer} />
-            )}
-            {sharing ? null : (
-              <TouchableOpacity
-                onPress={() => void onShareProgress()}
-                hitSlop={{top: 10, bottom: 10, left: 8, right: 4}}
-                activeOpacity={0.7}
-                style={styles.shareBtn}>
-                <Text style={styles.shareBtnText}>
-                  {t('share') || 'Share'}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-      <View style={styles.stats}>
-        <View style={styles.stat}>
-              <Text style={styles.label}>{t('today')}</Text>
-          <Text style={styles.value}>{today.toLocaleString()}</Text>
-        </View>
-        <View style={styles.stat}>
-              <Text style={styles.label}>{t('goalLabel')}</Text>
-          <Text style={styles.value}>{goal.toLocaleString()}</Text>
-        </View>
-      </View>
-          <Text style={styles.section}>{t('dailyGoal')}</Text>
-      <View style={styles.barRow}>
-        <View style={styles.track}>
-          <View style={[styles.fill, {width: `${percent}%`}]} />
-        </View>
-        <Text style={styles.percent}>{percent}%</Text>
-      </View>
-          {canResume || lifetime >= 5000 ? (
-            <View style={styles.resumeRow}>
-              {canResume ? (
-                <PrimaryButton
-                  title={t('resumeJapa') || 'RESUME JAPA'}
-                  onPress={resumeJapa}
-                />
-              ) : null}
-              {lifetime >= 5000 ? (
-                <>
-                  {canResume ? <View style={styles.gap} /> : null}
-                  <OutlineButton
-                    title={t('donateNowAction') || 'SUPPORT NOW'}
-                    onPress={openAnnadanam}
-                  />
-                </>
-              ) : null}
-            </View>
-          ) : null}
-      <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t('thisWeek')}</Text>
-            {weekPending ? (
-              <View style={styles.sectionLoading}>
-                <ActivityIndicator size="small" color={Colors.templeGold} />
-                <Text style={styles.refreshText}>
-                  {t('pleaseWait') || 'Please wait…'}
-                </Text>
+              <View style={styles.topRow}>
+                {mantraLabel ? (
+                  <Text style={styles.mantraName}>{mantraLabel}</Text>
+                ) : (
+                  <View style={styles.mantraNameSpacer} />
+                )}
+                {sharing ? null : (
+                  <TouchableOpacity
+                    onPress={() => void shareScreen()}
+                    hitSlop={{top: 10, bottom: 10, left: 8, right: 4}}
+                    activeOpacity={0.7}
+                    style={styles.shareBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('share') || 'Share'}>
+                    <Text style={styles.shareBtnText}>
+                      {t('share') || 'Share'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
-            ) : !weekHasChants ? (
-              <Text style={styles.meta}>{t('noChantsThisWeek')}</Text>
-        ) : (
-          weekly.map(item => (
-            <Text key={item.day} style={styles.meta}>
-                  {shortWeekday(t, item.day)} •{' '}
-                  {Number(item.count).toLocaleString()}
-            </Text>
-          ))
-        )}
-      </View>
-          <Text style={styles.section}>{t('goalCompletion')}</Text>
-          <View style={styles.chartCard}>
-            {weekPending ? (
-              <View style={styles.sectionLoading}>
-                <ActivityIndicator size="large" color={Colors.templeGold} />
-                <Text style={styles.refreshText}>
-                  {t('pleaseWait') || 'Please wait…'}
-                </Text>
+              <View style={styles.stats}>
+                <View style={styles.stat}>
+                  <Text style={styles.label}>{t('today')}</Text>
+                  <Text style={styles.value}>{today.toLocaleString()}</Text>
+                </View>
+                <View style={styles.stat}>
+                  <Text style={styles.label}>{t('goalLabel')}</Text>
+                  <Text style={styles.value}>{goal.toLocaleString()}</Text>
+                </View>
               </View>
-            ) : weekly.length === 0 ? (
-              <Text style={styles.meta}>{t('noSavedJapaForPeriod')}</Text>
-            ) : (
-              <View style={styles.chartRow}>
-                {weekly.map(item => {
-                  const itemCount = Number(item.count) || 0;
-                  const dayKey = String(item.day || '').slice(0, 10);
-                  const dayPlan = Object.prototype.hasOwnProperty.call(
-                    dayPlans,
-                    dayKey,
-                  )
-                    ? dayPlans[dayKey]
-                    : goal;
-                  const isCompleted = itemCount >= dayPlan && dayPlan > 0;
-                  const barHeight = Math.max(
-                    14,
-                    Math.round((itemCount / maxWeeklyCount) * 96),
-                  );
-
-                  return (
-          <View key={`bar-${item.day}`} style={styles.col}>
-                      <Text
-                        style={[
-                          styles.statusMark,
-                          isCompleted
-                            ? styles.statusTextCompleted
-                            : styles.statusTextNotCompleted,
-                        ]}>
-                        {isCompleted ? '✓' : '·'}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.barCount,
-                          isCompleted
-                            ? styles.barCountCompleted
-                            : styles.barCountRegular,
-                        ]}>
-                        {itemCount.toLocaleString()}
-                      </Text>
-            <View
-              style={[
-                styles.bar,
-                          {
-                            height: barHeight,
-                            backgroundColor: isCompleted
-                              ? '#2E7D32'
-                              : Colors.templeGold,
-                          },
-                        ]}
+              <Text style={styles.section}>{t('dailyGoal')}</Text>
+              <View style={styles.barRow}>
+                <View style={styles.track}>
+                  <View style={[styles.fill, {width: `${percent}%`}]} />
+                </View>
+                <Text style={styles.percent}>{percent}%</Text>
+              </View>
+              {canResume || lifetime >= 5000 ? (
+                <View style={styles.resumeRow}>
+                  {canResume ? (
+                    <PrimaryButton
+                      title={t('resumeJapa') || 'RESUME JAPA'}
+                      onPress={resumeJapa}
+                    />
+                  ) : null}
+                  {lifetime >= 5000 ? (
+                    <>
+                      {canResume ? <View style={styles.gap} /> : null}
+                      <OutlineButton
+                        title={t('donateNowAction') || 'SUPPORT NOW'}
+                        onPress={openAnnadanam}
                       />
-                      <Text style={styles.axis}>
-                        {shortWeekday(t, item.day)}
-                      </Text>
-                    </View>
-                  );
-                })}
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{t('thisWeek')}</Text>
+                {weekPending ? (
+                  <View style={styles.sectionLoading}>
+                    <ActivityIndicator size="small" color={Colors.templeGold} />
+                    <Text style={styles.refreshText}>
+                      {t('pleaseWait') || 'Please wait…'}
+                    </Text>
+                  </View>
+                ) : !weekHasChants ? (
+                  <Text style={styles.meta}>{t('noChantsThisWeek')}</Text>
+                ) : (
+                  weekly.map(item => (
+                    <Text key={item.day} style={styles.meta}>
+                      {shortWeekday(t, item.day)} •{' '}
+                      {Number(item.count).toLocaleString()}
+                    </Text>
+                  ))
+                )}
               </View>
-            )}
-              <View style={styles.legendRow}>
-                <Text style={styles.legendDone}>✓ {t('goalCompleted')}</Text>
-                <Text style={styles.legendOpen}>· {t('goalNotCompleted')}</Text>
+              <Text style={styles.section}>{t('goalCompletion')}</Text>
+              <View style={styles.chartCard}>
+                {weekPending ? (
+                  <View style={styles.sectionLoading}>
+                    <ActivityIndicator size="large" color={Colors.templeGold} />
+                    <Text style={styles.refreshText}>
+                      {t('pleaseWait') || 'Please wait…'}
+                    </Text>
+                  </View>
+                ) : weekly.length === 0 ? (
+                  <Text style={styles.meta}>{t('noSavedJapaForPeriod')}</Text>
+                ) : (
+                  <View style={styles.chartRow}>
+                    {weekly.map(item => {
+                      const itemCount = Number(item.count) || 0;
+                      const dayKey = String(item.day || '').slice(0, 10);
+                      const dayPlan = Object.prototype.hasOwnProperty.call(
+                        dayPlans,
+                        dayKey,
+                      )
+                        ? dayPlans[dayKey]
+                        : goal;
+                      const isCompleted = itemCount >= dayPlan && dayPlan > 0;
+                      const barHeight = Math.max(
+                        14,
+                        Math.round((itemCount / maxWeeklyCount) * 96),
+                      );
+
+                      return (
+                        <View key={`bar-${item.day}`} style={styles.col}>
+                          <Text
+                            style={[
+                              styles.statusMark,
+                              isCompleted
+                                ? styles.statusTextCompleted
+                                : styles.statusTextNotCompleted,
+                            ]}>
+                            {isCompleted ? '✓' : '·'}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.barCount,
+                              isCompleted
+                                ? styles.barCountCompleted
+                                : styles.barCountRegular,
+                            ]}>
+                            {itemCount.toLocaleString()}
+                          </Text>
+                          <View
+                            style={[
+                              styles.bar,
+                              {
+                                height: barHeight,
+                                backgroundColor: isCompleted
+                                  ? '#2E7D32'
+                                  : Colors.templeGold,
+                              },
+                            ]}
+                          />
+                          <Text style={styles.axis}>
+                            {shortWeekday(t, item.day)}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+                <View style={styles.legendRow}>
+                  <Text style={styles.legendDone}>✓ {t('goalCompleted')}</Text>
+                  <Text style={styles.legendOpen}>· {t('goalNotCompleted')}</Text>
+                </View>
               </View>
-      </View>
-      <View style={styles.gap} />
-          <OutlineButton
-            title={t('japaAnalytics').toUpperCase()}
-        onPress={() => navigation.navigate('AnalyticsHub')}
-      />
-          </View>
+              <View style={styles.gap} />
+              <OutlineButton
+                title={t('japaAnalytics').toUpperCase()}
+                onPress={() => navigation.navigate('AnalyticsHub')}
+              />
+            </View>
         </ScrollView>
       )}
     </ScreenLayout>

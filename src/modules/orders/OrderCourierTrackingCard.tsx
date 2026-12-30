@@ -35,11 +35,23 @@ const buildDtdcTrackUrl = (awb: string): string => {
 const resolveTrackingUrl = (_order: any, awb: string): string =>
   buildDtdcTrackUrl(awb);
 
-const isOutOfDtdcOrder = (order: any): boolean => {
-  const channel = String(order?.shippingChannel || order?.shipping_channel || '')
-    .trim()
+const field = (order: any, ...keys: string[]): string => {
+  for (const key of keys) {
+    const value = String(order?.[key] ?? '').trim();
+    if (value) {
+      return value;
+    }
+  }
+  return '';
+};
+
+const channelOf = (order: any): string =>
+  field(order, 'shippingChannel', 'shipping_channel', 'shippingchannel')
     .toUpperCase()
     .replace(/[\s-]+/g, '_');
+
+const isOutOfDtdcOrder = (order: any): boolean => {
+  const channel = channelOf(order);
   return (
     channel === 'OUT_OF_DTDC' ||
     channel === 'OUTSIDE_DTDC' ||
@@ -48,7 +60,65 @@ const isOutOfDtdcOrder = (order: any): boolean => {
 };
 
 const resolveOutTrackId = (order: any): string =>
-  String(order?.outDtdcTrackId || order?.out_dtdc_track_id || '').trim();
+  field(order, 'outDtdcTrackId', 'out_dtdc_track_id', 'outdtdctrackid');
+
+const cleanPlatformName = (raw: string): string => {
+  const name = String(raw || '').trim();
+  if (!name) {
+    return '';
+  }
+  const key = name.toUpperCase().replace(/[\s-]+/g, '_');
+  if (
+    key === 'OUT_OF_DTDC' ||
+    key === 'OUTSIDE_DTDC' ||
+    key === 'NON_DTDC'
+  ) {
+    return '';
+  }
+  return name;
+};
+
+const savedTrackingUrl = (order: any): string =>
+  field(
+    order,
+    'trackingUrl',
+    'courierTrackingUrl',
+    'courier_tracking_url',
+    'trackingurl',
+    'couriertrackingurl',
+  );
+
+/** Button label follows the platform admin saved for this order. */
+const resolveTrackButtonPlatform = (order: any, outOfDtdc: boolean): string => {
+  const savedName = cleanPlatformName(
+    field(
+      order,
+      'outDtdcPlatformName',
+      'out_dtdc_platform_name',
+      'outdtdcplatformname',
+    ),
+  );
+  if (savedName) {
+    return savedName;
+  }
+  if (outOfDtdc) {
+    return (
+      cleanPlatformName(field(order, 'courierName', 'courier_name', 'couriername')) ||
+      'Post'
+    );
+  }
+  const courier = cleanPlatformName(
+    field(order, 'courierName', 'courier_name', 'couriername'),
+  );
+  if (courier && courier.toUpperCase() !== 'DTDC') {
+    return courier;
+  }
+  const savedUrl = savedTrackingUrl(order).toLowerCase();
+  if (savedUrl.includes('indiapost') || savedUrl.includes('cept.gov')) {
+    return 'Post';
+  }
+  return 'DTDC';
+};
 
 const urlHasTrackId = (url: string, trackId: string): boolean => {
   if (!url || !trackId) {
@@ -129,11 +199,11 @@ const OrderCourierTrackingCard = ({order, compact}: Props) => {
   const title = t('dtdcTrackingTitle', {courier: courierName});
   const titleWithStatus = statusLabel ? `${title} · ${statusLabel}` : title;
   const idLabel = outOfDtdc ? t('trackIdLabel') : t('awbNumberLabel');
-  const trackButton = outOfDtdc
-    ? courierName.toUpperCase() === 'DTDC'
+  const buttonPlatform = resolveTrackButtonPlatform(order, outOfDtdc);
+  const trackButton =
+    buttonPlatform.toUpperCase() === 'DTDC'
       ? t('trackOnDtdc')
-      : t('trackOnPlatform', {courier: courierName})
-    : t('trackOnDtdc');
+      : t('trackOnPlatform', {courier: buttonPlatform});
   const hint = outOfDtdc
     ? urlHasTrackId(trackingUrl, trackValue)
       ? t('platformTrackHintFilled', {courier: courierName})

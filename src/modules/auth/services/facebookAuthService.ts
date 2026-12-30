@@ -36,7 +36,7 @@ const NONCE_CHARS =
 
 const randomNonce = () => {
   const bytes = new Uint8Array(32);
-  const cryptoRef = globalThis.crypto;
+  const cryptoRef = (globalThis as {crypto?: {getRandomValues?: (bytes: Uint8Array) => void}}).crypto;
   if (cryptoRef?.getRandomValues) {
     cryptoRef.getRandomValues(bytes);
   } else {

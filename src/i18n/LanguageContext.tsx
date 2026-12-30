@@ -25,7 +25,7 @@ type LanguageContextValue = {
   language: string;
   ready: boolean;
   setAppLanguage: (code: string) => Promise<void>;
-  t: (key: TranslationKey, vars?: Vars) => string;
+  t: (key: TranslationKey | string, vars?: Vars) => string;
   tt: (englishTitle: string) => string;
 };
 
@@ -81,7 +81,8 @@ export const LanguageProvider: React.FC<{children: React.ReactNode}> = ({
   const dict = useMemo(() => getDictionary(language), [language]);
 
   const t = useCallback(
-    (key: TranslationKey, vars?: Vars) => translate(dict, key, vars),
+    (key: TranslationKey | string, vars?: Vars) =>
+      translate(dict, key as TranslationKey, vars),
     [dict],
   );
 

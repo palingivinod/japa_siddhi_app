@@ -92,7 +92,7 @@ const DonationFormScreen = () => {
           const phone = resolveProfilePhone(profile, stored);
 
           if (name) {
-            setFullName(current => current || String(name));
+            setFullName((current: string) => current || String(name));
           }
           // Prefill from profile when empty; user can still edit.
           if (isValidProfileMobile(phone.countryCode, phone.mobile)) {

@@ -31,6 +31,7 @@ import {
   galleryCoverFile,
   galleryPostFiles,
   galleryPostLinks,
+  GalleryFileKind,
   GalleryKind,
   GalleryPost,
   isTopLevelCategory,
@@ -309,7 +310,12 @@ const AdminGalleryCategoryScreen = () => {
     }
     setSaving(true);
     try {
-      const payloadFiles = files.map(file => ({
+      const payloadFiles: Array<{
+        uri: string;
+        type: string;
+        fileName: string;
+        kind: GalleryFileKind;
+      }> = files.map(file => ({
         uri: file.uri,
         type: file.type,
         fileName: file.fileName,

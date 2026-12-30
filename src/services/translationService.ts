@@ -5,7 +5,8 @@ export interface MultiLangTranslationResult {
   message: string;
 }
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+const sleep = (ms: number) =>
+  new Promise<void>(resolve => setTimeout(() => resolve(), ms));
 
 /**
  * Clean translator output: decode %20 / percent-encoding, strip provider warnings.

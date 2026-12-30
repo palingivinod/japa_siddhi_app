@@ -19,6 +19,7 @@ import PrimaryButton from '../common/PrimaryButton';
 import {useLanguage} from '../../i18n/LanguageContext';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import DeliveryPlatformDropdown from './DeliveryPlatformDropdown';
 import PreviousOutOfDtdcTrackHint from './PreviousOutOfDtdcTrackHint';
 import {
   mapPreviousOutOfDtdcTrackIds,
@@ -2066,31 +2067,12 @@ const AdminOrderDetailsScreen = () => {
                     then sees that ID and the matching tracking link.
                   </Text>
                   <Text style={styles.cardLabel}>Delivery platform</Text>
-                  <View style={styles.outTrackChips}>
-                    {platforms.map(platform => {
-                      const selected = trackPlatformId === String(platform.id);
-                      return (
-                        <TouchableOpacity
-                          key={platform.id}
-                          style={[
-                            styles.outTrackChip,
-                            selected && styles.outTrackChipOn,
-                          ]}
-                          disabled={saving}
-                          onPress={() =>
-                            setTrackPlatformId(String(platform.id))
-                          }>
-                          <Text
-                            style={[
-                              styles.outTrackChipText,
-                              selected && styles.outTrackChipTextOn,
-                            ]}>
-                            {platform.name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
+                  <DeliveryPlatformDropdown
+                    platforms={platforms}
+                    value={trackPlatformId}
+                    disabled={saving}
+                    onChange={setTrackPlatformId}
+                  />
                   {!platforms.length ? (
                     <Text style={styles.historyHint}>
                       Add a platform under Delivery Platforms first.
@@ -2686,31 +2668,6 @@ const styles = StyleSheet.create({
   },
   shopifyResendBtn: {
     marginBottom: 0,
-  },
-  outTrackChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 10,
-  },
-  outTrackChip: {
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: Colors.sacredBrown,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  outTrackChipOn: {
-    backgroundColor: Colors.templeGold,
-    borderColor: Colors.templeGold,
-  },
-  outTrackChipText: {
-    fontWeight: '800',
-    color: Colors.sacredBrown,
-    fontSize: 12,
-  },
-  outTrackChipTextOn: {
-    color: Colors.white,
   },
   outTrackInput: {
     borderWidth: 1,

@@ -14,6 +14,7 @@ import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import DeliveryPlatformDropdown from './DeliveryPlatformDropdown';
 import PreviousOutOfDtdcTrackHint from './PreviousOutOfDtdcTrackHint';
 import {
   mapPreviousOutOfDtdcTrackIds,
@@ -280,25 +281,12 @@ const AdminOutOfDtdcOrdersScreen = () => {
             </TouchableOpacity>
 
             <Text style={styles.fieldLabel}>Delivery platform</Text>
-            <View style={styles.chips}>
-              {platforms.map(platform => {
-                const selected = draft.platformId === String(platform.id);
-                return (
-                  <TouchableOpacity
-                    key={platform.id}
-                    style={[styles.chip, selected && styles.chipOn]}
-                    disabled={busy}
-                    onPress={() =>
-                      setDraft(order.id, {platformId: String(platform.id)})
-                    }>
-                    <Text
-                      style={[styles.chipText, selected && styles.chipTextOn]}>
-                      {platform.name}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <DeliveryPlatformDropdown
+              platforms={platforms}
+              value={draft.platformId}
+              disabled={busy}
+              onChange={platformId => setDraft(order.id, {platformId})}
+            />
             {!platforms.length ? (
               <Text style={styles.hint}>
                 Add a platform under Delivery Platforms first.
@@ -417,20 +405,6 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
     fontSize: 13,
   },
-  chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  chip: {
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: Colors.sacredBrown,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  chipOn: {
-    backgroundColor: Colors.templeGold,
-    borderColor: Colors.templeGold,
-  },
-  chipText: {fontWeight: '800', color: Colors.sacredBrown, fontSize: 12},
-  chipTextOn: {color: Colors.white},
   input: {
     borderWidth: 1,
     borderColor: Colors.cardBorder,

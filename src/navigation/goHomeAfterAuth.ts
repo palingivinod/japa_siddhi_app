@@ -137,6 +137,7 @@ export const resetToHomeAfterAuth = async (navigation: any) => {
       routes: [{name: 'Home'}],
     }),
   );
+  // A shared notification link was opened before login: open it now.
   const sharedSlug = await takePendingSharedNotification();
   if (sharedSlug) {
     navigateTo('SharedNotification', {slug: sharedSlug});

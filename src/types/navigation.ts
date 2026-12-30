@@ -60,10 +60,24 @@ export type RootStackParamList = {
     | undefined;
   SpiritualDetails: {profile?: any} | undefined;
   Settings: undefined;
+  Calendar: {date?: string} | undefined;
+  CalendarDay: {date: string};
+  CalendarTask: {date: string; clientId?: string; time?: string};
   AvailableRewards: undefined;
   Rewards: undefined;
   BanaLingam: undefined;
   NithyaHomam: undefined;
+  CommunityJapa:
+    | {
+        categoryCode?: string;
+        mantraId?: number;
+      }
+    | undefined;
+  RamakotiBooks: undefined;
+  HomaBhasma: undefined;
+  BiravaPendant: undefined;
+  ShivakotiBooks: undefined;
+  GouMayaBhasma: undefined;
   Orders: undefined;
   OrderDetails: {order?: any} | undefined;
   CustomerCare: undefined;
@@ -85,6 +99,7 @@ export type RootStackParamList = {
   PaymentConfirmation: any;
   MonthlySupportThankYou: any;
   MilestoneNotifications: undefined;
+  SharedNotification: {slug: string} | undefined;
   ChallengeDetails: {id?: number} | undefined;
   ChallengeRewardSelect: {id?: number} | undefined;
   MantraSelect: any;

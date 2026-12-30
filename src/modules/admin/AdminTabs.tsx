@@ -25,7 +25,7 @@ const TABS: TabItem[] = [
 ];
 
 type Props = {
-  active: AdminTabKey;
+  active?: AdminTabKey;
 };
 
 const AdminTabs: React.FC<Props> = ({active}) => {

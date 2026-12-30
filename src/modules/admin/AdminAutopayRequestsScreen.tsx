@@ -105,6 +105,69 @@ const statusTone = (status: string) => {
   return {bg: '#FEF3C7', border: '#FDE68A', text: '#B45309'};
 };
 
+const ContactBlock = ({
+  label,
+  value,
+  copyLabel,
+  showCallMsg,
+}: {
+  label: string;
+  value?: string | null;
+  copyLabel: string;
+  showCallMsg?: boolean;
+}) => {
+  const text = String(value || '').trim();
+  const display = text || '—';
+  const canAct = Boolean(text && text !== '—');
+
+  return (
+    <View style={styles.contactRow}>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => copyDetail(text, copyLabel)}
+        onLongPress={() => copyDetail(text, copyLabel)}
+        delayLongPress={280}>
+        <Text style={styles.phoneLabel}>{label}</Text>
+        <Text style={styles.phoneNumber} numberOfLines={1}>
+          {display}
+        </Text>
+      </TouchableOpacity>
+      {canAct ? (
+        <View style={styles.contactActions}>
+          <TouchableOpacity
+            style={[styles.contactBtn, styles.copyBtn]}
+            onPress={() => copyDetail(text, copyLabel)}
+            activeOpacity={0.7}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <Text style={styles.contactBtnIcon}>📋</Text>
+            <Text style={styles.contactBtnText}>Copy</Text>
+          </TouchableOpacity>
+          {showCallMsg ? (
+            <>
+              <TouchableOpacity
+                style={[styles.contactBtn, styles.phoneBtn]}
+                onPress={() => handleCall(text)}
+                activeOpacity={0.7}
+                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                <Text style={styles.contactBtnIcon}>📞</Text>
+                <Text style={styles.contactBtnText}>Call</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.contactBtn, styles.whatsappBtn]}
+                onPress={() => handleWhatsApp(text)}
+                activeOpacity={0.7}
+                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                <Text style={styles.contactBtnIcon}>💬</Text>
+                <Text style={styles.contactBtnText}>Msg</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
 const AdminAutopayRequestsScreen = () => {
   const navigation = useNavigation<any>();
   const [requests, setRequests] = useState<AutopayRequestItem[]>([]);
@@ -412,113 +475,28 @@ const AdminAutopayRequestsScreen = () => {
               </TouchableOpacity>
             ) : null}
 
-            {/* Mobile & Contact Action Buttons (Copy / Call / Msg) */}
-            <View style={styles.contactRow}>
-              <TouchableOpacity
-                style={styles.phoneInfo}
-                activeOpacity={0.85}
-                onPress={() => copyDetail(item.mobile, 'Phone')}
-                onLongPress={() => copyDetail(item.mobile, 'Phone')}
-                delayLongPress={280}>
-                <Text style={styles.phoneLabel}>Phone Number:</Text>
-                <Text style={styles.phoneNumber}>{item.mobile || '—'}</Text>
-              </TouchableOpacity>
-              {item.mobile ? (
-                <View style={styles.contactActions}>
-                  <TouchableOpacity
-                    style={[styles.contactBtn, styles.copyBtn]}
-                    onPress={() => copyDetail(item.mobile, 'Phone')}
-                    activeOpacity={0.7}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                    <Text style={styles.contactBtnIcon}>📋</Text>
-                    <Text style={styles.contactBtnText}>Copy</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.contactBtn, styles.phoneBtn]}
-                    onPress={() => handleCall(item.mobile)}
-                    activeOpacity={0.7}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                    <Text style={styles.contactBtnIcon}>📞</Text>
-                    <Text style={styles.contactBtnText}>Call</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.contactBtn, styles.whatsappBtn]}
-                    onPress={() => handleWhatsApp(item.mobile)}
-                    activeOpacity={0.7}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                    <Text style={styles.contactBtnIcon}>💬</Text>
-                    <Text style={styles.contactBtnText}>Msg</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : null}
-            </View>
+            <ContactBlock
+              label="Phone Number:"
+              value={item.mobile}
+              copyLabel="Phone"
+              showCallMsg
+            />
 
             {item.email ? (
-              <View style={styles.contactRow}>
-                <TouchableOpacity
-                  style={styles.phoneInfo}
-                  activeOpacity={0.85}
-                  onPress={() => copyDetail(item.email, 'Email')}
-                  onLongPress={() => copyDetail(item.email, 'Email')}
-                  delayLongPress={280}>
-                  <Text style={styles.phoneLabel}>Email:</Text>
-                  <Text style={styles.phoneNumber}>{item.email}</Text>
-                </TouchableOpacity>
-                <View style={styles.contactActions}>
-                  <TouchableOpacity
-                    style={[styles.contactBtn, styles.copyBtn]}
-                    onPress={() => copyDetail(item.email, 'Email')}
-                    activeOpacity={0.7}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                    <Text style={styles.contactBtnIcon}>📋</Text>
-                    <Text style={styles.contactBtnText}>Copy</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
+              <ContactBlock
+                label="Email:"
+                value={item.email}
+                copyLabel="Email"
+              />
             ) : null}
 
             {item.upiMobile ? (
-              <View style={styles.contactRow}>
-                <TouchableOpacity
-                  style={styles.phoneInfo}
-                  activeOpacity={0.85}
-                  onPress={() => copyDetail(item.upiMobile, 'UPI number')}
-                  onLongPress={() => copyDetail(item.upiMobile, 'UPI number')}
-                  delayLongPress={280}>
-                  <Text style={styles.phoneLabel}>UPI number:</Text>
-                  <Text style={styles.phoneNumber}>{item.upiMobile}</Text>
-                </TouchableOpacity>
-                <View style={styles.contactActions}>
-                  <TouchableOpacity
-                    style={[styles.contactBtn, styles.copyBtn]}
-                    onPress={() => copyDetail(item.upiMobile, 'UPI number')}
-                    activeOpacity={0.7}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                    <Text style={styles.contactBtnIcon}>📋</Text>
-                    <Text style={styles.contactBtnText}>Copy</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.contactBtn, styles.phoneBtn]}
-                    onPress={() => handleCall(item.upiMobile || undefined)}
-                    activeOpacity={0.7}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                    <Text style={styles.contactBtnIcon}>📞</Text>
-                    <Text style={styles.contactBtnText}>Call</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.contactBtn, styles.whatsappBtn]}
-                    onPress={() => handleWhatsApp(item.upiMobile || undefined)}
-                    activeOpacity={0.7}
-                    hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                    <Text style={styles.contactBtnIcon}>💬</Text>
-                    <Text style={styles.contactBtnText}>Msg</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
+              <ContactBlock
+                label="UPI number:"
+                value={item.upiMobile}
+                copyLabel="UPI number"
+                showCallMsg
+              />
             ) : null}
 
             {/* Status Update Quick Buttons */}
@@ -836,18 +814,10 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   contactRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     backgroundColor: '#FAF8F5',
     borderRadius: 10,
     padding: 10,
     marginBottom: 10,
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  phoneInfo: {
-    flex: 1,
   },
   phoneLabel: {
     fontSize: 11,
@@ -862,7 +832,9 @@ const styles = StyleSheet.create({
   },
   contactActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
+    marginTop: 8,
   },
   contactBtn: {
     flexDirection: 'row',

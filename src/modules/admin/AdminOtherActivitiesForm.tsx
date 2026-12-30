@@ -695,7 +695,7 @@ const AdminOtherActivitiesForm = ({
           </View>
           <Text style={styles.fieldLabel}>
             {feed === 'homam'
-              ? '1. Title for enrolled users (editable)'
+              ? '1. Title'
               : '1. Title (optional)'}
           </Text>
           <TextInput
