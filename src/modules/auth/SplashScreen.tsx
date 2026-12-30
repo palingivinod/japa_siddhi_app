@@ -2,8 +2,6 @@ import React, {useCallback, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   Image,
-  Linking,
-  Platform,
   StatusBar,
   StyleSheet,
   TouchableOpacity,
@@ -21,9 +19,6 @@ import apiService from '../../services/apiService';
 import {useBottomNavPad} from '../../utils/safeArea';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
-
-const SRI_URJITH_SITE = 'https://www.sriurjith.com/';
-const DEVELOPED_BY = 'Developed by Sri Urjith Services Pvt Ltd';
 
 /** Refresh stored profile without blocking Get Started → Home. */
 const refreshProfileInBackground = (token: string, user: any) => {
@@ -67,25 +62,6 @@ const SplashScreen = ({navigation}: Props) => {
     }),
     [width, stageHeight],
   );
-
-  // Invisible tap target over the baked "Developed by..." footer line.
-  const creditStyle = useMemo(
-    () => ({
-      left: Math.max(12, width * 0.06),
-      right: Math.max(12, width * 0.06),
-      bottom: Math.max(8, stageHeight * 0.02),
-      height: Math.max(30, stageHeight * 0.045),
-    }),
-    [width, stageHeight],
-  );
-
-  const openSriUrjith = useCallback(async () => {
-    try {
-      await Linking.openURL(SRI_URJITH_SITE);
-    } catch {
-      // Ignore — welcome flow must stay usable if the browser fails.
-    }
-  }, []);
 
   const getStarted = useCallback(async () => {
     if (busy) {
@@ -133,15 +109,6 @@ const SplashScreen = ({navigation}: Props) => {
           style={styles.hero}
           resizeMode="cover"
         />
-        {Platform.OS === 'ios' ? null : (
-          <TouchableOpacity
-            style={[styles.creditHit, creditStyle]}
-            onPress={openSriUrjith}
-            activeOpacity={0.85}
-            accessibilityRole="link"
-            accessibilityLabel={DEVELOPED_BY}
-          />
-        )}
         <TouchableOpacity
           style={[styles.hit, hitStyle]}
           onPress={getStarted}
@@ -187,10 +154,6 @@ const styles = StyleSheet.create({
   hit: {
     position: 'absolute',
     zIndex: 2,
-  },
-  creditHit: {
-    position: 'absolute',
-    zIndex: 3,
   },
   busyOverlay: {
     ...StyleSheet.absoluteFillObject,
