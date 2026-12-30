@@ -80,10 +80,15 @@ export const otpSendValidation = [
       if (!country) {
         throw new Error('Country code is required.');
       }
-      if (!hasMobileDigits(mobile)) {
-        throw new Error(
-          `Enter your ${MOBILE_DIGITS}-digit mobile number.`,
-        );
+      const countryDigits = country.replace(/\D/g, '');
+      if (countryDigits === '91' || countryDigits === '1') {
+        if (!hasMobileDigits(mobile)) {
+          throw new Error(
+            `Enter your ${MOBILE_DIGITS}-digit mobile number.`,
+          );
+        }
+      } else if (mobile.length < 6 || mobile.length > 15) {
+        throw new Error('Enter a valid mobile number.');
       }
       return true;
     }
@@ -233,7 +238,20 @@ export const registerValidation = [
       }
       return true;
     }),
-  strictMobileNumber,
+  body('mobileNumber').custom((value, {req}) => {
+    const country = String(req.body?.mobileCountryCode || '').replace(/\D/g, '');
+    const mobile = String(value || '').replace(/\D/g, '');
+    if (country === '91' || country === '1' || !country) {
+      if (!hasMobileDigits(mobile)) {
+        throw new Error(`Enter your ${MOBILE_DIGITS}-digit mobile number.`);
+      }
+      return true;
+    }
+    if (mobile.length < 6 || mobile.length > 15) {
+      throw new Error('Enter a valid mobile number.');
+    }
+    return true;
+  }),
   body('password')
     .custom((value, {req}) => {
       const isSocial = Boolean(

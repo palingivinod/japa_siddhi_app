@@ -22,6 +22,10 @@ import {clearSession, saveSession, getValidSession} from '../../services/session
 import {MOBILE_DIGITS, digitsOnly, isMobile} from '../../utils/validators';
 import CountrySelector from './components/CountrySelector';
 import countries, {CountryItem} from '../../constants/countries';
+import {
+  isValidProfileMobile,
+  nationalMobileMaxLength,
+} from '../../utils/profilePhone';
 import {signInWithGoogle, explainGoogleSignInError} from './services/googleAuthService';
 import {explainAppleSignInError, signInWithApple} from './services/appleAuthService';
 import {resetAuthGate} from '../common/AuthGate';
@@ -209,19 +213,15 @@ const CreateAccountScreen = () => {
     const parsedDob = parseDob(dobText) || dobIso;
 
     // Validate 4 mandatory fields:
-    if (code === '91') {
-      if (!isMobile(mobile) || /^0+$/.test(mobile)) {
-        Alert.alert(
-          t('required') || 'Required',
-          t('enterMobileDigits', {digits: MOBILE_DIGITS}) || `Enter ${MOBILE_DIGITS}-digit mobile number`,
-        );
-        return;
-      }
-    } else {
-      if (mobile.length < 6 || mobile.length > 15 || /^0+$/.test(mobile)) {
-        Alert.alert(t('required') || 'Required', t('enterValidMobileNumber') || 'Enter a valid mobile number');
-        return;
-      }
+    if (!isValidProfileMobile(code, mobile)) {
+      Alert.alert(
+        t('required') || 'Required',
+        code === '91'
+          ? t('enterMobileDigits', {digits: MOBILE_DIGITS}) ||
+              `Enter ${MOBILE_DIGITS}-digit mobile number`
+          : t('enterValidMobileNumber') || 'Enter a valid mobile number',
+      );
+      return;
     }
 
     if (!trimmedName || trimmedName.length < 2) {
@@ -389,18 +389,19 @@ const CreateAccountScreen = () => {
             setMobileNumber(
               digitsOnly(text).slice(
                 0,
-                selectedCountry.code === 'IN' ? MOBILE_DIGITS : 15,
+                nationalMobileMaxLength(selectedCountry.callingCode),
               ),
             )
           }
           keyboardType="phone-pad"
           placeholder={
-            selectedCountry.code === 'IN'
+            selectedCountry.code === 'IN' ||
+            selectedCountry.callingCode.replace(/\D/g, '') === '1'
               ? t('mobileDigitsPlaceholder', {digits: MOBILE_DIGITS}) || '10-digit mobile number'
               : t('enterMobileNumber') || 'Mobile number'
           }
           placeholderTextColor={Colors.placeholder}
-          maxLength={selectedCountry.code === 'IN' ? MOBILE_DIGITS : 15}
+          maxLength={nationalMobileMaxLength(selectedCountry.callingCode)}
           underlineColorAndroid="transparent"
         />
       </View>

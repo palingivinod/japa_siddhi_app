@@ -52,6 +52,46 @@ const issueToken = (user: AuthUser) =>
 const normalizePhone = (value: string) =>
   String(value || '').replace(/\D/g, '');
 
+const splitLoginMobile = (
+  identifier: string,
+  mobileCountryCode?: string,
+  mobileNumber?: string,
+) => {
+  const explicitCountry = normalizePhone(mobileCountryCode || '');
+  const explicitMobile = normalizePhone(mobileNumber || '');
+  let mobile = explicitMobile || normalizePhone(identifier);
+  let country =
+    explicitCountry ||
+    (mobile.length > 10 ? mobile.slice(0, mobile.length - 10) : '91') ||
+    '91';
+
+  // Keep a 10-digit Indian mobile that starts with 91. Strip a country prefix
+  // only when the typed value is longer than a national number.
+  if (
+    explicitCountry &&
+    !explicitMobile &&
+    mobile.startsWith(explicitCountry) &&
+    mobile.length > 10
+  ) {
+    const national = mobile.slice(explicitCountry.length);
+    if (national.length >= 6 && national.length <= 15) {
+      mobile = national;
+    }
+  }
+
+  return {country, mobile};
+};
+
+const isAcceptableLoginMobile = (country: string, mobile: string) => {
+  if (!mobile || /^0+$/.test(mobile) || mobile.length > 15) {
+    return false;
+  }
+  if (country === '91') {
+    return mobile.length >= 8;
+  }
+  return mobile.length >= 6;
+};
+
 const hashPassword = (password: string) => bcryptHash(password, 10);
 
 const assertPassword = (password: string) => {
@@ -685,14 +725,12 @@ class AuthService {
         }
       }
     } else {
-      const digits = normalizePhone(identifier);
-      const country =
-        normalizePhone(data.mobileCountryCode || '') ||
-        (digits.length > 10 ? digits.slice(0, digits.length - 10) : '91') ||
-        '91';
-      const mobile =
-        digits.length > 10 ? digits.slice(-10) : digits;
-      if (mobile.length < 8) {
+      const {country, mobile} = splitLoginMobile(
+        identifier,
+        data.mobileCountryCode,
+        data.mobileNumber,
+      );
+      if (!isAcceptableLoginMobile(country, mobile)) {
         throw new AppError('Enter a valid mobile number', 400);
       }
       restoreCountry = country;
@@ -764,6 +802,7 @@ class AuthService {
     email?: string;
     identifier?: string;
     mobileCountryCode?: string;
+    mobileNumber?: string;
   }) {
     const identifier = String(data.identifier || data.email || '').trim();
     if (!identifier) {
@@ -792,13 +831,12 @@ class AuthService {
         }
       }
     } else {
-      const digits = normalizePhone(identifier);
-      const country =
-        normalizePhone(data.mobileCountryCode || '') ||
-        (digits.length > 10 ? digits.slice(0, digits.length - 10) : '91') ||
-        '91';
-      const mobile = digits.length > 10 ? digits.slice(-10) : digits;
-      if (mobile.length < 8) {
+      const {country, mobile} = splitLoginMobile(
+        identifier,
+        data.mobileCountryCode,
+        data.mobileNumber,
+      );
+      if (!isAcceptableLoginMobile(country, mobile)) {
         throw new AppError('Enter a valid mobile number', 400);
       }
       restoreCountry = country;
@@ -941,7 +979,10 @@ class AuthService {
 
     if (usePhone) {
       const {firebaseUid, mobileCountryCode, mobileNumber} =
-        await this.parseFirebasePhoneToken(String(data.firebaseToken || ''));
+        await this.parseFirebasePhoneToken(String(data.firebaseToken || ''), {
+          mobileCountryCode: data.mobileCountryCode,
+          mobileNumber: data.mobileNumber,
+        });
 
       const expectedCc =
         normalizePhone(data.mobileCountryCode || '') || mobileCountryCode;
@@ -1159,14 +1200,17 @@ class AuthService {
     await authRepository.completeProfile(userId, profileFields(data));
 
     const rawPhone = String(
-      (data as any).phoneNumber || (data as any).mobileNumber || '',
+      (data as any).mobileNumber || (data as any).phoneNumber || '',
     ).replace(/\D/g, '');
-    const mobile =
-      rawPhone.length > 10 ? rawPhone.slice(-10) : rawPhone;
-    const country =
-      String((data as any).mobileCountryCode || '').replace(/\D/g, '') ||
-      (rawPhone.length > 10 ? rawPhone.slice(0, rawPhone.length - 10) : '91');
-    if (mobile.length >= 6 && !/^0+$/.test(mobile)) {
+    const providedCountry = String(
+      (data as any).mobileCountryCode || '',
+    ).replace(/\D/g, '');
+    const {country, mobile} = splitLoginMobile(
+      rawPhone,
+      providedCountry,
+      String((data as any).mobileNumber || '').replace(/\D/g, '') || undefined,
+    );
+    if (mobile.length >= 6 && mobile.length <= 15 && !/^0+$/.test(mobile)) {
       await authRepository.updateMobileIfChanged(userId, country, mobile);
     }
 
@@ -1424,7 +1468,10 @@ class AuthService {
     };
   }
 
-  private async parseFirebasePhoneToken(firebaseToken: string): Promise<{
+  private async parseFirebasePhoneToken(
+    firebaseToken: string,
+    expected?: {mobileCountryCode?: string; mobileNumber?: string},
+  ): Promise<{
     firebaseUid: string;
     mobileCountryCode: string;
     mobileNumber: string;
@@ -1448,7 +1495,23 @@ class AuthService {
       throw new AppError('Phone number not found from Firebase.', 400);
     }
     const digits = e164.replace(/\D/g, '');
-    // India default: last 10 digits are the mobile, rest is country code.
+    const expectedCc = normalizePhone(expected?.mobileCountryCode || '');
+    const expectedMobile = normalizePhone(expected?.mobileNumber || '');
+    // Prefer the country code and national number the app already verified.
+    // Last-10 splitting is only a fallback for older clients, and it breaks
+    // numbers that are not 10 digits.
+    if (
+      expectedCc &&
+      expectedMobile &&
+      digits === `${expectedCc}${expectedMobile}`
+    ) {
+      return {
+        firebaseUid,
+        mobileCountryCode: expectedCc,
+        mobileNumber: expectedMobile,
+        e164,
+      };
+    }
     const mobileNumber =
       digits.length > 10 ? digits.slice(-10) : digits;
     const mobileCountryCode =
@@ -1585,7 +1648,10 @@ class AuthService {
     }
 
     const {firebaseUid, mobileCountryCode, mobileNumber} =
-      await this.parseFirebasePhoneToken(String(data.firebaseToken || ''));
+      await this.parseFirebasePhoneToken(String(data.firebaseToken || ''), {
+        mobileCountryCode: expectedCc,
+        mobileNumber: expectedMobile,
+      });
 
     if (mobileCountryCode !== expectedCc || mobileNumber !== expectedMobile) {
       throw new AppError(
@@ -1684,7 +1750,10 @@ class AuthService {
     firebaseToken?: string;
   }) {
     const {firebaseUid, mobileCountryCode, mobileNumber} =
-      await this.parseFirebasePhoneToken(String(data.firebaseToken || ''));
+      await this.parseFirebasePhoneToken(String(data.firebaseToken || ''), {
+        mobileCountryCode: data.mobileCountryCode,
+        mobileNumber: data.mobileNumber,
+      });
 
     const expectedCc = normalizePhone(data.mobileCountryCode || '') || mobileCountryCode;
     const expectedMobile = normalizePhone(data.mobileNumber || '') || mobileNumber;

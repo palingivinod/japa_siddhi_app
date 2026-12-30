@@ -1,4 +1,5 @@
 import countryList, {CountryItem} from '../constants/countries';
+import {MAIN_COUNTRY_FOR_CALLING_CODE} from '../constants/callingCodes';
 import {digitsOnly, MOBILE_DIGITS} from './validators';
 
 const defaultIndia: CountryItem =
@@ -13,13 +14,26 @@ export const resolveCallingCountry = (
   countryCodeOrCalling?: string | null,
 ): CountryItem => {
   const raw = String(countryCodeOrCalling || '').replace(/\D/g, '') || '91';
+  const mainCode = MAIN_COUNTRY_FOR_CALLING_CODE[raw];
   const match =
+    (mainCode
+      ? countryList.find(item => item.code === mainCode)
+      : undefined) ||
     countryList.find(
       item => item.callingCode.replace(/\D/g, '') === raw,
     ) ||
     countryList.find(item => item.code === 'IN') ||
     defaultIndia;
   return match;
+};
+
+export const nationalMobileMaxLength = (callingCode?: string | null): number => {
+  const code = String(callingCode || '').replace(/\D/g, '') || '91';
+  // India and NANP (+1) national numbers are 10 digits, including the area code.
+  if (code === '91' || code === '1') {
+    return MOBILE_DIGITS;
+  }
+  return 15;
 };
 
 export const resolveProfilePhone = (
@@ -94,6 +108,10 @@ export const isValidProfileMobile = (
   }
   if (code === '91') {
     return digits.length === MOBILE_DIGITS && /^[6-9]/.test(digits);
+  }
+  // +1 is the country code. The 10-digit national number must include the area code.
+  if (code === '1') {
+    return digits.length === MOBILE_DIGITS && /^[2-9]/.test(digits);
   }
   return digits.length >= 6 && digits.length <= 15;
 };

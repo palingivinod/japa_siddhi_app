@@ -6,6 +6,8 @@ export interface CompleteProfileRequest {
   fullName: string;
   email?: string;
   phoneNumber: string;
+  mobileCountryCode?: string;
+  mobileNumber?: string;
   gender:
     | 'Male'
     | 'Female'
@@ -224,6 +226,20 @@ class ProfileApi {
 
   async completeProfile(data: CompleteProfileRequest) {
     const phoneDigits = String(data.phoneNumber || '').replace(/\D/g, '');
+    const explicitCountry = String(data.mobileCountryCode || '').replace(/\D/g, '');
+    const explicitMobile = String(data.mobileNumber || '').replace(/\D/g, '');
+    const mobileNumber =
+      explicitMobile ||
+      (explicitCountry && phoneDigits.startsWith(explicitCountry)
+        ? phoneDigits.slice(explicitCountry.length)
+        : phoneDigits.length > 10
+          ? phoneDigits.slice(-10)
+          : phoneDigits);
+    const mobileCountryCode =
+      explicitCountry ||
+      (phoneDigits.length > mobileNumber.length
+        ? phoneDigits.slice(0, phoneDigits.length - mobileNumber.length)
+        : '91');
     const response = await apiService.post('/auth/complete-profile', {
       fullName: data.fullName,
       email: data.email,
@@ -231,9 +247,8 @@ class ProfileApi {
       dateOfBirth: data.dob,
       dob: data.dob,
       phoneNumber: data.phoneNumber,
-      mobileNumber: phoneDigits.length > 10 ? phoneDigits.slice(-10) : phoneDigits,
-      mobileCountryCode:
-        phoneDigits.length > 10 ? phoneDigits.slice(0, phoneDigits.length - 10) : '91',
+      mobileNumber,
+      mobileCountryCode,
       countryId: data.countryId || 1,
       stateId: data.stateId || undefined,
       cityId: data.cityId || undefined,

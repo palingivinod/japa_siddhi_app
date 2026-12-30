@@ -9,7 +9,8 @@ import {
 
 import Colors from '../../../theme/colors';
 import {CountryItem} from '../../../constants/countries';
-import {digitsOnly, MOBILE_DIGITS} from '../../../utils/validators';
+import {digitsOnly} from '../../../utils/validators';
+import {nationalMobileMaxLength} from '../../../utils/profilePhone';
 import {dismissKeyboardThen} from '../../../utils/keyboard';
 import CountrySelector from './CountrySelector';
 
@@ -31,8 +32,9 @@ const MobileWithCountryField = ({
   editable = true,
 }: Props) => {
   const [showPicker, setShowPicker] = useState(false);
-  const isIndia = country.code === 'IN';
-  const maxLen = isIndia ? MOBILE_DIGITS : 15;
+  const callingCode = country.callingCode.replace(/\D/g, '') || '91';
+  const isIndia = callingCode === '91';
+  const maxLen = nationalMobileMaxLength(callingCode);
 
   return (
     <View style={styles.wrap}>
@@ -55,7 +57,11 @@ const MobileWithCountryField = ({
           editable={editable}
           onChangeText={text => onMobileChange(digitsOnly(text).slice(0, maxLen))}
           keyboardType="phone-pad"
-          placeholder={isIndia ? `${MOBILE_DIGITS}-digit mobile` : 'Mobile number'}
+          placeholder={
+            isIndia || callingCode === '1'
+              ? '10-digit mobile'
+              : 'Mobile number'
+          }
           placeholderTextColor={Colors.placeholder}
           maxLength={maxLen}
           underlineColorAndroid="transparent"

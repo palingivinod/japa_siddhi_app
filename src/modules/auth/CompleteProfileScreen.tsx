@@ -39,6 +39,11 @@ import ProfileApi, {CompleteProfileRequest} from './services/profileApi';
 import {hydrateSession, saveSession} from '../../services/session';
 import {pickProfilePhoto, type PickedPhoto} from '../../services/profilePhoto';
 import {MOBILE_DIGITS, digitsOnly, isMobile} from '../../utils/validators';
+import {
+  isValidProfileMobile,
+  nationalMobileMaxLength,
+  resolveCallingCountry,
+} from '../../utils/profilePhone';
 import {resetToHomeAfterAuth} from '../../navigation/goHomeAfterAuth';
 
 const defaultIndia: CountryItem =
@@ -80,15 +85,18 @@ const CompleteProfileScreen = ({
     '91';
   const initialMobileRaw =
     String(route?.params?.mobileNumber || '').replace(/\D/g, '') ||
-    (initialPhone.length >= 10 ? initialPhone.slice(-10) : '');
+    (initialCode &&
+    initialPhone.startsWith(initialCode) &&
+    initialPhone.length > initialCode.length
+      ? initialPhone.slice(initialCode.length)
+      : initialPhone.length >= 10
+        ? initialPhone.slice(-10)
+        : '');
 
   const [loading, setLoading] = useState(false);
   const [selectedMobileCountry, setSelectedMobileCountry] =
     useState<CountryItem>(() => {
-      const matched = countries.find(
-        c => c.callingCode.replace(/\D/g, '') === initialCode,
-      );
-      return matched || defaultIndia;
+      return resolveCallingCountry(initialCode) || defaultIndia;
     });
   const [countryCode, setCountryCode] = useState(initialCode);
   const [showMobileCountryPicker, setShowMobileCountryPicker] = useState(false);
@@ -179,7 +187,7 @@ const CompleteProfileScreen = ({
     if (code === '91') {
       return isMobile(number);
     }
-    return number.length >= 6 && number.length <= 15;
+    return isValidProfileMobile(code, number);
   }, [selectedMobileCountry, countryCode, mobileNumber]);
 
   const isFormValid = useMemo(() => {
@@ -274,16 +282,13 @@ const CompleteProfileScreen = ({
       '91';
     const number = mobileNumber.replace(/\D/g, '');
     if (number || Platform.OS !== 'ios') {
-      if (code === '91') {
-        if (!isMobile(number) || /^0+$/.test(number)) {
-          Alert.alert(
-            t('validation'),
-            t('enterMobileDigits', {digits: MOBILE_DIGITS}),
-          );
-          return;
-        }
-      } else if (number.length < 6 || number.length > 15 || /^0+$/.test(number)) {
-        Alert.alert(t('validation'), t('enterValidMobileNumber'));
+      if (!isValidProfileMobile(code, number)) {
+        Alert.alert(
+          t('validation'),
+          code === '91'
+            ? t('enterMobileDigits', {digits: MOBILE_DIGITS})
+            : t('enterValidMobileNumber'),
+        );
         return;
       }
     }
@@ -310,6 +315,8 @@ const CompleteProfileScreen = ({
         fullName: fullName.trim(),
         email: email.trim(),
         phoneNumber,
+        mobileCountryCode: code,
+        mobileNumber: number,
         gender: gender as CompleteProfileRequest['gender'],
         dob: istIsoDate(dob),
         // Always default to India (id=1) when country is missing; user can change.
@@ -539,18 +546,21 @@ const CompleteProfileScreen = ({
               setMobileNumber(
                 digitsOnly(text).slice(
                   0,
-                  selectedMobileCountry.code === 'IN' ? MOBILE_DIGITS : 15,
+                  nationalMobileMaxLength(selectedMobileCountry.callingCode),
                 ),
               )
             }
             keyboardType="phone-pad"
             placeholder={
-              selectedMobileCountry.code === 'IN'
+              selectedMobileCountry.code === 'IN' ||
+              selectedMobileCountry.callingCode.replace(/\D/g, '') === '1'
                 ? t('mobileDigitsPlaceholder', {digits: MOBILE_DIGITS})
                 : t('enterMobileNumber')
             }
             placeholderTextColor={Colors.textSecondary}
-            maxLength={selectedMobileCountry.code === 'IN' ? MOBILE_DIGITS : 15}
+            maxLength={nationalMobileMaxLength(
+              selectedMobileCountry.callingCode,
+            )}
           />
         </View>
         {selectedMobileCountry.code === 'IN' &&

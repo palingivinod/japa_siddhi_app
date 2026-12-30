@@ -11,6 +11,11 @@ import DatePickerModal from '../common/DatePickerModal';
 import {MOBILE_DIGITS, digitsOnly, isMobile} from '../../utils/validators';
 import CountrySelector from './components/CountrySelector';
 import countries, {CountryItem} from '../../constants/countries';
+import {
+  isValidProfileMobile,
+  nationalMobileMaxLength,
+  resolveCallingCountry,
+} from '../../utils/profilePhone';
 
 const defaultIndia: CountryItem =
   countries.find(c => c.code === 'IN') || {
@@ -100,10 +105,7 @@ const SignupPersonalScreen = () => {
   const initialCountryCode =
     String(route.params?.mobileCountryCode || '91').replace(/\D/g, '') || '91';
   const [selectedCountry, setSelectedCountry] = useState<CountryItem>(() => {
-    const matched = countries.find(
-      c => c.callingCode.replace(/\D/g, '') === initialCountryCode,
-    );
-    return matched || defaultIndia;
+    return resolveCallingCountry(initialCountryCode) || defaultIndia;
   });
   const [countryCode, setCountryCode] = useState(initialCountryCode);
   const [showCountryPicker, setShowCountryPicker] = useState(false);
@@ -176,19 +178,14 @@ const SignupPersonalScreen = () => {
       countryCode.replace(/\D/g, '') ||
       '91';
     const mobile = mobileNumber.replace(/\D/g, '');
-    if (code === '91') {
-      if (!isMobile(mobile) || /^0+$/.test(mobile)) {
-        Alert.alert(
-          t('required'),
-          t('enterMobileDigits', {digits: MOBILE_DIGITS}),
-        );
-        return;
-      }
-    } else {
-      if (mobile.length < 6 || mobile.length > 15 || /^0+$/.test(mobile)) {
-        Alert.alert(t('required'), t('enterValidMobileNumber'));
-        return;
-      }
+    if (!isValidProfileMobile(code, mobile)) {
+      Alert.alert(
+        t('required'),
+        code === '91'
+          ? t('enterMobileDigits', {digits: MOBILE_DIGITS})
+          : t('enterValidMobileNumber'),
+      );
+      return;
     }
     if (!dob.trim()) {
       Alert.alert(t('required'), t('enterDateOfBirth'));
@@ -274,18 +271,19 @@ const SignupPersonalScreen = () => {
             setMobileNumber(
               digitsOnly(text).slice(
                 0,
-                selectedCountry.code === 'IN' ? MOBILE_DIGITS : 15,
+                nationalMobileMaxLength(selectedCountry.callingCode),
               ),
             )
           }
           keyboardType="phone-pad"
           placeholder={
-            selectedCountry.code === 'IN'
+            selectedCountry.code === 'IN' ||
+            selectedCountry.callingCode.replace(/\D/g, '') === '1'
               ? t('mobileDigitsPlaceholder', {digits: MOBILE_DIGITS})
               : t('enterMobileNumber')
           }
           placeholderTextColor={Colors.placeholder}
-          maxLength={selectedCountry.code === 'IN' ? MOBILE_DIGITS : 15}
+          maxLength={nationalMobileMaxLength(selectedCountry.callingCode)}
         />
       </View>
       {selectedCountry.code === 'IN' &&

@@ -30,8 +30,23 @@ import {getAppVersionName} from '../../utils/appVersion';
 import AuthLoadingOverlay, {
   waitForLoadingPaint,
 } from './components/AuthLoadingOverlay';
+import CountrySelector from './components/CountrySelector';
+import countries, {CountryItem} from '../../constants/countries';
+import {dismissKeyboardThen} from '../../utils/keyboard';
+import {
+  isValidProfileMobile,
+  nationalMobileMaxLength,
+} from '../../utils/profilePhone';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const defaultIndia: CountryItem =
+  countries.find(c => c.code === 'IN') || {
+    name: 'India',
+    code: 'IN',
+    callingCode: '+91',
+    flag: '🇮🇳',
+  };
 
 type AuthChannel = 'email' | 'phone';
 type LoginMethod = 'password' | 'otp';
@@ -52,7 +67,12 @@ const LoginCredentialScreen = () => {
   const [loginMethod, setLoginMethod] = useState<LoginMethod>('password');
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
+  const [selectedCountry, setSelectedCountry] =
+    useState<CountryItem>(defaultIndia);
+  const [showCountryPicker, setShowCountryPicker] = useState(false);
   const [password, setPassword] = useState('');
+  const callingCode = selectedCountry.callingCode.replace(/\D/g, '') || '91';
+  const mobileMaxLength = nationalMobileMaxLength(callingCode);
 
   const title =
     channel === 'phone'
@@ -79,12 +99,16 @@ const LoginCredentialScreen = () => {
       }
       return {isEmail: true as const, value};
     }
-    const digits = mobile.replace(/\D/g, '').slice(0, 10);
-    if (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits)) {
+    const digits = mobile.replace(/\D/g, '').slice(0, mobileMaxLength);
+    if (!isValidProfileMobile(callingCode, digits)) {
       Alert.alert(t('required'), t('enterValidMobileNumber'));
       return null;
     }
-    return {isEmail: false as const, value: digits};
+    return {
+      isEmail: false as const,
+      value: digits,
+      mobileCountryCode: callingCode,
+    };
   };
 
   const handlePasswordLogin = async () => {
@@ -116,6 +140,8 @@ const LoginCredentialScreen = () => {
       const payload = {
         identifier: id.value,
         email: id.isEmail ? id.value : undefined,
+        mobileNumber: id.isEmail ? undefined : id.value,
+        mobileCountryCode: id.isEmail ? undefined : id.mobileCountryCode,
         password: password.trim(),
         appVersion: getAppVersionName(),
       };
@@ -206,7 +232,7 @@ const LoginCredentialScreen = () => {
         const response = await apiService.post('/auth/otp/send', {
           mode: 'login',
           channel: 'phone',
-          mobileCountryCode: '91',
+          mobileCountryCode: id.mobileCountryCode,
           mobileNumber: id.value,
         });
         const data = response.data?.data || {};
@@ -221,7 +247,7 @@ const LoginCredentialScreen = () => {
         const {default: firebaseAuthService} = await import(
           './services/firebaseAuthService'
         );
-        const e164 = `+91${id.value}`;
+        const e164 = `+${id.mobileCountryCode}${id.value}`;
         const fb = await firebaseAuthService.sendOTP(e164);
         if (!fb.success || !fb.verificationId) {
           throw new Error(fb.message || t('unableSendOtpRetry'));
@@ -229,7 +255,7 @@ const LoginCredentialScreen = () => {
         navigation.navigate('OtpScreen', {
           mode: 'login',
           channel: 'phone',
-          mobileCountryCode: '91',
+          mobileCountryCode: id.mobileCountryCode,
           mobileNumber: id.value,
           phoneNumber: e164,
           sentTo: data.sentTo || e164,
@@ -315,19 +341,30 @@ const LoginCredentialScreen = () => {
           <>
             <Text style={styles.label}>{t('mobileNumber')}</Text>
             <View style={styles.phoneRow}>
-              <View style={styles.countryBox}>
-                <Text style={styles.countryText}>🇮🇳 +91</Text>
-              </View>
+              <TouchableOpacity
+                style={styles.countryBox}
+                activeOpacity={0.7}
+                onPress={() =>
+                  dismissKeyboardThen(() => setShowCountryPicker(true))
+                }>
+                <Text style={styles.countryText}>
+                  {selectedCountry.flag} {selectedCountry.callingCode}
+                </Text>
+              </TouchableOpacity>
               <TextInput
                 style={[styles.emailInput, styles.phoneInput]}
                 value={mobile}
                 onChangeText={text =>
-                  setMobile(text.replace(/\D/g, '').slice(0, 10))
+                  setMobile(text.replace(/\D/g, '').slice(0, mobileMaxLength))
                 }
-                placeholder={t('tenDigitMobile')}
+                placeholder={
+                  callingCode === '91' || callingCode === '1'
+                    ? t('tenDigitMobile')
+                    : t('enterMobileNumber') || 'Mobile number'
+                }
                 placeholderTextColor={Colors.placeholder}
                 keyboardType="phone-pad"
-                maxLength={10}
+                maxLength={mobileMaxLength}
                 underlineColorAndroid="transparent"
               />
             </View>
@@ -349,6 +386,8 @@ const LoginCredentialScreen = () => {
                 navigation.navigate('ForgotPassword', {
                   identifier:
                     channel === 'email' ? email.trim() : mobile.trim(),
+                  mobileCountryCode:
+                    channel === 'phone' ? callingCode : undefined,
                 })
               }>
               <Text style={styles.forgotPassword}>{t('forgotPassword')}</Text>
@@ -373,6 +412,19 @@ const LoginCredentialScreen = () => {
           />
         )}
       </ScrollView>
+
+      <CountrySelector
+        visible={showCountryPicker}
+        onClose={() => setShowCountryPicker(false)}
+        onSelect={item => {
+          setSelectedCountry(item);
+          const nextCode = item.callingCode.replace(/\D/g, '') || '91';
+          setMobile(prev =>
+            prev.replace(/\D/g, '').slice(0, nationalMobileMaxLength(nextCode)),
+          );
+          setShowCountryPicker(false);
+        }}
+      />
 
       <AuthLoadingOverlay
         visible={submitting}
@@ -458,7 +510,7 @@ const styles = StyleSheet.create({
   },
   countryBox: {
     height: 55,
-    minWidth: 88,
+    minWidth: 96,
     borderWidth: 1,
     borderColor: Colors.inputBorder,
     borderRadius: 14,

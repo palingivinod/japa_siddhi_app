@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
@@ -14,6 +15,14 @@ import ScreenLayout from '../common/ScreenLayout';
 import PrimaryButton from '../common/PrimaryButton';
 import PasswordField from '../common/PasswordField';
 import apiService, {getApiError} from '../../services/apiService';
+import CountrySelector from './components/CountrySelector';
+import {CountryItem} from '../../constants/countries';
+import {dismissKeyboardThen} from '../../utils/keyboard';
+import {
+  isValidProfileMobile,
+  nationalMobileMaxLength,
+  resolveCallingCountry,
+} from '../../utils/profilePhone';
 
 type Step = 'identifier' | 'otp';
 type ResetChannel = 'email' | 'phone';
@@ -47,8 +56,16 @@ const ForgotPasswordScreen = () => {
   );
   const [accountEmail, setAccountEmail] = useState('');
   const [resetChannel, setResetChannel] = useState<ResetChannel>('email');
-  const [mobileCountryCode, setMobileCountryCode] = useState('91');
+  const [selectedCountry, setSelectedCountry] = useState<CountryItem>(() =>
+    resolveCallingCountry(route.params?.mobileCountryCode || '91'),
+  );
+  const [showCountryPicker, setShowCountryPicker] = useState(false);
+  const [mobileCountryCode, setMobileCountryCode] = useState(
+    String(route.params?.mobileCountryCode || '91').replace(/\D/g, '') || '91',
+  );
   const [mobileNumber, setMobileNumber] = useState('');
+  const phoneIdentifier =
+    identifier.trim().length > 0 && !identifier.includes('@');
   const [verificationId, setVerificationId] = useState('');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -66,10 +83,13 @@ const ForgotPasswordScreen = () => {
     }
 
     const isPhone = !value.includes('@');
+    const selectedCode =
+      selectedCountry.callingCode.replace(/\D/g, '') || mobileCountryCode || '91';
     if (isPhone) {
-      const digits = value.replace(/\D/g, '');
-      const mobile = digits.length > 10 ? digits.slice(-10) : digits;
-      if (mobile.length < 8 || /^0+$/.test(mobile)) {
+      const mobile = value
+        .replace(/\D/g, '')
+        .slice(0, nationalMobileMaxLength(selectedCode));
+      if (!isValidProfileMobile(selectedCode, mobile)) {
         Alert.alert(t('required'), t('enterValidMobileNumber'));
         return;
       }
@@ -79,9 +99,11 @@ const ForgotPasswordScreen = () => {
     try {
       // Devotee reset only. Admins use AdminForgotPassword from Admin Login.
       const response = await apiService.post('/auth/forgot/send-otp', {
-        identifier: value,
+        identifier: isPhone
+          ? value.replace(/\D/g, '').slice(0, nationalMobileMaxLength(selectedCode))
+          : value,
         email: value.includes('@') ? value.toLowerCase() : undefined,
-        mobileCountryCode: isPhone ? '91' : undefined,
+        mobileCountryCode: isPhone ? selectedCode : undefined,
       });
       const data = response.data?.data || {};
 
@@ -95,10 +117,12 @@ const ForgotPasswordScreen = () => {
       }
 
       if (data.channel === 'phone' || data.provider === 'firebase') {
-        const cc = String(data.mobileCountryCode || '91').replace(/\D/g, '') || '91';
+        const cc =
+          String(data.mobileCountryCode || selectedCode).replace(/\D/g, '') ||
+          selectedCode;
         const mobile = String(data.mobileNumber || value.replace(/\D/g, ''))
           .replace(/\D/g, '')
-          .slice(-10);
+          .slice(0, 15);
         const e164 = `+${cc}${mobile}`;
         const {default: firebaseAuthService} = await import(
           './services/firebaseAuthService'
@@ -223,6 +247,19 @@ const ForgotPasswordScreen = () => {
       <Text style={styles.sub}>{t('forgotPasswordHelper')}</Text>
 
       <Text style={styles.label}>{t('emailOrMobile')}</Text>
+      {phoneIdentifier ? (
+        <TouchableOpacity
+          style={[styles.countryBtn, step === 'otp' && styles.disabled]}
+          activeOpacity={0.7}
+          disabled={step === 'otp'}
+          onPress={() =>
+            dismissKeyboardThen(() => setShowCountryPicker(true))
+          }>
+          <Text style={styles.countryBtnText}>
+            {selectedCountry.flag} {selectedCountry.callingCode}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
       <TextInput
         style={[styles.input, step === 'otp' && styles.disabled]}
         value={identifier}
@@ -234,6 +271,15 @@ const ForgotPasswordScreen = () => {
         autoCapitalize="none"
         autoCorrect={false}
         underlineColorAndroid="transparent"
+      />
+      <CountrySelector
+        visible={showCountryPicker}
+        onClose={() => setShowCountryPicker(false)}
+        onSelect={item => {
+          setSelectedCountry(item);
+          setMobileCountryCode(item.callingCode.replace(/\D/g, '') || '91');
+          setShowCountryPicker(false);
+        }}
       />
 
       {step === 'otp' ? (
@@ -333,6 +379,22 @@ const styles = StyleSheet.create({
   disabled: {
     backgroundColor: '#F3F1EC',
     color: '#8A8174',
+  },
+  countryBtn: {
+    height: 54,
+    borderWidth: 1,
+    borderColor: Colors.inputBorder,
+    borderRadius: 14,
+    backgroundColor: Colors.white,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    marginBottom: 10,
+    alignSelf: 'flex-start',
+  },
+  countryBtnText: {
+    color: Colors.sacredBrown,
+    fontWeight: '700',
+    fontSize: 16,
   },
   hint: {
     marginTop: -8,
