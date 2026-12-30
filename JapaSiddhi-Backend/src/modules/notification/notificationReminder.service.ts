@@ -1281,20 +1281,28 @@ export const startNotificationReminderScheduler = () => {
   }
 
   // Admin "Later" queue + meeting live-start need a tighter poll.
+  // Only the lock-holding API instance runs this every minute.
   if (!queueTimer) {
     queueTimer = setInterval(() => {
-      import('../admin/adminNotification.service')
-        .then(({flushDueAdminNotifications}) =>
-          flushDueAdminNotifications(),
-        )
-        .catch(() => undefined);
-      import('../admin/meetingNotify.service')
-        .then(({checkAndNotifyMeetingLive}) => checkAndNotifyMeetingLive())
-        .catch(() => undefined);
-      import('./advanceBirthdayReminder.service')
-        .then(({checkAndRunScheduledBirthdaySweeps}) =>
-          checkAndRunScheduledBirthdaySweeps(),
-        )
+      import('../../database/minuteSchedulerLeader')
+        .then(({isMinuteSchedulerLeader}) => {
+          if (!isMinuteSchedulerLeader()) {
+            return;
+          }
+          import('../admin/adminNotification.service')
+            .then(({flushDueAdminNotifications}) =>
+              flushDueAdminNotifications(),
+            )
+            .catch(() => undefined);
+          import('../admin/meetingNotify.service')
+            .then(({checkAndNotifyMeetingLive}) => checkAndNotifyMeetingLive())
+            .catch(() => undefined);
+          import('./advanceBirthdayReminder.service')
+            .then(({checkAndRunScheduledBirthdaySweeps}) =>
+              checkAndRunScheduledBirthdaySweeps(),
+            )
+            .catch(() => undefined);
+        })
         .catch(() => undefined);
     }, 60 * 1000);
     if (typeof queueTimer.unref === 'function') {

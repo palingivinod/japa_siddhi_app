@@ -229,15 +229,112 @@ const readCsvRows = (buffer: Buffer) => {
 const isZipXlsx = (buffer: Buffer) =>
   buffer.length >= 2 && buffer[0] === 0x50 && buffer[1] === 0x4b;
 
-const loadDirectory = async () => {
-  const found = await mysql.query<any[]>(
-    `
+const LOOKUP_CHUNK = 300;
+
+const placeholders = (count: number) =>
+  Array.from({length: count}, () => '?').join(', ');
+
+const chunk = <T,>(items: T[]) => {
+  const groups: T[][] = [];
+  for (let i = 0; i < items.length; i += LOOKUP_CHUNK) {
+    groups.push(items.slice(i, i + LOOKUP_CHUNK));
+  }
+  return groups;
+};
+
+const collectLookups = (sheetRows: SheetRow[]) => {
+  const ids = new Set<number>();
+  const codes = new Set<string>();
+  const phones = new Set<string>();
+
+  for (const row of sheetRows) {
+    const id = parseUserId(row.userId) || parseUserId(row.userCode);
+    const code = String(row.userCode || row.userId || '')
+      .trim()
+      .toUpperCase();
+    const phone =
+      phoneDigits(row.phone) ||
+      (!id ? phoneDigits(row.userId) || phoneDigits(row.userCode) : '');
+    const fallbackPhone = phoneDigits(row.userId) || phoneDigits(row.phone);
+    if (id) {
+      ids.add(id);
+    }
+    if (code.startsWith('BPJS')) {
+      codes.add(code);
+    }
+    if (phone) {
+      phones.add(phone);
+    }
+    if (fallbackPhone) {
+      phones.add(fallbackPhone);
+    }
+  }
+
+  return {
+    ids: [...ids],
+    codes: [...codes],
+    phones: [...phones],
+  };
+};
+
+const phoneTailSql = () => {
+  const engine = mysql.getEngineName();
+  if (engine === 'postgres') {
+    return `right(regexp_replace(coalesce(u.mobile_number, ''), '[^0-9]', '', 'g'), 10)`;
+  }
+  return `substr(replace(replace(replace(replace(replace(ifnull(u.mobile_number, ''), '+', ''), ' ', ''), '-', ''), '(', ''), ')', ''), -10)`;
+};
+
+const loadDirectory = async (sheetRows: SheetRow[]) => {
+  const wanted = collectLookups(sheetRows);
+  await mysql.query('SELECT 1');
+  const found: any[] = [];
+  const seen = new Set<number>();
+  const remember = (rows: any[]) => {
+    (rows || []).forEach(row => {
+      const id = Number(row.id) || 0;
+      if (!id || seen.has(id)) {
+        return;
+      }
+      seen.add(id);
+      found.push(row);
+    });
+  };
+
+  const selectSql = `
     SELECT u.id, u.full_name AS fullName, u.user_code AS userCode,
            u.mobile_number AS mobileNumber, u.email
     FROM users u
     WHERE u.deleted_at IS NULL
-    `,
-  );
+  `;
+
+  for (const ids of chunk(wanted.ids)) {
+    remember(
+      await mysql.query<any[]>(
+        `${selectSql} AND u.id IN (${placeholders(ids.length)})`,
+        ids,
+      ),
+    );
+  }
+
+  for (const codes of chunk(wanted.codes)) {
+    remember(
+      await mysql.query<any[]>(
+        `${selectSql} AND upper(u.user_code) IN (${placeholders(codes.length)})`,
+        codes,
+      ),
+    );
+  }
+
+  const phoneExpr = phoneTailSql();
+  for (const phones of chunk(wanted.phones)) {
+    remember(
+      await mysql.query<any[]>(
+        `${selectSql} AND ${phoneExpr} IN (${placeholders(phones.length)})`,
+        phones,
+      ),
+    );
+  }
 
   const byId = new Map<number, DirectoryUser>();
   const byCode = new Map<string, DirectoryUser>();
@@ -312,7 +409,7 @@ export const matchNotificationExcel = async (
     throw error;
   }
 
-  const lookup = await loadDirectory();
+  const lookup = await loadDirectory(sheetRows);
   const matched = new Map<number, ExcelMatchUser>();
   const unmatched: ExcelUnmatchedRow[] = [];
 

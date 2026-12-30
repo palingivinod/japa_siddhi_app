@@ -16,6 +16,7 @@ import { startShopifySyncScheduler } from './modules/shopify/shopify.service';
 import { syncRecentRazorpayDonations, startRazorpayCatchUpScheduler } from './modules/payments/razorpay.service';
 import { backfillTempleDonations, ensureTables } from './modules/templeReclaim/templeReclaim.service';
 import { startDtdcTrackingScheduler } from './modules/orders/orderShipping.service';
+import { startMinuteSchedulerLeader } from './database/minuteSchedulerLeader';
 
 // ✅ Initialize Firebase Admin BEFORE starting the server
 initializeFirebase();
@@ -53,6 +54,7 @@ server.listen(PORT, '0.0.0.0', async () => {
     await purgeDemoData();
     await syncRecentRazorpayDonations();
     startRazorpayCatchUpScheduler();
+    await startMinuteSchedulerLeader();
     startNotificationReminderScheduler();
     startPanchangDailyScheduler();
     startFestivalCalendarSync();

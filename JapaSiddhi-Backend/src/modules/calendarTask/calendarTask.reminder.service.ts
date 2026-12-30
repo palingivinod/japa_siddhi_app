@@ -1,4 +1,5 @@
 import mysql from '../../database/mysql';
+import {isMinuteSchedulerLeader} from '../../database/minuteSchedulerLeader';
 import {ensureCalendarTaskTable} from './calendarTask.repository';
 
 /**
@@ -173,7 +174,7 @@ export const startCalendarTaskReminderScheduler = () => {
     return;
   }
   timer = setInterval(() => {
-    if (running) {
+    if (!isMinuteSchedulerLeader() || running) {
       return;
     }
     running = true;
