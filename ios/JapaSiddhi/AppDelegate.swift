@@ -67,6 +67,18 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
   func application(
     _ application: UIApplication,
+    continue userActivity: NSUserActivity,
+    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
+  ) -> Bool {
+    return RCTLinkingManager.application(
+      application,
+      continue: userActivity,
+      restorationHandler: restorationHandler
+    )
+  }
+
+  func application(
+    _ application: UIApplication,
     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
   ) {
     // Forward APNs token to Firebase so getToken() can return an FCM token on iOS.
@@ -123,11 +135,26 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     if let url = connectionOptions.urlContexts.first?.url {
       _ = handleAuthCallbackURL(url)
     }
+    if let activity = connectionOptions.userActivities.first {
+      _ = RCTLinkingManager.application(
+        UIApplication.shared,
+        continue: activity,
+        restorationHandler: { _ in }
+      )
+    }
   }
 
   func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
     guard let url = URLContexts.first?.url else { return }
     _ = handleAuthCallbackURL(url)
+  }
+
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+    _ = RCTLinkingManager.application(
+      UIApplication.shared,
+      continue: userActivity,
+      restorationHandler: { _ in }
+    )
   }
 }
 

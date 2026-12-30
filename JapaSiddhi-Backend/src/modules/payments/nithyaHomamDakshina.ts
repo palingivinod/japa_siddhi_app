@@ -3,7 +3,7 @@
  *   Days 1-10  -> Rs 500
  *   Days 11-20 -> Rs 300
  *   Days 21-25 -> Rs 200
- *   Days 26+   -> Rs 100
+ *   Days 26+   -> Rs 500, counted as next month's payment.
  * The server locks the Razorpay order amount to this value.
  */
 export const NITHYA_HOMAM_SLABS: ReadonlyArray<{
@@ -14,7 +14,7 @@ export const NITHYA_HOMAM_SLABS: ReadonlyArray<{
   {fromDay: 1, toDay: 10, amount: 500},
   {fromDay: 11, toDay: 20, amount: 300},
   {fromDay: 21, toDay: 25, amount: 200},
-  {fromDay: 26, toDay: 31, amount: 100},
+  {fromDay: 26, toDay: 31, amount: 500},
 ];
 
 const istIsoDate = (value?: Date | null) =>

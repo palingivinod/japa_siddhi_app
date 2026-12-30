@@ -103,6 +103,7 @@ export const mapProfile = (data: any) => {
       data.preferredLanguageName ?? data.preferred_language_name ?? '',
     address: data.address ?? '',
     postalCode: data.postalCode ?? data.postal_code ?? data.pinCode ?? '',
+    pinCode: data.postalCode ?? data.postal_code ?? data.pinCode ?? '',
     maritalStatus: data.maritalStatus ?? data.marital_status ?? '',
     spouseName: data.spouseName ?? data.spouse_name ?? '',
     spouseDob: data.spouseDob ?? data.spouse_dob ?? '',

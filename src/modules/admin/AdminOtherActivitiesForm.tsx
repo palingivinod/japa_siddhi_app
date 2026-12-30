@@ -455,12 +455,18 @@ const AdminOtherActivitiesForm = ({
     try {
       const response = await apiService.post(apiBase, {
         posts,
+        notifyUsers: true,
       });
       applyServerData(response.data?.data || {});
       setDrafts([newDraft(defaultHomamTitle)]);
+      const notifyError = String(
+        response.data?.data?.notificationError || '',
+      ).trim();
       Alert.alert(
         'Posted',
-        `Members now see the latest ${maxVisible} posts, newest on top.`,
+        notifyError
+          ? `Members now see the latest ${maxVisible} posts, newest on top. The notification was not sent: ${notifyError}`
+          : `Members now see the latest ${maxVisible} posts, newest on top, and the same post is in Notifications.`,
       );
     } catch (err) {
       Alert.alert('Post failed', getApiError(err, 'Could not post.'));

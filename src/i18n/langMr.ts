@@ -702,7 +702,8 @@ export const mr: TranslationDict = {
   homamDakshina1to10: '₹500 जर तुम्ही १ ते १० तारखेपर्यंत नोंदणी केली',
   homamDakshina11to20: '₹300 जर तुम्ही ११ ते २० तारखेपर्यंत नोंदणी केली',
   homamDakshina21to25: '₹200 जर तुम्ही २१ ते २५ तारखेपर्यंत नोंदणी केली',
-  homamDakshina26plus: '₹100 जर तुम्ही २६ तारखेपासून पुढे नोंदणी केली',
+  homamDakshina26plus:
+    '₹500 जर तुम्ही २६ तारखेपासून पुढे नोंदणी केली. हे पेमेंट पुढील महिन्यासाठी मानले जाईल, तुमची पुढील पेमेंट तारीख {{date}}.',
   homamDakshinaToday: 'आजची तुमची दक्षिणा: ₹{{amount}}',
   annaUpdatesTitle: 'अन्नदान अपडेट्स',
   annaUpdatesStrip: 'अन्नदान अपडेट्स',

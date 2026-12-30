@@ -1,6 +1,10 @@
 import {Alert} from 'react-native';
 import {CommonActions} from '@react-navigation/native';
 
+import {navigateTo} from './navigationRef';
+import {openPendingAppDeepLink} from './notificationDeepLink';
+import {takePendingSharedNotification} from './sharedNotificationLink';
+
 /** Google and Facebook accounts. Mobile, date of birth, and PIN code are required before Home. */
 export const isSocialLoginUser = (user: any) => {
   const provider = String(
@@ -133,4 +137,10 @@ export const resetToHomeAfterAuth = async (navigation: any) => {
       routes: [{name: 'Home'}],
     }),
   );
+  const sharedSlug = await takePendingSharedNotification();
+  if (sharedSlug) {
+    navigateTo('SharedNotification', {slug: sharedSlug});
+    return;
+  }
+  await openPendingAppDeepLink();
 };

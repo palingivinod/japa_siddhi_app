@@ -9,6 +9,12 @@ import {
   View,
 } from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
+import {
+  errorCodes,
+  isErrorWithCode,
+  pick,
+  types,
+} from '@react-native-documents/picker';
 
 import Colors from '../../theme/colors';
 import {dismissKeyboardThen} from '../../utils/keyboard';
@@ -34,6 +40,25 @@ type SelectedNotifyUser = {
   mobile?: string;
   email?: string;
 };
+
+type ExcelUnmatched = {
+  row: number;
+  value: string;
+  reason: string;
+};
+
+type DeliveryMiss = {
+  id: number;
+  name?: string;
+  userCode?: string;
+  mobile?: string;
+  reason?: string;
+};
+
+const wait = (ms: number) =>
+  new Promise<void>(resolve => {
+    setTimeout(resolve, ms);
+  });
 
 interface NotificationLangFields {
   title: string;
@@ -162,7 +187,15 @@ const AdminNotificationsScreen = () => {
     incomingSelected.length > 0 ? 'Selected users' : 'All users',
   );
   const selectedMode = target === 'Selected users';
+  const excelMode = target === 'From Excel';
   const [testQuery, setTestQuery] = useState('');
+  const [excelUsers, setExcelUsers] = useState<SelectedNotifyUser[]>([]);
+  const [excelUnmatched, setExcelUnmatched] = useState<ExcelUnmatched[]>([]);
+  const [excelFileName, setExcelFileName] = useState('');
+  const [excelBusy, setExcelBusy] = useState(false);
+  const [deliveryMisses, setDeliveryMisses] = useState<DeliveryMiss[]>([]);
+  const [deliveryNote, setDeliveryNote] = useState('');
+  const [deliveryQueueId, setDeliveryQueueId] = useState<number | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [userSearchResults, setUserSearchResults] = useState<
     SelectedNotifyUser[]
@@ -279,6 +312,107 @@ const AdminNotificationsScreen = () => {
         .filter(id => Number.isFinite(id) && id > 0),
     [selectedUsers],
   );
+  const excelUserIds = useMemo(
+    () =>
+      excelUsers
+        .map(user => Number(user.id))
+        .filter(id => Number.isFinite(id) && id > 0),
+    [excelUsers],
+  );
+
+  const pickExcelFile = async () => {
+    if (excelBusy || sending) {
+      return;
+    }
+    try {
+      const results = await pick({
+        type: [types.xlsx, types.xls, types.csv],
+        allowMultiSelection: false,
+      });
+      const file = results?.[0];
+      if (!file?.uri) {
+        return;
+      }
+      setExcelBusy(true);
+      setDeliveryMisses([]);
+      setDeliveryNote('');
+      setDeliveryQueueId(null);
+      const formData = new FormData();
+      formData.append('file', {
+        uri: file.uri,
+        type: file.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        name: file.name || 'notification-users.xlsx',
+      } as any);
+      const response = await apiService.post(
+        '/admin/notifications/excel-recipients',
+        formData,
+      );
+      const data = response.data?.data || {};
+      const matched = Array.isArray(data.matched) ? data.matched : [];
+      setExcelUsers(
+        matched.map((row: any) => ({
+          id: String(row.id),
+          name: String(row.name || 'Devotee'),
+          userCode: String(row.userCode || '').trim(),
+          mobile: String(row.mobile || ''),
+          email: String(row.email || ''),
+        })),
+      );
+      setExcelUnmatched(Array.isArray(data.unmatched) ? data.unmatched : []);
+      setExcelFileName(String(file.name || 'Excel file'));
+      if (!matched.length) {
+        Alert.alert(
+          'No users matched',
+          'None of the rows in this sheet matched an account. The notification will not be sent.',
+        );
+      }
+    } catch (err: any) {
+      if (isErrorWithCode(err) && err.code === errorCodes.OPERATION_CANCELED) {
+        return;
+      }
+      Alert.alert(
+        'Excel upload failed',
+        getApiError(err, 'Could not read this Excel file.'),
+      );
+    } finally {
+      setExcelBusy(false);
+    }
+  };
+
+  const checkDelivery = async (queueId: number) => {
+    setDeliveryNote('Checking who received this notification…');
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      try {
+        const response = await apiService.get(
+          `/admin/notifications/delivery/${queueId}`,
+        );
+        const data = response.data?.data || {};
+        const status = String(data.status || '');
+        if (status === 'SENT' || status === 'FAILED') {
+          const misses = Array.isArray(data.notReceived) ? data.notReceived : [];
+          setDeliveryMisses(misses);
+          setDeliveryQueueId(queueId);
+          if (status === 'FAILED') {
+            setDeliveryNote('Delivery failed. These people were not marked as sent.');
+          } else if (misses.length) {
+            setDeliveryNote(
+              `${misses.length} person(s) did not get the phone alert, or the app could not save it. Check the list below.`,
+            );
+          } else {
+            setDeliveryNote('Every selected person received this notification.');
+          }
+          return;
+        }
+      } catch {
+        // Keep polling while background delivery finishes.
+      }
+      await wait(1200);
+    }
+    setDeliveryQueueId(queueId);
+    setDeliveryNote(
+      'Delivery is still running. Tap Check delivery in a few seconds.',
+    );
+  };
 
   const currentFields = translations[activeLang] || emptyFields();
 
@@ -408,12 +542,21 @@ const AdminNotificationsScreen = () => {
       );
       return;
     }
+    if (excelMode && !excelUserIds.length) {
+      Alert.alert(
+        'Excel users required',
+        'Upload an Excel sheet and match at least one user. Only those people will get this notification.',
+      );
+      return;
+    }
 
-    const audienceLabel = selectedMode
-      ? `${selectedUserIds.length} selected user(s)`
-      : target === 'Test'
-        ? `Test → ${testQuery.trim() || 'one person'}`
-        : target;
+    const audienceLabel = excelMode
+      ? `${excelUserIds.length} Excel user(s) only`
+      : selectedMode
+        ? `${selectedUserIds.length} selected user(s)`
+        : target === 'Test'
+          ? `Test → ${testQuery.trim() || 'one person'}`
+          : target;
     const whenLabel =
       schedule === 'Later'
         ? `${formatDateLabel(scheduledAt)} ${formatTimeLabel(scheduledAt)} (IST)`
@@ -461,10 +604,20 @@ const AdminNotificationsScreen = () => {
         title: primaryTitle,
         message: primaryMessage,
         translations,
-        target: selectedMode ? 'Selected users' : target,
-        userIds: selectedMode ? selectedUserIds : undefined,
+        target: excelMode
+          ? 'From Excel'
+          : selectedMode
+            ? 'Selected users'
+            : target,
+        userIds: excelMode
+          ? excelUserIds
+          : selectedMode
+            ? selectedUserIds
+            : undefined,
         testQuery:
-          !selectedMode && target === 'Test' ? testQuery.trim() : undefined,
+          !selectedMode && !excelMode && target === 'Test'
+            ? testQuery.trim()
+            : undefined,
         schedule,
         scheduledAt:
           schedule === 'Later' ? toScheduleStamp(scheduledAt) : undefined,
@@ -502,11 +655,13 @@ const AdminNotificationsScreen = () => {
             : ''
           : `\nPush popups: ${Number(data.pushSent || 0)}` +
             (data.pushSkipped ? `\nPush note: ${data.pushSkipped}` : '');
-      const toLine = selectedMode
-        ? `${selectedUserIds.length} selected user(s)`
-        : target === 'Test'
-          ? `Test → ${data.testUser || testQuery.trim()}`
-          : target;
+      const toLine = excelMode
+        ? `${excelUserIds.length} Excel user(s) only`
+        : selectedMode
+          ? `${selectedUserIds.length} selected user(s)`
+          : target === 'Test'
+            ? `Test → ${data.testUser || testQuery.trim()}`
+            : target;
       const mediaBits = [
         imageUrl ? 'Photo' : '',
         videoUrl ? 'Video' : '',
@@ -550,6 +705,28 @@ const AdminNotificationsScreen = () => {
         } else {
           setTarget('All users');
         }
+      }
+      if (excelMode) {
+        setExcelUsers([]);
+        setExcelUnmatched([]);
+        const queueId = Number(data.queueId || 0);
+        if (schedule !== 'Later' && queueId) {
+          setSending(true);
+          await checkDelivery(queueId);
+        } else if (schedule === 'Later') {
+          setDeliveryNote(
+            'Scheduled. After it sends, only the Excel users will be notified.',
+          );
+          if (queueId) {
+            setDeliveryQueueId(queueId);
+          }
+        }
+      } else if (
+        (selectedMode || target === 'Test') &&
+        schedule !== 'Later' &&
+        Number(data.queueId || 0)
+      ) {
+        await checkDelivery(Number(data.queueId));
       }
     } catch (err: any) {
       const status = Number(err?.response?.status || 0);
@@ -707,10 +884,114 @@ const AdminNotificationsScreen = () => {
           'Active japa',
           'Blocked',
           'Selected users',
+          'From Excel',
           'Test',
         ]}
-        onChange={setTarget}
+        onChange={value => {
+          setTarget(value);
+          if (value !== 'From Excel') {
+            setExcelUsers([]);
+            setExcelUnmatched([]);
+            setExcelFileName('');
+          }
+        }}
       />
+
+      {excelMode ? (
+        <View style={styles.selectedUsersCard}>
+          <Text style={styles.selectedUsersTitle}>
+            From Excel ({excelUsers.length} matched)
+          </Text>
+          <Text style={styles.selectedUsersHint}>
+            Upload a sheet with user_id, user code, or phone. Only the matched
+            people get this notification. It will not go to all users.
+          </Text>
+          <PrimaryButton
+            title={excelBusy ? 'Matching Excel…' : 'Upload Excel'}
+            onPress={pickExcelFile}
+            disabled={excelBusy || sending}
+          />
+          {excelFileName ? (
+            <Text style={[styles.hint, {marginTop: 8}]}>{excelFileName}</Text>
+          ) : null}
+          {excelUsers.length ? (
+            <>
+              <Text style={[styles.label, {marginTop: 10}]}>
+                Will receive this notification
+              </Text>
+              {excelUsers.slice(0, 40).map(user => (
+                <View key={user.id} style={styles.selectedUserRow}>
+                  <View style={styles.userSearchHitCopy}>
+                    <Text style={styles.selectedUserName}>{user.name}</Text>
+                    <Text style={styles.selectedUserMeta}>
+                      {[
+                        user.userCode || `ID ${user.id}`,
+                        user.mobile || '',
+                        user.email || '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+              {excelUsers.length > 40 ? (
+                <Text style={styles.hint}>
+                  And {excelUsers.length - 40} more matched user(s).
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <Text style={[styles.hint, {marginTop: 8}]}>
+              No Excel users matched yet.
+            </Text>
+          )}
+          {excelUnmatched.length ? (
+            <>
+              <Text style={[styles.label, {marginTop: 10}]}>
+                Not matched ({excelUnmatched.length}) — these will not be sent
+              </Text>
+              {excelUnmatched.slice(0, 40).map(item => (
+                <Text key={`${item.row}-${item.value}`} style={styles.hint}>
+                  Row {item.row}: {item.value} — {item.reason}
+                </Text>
+              ))}
+            </>
+          ) : null}
+        </View>
+      ) : null}
+
+      {deliveryNote ? (
+        <View style={styles.selectedUsersCard}>
+          <Text style={styles.selectedUsersTitle}>Delivery check</Text>
+          <Text style={styles.selectedUsersHint}>{deliveryNote}</Text>
+          {deliveryQueueId ? (
+            <TouchableOpacity
+              onPress={() => checkDelivery(deliveryQueueId)}
+              style={{marginBottom: 8}}>
+              <Text style={styles.clearSelectionText}>Check delivery</Text>
+            </TouchableOpacity>
+          ) : null}
+          {deliveryMisses.slice(0, 80).map(item => (
+            <View key={`${item.id}-${item.reason}`} style={styles.selectedUserRow}>
+              <View style={styles.userSearchHitCopy}>
+                <Text style={styles.selectedUserName}>
+                  {item.name || `User ${item.id}`}
+                </Text>
+                <Text style={styles.selectedUserMeta}>
+                  {[
+                    item.userCode || `ID ${item.id}`,
+                    item.mobile || '',
+                    item.reason || '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {selectedMode ? (
         <View style={styles.selectedUsersCard}>
@@ -910,6 +1191,10 @@ const AdminNotificationsScreen = () => {
         title={
           sending
             ? 'SENDING...'
+            : excelMode
+              ? `SEND TO ${excelUsers.length} EXCEL USER${
+                  excelUsers.length === 1 ? '' : 'S'
+                }`
             : selectedMode
               ? `SEND TO ${selectedUsers.length} USER${
                   selectedUsers.length === 1 ? '' : 'S'
@@ -917,7 +1202,7 @@ const AdminNotificationsScreen = () => {
               : 'SEND NOTIFICATION'
         }
         onPress={send}
-        disabled={sending || uploadingMedia}
+        disabled={sending || uploadingMedia || excelBusy}
       />
     </AdminScreenLayout>
   );

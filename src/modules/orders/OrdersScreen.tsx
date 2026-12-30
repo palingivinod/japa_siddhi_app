@@ -392,50 +392,53 @@ const OrdersScreen = () => {
                   • {formatStatus(item, t)}
                 </Text>
               </View>
-              <View style={styles.actions}>
-                {isDelivered && userReceived ? (
-                  <View style={styles.receivedBadge}>
-                    <Text style={styles.receivedBadgeText}>✓ Received</Text>
-                  </View>
-                ) : null}
-                {canCancel ? (
-                  <TouchableOpacity
-                    style={styles.cancel}
-                    onPress={() => {
-                      setCancelTarget(item);
-                      setReason('');
-                      setCancelError('');
-                    }}
-                  >
-                    <Text style={styles.cancelText}>{t('cancelOrder')}</Text>
-                  </TouchableOpacity>
-                ) : null}
-                {canDelete ? (
-                  <TouchableOpacity
-                    style={styles.delete}
-                    disabled={deletingId === item.id}
-                    onPress={() => confirmDelete(item)}
-                  >
-                    <Text style={styles.deleteText}>
-                      {deletingId === item.id ? t('loading') : t('delete')}
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
+            </View>
+            <View style={styles.actions}>
+              {isDelivered && userReceived ? (
+                <View style={styles.receivedBadge}>
+                  <Text style={styles.receivedBadgeText}>✓ Received</Text>
+                </View>
+              ) : null}
+              {canCancel ? (
                 <TouchableOpacity
-                  style={styles.view}
-                  onPress={() =>
-                    navigation.navigate('OrderDetails', {
-                      id: item.id,
-                      order: item,
-                    })
-                  }
+                  style={styles.cancel}
+                  onPress={() => {
+                    setCancelTarget(item);
+                    setReason('');
+                    setCancelError('');
+                  }}
                 >
-                  <Text style={styles.viewText}>{t('view')}</Text>
+                  <Text style={styles.cancelText}>{t('cancelOrder')}</Text>
                 </TouchableOpacity>
-              </View>
+              ) : null}
+              {canDelete ? (
+                <TouchableOpacity
+                  style={styles.delete}
+                  disabled={deletingId === item.id}
+                  onPress={() => confirmDelete(item)}
+                >
+                  <Text style={styles.deleteText}>
+                    {deletingId === item.id ? t('loading') : t('delete')}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity
+                style={styles.view}
+                onPress={() =>
+                  navigation.navigate('OrderDetails', {
+                    id: item.id,
+                    order: item,
+                  })
+                }
+              >
+                <Text style={styles.viewText}>{t('view')}</Text>
+              </TouchableOpacity>
             </View>
             {(isShipped || isDelivered) &&
-            (item.awbNumber || item.courierAwb || item.trackingNumber) ? (
+            (item.awbNumber ||
+              item.courierAwb ||
+              item.trackingNumber ||
+              item.outDtdcTrackId) ? (
               <OrderCourierTrackingCard order={item} compact />
             ) : null}
             {isShipped || (isDelivered && !userReceived) ? (
@@ -539,7 +542,7 @@ const styles = StyleSheet.create({
   },
   cardTop: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   dot: {
     width: 32,
@@ -560,7 +563,7 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   copy: { flex: 1 },
-  name: { fontSize: 15, fontWeight: '800', color: Colors.sacredBrown },
+  name: { fontSize: 16, fontWeight: '800', color: Colors.sacredBrown },
   meta: { marginTop: 4, color: '#4A3B2C', fontSize: 13, lineHeight: 18 },
   actions: {
     flexDirection: 'row',
@@ -568,6 +571,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     flexWrap: 'wrap',
     gap: 8,
+    marginTop: 12,
   },
   receivedBadge: {
     backgroundColor: '#F0FDF4',

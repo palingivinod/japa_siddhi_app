@@ -702,7 +702,8 @@ export const bn: TranslationDict = {
   homamDakshina1to10: '₹500 যদি আপনি ১ থেকে ১০ তারিখের মধ্যে নথিভুক্ত হন',
   homamDakshina11to20: '₹300 যদি আপনি ১১ থেকে ২০ তারিখের মধ্যে নথিভুক্ত হন',
   homamDakshina21to25: '₹200 যদি আপনি ২১ থেকে ২৫ তারিখের মধ্যে নথিভুক্ত হন',
-  homamDakshina26plus: '₹100 যদি আপনি ২৬ তারিখ থেকে নথিভুক্ত হন',
+  homamDakshina26plus:
+    '₹500 যদি আপনি ২৬ তারিখ থেকে নথিভুক্ত হন। এই পেমেন্ট পরের মাসের জন্য ধরা হবে, আপনার পরবর্তী পেমেন্টের তারিখ {{date}}।',
   homamDakshinaToday: 'আজকের আপনার দক্ষিণা: ₹{{amount}}',
   annaUpdatesTitle: 'অন্নদান আপডেট',
   annaUpdatesStrip: 'অন্নদান আপডেট',

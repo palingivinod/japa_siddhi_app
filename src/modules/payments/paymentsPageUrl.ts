@@ -1,3 +1,5 @@
+import {makeSearchParams} from '../../utils/urlCompat';
+
 type PaymentsPageQuery = {
   amount?: number;
   purpose?: string;
@@ -7,7 +9,7 @@ type PaymentsPageQuery = {
 };
 
 export const paymentsPageUrl = ({amount, purpose, seva, name, phone}: PaymentsPageQuery) => {
-  const query = new URLSearchParams({from: 'app'});
+  const query = makeSearchParams({from: 'app'});
   if (amount && Number.isFinite(amount) && amount > 0) {
     query.set('amount', String(Math.round(amount)));
   }

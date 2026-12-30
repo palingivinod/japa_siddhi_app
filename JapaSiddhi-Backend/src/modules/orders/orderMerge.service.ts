@@ -36,14 +36,14 @@ export const ensureOrderMergeColumns = async () => {
 const clean = (value: unknown) => String(value ?? '').trim();
 
 const parseRemarkLine = (remarks: string, label: string) => {
-  const match = String(remarks || '')
+  const matches = String(remarks || '')
     .split(/\r?\n|\s*\|\s*/)
     .map(line => line.trim())
-    .find(line => line.toLowerCase().startsWith(`${label.toLowerCase()}:`));
-  if (!match) {
+    .filter(line => line.toLowerCase().startsWith(`${label.toLowerCase()}:`));
+  if (!matches.length) {
     return '';
   }
-  return match.slice(label.length + 1).trim();
+  return matches[matches.length - 1].slice(label.length + 1).trim();
 };
 
 const parsePinFromText = (raw: string) => {
@@ -309,6 +309,7 @@ export const buildMergePayload = async (orderId: number) => {
     dtdcAddress: primaryRow
       ? {
           fullName:
+            parseRemarkLine(clean(primaryRow.remarks), 'Name') ||
             clean(primaryRow.claimFullName) ||
             clean(primaryRow.banaFullName) ||
             clean(primaryRow.customerName) ||

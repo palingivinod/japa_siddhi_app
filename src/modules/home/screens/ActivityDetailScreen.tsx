@@ -61,7 +61,13 @@ const mediaFromRow = (row: any): MediaItem[] => {
 };
 
 /** The post content members see. Also used by the admin preview. */
-export const ActivityDetailContent = ({item}: {item: ActivityDetail}) => {
+export const ActivityDetailContent = ({
+  item,
+  annaEnrolled = false,
+}: {
+  item: ActivityDetail;
+  annaEnrolled?: boolean;
+}) => {
   const {t} = useLanguage();
   const {width: screenWidth} = useWindowDimensions();
   const [playing, setPlaying] = useState<string>('');
@@ -101,6 +107,11 @@ export const ActivityDetailContent = ({item}: {item: ActivityDetail}) => {
   return (
     <View>
       <Text style={styles.cardName}>{cardName}</Text>
+      {item.key === 'annasantharpana' && annaEnrolled && item.hasData ? (
+        <Text style={styles.subscriptionHeading}>
+          Monthly Subscription Post
+        </Text>
+      ) : null}
       {item.dateLabel ? (
         <Text style={styles.date}>{item.dateLabel}</Text>
       ) : null}
@@ -216,6 +227,7 @@ const ActivityDetailScreen = () => {
   const [item, setItem] = useState<ActivityDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [annaEnrolled, setAnnaEnrolled] = useState(false);
   const postOpenLogged = useRef(false);
 
   const load = useCallback(async () => {
@@ -227,9 +239,17 @@ const ActivityDetailScreen = () => {
     setLoading(true);
     setError('');
     try {
-      const response = await apiService.get(`/activities/${activityKey}`, {
-        params: {lang: language || 'en'},
-      });
+      const [response, annaRes] = await Promise.all([
+        apiService.get(`/activities/${activityKey}`, {
+          params: {lang: language || 'en'},
+        }),
+        activityKey === 'annasantharpana'
+          ? apiService.get('/donations/anna-status').catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      setAnnaEnrolled(
+        activityKey === 'annasantharpana' && Boolean(annaRes?.data?.data?.id),
+      );
       const row = response.data?.data;
       if (!row) {
         throw new Error(t('activityNoData'));
@@ -291,7 +311,7 @@ const ActivityDetailScreen = () => {
       ) : null}
 
       {!loading && !error && item ? (
-        <ActivityDetailContent item={item} />
+        <ActivityDetailContent item={item} annaEnrolled={annaEnrolled} />
       ) : null}
     </ScreenLayout>
   );
@@ -320,6 +340,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: Colors.leafGreen,
+  },
+  subscriptionHeading: {
+    marginTop: 8,
+    color: '#B45309',
+    fontWeight: '900',
+    fontSize: 15,
   },
   date: {
     marginTop: 2,

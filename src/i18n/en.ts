@@ -10,6 +10,8 @@ const en = {
   on: 'On',
   off: 'Off',
   loading: 'Loading...',
+  loadingMantras: 'Loading mantras…',
+  unableToLoadRewards: 'Unable to load rewards.',
   devotee: 'Devotee',
   required: 'Required',
   or: 'OR',
@@ -363,7 +365,8 @@ const en = {
   homamDakshina1to10: '₹500 if you enroll from the 1st to the 10th',
   homamDakshina11to20: '₹300 if you enroll from the 11th to the 20th',
   homamDakshina21to25: '₹200 if you enroll from the 21st to the 25th',
-  homamDakshina26plus: '₹100 if you enroll from the 26th onwards',
+  homamDakshina26plus:
+    '₹500 if you enroll from the 26th onwards. This payment is consider for next month, Your next payment date is {{date}}.',
   homamDakshinaToday: 'Your dakshina today: ₹{{amount}}',
   homamDakshinaEveryMonth:
     'The same slabs apply every month, based on the date you pay.',
@@ -1843,6 +1846,12 @@ const en = {
   awbNumberLabel: 'AWB number',
   trackOnDtdc: 'Track on DTDC',
   awbTrackHint: 'Use this AWB on DTDC to track this order only.',
+  trackIdLabel: 'Track ID',
+  trackOnPlatform: 'Track on {{courier}}',
+  platformTrackHint:
+    'Copy this ID, tap Track on {{courier}}, then paste the ID to track.',
+  platformTrackHintFilled:
+    'Tap Track to open {{courier}} with this ID already filled.',
   copyAwb: 'Copy',
   currentStatusPrefix: 'Current status: {{status}}',
   courierStatusDispatched: 'Dispatched',

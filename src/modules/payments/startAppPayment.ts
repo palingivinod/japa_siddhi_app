@@ -20,6 +20,8 @@ export type AppPaymentInput = {
   comments?: string;
   /** Anna Santharpana: shown on the thank-you greeting card only. */
   persons?: number;
+  /** Opens the Monthly Support greeting card in every app language. */
+  monthlySupport?: boolean;
   onVerified?: (info: {
     paymentId: string;
     orderId: string;
@@ -212,9 +214,9 @@ export async function startAppPayment(input: AppPaymentInput) {
       name: input.name,
       phone: input.phone,
     };
-    const isMonthlySupport = /monthly\s*support/i.test(
-      String(input.seva || input.purpose || ''),
-    );
+    const isMonthlySupport =
+      Boolean(input.monthlySupport) ||
+      /monthly\s*support/i.test(String(input.seva || input.purpose || ''));
     const isAnnadanam = /annadanam/i.test(String(input.seva || ''));
     if (input.skipNavigation) {
       return;

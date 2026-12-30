@@ -9,6 +9,8 @@
  * screen already handles route params — e.g. Monthly Support via /ms/*).
  */
 
+import {parseUrl} from '../utils/urlCompat';
+
 export type BookingScreen =
   | 'NithyaHomam'
   | 'BanaLingam'
@@ -174,7 +176,7 @@ export const parseBookingDeepLink = (
 
   try {
     const asHttp = raw.replace(/^japasiddhi:\/\//i, 'https://');
-    const parsed = new URL(asHttp);
+    const parsed = parseUrl(asHttp);
     const host = parsed.hostname.toLowerCase();
     const parts = parsed.pathname
       .replace(/^\/+|\/+$/g, '')

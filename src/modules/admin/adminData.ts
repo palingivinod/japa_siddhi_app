@@ -105,6 +105,7 @@ const ADMIN_CONTROL_ITEMS_RAW: Array<{
   {title: 'Order Blocked Users', route: 'AdminOrderBlockedUsers'},
   {title: 'Order History', route: 'AdminOrderHistory'},
   {title: 'Orders', route: 'AdminOrders'},
+  {title: 'Delivery Platforms', route: 'AdminDeliveryPlatforms'},
   {title: 'Out of DTDC', route: 'AdminOutOfDtdcOrders'},
   {title: 'Payments', route: 'AdminPayments'},
   {title: 'Seva Hub Stock', route: 'AdminProducts'},

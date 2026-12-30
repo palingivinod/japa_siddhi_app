@@ -216,7 +216,7 @@ class OrderService {
         courier.courierStatus,
         courier.courierRawStatus,
       );
-      return {
+      return this.withOutOfDtdcUserTracking(row, {
         ...row,
         awbNumber: awb,
         trackingNumber: awb,
@@ -230,7 +230,7 @@ class OrderService {
           status === 'SHIPPED' || status === 'DELIVERED'
             ? courierLabel || undefined
             : undefined,
-      };
+      });
     });
   }
 
@@ -621,7 +621,7 @@ class OrderService {
       normalized === 'CANCELED'
         ? courierLabel || opts.defaultShippedLabel
         : opts.defaultShippedLabel;
-    return {
+    return this.withOutOfDtdcUserTracking(order, {
       awbNumber: awb,
       trackingNumber: awb,
       courierAwb: awb,
@@ -631,6 +631,60 @@ class OrderService {
       trackingUrl,
       courierTrackingUrl: trackingUrl,
       currentStatus,
+    });
+  }
+
+  /**
+   * Out of DTDC track IDs stay off courier_awb so DTDC sync is unchanged.
+   * The devotee card uses the saved platform name, track ID, and tracking URL.
+   */
+  private withOutOfDtdcUserTracking(
+    row: any,
+    courier: Record<string, any>,
+  ): Record<string, any> {
+    const channel = String(row?.shippingChannel || row?.shipping_channel || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[\s-]+/g, '_');
+    const trackId = String(
+      row?.outDtdcTrackId || row?.out_dtdc_track_id || '',
+    ).trim();
+    const platformName = String(
+      row?.outDtdcPlatformName || row?.out_dtdc_platform_name || '',
+    ).trim();
+    const platformId =
+      Number(row?.outDtdcPlatformId || row?.out_dtdc_platform_id || 0) || null;
+    const shippingChannel =
+      channel === 'OUT_OF_DTDC' ||
+      channel === 'OUTSIDE_DTDC' ||
+      channel === 'NON_DTDC'
+        ? 'OUT_OF_DTDC'
+        : channel === 'DTDC' || courier.awbNumber
+          ? 'DTDC'
+          : '';
+    const base: Record<string, any> = {
+      ...courier,
+      shippingChannel,
+      outDtdcPlatformId: platformId,
+      outDtdcPlatformName: platformName,
+      outDtdcTrackId: trackId,
+    };
+    if (shippingChannel !== 'OUT_OF_DTDC' || !trackId) {
+      return base;
+    }
+    const savedUrl = String(
+      row?.courierTrackingUrl ||
+        row?.courier_tracking_url ||
+        courier.courierTrackingUrl ||
+        courier.trackingUrl ||
+        '',
+    ).trim();
+    return {
+      ...base,
+      trackingNumber: trackId,
+      courierName: platformName || base.courierName,
+      trackingUrl: savedUrl,
+      courierTrackingUrl: savedUrl,
     };
   }
 

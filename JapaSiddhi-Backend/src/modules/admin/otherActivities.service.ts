@@ -229,10 +229,14 @@ type NewPostInput = {
  * A post may be text-only, link-only, media, or any mix.
  * The first post in the list ends up on top.
  */
-export const addFeedPosts = async (
+export type CreatedFeedPost = OtherPost & {
+  mediaList: Array<{type: string; url: string}>;
+};
+
+export const addFeedPostsDetailed = async (
   feed: ActivityFeedKey,
   items: unknown,
-): Promise<OtherPost[]> => {
+): Promise<{posts: OtherPost[]; created: CreatedFeedPost[]}> => {
   await ensureTable(feed);
   const table = TABLE_BY_FEED[feed];
   const list = Array.isArray(items) ? (items as NewPostInput[]) : [];
@@ -302,6 +306,7 @@ export const addFeedPosts = async (
   // Newest timestamp goes to the first post; 1 ms apart keeps the order stable.
   const base = Date.now();
   const count = clean.length;
+  const created: CreatedFeedPost[] = [];
   for (let index = 0; index < count; index += 1) {
     const post = clean[index];
     const id = `${base}-${index}-${Math.random().toString(36).slice(2, 8)}`;
@@ -326,11 +331,32 @@ export const addFeedPosts = async (
         createdAt,
       ],
     );
+    created.push({
+      id,
+      title: post.title,
+      description: post.description,
+      mediaType: post.mediaType,
+      mediaUrl: post.mediaUrl,
+      linkUrl: post.linkUrl,
+      linkLabel: post.linkLabel,
+      createdAt,
+      dateLabel: '',
+      mediaList: post.mediaList.length
+        ? post.mediaList
+        : post.mediaUrl
+          ? [{type: post.mediaType, url: post.mediaUrl}]
+          : [],
+    });
   }
 
   await trimToLimit(feed);
-  return listFeedPosts(feed);
+  return {posts: await listFeedPosts(feed), created};
 };
+
+export const addFeedPosts = async (
+  feed: ActivityFeedKey,
+  items: unknown,
+): Promise<OtherPost[]> => (await addFeedPostsDetailed(feed, items)).posts;
 
 /**
  * Update title / description / link on an existing post. Media and created_at
@@ -427,6 +453,8 @@ export const deleteFeedPost = async (
 export const listOtherPosts = () => listFeedPosts('other');
 export const getOtherSummary = () => getFeedSummary('other');
 export const addOtherPosts = (items: unknown) => addFeedPosts('other', items);
+export const addOtherPostsDetailed = (items: unknown) =>
+  addFeedPostsDetailed('other', items);
 export const updateOtherPost = (
   id: string,
   patch: {
@@ -441,6 +469,8 @@ export const deleteOtherPost = (id: string) => deleteFeedPost('other', id);
 export const listHomamPosts = () => listFeedPosts('homam');
 export const getHomamSummary = () => getFeedSummary('homam');
 export const addHomamPosts = (items: unknown) => addFeedPosts('homam', items);
+export const addHomamPostsDetailed = (items: unknown) =>
+  addFeedPostsDetailed('homam', items);
 export const updateHomamPost = (
   id: string,
   patch: {

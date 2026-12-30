@@ -546,9 +546,7 @@ class OrderRepository {
     await this.ensureItemSequenceColumn();
     await this.ensureCourierColumns();
 
-    const rows =
-      await mysql.query<any[]>(
-        `
+    const selectById = (withOutDtdc: boolean) => `
         SELECT
 
           id,
@@ -595,6 +593,18 @@ class OrderRepository {
 
           courier_raw_status AS courierRawStatus,
 
+          ${
+            withOutDtdc
+              ? `shipping_channel AS shippingChannel,
+
+          out_dtdc_platform_id AS outDtdcPlatformId,
+
+          out_dtdc_platform_name AS outDtdcPlatformName,
+
+          out_dtdc_track_id AS outDtdcTrackId,`
+              : ''
+          }
+
           created_at AS createdAt,
 
           updated_at AS updatedAt
@@ -604,11 +614,13 @@ class OrderRepository {
         WHERE id = ?
 
         LIMIT 1
-        `,
-        [
-          id,
-        ],
-      );
+        `;
+    let rows: any[];
+    try {
+      rows = await mysql.query<any[]>(selectById(true), [id]);
+    } catch {
+      rows = await mysql.query<any[]>(selectById(false), [id]);
+    }
 
     return rows[0] ?? null;
 
@@ -641,8 +653,7 @@ class OrderRepository {
       OR IFNULL(order_number, '') LIKE 'HB%'
       OR IFNULL(order_number, '') LIKE '#HB%'
     )`;
-    return mysql.query<any[]>(
-      `
+    const selectUserOrders = (withOutDtdc: boolean) => `
       SELECT
 
         id,
@@ -683,6 +694,18 @@ class OrderRepository {
 
         courier_raw_status AS courierRawStatus,
 
+        ${
+          withOutDtdc
+            ? `shipping_channel AS shippingChannel,
+
+        out_dtdc_platform_id AS outDtdcPlatformId,
+
+        out_dtdc_platform_name AS outDtdcPlatformName,
+
+        out_dtdc_track_id AS outDtdcTrackId,`
+            : ''
+        }
+
         created_at AS createdAt
 
       FROM orders
@@ -700,11 +723,12 @@ class OrderRepository {
           )
         )
       ORDER BY created_at DESC
-      `,
-      [
-        userId,
-      ],
-    );
+      `;
+    try {
+      return await mysql.query<any[]>(selectUserOrders(true), [userId]);
+    } catch {
+      return mysql.query<any[]>(selectUserOrders(false), [userId]);
+    }
 
   }
 

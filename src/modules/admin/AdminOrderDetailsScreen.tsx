@@ -19,6 +19,13 @@ import PrimaryButton from '../common/PrimaryButton';
 import {useLanguage} from '../../i18n/LanguageContext';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import PreviousOutOfDtdcTrackHint from './PreviousOutOfDtdcTrackHint';
+import {
+  mapPreviousOutOfDtdcTrackIds,
+  pickPreviousOutOfDtdcTrackId,
+  suggestPreviousOutOfDtdcTrackId,
+  PreviousOutOfDtdcTrackId as PreviousTrackRow,
+} from './previousOutOfDtdcTrackId';
 import {AdminOrderStatus} from './adminData';
 
 type DtdcFailKind = 'missing' | 'not_deliverable' | 'other';
@@ -244,6 +251,9 @@ type OrderDetail = {
   courierRawStatus?: string;
   /** '' | DTDC | OUT_OF_DTDC — set after Shipped when admin chooses channel. */
   shippingChannel?: '' | 'DTDC' | 'OUT_OF_DTDC';
+  outDtdcPlatformId?: number | null;
+  outDtdcPlatformName?: string;
+  outDtdcTrackId?: string;
   /** Present only when Shopify sync is switched on in the backend. */
   shopify?: {
     enabled?: boolean;
@@ -268,6 +278,19 @@ type OrderDetail = {
     createdAt: string;
     userReceived: boolean;
     userReceivedAt?: string;
+  }>;
+  donations?: Array<{
+    id: string;
+    date: string;
+    amount: number;
+    purpose: string;
+  }>;
+  autopayRequests?: Array<{
+    id: string;
+    date: string;
+    amount: number;
+    status: string;
+    purpose: string;
   }>;
 };
 
@@ -470,11 +493,23 @@ const AdminOrderDetailsScreen = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [editingAddress, setEditingAddress] = useState(false);
+  const [editFullName, setEditFullName] = useState('');
+  const [editMobile, setEditMobile] = useState('');
+  const [editAltMobile, setEditAltMobile] = useState('');
+  const [editEmail, setEditEmail] = useState('');
   const [editAddress, setEditAddress] = useState('');
   const [editCity, setEditCity] = useState('');
   const [editState, setEditState] = useState('');
   const [editPin, setEditPin] = useState('');
   const [selectedMergeIds, setSelectedMergeIds] = useState<string[]>([]);
+  const [platforms, setPlatforms] = useState<
+    Array<{id: number; name: string; trackingUrl: string}>
+  >([]);
+  const [trackPlatformId, setTrackPlatformId] = useState('');
+  const [trackIdDraft, setTrackIdDraft] = useState('');
+  const [previousTrackIds, setPreviousTrackIds] = useState<PreviousTrackRow[]>(
+    [],
+  );
 
   const mapMerge = (raw: any): OrderDetail['merge'] => {
     if (!raw || typeof raw !== 'object') {
@@ -571,6 +606,9 @@ const AdminOrderDetailsScreen = () => {
         }
         return '' as const;
       })(),
+      outDtdcPlatformId: Number(data.outDtdcPlatformId || 0) || null,
+      outDtdcPlatformName: String(data.outDtdcPlatformName || '').trim(),
+      outDtdcTrackId: String(data.outDtdcTrackId || '').trim(),
       delivery: data.delivery || {},
       savedAddresses: Array.isArray(data.savedAddresses)
         ? data.savedAddresses
@@ -605,6 +643,23 @@ const AdminOrderDetailsScreen = () => {
             userReceivedAt: String(row.userReceivedAt || ''),
           }))
         : [],
+      donations: Array.isArray(data.donations)
+        ? data.donations.map((row: any) => ({
+            id: String(row.id || ''),
+            date: String(row.date || ''),
+            amount: Number(row.amount || 0) || 0,
+            purpose: String(row.purpose || 'Donation'),
+          }))
+        : [],
+      autopayRequests: Array.isArray(data.autopayRequests)
+        ? data.autopayRequests.map((row: any) => ({
+            id: String(row.id || ''),
+            date: String(row.date || ''),
+            amount: Number(row.amount || 0) || 0,
+            status: String(row.status || 'Pending'),
+            purpose: String(row.purpose || 'Auto Pay request'),
+          }))
+        : [],
     };
   };
 
@@ -629,6 +684,38 @@ const AdminOrderDetailsScreen = () => {
       const detail = applyOrder(response.data?.data || {});
       setOrder(detail);
       syncMergeSelection(detail);
+      setTrackPlatformId(
+        detail.outDtdcPlatformId ? String(detail.outDtdcPlatformId) : '',
+      );
+      setTrackIdDraft(detail.outDtdcTrackId || '');
+      if (detail.shippingChannel === 'OUT_OF_DTDC') {
+        try {
+          const [platformRes, previousRes] = await Promise.all([
+            apiService.get('/admin/delivery-platforms'),
+            apiService
+              .get('/admin/orders/out-of-dtdc/previous-track-id')
+              .catch(() => null),
+          ]);
+          const rows = Array.isArray(platformRes.data?.data)
+            ? platformRes.data.data
+            : [];
+          setPlatforms(
+            rows.map((row: any) => ({
+              id: Number(row.id),
+              name: String(row.name || ''),
+              trackingUrl: String(row.trackingUrl || row.tracking_url || ''),
+            })),
+          );
+          setPreviousTrackIds(
+            mapPreviousOutOfDtdcTrackIds(previousRes?.data?.data),
+          );
+        } catch {
+          setPlatforms([]);
+          setPreviousTrackIds([]);
+        }
+      } else {
+        setPreviousTrackIds([]);
+      }
     } catch (err) {
       setOrder(null);
       setError(getApiError(err, 'Could not load order.'));
@@ -688,6 +775,10 @@ const AdminOrderDetailsScreen = () => {
 
   const startEditAddress = () => {
     const d = order?.delivery || {};
+    setEditFullName(String(d.fullName || order?.customer || '').trim());
+    setEditMobile(String(d.mobile || '').trim());
+    setEditAltMobile(String(d.alternateMobile || '').trim());
+    setEditEmail(String(d.email || order?.customerEmail || '').trim());
     setEditAddress(String(d.address || '').trim());
     setEditCity(String(d.city || '').trim());
     setEditState(String(d.state || '').trim());
@@ -704,8 +795,18 @@ const AdminOrderDetailsScreen = () => {
       return;
     }
     const address = editAddress.trim();
+    const fullName = editFullName.trim();
+    if (!fullName) {
+      Alert.alert('Required', 'Enter the full name.');
+      return;
+    }
     if (!address) {
       Alert.alert('Required', 'Enter the delivery address.');
+      return;
+    }
+    const email = editEmail.trim();
+    if (email && !email.includes('@')) {
+      Alert.alert('Required', 'Enter a valid email.');
       return;
     }
     setSaving(true);
@@ -713,21 +814,28 @@ const AdminOrderDetailsScreen = () => {
       const response = await apiService.put(
         `/admin/orders/${order.id}/delivery-address`,
         {
+          fullName,
+          mobile: editMobile.trim(),
+          alternateMobile: editAltMobile.trim(),
+          email,
           address,
           city: editCity.trim(),
           state: editState.trim(),
           pinCode: editPin.trim(),
         },
       );
-      const detail = applyOrder(response.data?.data || {});
+      const refreshed = await apiService.get(`/admin/orders/${order.id}`);
+      const detail = applyOrder(
+        refreshed.data?.data || response.data?.data || {},
+      );
       setOrder(detail);
       syncMergeSelection(detail);
       setEditingAddress(false);
-      Alert.alert('Saved', 'Order delivery address updated.');
+      Alert.alert('Saved', 'Order delivery details updated.');
     } catch (err) {
       Alert.alert(
         'Update failed',
-        getApiError(err, 'Could not update delivery address.'),
+        getApiError(err, 'Could not update delivery details.'),
       );
     } finally {
       setSaving(false);
@@ -891,17 +999,85 @@ const AdminOrderDetailsScreen = () => {
       const detail = applyOrder(response.data?.data || {});
       setOrder(detail);
       syncMergeSelection(detail);
+      setTrackPlatformId(
+        detail.outDtdcPlatformId ? String(detail.outDtdcPlatformId) : '',
+      );
+      setTrackIdDraft(detail.outDtdcTrackId || '');
+      try {
+        const platformRes = await apiService.get('/admin/delivery-platforms');
+        const rows = Array.isArray(platformRes.data?.data)
+          ? platformRes.data.data
+          : [];
+        setPlatforms(
+          rows.map((row: any) => ({
+            id: Number(row.id),
+            name: String(row.name || ''),
+            trackingUrl: String(row.trackingUrl || row.tracking_url || ''),
+          })),
+        );
+      } catch {
+        setPlatforms([]);
+      }
       Alert.alert(
         'Out of DTDC',
         String(
           response.data?.message ||
-            'Order marked Sent to out of DTDC. Open Out of DTDC from the dashboard to update Delivered.',
+            'Order marked Sent to out of DTDC. Select the platform and save the track ID.',
         ),
       );
     } catch (err) {
       Alert.alert(
         fromLocationPrompt ? 'Could not send to out of DTDC' : 'Update failed',
         getApiError(err, 'Could not mark out of DTDC.'),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveOutOfDtdcTracking = async () => {
+    if (!order) {
+      return;
+    }
+    if (!trackPlatformId) {
+      Alert.alert('Required', 'Select a delivery platform.');
+      return;
+    }
+    if (!trackIdDraft.trim()) {
+      Alert.alert('Required', 'Enter the track ID.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await apiService.put(
+        `/admin/orders/${order.id}/out-of-dtdc-tracking`,
+        {
+          platformId: Number(trackPlatformId),
+          trackId: trackIdDraft.trim(),
+        },
+      );
+      const detail = applyOrder(response.data?.data || {});
+      setOrder(detail);
+      syncMergeSelection(detail);
+      setTrackPlatformId(
+        detail.outDtdcPlatformId ? String(detail.outDtdcPlatformId) : '',
+      );
+      setTrackIdDraft(detail.outDtdcTrackId || '');
+      if (detail.outDtdcTrackId) {
+        setPreviousTrackIds(prev => [
+          {
+            orderId: detail.id,
+            trackId: detail.outDtdcTrackId || '',
+            platformId: detail.outDtdcPlatformId ?? null,
+          },
+          ...prev.filter(row => row.orderId !== detail.id),
+        ]);
+      }
+      Alert.alert('Saved', `${detail.orderNo} track ID saved.`);
+    } catch (err) {
+      Alert.alert(
+        'Save failed',
+        getApiError(err, 'Could not save track ID.'),
       );
     } finally {
       setSaving(false);
@@ -1376,6 +1552,56 @@ const AdminOrderDetailsScreen = () => {
           </View>
 
           <View style={styles.card}>
+            <Text style={styles.cardLabel}>
+              Donations ({(order.donations || []).length})
+            </Text>
+            {(order.donations || []).length === 0 ? (
+              <Text style={styles.historyHint}>No donations</Text>
+            ) : (
+              (order.donations || []).map(donation => (
+                <View key={donation.id} style={styles.prevOrderRow}>
+                  <View style={styles.prevOrderTop}>
+                    <Text style={styles.prevOrderNo} numberOfLines={1}>
+                      {donation.purpose}
+                    </Text>
+                    <Text style={styles.prevOrderStatus}>
+                      ₹{donation.amount.toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+                  <Text style={styles.prevOrderDate}>
+                    {formatWhen(donation.date)}
+                  </Text>
+                </View>
+              ))
+            )}
+            {(order.autopayRequests || []).length > 0 ? (
+              <>
+                <Text style={[styles.cardLabel, {marginTop: 12}]}>
+                  Auto Pay requests ({(order.autopayRequests || []).length})
+                </Text>
+                {(order.autopayRequests || []).map(request => (
+                  <View key={request.id} style={styles.prevOrderRow}>
+                    <View style={styles.prevOrderTop}>
+                      <Text style={styles.prevOrderNo} numberOfLines={1}>
+                        {request.purpose}
+                        {request.status ? ` · ${request.status}` : ''}
+                      </Text>
+                      <Text style={styles.prevOrderStatus}>
+                        {request.amount > 0
+                          ? `₹${request.amount.toLocaleString('en-IN')}`
+                          : '—'}
+                      </Text>
+                    </View>
+                    <Text style={styles.prevOrderDate}>
+                      {formatWhen(request.date)}
+                    </Text>
+                  </View>
+                ))}
+              </>
+            ) : null}
+          </View>
+
+          <View style={styles.card}>
             <View style={styles.cardHeaderRow}>
               <Text style={[styles.cardLabel, styles.cardLabelInline]}>
                 Order form address
@@ -1403,23 +1629,63 @@ const AdminOrderDetailsScreen = () => {
                 ) : null}
               </View>
             </View>
-            <DetailRow
-              label="Full name"
-              value={delivery.fullName || order.customer}
-            />
-            <MobileDetailRow
-              label="Mobile"
-              value={delivery.mobile}
-            />
-            {delivery.alternateMobile ? (
-              <MobileDetailRow
-                label="Alternative mobile"
-                value={delivery.alternateMobile}
-              />
-            ) : null}
-            <EmailDetailRow label="Email" value={delivery.email} />
+            {editingAddress ? null : (
+              <>
+                <DetailRow
+                  label="Full name"
+                  value={delivery.fullName || order.customer}
+                />
+                <MobileDetailRow
+                  label="Mobile"
+                  value={delivery.mobile}
+                />
+                {delivery.alternateMobile ? (
+                  <MobileDetailRow
+                    label="Alternative mobile"
+                    value={delivery.alternateMobile}
+                  />
+                ) : null}
+                <EmailDetailRow label="Email" value={delivery.email} />
+              </>
+            )}
             {editingAddress ? (
               <View style={styles.editAddressBox}>
+                <Text style={styles.editFieldLabel}>Full name</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editFullName}
+                  onChangeText={setEditFullName}
+                  placeholder="Full name"
+                  placeholderTextColor={Colors.placeholder}
+                />
+                <Text style={styles.editFieldLabel}>Mobile</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editMobile}
+                  onChangeText={setEditMobile}
+                  keyboardType="phone-pad"
+                  placeholder="Mobile"
+                  placeholderTextColor={Colors.placeholder}
+                />
+                <Text style={styles.editFieldLabel}>Alternative mobile</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editAltMobile}
+                  onChangeText={setEditAltMobile}
+                  keyboardType="phone-pad"
+                  placeholder="Alternative mobile"
+                  placeholderTextColor={Colors.placeholder}
+                />
+                <Text style={styles.editFieldLabel}>Email</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editEmail}
+                  onChangeText={setEditEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  placeholder="Email"
+                  placeholderTextColor={Colors.placeholder}
+                />
                 <Text style={styles.editFieldLabel}>Address</Text>
                 <TextInput
                   style={[styles.editInput, styles.editInputMultiline]}
@@ -1468,7 +1734,7 @@ const AdminOrderDetailsScreen = () => {
                     onPress={() => void saveDeliveryAddress()}
                     disabled={saving}>
                     <Text style={styles.saveEditText}>
-                      {saving ? 'SAVING...' : 'SAVE ADDRESS'}
+                      {saving ? 'SAVING...' : 'SAVE'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1764,7 +2030,7 @@ const AdminOrderDetailsScreen = () => {
                   {(order.status === 'Shipped' ||
                     order.status === 'Delivered') &&
                   !order.courierAwb &&
-                  order.shippingChannel !== 'OUT_OF_DTDC' ? (
+                  String(order.shippingChannel || '') !== 'OUT_OF_DTDC' ? (
                     <TouchableOpacity
                       style={[
                         styles.undoBtn,
@@ -1794,10 +2060,105 @@ const AdminOrderDetailsScreen = () => {
                   ) : null}
                 </>
               ) : (
-                <Text style={styles.historyHint}>
-                  Manual / non-DTDC shipment. Update to Delivered when done
-                  (also listed under Out of DTDC).
-                </Text>
+                <>
+                  <Text style={styles.historyHint}>
+                    Select the platform and enter the track ID. The devotee
+                    then sees that ID and the matching tracking link.
+                  </Text>
+                  <Text style={styles.cardLabel}>Delivery platform</Text>
+                  <View style={styles.outTrackChips}>
+                    {platforms.map(platform => {
+                      const selected = trackPlatformId === String(platform.id);
+                      return (
+                        <TouchableOpacity
+                          key={platform.id}
+                          style={[
+                            styles.outTrackChip,
+                            selected && styles.outTrackChipOn,
+                          ]}
+                          disabled={saving}
+                          onPress={() =>
+                            setTrackPlatformId(String(platform.id))
+                          }>
+                          <Text
+                            style={[
+                              styles.outTrackChipText,
+                              selected && styles.outTrackChipTextOn,
+                            ]}>
+                            {platform.name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  {!platforms.length ? (
+                    <Text style={styles.historyHint}>
+                      Add a platform under Delivery Platforms first.
+                    </Text>
+                  ) : null}
+                  <Text style={styles.cardLabel}>Track ID</Text>
+                  <TextInput
+                    style={styles.outTrackInput}
+                    value={trackIdDraft}
+                    onChangeText={setTrackIdDraft}
+                    placeholder="Enter track ID"
+                    placeholderTextColor={Colors.textSecondary}
+                    autoCapitalize="characters"
+                    editable={!saving}
+                  />
+                  <PreviousOutOfDtdcTrackHint
+                    trackId={suggestPreviousOutOfDtdcTrackId(
+                      pickPreviousOutOfDtdcTrackId(
+                        previousTrackIds,
+                        order.id,
+                        trackPlatformId,
+                      ),
+                      trackIdDraft,
+                    )}
+                    disabled={saving}
+                    onUse={setTrackIdDraft}
+                  />
+                  {order.outDtdcTrackId ? (
+                    <DetailRow
+                      label="Saved track ID"
+                      value={`${order.outDtdcPlatformName || 'Platform'} · ${order.outDtdcTrackId}`}
+                    />
+                  ) : null}
+                  {order.courierTrackingUrl ? (
+                    <TouchableOpacity
+                      style={styles.trackLinkBtn}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        const url = String(order.courierTrackingUrl || '').trim();
+                        if (!url) {
+                          return;
+                        }
+                        Linking.openURL(url).catch(() => {
+                          Alert.alert(
+                            'Link error',
+                            'Unable to open tracking link.',
+                          );
+                        });
+                      }}>
+                      <Text style={styles.trackLinkText}>
+                        Open saved tracking link
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <TouchableOpacity
+                    style={[
+                      styles.undoBtn,
+                      styles.shopifyResendBtn,
+                      saving && styles.btnDisabled,
+                    ]}
+                    disabled={saving}
+                    activeOpacity={0.8}
+                    onPress={() => void saveOutOfDtdcTracking()}>
+                    <Text style={styles.undoBtnText}>
+                      {saving ? 'Saving...' : 'Save track ID'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
               )}
             </View>
           ) : null}
@@ -2325,6 +2686,41 @@ const styles = StyleSheet.create({
   },
   shopifyResendBtn: {
     marginBottom: 0,
+  },
+  outTrackChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+  },
+  outTrackChip: {
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: Colors.sacredBrown,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  outTrackChipOn: {
+    backgroundColor: Colors.templeGold,
+    borderColor: Colors.templeGold,
+  },
+  outTrackChipText: {
+    fontWeight: '800',
+    color: Colors.sacredBrown,
+    fontSize: 12,
+  },
+  outTrackChipTextOn: {
+    color: Colors.white,
+  },
+  outTrackInput: {
+    borderWidth: 1,
+    borderColor: Colors.cardBorder || '#E8D9B8',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: Colors.textPrimary,
+    backgroundColor: '#FFFDF8',
+    marginBottom: 10,
   },
   shipChannelBtn: {
     marginTop: 10,

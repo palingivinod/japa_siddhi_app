@@ -2935,6 +2935,84 @@ router.post('/notifications/send', async (req: Request, res: Response) => {
   }
 });
 
+router.post('/notifications/excel-recipients', async (req: Request, res: Response) => {
+  const multer = (await import('multer')).default;
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {fileSize: 5 * 1024 * 1024},
+    fileFilter: (_req, file, cb) => {
+      const name = String(file.originalname || '').toLowerCase();
+      const mime = String(file.mimetype || '').toLowerCase();
+      const ok =
+        name.endsWith('.xlsx') ||
+        name.endsWith('.csv') ||
+        mime.includes('spreadsheet') ||
+        mime.includes('excel') ||
+        mime === 'text/csv' ||
+        mime === 'application/csv' ||
+        mime === 'application/octet-stream';
+      if (ok) {
+        cb(null, true);
+        return;
+      }
+      cb(new Error('Upload an .xlsx or .csv file.'));
+    },
+  }).single('file');
+
+  upload(req, res, async err => {
+    if (err) {
+      return res.status(400).json({
+        success: false,
+        message: err?.message || 'Could not read the Excel file.',
+      });
+    }
+    try {
+      const file = (req as any).file as
+        | {buffer?: Buffer; originalname?: string}
+        | undefined;
+      if (!file?.buffer) {
+        return res.status(400).json({
+          success: false,
+          message: 'Choose an Excel file with a user_id or phone column.',
+        });
+      }
+      const {matchNotificationExcel} = await import('./notificationExcel.service');
+      const result = await matchNotificationExcel(
+        file.buffer,
+        String(file.originalname || ''),
+      );
+      return res.json({
+        success: true,
+        message: `${result.matched.length} user(s) matched. Only these people will get the notification.`,
+        data: result,
+      });
+    } catch (error: any) {
+      return res.status(error?.statusCode || 500).json({
+        success: false,
+        message: error?.message || 'Unable to match Excel users.',
+      });
+    }
+  });
+});
+
+router.get(
+  '/notifications/delivery/:id',
+  async (req: Request, res: Response) => {
+    try {
+      const {getAdminNotificationDelivery} = await import(
+        './adminNotification.service'
+      );
+      const data = await getAdminNotificationDelivery(Number(req.params.id));
+      return res.json({success: true, data});
+    } catch (error: any) {
+      return res.status(error?.statusCode || 500).json({
+        success: false,
+        message: error?.message || 'Unable to load delivery result.',
+      });
+    }
+  },
+);
+
 router.post(
   '/notifications/upload-image',
   async (req: Request, res: Response, next) => {
@@ -4113,6 +4191,13 @@ const mapOrderRow = (row: any) => {
     courierTrackingUrl: String(
       row.courierTrackingUrl || row.courier_tracking_url || '',
     ).trim(),
+    outDtdcPlatformId: Number(row.outDtdcPlatformId || row.out_dtdc_platform_id || 0) || null,
+    outDtdcPlatformName: String(
+      row.outDtdcPlatformName || row.out_dtdc_platform_name || '',
+    ).trim(),
+    outDtdcTrackId: String(
+      row.outDtdcTrackId || row.out_dtdc_track_id || '',
+    ).trim(),
     shippingChannel: (() => {
       const raw = String(
         row.shippingChannel || row.shipping_channel || '',
@@ -4216,35 +4301,35 @@ export const mapOrderDetail = (row: any) => {
   const base = mapOrderRow(row);
   const remarks = String(row.remarks || '');
   const deliveryName =
+    parseRemarkLine(remarks, 'Name') ||
     row.claimFullName ||
     row.banaFullName ||
-    parseRemarkLine(remarks, 'Name') ||
     row.customerName ||
     '';
   const deliveryMobile =
+    parseRemarkLine(remarks, 'Mobile') ||
     row.claimMobile ||
     row.banaMobile ||
-    parseRemarkLine(remarks, 'Mobile') ||
     row.customerMobile ||
     '';
   const rawDeliveryAddress =
+    parseRemarkLine(remarks, 'Address') ||
     row.claimAddress ||
     row.banaAddress ||
-    parseRemarkLine(remarks, 'Address') ||
     '';
   // Never fall back to profile city/state (those defaulted to Hyderabad/Telangana).
   const fromAddress = parseAddressParts(rawDeliveryAddress);
   const deliveryCity =
+    parseRemarkLine(remarks, 'City') ||
     row.claimCity ||
     row.banaCityName ||
-    parseRemarkLine(remarks, 'City') ||
     fromAddress.city ||
     row.profileCityName ||
     '';
   const deliveryState =
+    parseRemarkLine(remarks, 'State') ||
     row.claimState ||
     row.banaStateName ||
-    parseRemarkLine(remarks, 'State') ||
     fromAddress.state ||
     row.profileStateName ||
     '';
@@ -4255,10 +4340,10 @@ export const mapOrderDetail = (row: any) => {
     .replace(/\D/g, '')
     .slice(0, 6);
   const deliveryPin =
-    row.claimPinCode ||
-    (banaPin && banaPin !== '000000' ? banaPin : '') ||
     parseRemarkLine(remarks, 'PIN') ||
     parseRemarkLine(remarks, 'PIN Code') ||
+    row.claimPinCode ||
+    (banaPin && banaPin !== '000000' ? banaPin : '') ||
     fromAddress.pinCode ||
     (profilePin && profilePin !== '000000' ? profilePin : '') ||
     '';
@@ -4280,7 +4365,8 @@ export const mapOrderDetail = (row: any) => {
     remarkRegion.toLowerCase() !== deliveryCity.toLowerCase()
       ? remarkRegion
       : '';
-  const email = row.customerEmail || row.banaEmail || '';
+  const email =
+    parseRemarkLine(remarks, 'Email') || row.banaEmail || row.customerEmail || '';
   const mobile = [row.customerMobileCode, row.customerMobile]
     .filter(Boolean)
     .join(' ')
@@ -4344,6 +4430,9 @@ export const orderDetailSelect = `
     o.courier_error AS courierError,
     o.courier_raw_status AS courierRawStatus,
     o.shipping_channel AS shippingChannel,
+    o.out_dtdc_platform_id AS outDtdcPlatformId,
+    o.out_dtdc_platform_name AS outDtdcPlatformName,
+    o.out_dtdc_track_id AS outDtdcTrackId,
     o.created_at AS createdAt,
     o.updated_at AS updatedAt,
     IFNULL(u.full_name, 'Devotee') AS customerName,
@@ -4761,12 +4850,110 @@ const upsertRemarkLine = (remarks: string, label: string, value: string) => {
   return next.join(usePipe ? ' | ' : '\n');
 };
 
+router.get('/delivery-platforms', async (_req: Request, res: Response) => {
+  try {
+    const {listDeliveryPlatforms} = await import('./deliveryPlatform.service');
+    const data = await listDeliveryPlatforms();
+    return res.json({success: true, data});
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to load delivery platforms.',
+    });
+  }
+});
+
+router.post('/delivery-platforms', async (req: Request, res: Response) => {
+  try {
+    const {createDeliveryPlatform} = await import('./deliveryPlatform.service');
+    const data = await createDeliveryPlatform({
+      name: req.body?.name,
+      trackingUrl: req.body?.trackingUrl || req.body?.tracking_url,
+    });
+    return res.json({
+      success: true,
+      message: 'Platform added.',
+      data,
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to add platform.',
+    });
+  }
+});
+
+router.put('/delivery-platforms/:id', async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) {
+      return res.status(400).json({success: false, message: 'Invalid platform id.'});
+    }
+    const {updateDeliveryPlatform} = await import('./deliveryPlatform.service');
+    const data = await updateDeliveryPlatform(id, {
+      name: req.body?.name,
+      trackingUrl: req.body?.trackingUrl || req.body?.tracking_url,
+    });
+    return res.json({
+      success: true,
+      message: 'Platform updated.',
+      data,
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to update platform.',
+    });
+  }
+});
+
+router.delete('/delivery-platforms/:id', async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) {
+      return res.status(400).json({success: false, message: 'Invalid platform id.'});
+    }
+    const {deleteDeliveryPlatform} = await import('./deliveryPlatform.service');
+    const data = await deleteDeliveryPlatform(id);
+    return res.json({
+      success: true,
+      message: 'Platform removed.',
+      data,
+    });
+  } catch (error: any) {
+    return res.status(error?.statusCode || 500).json({
+      success: false,
+      message: error?.message || 'Unable to remove platform.',
+    });
+  }
+});
+
+/** One previous Out of DTDC track ID source. Must be before /orders/:id. */
+router.get(
+  '/orders/out-of-dtdc/previous-track-id',
+  async (_req: Request, res: Response) => {
+    try {
+      const {listPreviousOutOfDtdcTrackIds} = await import(
+        './deliveryPlatform.service'
+      );
+      const data = await listPreviousOutOfDtdcTrackIds();
+      return res.json({success: true, data});
+    } catch (error: any) {
+      return res.status(error?.statusCode || 500).json({
+        success: false,
+        message: error?.message || 'Unable to load the previous track ID.',
+      });
+    }
+  },
+);
+
 /** Shipped orders sent outside DTDC (admin list). Must be before /orders/:id. */
 router.get('/orders/out-of-dtdc', async (req: Request, res: Response) => {
   try {
     await ensureOrderCancelColumns();
     await ensureOrderDetailJoins();
     await ensureOrderDeletedColumn();
+    await ensureAdminUserProfileColumnsOnce();
     try {
       const {ensureOrderCourierColumns} = await import(
         '../orders/orderShipping.service'
@@ -4774,6 +4961,13 @@ router.get('/orders/out-of-dtdc', async (req: Request, res: Response) => {
       await ensureOrderCourierColumns();
     } catch {
       // best-effort
+    }
+    try {
+      const orderRepository = (await import('../orders/order.repository'))
+        .default;
+      await orderRepository.ensureItemSequenceColumn();
+    } catch {
+      // Best-effort; list still loads after the column exists.
     }
 
     let hasDeletedCol = false;
@@ -4905,48 +5099,39 @@ router.get('/orders/:id', async (req: Request, res: Response) => {
         userJapaCount = 0;
         userLastChantedAt = '';
       }
-      try {
-        const prevRows = await mysql.query<any[]>(
-          `
-          SELECT
-            o.id,
-            o.order_number AS orderNumber,
-            o.item_name AS itemName,
-            o.order_type AS orderType,
-            o.order_status AS orderStatus,
-            o.created_at AS createdAt,
-            COALESCE(o.user_received, 0) AS userReceived,
-            o.user_received_at AS userReceivedAt
-          FROM orders o
-          WHERE o.user_id = ?
-            AND o.id <> ?
-          ORDER BY o.id DESC
-          LIMIT 50
-          `,
-          [userIdNum, id],
-        );
-        previousOrders = (prevRows || []).map((r: any) => {
-          const rawNo = String(r.orderNumber || r.id || '');
-          return {
-            id: String(r.id),
-            orderNo: rawNo.startsWith('#') ? rawNo : `#${rawNo}`,
-            product: String(
-              r.itemName ||
-                (r.orderType ? String(r.orderType).replace(/_/g, ' ') : 'Order'),
-            ),
-            orderType: String(r.orderType || ''),
-            status: String(r.orderStatus || 'Processing')
-              .replace(/_/g, ' ')
-              .toLowerCase()
-              .replace(/\b\w/g, c => c.toUpperCase()),
-            createdAt: cleanTimestamp(r.createdAt) || '',
-            userReceived: Boolean(Number(r.userReceived || 0)),
-            userReceivedAt: cleanTimestamp(r.userReceivedAt) || '',
-          };
-        });
-      } catch {
-        previousOrders = [];
-      }
+    }
+    try {
+      const {loadPreviousOrdersForPerson} = await import(
+        './orderPersonMatch.service'
+      );
+      previousOrders = await loadPreviousOrdersForPerson(id, rows[0], detail);
+    } catch {
+      previousOrders = [];
+    }
+    let donations: Array<{
+      id: string;
+      date: string;
+      amount: number;
+      purpose: string;
+    }> = [];
+    let autopayRequests: Array<{
+      id: string;
+      date: string;
+      amount: number;
+      status: string;
+      purpose: string;
+    }> = [];
+    try {
+      const {loadUserGivingHistory} = await import('./orderUserGiving.service');
+      const giving = await loadUserGivingHistory(
+        userIdNum,
+        String(detail.mobileNumber || detail.customerMobile || ''),
+      );
+      donations = giving.donations;
+      autopayRequests = giving.autopayRequests;
+    } catch {
+      donations = [];
+      autopayRequests = [];
     }
     return res.json({
       success: true,
@@ -4958,6 +5143,8 @@ router.get('/orders/:id', async (req: Request, res: Response) => {
         userJapaCount,
         userLastChantedAt,
         previousOrders,
+        donations,
+        autopayRequests,
         ...(shopify ? {shopify} : {}),
       },
     });
@@ -5064,9 +5251,9 @@ router.post('/orders/:id/merge-undo', async (req: Request, res: Response) => {
 });
 
 /**
- * Admin-only: fix wrong / incomplete delivery address on this order.
- * Updates claim / bana / milestone row when present, and remarks Address lines.
- * Does not change saved profile addresses.
+ * Admin-only: fix wrong / incomplete delivery details on this order.
+ * Updates claim / bana / milestone row when present, and remarks lines
+ * that DTDC booking reads. Does not change saved profile addresses.
  */
 router.put('/orders/:id/delivery-address', async (req: Request, res: Response) => {
   try {
@@ -5081,11 +5268,36 @@ router.put('/orders/:id/delivery-address', async (req: Request, res: Response) =
     const pinCode = String(req.body?.pinCode ?? req.body?.pin_code ?? '')
       .replace(/\D/g, '')
       .slice(0, 6);
+    const fullName = String(req.body?.fullName ?? req.body?.name ?? '').trim();
+    const mobile = String(req.body?.mobile ?? '').trim();
+    const alternateMobile = String(
+      req.body?.alternateMobile ?? req.body?.alternativeMobile ?? '',
+    ).trim();
+    const email = String(req.body?.email ?? '').trim();
+    const editingContact =
+      req.body?.fullName != null ||
+      req.body?.name != null ||
+      req.body?.mobile != null ||
+      req.body?.alternateMobile != null ||
+      req.body?.alternativeMobile != null ||
+      req.body?.email != null;
 
     if (!rawAddress) {
       return res.status(400).json({
         success: false,
         message: 'Address is required.',
+      });
+    }
+    if (editingContact && !fullName) {
+      return res.status(400).json({
+        success: false,
+        message: 'Full name is required.',
+      });
+    }
+    if (editingContact && email && !email.includes('@')) {
+      return res.status(400).json({
+        success: false,
+        message: 'Enter a valid email.',
       });
     }
 
@@ -5119,35 +5331,32 @@ router.put('/orders/:id/delivery-address', async (req: Request, res: Response) =
       rawAddress;
 
     if (Number(row.claimCount || 0) > 0) {
-      await mysql.query(
-        `
-        UPDATE challenge_reward_claims
-        SET address = ?,
-            city = ?,
-            state = ?,
-            pin_code = ?
-        WHERE order_id = ?
-        `,
-        [address, nextCity || null, nextState || null, nextPin || null, id],
-      );
-    }
-    if (Number(row.banaCount || 0) > 0) {
-      await mysql.query(
-        `
-        UPDATE bana_lingam
-        SET address = ?,
-            postal_code = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE order_id = ?
-        `,
-        [address, nextPin || null, id],
-      );
-    }
-    if (Number(row.milestoneCount || 0) > 0) {
-      try {
+      if (editingContact) {
         await mysql.query(
           `
-          UPDATE milestone_reward_claims
+          UPDATE challenge_reward_claims
+          SET full_name = ?,
+              mobile = ?,
+              address = ?,
+              city = ?,
+              state = ?,
+              pin_code = ?
+          WHERE order_id = ?
+          `,
+          [
+            fullName,
+            mobile || null,
+            address,
+            nextCity || null,
+            nextState || null,
+            nextPin || null,
+            id,
+          ],
+        );
+      } else {
+        await mysql.query(
+          `
+          UPDATE challenge_reward_claims
           SET address = ?,
               city = ?,
               state = ?,
@@ -5156,6 +5365,73 @@ router.put('/orders/:id/delivery-address', async (req: Request, res: Response) =
           `,
           [address, nextCity || null, nextState || null, nextPin || null, id],
         );
+      }
+    }
+    if (Number(row.banaCount || 0) > 0) {
+      if (editingContact) {
+        await mysql.query(
+          `
+          UPDATE bana_lingam
+          SET full_name = ?,
+              mobile = ?,
+              email = ?,
+              address = ?,
+              postal_code = ?,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE order_id = ?
+          `,
+          [fullName, mobile || null, email || null, address, nextPin || null, id],
+        );
+      } else {
+        await mysql.query(
+          `
+          UPDATE bana_lingam
+          SET address = ?,
+              postal_code = ?,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE order_id = ?
+          `,
+          [address, nextPin || null, id],
+        );
+      }
+    }
+    if (Number(row.milestoneCount || 0) > 0) {
+      try {
+        if (editingContact) {
+          await mysql.query(
+            `
+            UPDATE milestone_reward_claims
+            SET full_name = ?,
+                mobile = ?,
+                address = ?,
+                city = ?,
+                state = ?,
+                pin_code = ?
+            WHERE order_id = ?
+            `,
+            [
+              fullName,
+              mobile || null,
+              address,
+              nextCity || null,
+              nextState || null,
+              nextPin || null,
+              id,
+            ],
+          );
+        } else {
+          await mysql.query(
+            `
+            UPDATE milestone_reward_claims
+            SET address = ?,
+                city = ?,
+                state = ?,
+                pin_code = ?
+            WHERE order_id = ?
+            `,
+            [address, nextCity || null, nextState || null, nextPin || null, id],
+          );
+        }
       } catch {
         // Older schema may lack some columns.
         await mysql.query(
@@ -5166,6 +5442,12 @@ router.put('/orders/:id/delivery-address', async (req: Request, res: Response) =
     }
 
     let remarks = String(row.remarks || '');
+    if (editingContact) {
+      remarks = upsertRemarkLine(remarks, 'Name', fullName);
+      remarks = upsertRemarkLine(remarks, 'Mobile', mobile);
+      remarks = upsertRemarkLine(remarks, 'Alternate Mobile', alternateMobile);
+      remarks = upsertRemarkLine(remarks, 'Email', email);
+    }
     remarks = upsertRemarkLine(remarks, 'Address', address);
     if (nextCity) {
       remarks = upsertRemarkLine(remarks, 'City', nextCity);
@@ -5213,21 +5495,31 @@ router.put('/orders/:id/delivery-address', async (req: Request, res: Response) =
     } catch {
       merge = null;
     }
+    let previousOrders: any[] = [];
+    try {
+      const {loadPreviousOrdersForPerson} = await import(
+        './orderPersonMatch.service'
+      );
+      previousOrders = await loadPreviousOrdersForPerson(id, rows[0], detail);
+    } catch {
+      previousOrders = [];
+    }
     return res.json({
       success: true,
-      message: 'Delivery address updated.',
+      message: 'Delivery details updated.',
       data: {
         ...detail,
         statusHistory,
         savedAddresses,
         merge,
+        previousOrders,
         ...(shopify ? {shopify} : {}),
       },
     });
   } catch (error: any) {
     return res.status(500).json({
       success: false,
-      message: error?.message || 'Unable to update delivery address.',
+      message: error?.message || 'Unable to update delivery details.',
     });
   }
 });
@@ -5781,6 +6073,44 @@ router.post('/orders/:id/ship-out-of-dtdc', async (req: Request, res: Response) 
     });
   }
 });
+
+/** Save platform and track ID for an Out of DTDC order. */
+router.put(
+  '/orders/:id/out-of-dtdc-tracking',
+  async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!id) {
+        return res
+          .status(400)
+          .json({success: false, message: 'Invalid order id.'});
+      }
+      const {saveOutOfDtdcTracking} = await import(
+        './deliveryPlatform.service'
+      );
+      const saved = await saveOutOfDtdcTracking({
+        orderId: id,
+        platformId: req.body?.platformId || req.body?.platform_id,
+        trackId: req.body?.trackId || req.body?.track_id,
+      });
+      await ensureOrderDetailJoins();
+      const rows = await mysql.query<any[]>(
+        `${orderDetailSelect} WHERE o.id = ? LIMIT 1`,
+        [id],
+      );
+      return res.json({
+        success: true,
+        message: 'Track ID saved.',
+        data: {...mapOrderDetail(rows[0]), ...saved},
+      });
+    } catch (error: any) {
+      return res.status(error?.statusCode || 500).json({
+        success: false,
+        message: error?.message || 'Unable to save track ID.',
+      });
+    }
+  },
+);
 
 /** Refresh DTDC tracking for one order (admin). */
 router.post('/orders/:id/dtdc-sync', async (req: Request, res: Response) => {
@@ -12111,7 +12441,30 @@ router.put('/activities/:key', async (req: Request, res: Response) => {
       eventDate: req.body?.eventDate,
       translations: req.body?.translations,
     });
-    return res.json({success: true, message: 'Saved.', data});
+    let notificationSent = false;
+    let notificationError = '';
+    const {wantsDailyActivityNotify} = await import(
+      './dailyActivityNotify.service'
+    );
+    if (wantsDailyActivityNotify(req.body?.notifyUsers)) {
+      const {notifyAnnaActivity} = await import('./dailyActivityNotify.service');
+      const {absoluteMediaUrl} = await import('../../utils/mediaUrl');
+      const saved = await (
+        await import('./activity.service')
+      ).getActivityForAdmin('annasantharpana');
+      const notified = await notifyAnnaActivity(saved, url =>
+        absoluteMediaUrl(req, url) || url,
+      );
+      notificationSent = notified.sent;
+      notificationError = notified.error;
+    }
+    return res.json({
+      success: true,
+      message: notificationError
+        ? 'Saved. The notification could not be sent.'
+        : 'Saved.',
+      data: {...data, notificationSent, notificationError},
+    });
   } catch (error: any) {
     return res.status(error?.statusCode || 500).json({
       success: false,
@@ -12160,14 +12513,37 @@ router.get('/other-activities', async (_req: Request, res: Response) => {
 
 router.post('/other-activities', async (req: Request, res: Response) => {
   try {
-    const {addOtherPosts, MAX_OTHER_POSTS} = await import(
+    const {addOtherPostsDetailed, MAX_OTHER_POSTS} = await import(
       './otherActivities.service'
     );
-    const posts = await addOtherPosts(req.body?.posts);
+    const {posts, created} = await addOtherPostsDetailed(req.body?.posts);
+    let notificationSent = false;
+    let notificationError = '';
+    let notificationCount = 0;
+    const {wantsDailyActivityNotify, notifyFeedPosts} = await import(
+      './dailyActivityNotify.service'
+    );
+    if (wantsDailyActivityNotify(req.body?.notifyUsers)) {
+      const {absoluteMediaUrl} = await import('../../utils/mediaUrl');
+      const notified = await notifyFeedPosts('other', created, url =>
+        absoluteMediaUrl(req, url) || url,
+      );
+      notificationSent = notified.sent;
+      notificationError = notified.error;
+      notificationCount = notified.sentCount;
+    }
     return res.json({
       success: true,
-      message: 'Posted.',
-      data: {posts, max: MAX_OTHER_POSTS},
+      message: notificationError
+        ? 'Posted. The notification could not be sent.'
+        : 'Posted.',
+      data: {
+        posts,
+        max: MAX_OTHER_POSTS,
+        notificationSent,
+        notificationError,
+        notificationCount,
+      },
     });
   } catch (error: any) {
     return res.status(error?.statusCode || 500).json({
@@ -12239,14 +12615,37 @@ router.get('/homam-activities', async (_req: Request, res: Response) => {
 
 router.post('/homam-activities', async (req: Request, res: Response) => {
   try {
-    const {addHomamPosts, MAX_OTHER_POSTS} = await import(
+    const {addHomamPostsDetailed, MAX_OTHER_POSTS} = await import(
       './otherActivities.service'
     );
-    const posts = await addHomamPosts(req.body?.posts);
+    const {posts, created} = await addHomamPostsDetailed(req.body?.posts);
+    let notificationSent = false;
+    let notificationError = '';
+    let notificationCount = 0;
+    const {wantsDailyActivityNotify, notifyFeedPosts} = await import(
+      './dailyActivityNotify.service'
+    );
+    if (wantsDailyActivityNotify(req.body?.notifyUsers)) {
+      const {absoluteMediaUrl} = await import('../../utils/mediaUrl');
+      const notified = await notifyFeedPosts('homam', created, url =>
+        absoluteMediaUrl(req, url) || url,
+      );
+      notificationSent = notified.sent;
+      notificationError = notified.error;
+      notificationCount = notified.sentCount;
+    }
     return res.json({
       success: true,
-      message: 'Posted.',
-      data: {posts, max: MAX_OTHER_POSTS},
+      message: notificationError
+        ? 'Posted. The notification could not be sent.'
+        : 'Posted.',
+      data: {
+        posts,
+        max: MAX_OTHER_POSTS,
+        notificationSent,
+        notificationError,
+        notificationCount,
+      },
     });
   } catch (error: any) {
     return res.status(error?.statusCode || 500).json({

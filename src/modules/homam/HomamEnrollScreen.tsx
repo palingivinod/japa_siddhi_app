@@ -14,7 +14,12 @@ import {
   getSavedFormComments,
   saveFormComments,
 } from '../../utils/savedFormComments';
-import {getNithyaHomamDakshina} from '../../utils/nithyaHomamDakshina';
+import {
+  getNithyaHomamDakshina,
+  getNithyaHomamIstDay,
+  getNithyaHomamNextPaymentMonthIndex,
+  NITHYA_HOMAM_MONTH_KEYS,
+} from '../../utils/nithyaHomamDakshina';
 import {MOBILE_DIGITS, digitsOnly, isMobile} from '../../utils/validators';
 
 const HomamEnrollScreen = () => {
@@ -26,12 +31,17 @@ const HomamEnrollScreen = () => {
   const [nakshatram, setNakshatram] = useState('');
   const [purpose, setPurpose] = useState('');
   const [comments, setComments] = useState('');
-  const [dakshina, setDakshina] = useState(() => getNithyaHomamDakshina());
+  const [paidAt, setPaidAt] = useState(() => new Date());
+  const dakshina = getNithyaHomamDakshina(paidAt);
+  const bookingDay = getNithyaHomamIstDay(paidAt);
+  const nextPaymentDate = `1 ${t(
+    NITHYA_HOMAM_MONTH_KEYS[getNithyaHomamNextPaymentMonthIndex(paidAt)],
+  )}`;
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      setDakshina(getNithyaHomamDakshina());
+      setPaidAt(new Date());
       const load = async () => {
         try {
           const [stored, profile, savedComments] = await Promise.all([
@@ -76,28 +86,34 @@ const HomamEnrollScreen = () => {
   );
 
   // Same slabs every month, by the day of the month the devotee pays (IST).
+  // Days 1-10 and 26+ are both ₹500, so highlight by the booking day.
   const slabLines = [
     {
-      amount: 500,
+      key: '1to10',
+      active: bookingDay <= 10,
       text:
         t('homamDakshina1to10') || '₹500 if you enroll from the 1st to the 10th',
     },
     {
-      amount: 300,
+      key: '11to20',
+      active: bookingDay >= 11 && bookingDay <= 20,
       text:
         t('homamDakshina11to20') ||
         '₹300 if you enroll from the 11th to the 20th',
     },
     {
-      amount: 200,
+      key: '21to25',
+      active: bookingDay >= 21 && bookingDay <= 25,
       text:
         t('homamDakshina21to25') ||
         '₹200 if you enroll from the 21st to the 25th',
     },
     {
-      amount: 100,
+      key: '26plus',
+      active: bookingDay >= 26,
       text:
-        t('homamDakshina26plus') || '₹100 if you enroll from the 26th onwards',
+        t('homamDakshina26plus', {date: nextPaymentDate}) ||
+        `₹500 if you enroll from the 26th onwards. This payment is consider for next month, Your next payment date is ${nextPaymentDate}.`,
     },
   ];
 
@@ -137,8 +153,9 @@ const HomamEnrollScreen = () => {
     void saveFormComments('nithya_homam', trimmedComments);
 
     // Recompute at pay time so IST day/month cannot go stale on an open screen.
-    const payAmount = getNithyaHomamDakshina();
-    setDakshina(payAmount);
+    const payAt = new Date();
+    const payAmount = getNithyaHomamDakshina(payAt);
+    setPaidAt(payAt);
 
     await startAppPayment({
       amount: payAmount,
@@ -216,10 +233,10 @@ const HomamEnrollScreen = () => {
         </Text>
         {slabLines.map(line => (
           <Text
-            key={line.amount}
+            key={line.key}
             style={[
               styles.dakshinaLine,
-              line.amount === dakshina && styles.dakshinaLineActive,
+              line.active && styles.dakshinaLineActive,
             ]}>
             {line.text}
           </Text>
@@ -228,10 +245,6 @@ const HomamEnrollScreen = () => {
           {t('homamDakshinaToday', {
             amount: dakshina.toLocaleString('en-IN'),
           })}
-        </Text>
-        <Text style={styles.dakshinaNext}>
-          {t('homamDakshinaEveryMonth') ||
-            'The same slabs apply every month, based on the date you pay.'}
         </Text>
       </View>
       <PrimaryButton
@@ -308,12 +321,5 @@ const styles = StyleSheet.create({
     color: Colors.sacredBrown,
     fontSize: 15,
     fontWeight: '800',
-  },
-  dakshinaNext: {
-    marginTop: 6,
-    color: Colors.textSecondary,
-    fontSize: 12.5,
-    fontWeight: '600',
-    lineHeight: 18,
   },
 });

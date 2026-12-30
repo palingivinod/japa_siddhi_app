@@ -258,17 +258,19 @@ const MonthlySupportThankYouScreen = () => {
           <Text style={styles.amountLabel}>
             {t('yourContribution') || 'Your Contribution'}
           </Text>
-          <Text style={styles.amountValue}>
-            {amountLabel}
-            {isAnna ? null : (
-              <Text style={styles.amountSuffix}> / Month</Text>
-            )}
-          </Text>
-          {isAnna && persons > 0 ? (
-            <Text style={styles.personsLine}>
-              {t('noOfPersonsLabel')}: {persons}
+          <View style={styles.amountRow}>
+            <Text style={styles.amountValue}>
+              {amountLabel}
+              {isAnna ? null : (
+                <Text style={styles.amountSuffix}> / Month</Text>
+              )}
             </Text>
-          ) : null}
+            {isAnna && persons > 0 ? (
+              <Text style={styles.personsLine}>
+                {t('noOfPersonsLabel')}: {persons}
+              </Text>
+            ) : null}
+          </View>
           {preferDatesText ? (
             <Text style={styles.preferDateLine}>On: {preferDatesText}</Text>
           ) : null}
@@ -277,16 +279,6 @@ const MonthlySupportThankYouScreen = () => {
           </Text>
           <Text style={styles.devoteeLine}>
             {t('devoteeLabel') || 'Devotee'}: {displayName}
-          </Text>
-        </View>
-
-        <View style={styles.shareBanner}>
-          <Text style={styles.shareBannerTitle}>
-            {t('shareYourSeva') || 'Share Your Seva'}
-          </Text>
-          <Text style={styles.shareBannerSub}>
-            {t('shareYourSevaSub') ||
-              'Inspire your family & friends to be a part of this divine journey'}
           </Text>
         </View>
 
@@ -313,6 +305,16 @@ const MonthlySupportThankYouScreen = () => {
               Japa Siddhi · Bilva Patra Trust
             </Text>
           </View>
+        </View>
+
+        <View style={styles.shareBanner}>
+          <Text style={styles.shareBannerTitle}>
+            {t('shareYourSeva') || 'Share Your Seva'}
+          </Text>
+          <Text style={styles.shareBannerSub}>
+            {t('shareYourSevaSub') ||
+              'Inspire your family & friends to be a part of this divine journey'}
+          </Text>
         </View>
 
         <Text style={styles.blessingInShot}>
@@ -448,89 +450,102 @@ const styles = StyleSheet.create({
   },
   amountCard: {
     backgroundColor: '#FFF8EA',
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1.5,
     borderColor: Colors.templeGold,
-    padding: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     alignItems: 'center',
     marginBottom: 14,
   },
   amountLabel: {
     color: Colors.leafGreen,
     fontWeight: '800',
-    fontSize: 13,
+    fontSize: 12,
+  },
+  amountRow: {
+    marginTop: 2,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    columnGap: 12,
+    rowGap: 2,
   },
   amountValue: {
-    marginTop: 6,
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: '800',
     color: Colors.sacredBrown,
   },
   amountSuffix: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     color: Colors.textSecondary,
   },
   personsLine: {
-    marginTop: 6,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '800',
     color: Colors.leafGreen,
   },
   preferDateLine: {
-    marginTop: 6,
-    fontSize: 14,
-    lineHeight: 20,
+    marginTop: 3,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '700',
     color: Colors.sacredBrown,
     textAlign: 'center',
   },
   amountFoot: {
-    marginTop: 8,
+    marginTop: 4,
+    fontSize: 12,
     color: Colors.textSecondary,
     fontWeight: '600',
+    textAlign: 'center',
   },
   devoteeLine: {
-    marginTop: 10,
+    marginTop: 4,
+    fontSize: 13,
     color: Colors.sacredBrown,
     fontWeight: '700',
+    textAlign: 'center',
   },
   shareBanner: {
     backgroundColor: '#B91C1C',
     borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    marginBottom: 14,
   },
   shareBannerTitle: {
     color: Colors.white,
     fontWeight: '800',
-    fontSize: 16,
+    fontSize: 15,
     textAlign: 'center',
   },
   shareBannerSub: {
-    marginTop: 4,
+    marginTop: 2,
     color: '#FEE2E2',
     fontWeight: '600',
-    fontSize: 12,
+    fontSize: 11,
     textAlign: 'center',
   },
   previewCard: {
-    flexDirection: 'row',
     backgroundColor: Colors.white,
     borderRadius: 16,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: Colors.templeGold,
-    padding: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     marginBottom: 14,
     alignItems: 'center',
   },
   avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 2,
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    borderWidth: 2.5,
     borderColor: Colors.templeGold,
+    marginBottom: 8,
   },
   avatarFallback: {
     backgroundColor: Colors.lightGold,
@@ -538,31 +553,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitial: {
-    fontSize: 28,
+    fontSize: 40,
     fontWeight: '800',
     color: Colors.sacredBrown,
   },
   previewCopy: {
-    flex: 1,
-    marginLeft: 12,
+    alignSelf: 'stretch',
+    alignItems: 'center',
   },
   previewName: {
     fontWeight: '800',
     color: Colors.sacredBrown,
-    fontSize: 15,
+    fontSize: 18,
     marginBottom: 4,
+    textAlign: 'center',
   },
   previewText: {
     color: Colors.textPrimary,
     fontWeight: '600',
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 21,
+    textAlign: 'center',
   },
   previewBrand: {
-    marginTop: 6,
+    marginTop: 8,
     color: Colors.leafGreen,
     fontWeight: '700',
-    fontSize: 11,
+    fontSize: 12,
+    textAlign: 'center',
   },
   blessingInShot: {
     textAlign: 'center',

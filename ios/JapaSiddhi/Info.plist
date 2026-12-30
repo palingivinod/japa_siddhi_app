@@ -73,6 +73,8 @@
 	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Japa Siddhi uses the camera so you can take a profile photo.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Japa Siddhi uses Face ID so you can log in quickly without a password or OTP.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Japa Siddhi uses the microphone so admins can record todo audio notes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

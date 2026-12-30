@@ -94,7 +94,14 @@ export const ADMIN_FRAMES: AdminFrame[] = [
     title: 'Out of DTDC',
     route: 'AdminOutOfDtdcOrders',
     status: 'done',
-    notes: 'Shipped outside DTDC; admin marks Delivered manually',
+    notes: 'Shipped outside DTDC; admin selects platform, saves track ID, and marks Delivered',
+  },
+  {
+    id: '13c',
+    title: 'Delivery Platforms',
+    route: 'AdminDeliveryPlatforms',
+    status: 'done',
+    notes: 'Platform name and tracking URL used by Out of DTDC orders',
   },
   {
     id: '14',

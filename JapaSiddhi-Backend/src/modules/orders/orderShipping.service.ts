@@ -172,14 +172,15 @@ const usableMobile = (value: unknown) => {
 };
 
 const parseRemarkLine = (remarks: string, label: string) => {
-  const match = String(remarks || '')
+  // Last match wins so an admin edit replaces the checkout value DTDC reads.
+  const matches = String(remarks || '')
     .split(/\r?\n|\s*\|\s*/)
     .map(line => line.trim())
-    .find(line => line.toLowerCase().startsWith(`${label.toLowerCase()}:`));
-  if (!match) {
+    .filter(line => line.toLowerCase().startsWith(`${label.toLowerCase()}:`));
+  if (!matches.length) {
     return '';
   }
-  return match.slice(label.length + 1).trim();
+  return matches[matches.length - 1].slice(label.length + 1).trim();
 };
 
 const parseAddressParts = (fullAddress: string) => {
@@ -231,6 +232,14 @@ let courierColumnsReady = false;
 
 export const ensureOrderCourierColumns = async (): Promise<void> => {
   if (courierColumnsReady) {
+    try {
+      const {ensureDeliveryPlatformSchema} = await import(
+        '../admin/deliveryPlatform.service'
+      );
+      await ensureDeliveryPlatformSchema();
+    } catch {
+      // Out of DTDC tracking columns are best-effort here.
+    }
     return;
   }
   const alters = [
@@ -260,6 +269,14 @@ export const ensureOrderCourierColumns = async (): Promise<void> => {
     } catch {
       // Column already exists / engine dialect difference.
     }
+  }
+  try {
+    const {ensureDeliveryPlatformSchema} = await import(
+      '../admin/deliveryPlatform.service'
+    );
+    await ensureDeliveryPlatformSchema();
+  } catch {
+    // Out of DTDC tracking columns are best-effort here.
   }
   courierColumnsReady = true;
 };
@@ -385,18 +402,18 @@ const resolveDestination = (row: any) => {
       clean(row.banaAddress),
   );
   const name =
+    parseRemarkLine(remarks, 'Name') ||
     clean(row.claimFullName) ||
     clean(row.banaFullName) ||
-    parseRemarkLine(remarks, 'Name') ||
     clean(row.customerName) ||
     'Devotee';
   const alternatePhone = usableMobile(parseAlternateMobile(remarks));
   // Skip placeholder profile mobiles (0000000000) so DTDC Phone is never zeros.
-  // Prefer real primary (claim/remarks/profile), then alternate as the Phone slot.
+  // Prefer the latest saved order mobile, then claim/bana/profile, then alternate.
   const primaryPhone =
+    usableMobile(parseRemarkLine(remarks, 'Mobile')) ||
     usableMobile(row.claimMobile) ||
     usableMobile(row.banaMobile) ||
-    usableMobile(parseRemarkLine(remarks, 'Mobile')) ||
     usableMobile(
       `${clean(row.customerMobileCode)}${clean(row.customerMobile)}`,
     ) ||
@@ -428,22 +445,22 @@ const resolveDestination = (row: any) => {
     .replace(/\D/g, '')
     .slice(0, 6);
   const pincode =
-    clean(row.claimPinCode).replace(/\D/g, '').slice(0, 6) ||
-    (banaPin && banaPin !== '000000' ? banaPin : '') ||
     parseRemarkLine(remarks, 'PIN').replace(/\D/g, '').slice(0, 6) ||
     parseRemarkLine(remarks, 'PIN Code').replace(/\D/g, '').slice(0, 6) ||
+    clean(row.claimPinCode).replace(/\D/g, '').slice(0, 6) ||
+    (banaPin && banaPin !== '000000' ? banaPin : '') ||
     fromAddress.pinCode ||
     (profilePin && profilePin !== '000000' ? profilePin : '');
   const city =
+    parseRemarkLine(remarks, 'City') ||
     clean(row.claimCity) ||
     clean(row.banaCityName) ||
-    parseRemarkLine(remarks, 'City') ||
     fromAddress.city ||
     clean(row.profileCityName);
   const state =
+    parseRemarkLine(remarks, 'State') ||
     clean(row.claimState) ||
     clean(row.banaStateName) ||
-    parseRemarkLine(remarks, 'State') ||
     fromAddress.state ||
     clean(row.profileStateName);
 
@@ -460,7 +477,10 @@ const resolveDestination = (row: any) => {
     pincode,
     city,
     state,
-    email: clean(row.customerEmail) || clean(row.banaEmail),
+    email:
+      parseRemarkLine(remarks, 'Email') ||
+      clean(row.banaEmail) ||
+      clean(row.customerEmail),
   };
 };
 

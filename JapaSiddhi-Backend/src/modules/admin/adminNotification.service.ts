@@ -121,6 +121,13 @@ const ensureQueueTable = async () => {
   } catch {
     // Column already exists.
   }
+  try {
+    await mysql.query(
+      `ALTER TABLE admin_notification_queue ADD COLUMN delivery_json TEXT NULL`,
+    );
+  } catch {
+    // Column already exists.
+  }
   queueReady = true;
 };
 
@@ -199,6 +206,14 @@ const isTestTarget = (raw: string) => {
     .toLowerCase()
     .replace(/\s+/g, '_');
   return value === 'test';
+};
+
+const isExcelTarget = (raw: string) => {
+  const value = String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '_');
+  return value === 'excel' || value === 'from_excel';
 };
 
 /**
@@ -450,9 +465,11 @@ const loadRecipientsByIds = async (userIds: number[]) => {
   if (!ids.length) {
     return [];
   }
-  const placeholders = ids.map(() => '?').join(',');
   const selectCols = `
     u.id,
+    u.full_name AS fullName,
+    u.mobile_number AS mobileNumber,
+    u.user_code AS userCode,
     u.fcm_token AS fcmToken,
     COALESCE(us.language_code, l.code, 'en') AS langCode
   `;
@@ -460,32 +477,43 @@ const loadRecipientsByIds = async (userIds: number[]) => {
     LEFT JOIN user_settings us ON us.user_id = u.id
     LEFT JOIN languages l ON l.id = u.preferred_language_id
   `;
-  try {
-    return await mysql.query<any[]>(
-      `
-      SELECT ${selectCols}
-      FROM users u
-      ${joins}
-      WHERE u.deleted_at IS NULL
-        AND u.id IN (${placeholders})
-      `,
-      ids,
-    );
-  } catch (err) {
-    console.warn('loadRecipientsByIds primary query failed, using fallback:', err);
-    return mysql.query<any[]>(
-      `
-      SELECT
-        u.id,
-        u.fcm_token AS fcmToken,
-        'en' AS langCode
-      FROM users u
-      WHERE u.deleted_at IS NULL
-        AND u.id IN (${placeholders})
-      `,
-      ids,
-    );
+  const rows: any[] = [];
+  for (let i = 0; i < ids.length; i += 400) {
+    const chunk = ids.slice(i, i + 400);
+    const placeholders = chunk.map(() => '?').join(',');
+    try {
+      const found = await mysql.query<any[]>(
+        `
+        SELECT ${selectCols}
+        FROM users u
+        ${joins}
+        WHERE u.deleted_at IS NULL
+          AND u.id IN (${placeholders})
+        `,
+        chunk,
+      );
+      rows.push(...(found || []));
+    } catch (err) {
+      console.warn('loadRecipientsByIds primary query failed, using fallback:', err);
+      const found = await mysql.query<any[]>(
+        `
+        SELECT
+          u.id,
+          u.full_name AS fullName,
+          u.mobile_number AS mobileNumber,
+          u.user_code AS userCode,
+          u.fcm_token AS fcmToken,
+          'en' AS langCode
+        FROM users u
+        WHERE u.deleted_at IS NULL
+          AND u.id IN (${placeholders})
+        `,
+        chunk,
+      );
+      rows.push(...(found || []));
+    }
   }
+  return rows;
 };
 
 const parseRecipientIds = (raw: unknown): number[] => {
@@ -544,6 +572,7 @@ const tryPush = async (
     return {
       pushSent: 0,
       pushFailed: 0,
+      failedTokens: [] as string[],
       pushSkipped: 'quiet_hours_6am_to_10pm_ist' as string | null,
     };
   }
@@ -553,6 +582,7 @@ const tryPush = async (
     return {
       pushSent: 0,
       pushFailed: 0,
+      failedTokens: [] as string[],
       pushSkipped: 'no_tokens' as string | null,
     };
   }
@@ -560,7 +590,8 @@ const tryPush = async (
     const {getFirebaseInitError} = await import('../../firebase/firebase');
     return {
       pushSent: 0,
-      pushFailed: 0,
+      pushFailed: unique.length,
+      failedTokens: unique,
       pushSkipped: (getFirebaseInitError() ||
         'firebase_not_configured') as string | null,
     };
@@ -580,6 +611,7 @@ const tryPush = async (
     const CHUNK = 500;
     let pushSent = 0;
     let pushFailed = 0;
+    const failedTokens: string[] = [];
     let firstError: string | null = null;
     const payloadBase = {
       data: {
@@ -621,6 +653,11 @@ const tryPush = async (
       });
       pushSent += result.successCount || 0;
       pushFailed += result.failureCount || 0;
+      (result.responses || []).forEach((item, index) => {
+        if (!item.success && chunk[index]) {
+          failedTokens.push(chunk[index]);
+        }
+      });
       if (!firstError) {
         const err = (result.responses || []).find(r => !r.success)?.error
           ?.message;
@@ -632,6 +669,7 @@ const tryPush = async (
     return {
       pushSent,
       pushFailed,
+      failedTokens,
       pushSkipped:
         pushSent === 0
           ? (firstError || 'push_failed')
@@ -641,6 +679,7 @@ const tryPush = async (
     return {
       pushSent: 0,
       pushFailed: unique.length,
+      failedTokens: unique,
       pushSkipped: error?.message || 'push_failed',
     };
   }
@@ -664,6 +703,9 @@ const routingExtraKeys = [
   'productId',
   'contentKind',
   'screen',
+  'activityKind',
+  'feed',
+  'postId',
 ] as const;
 
 const buildRoutingPushExtra = (
@@ -745,6 +787,10 @@ export const deliverAdminNotification = async (input: {
     : '';
 
   const tokensByLang: Record<string, string[]> = {};
+  const tokenOwners = new Map<string, number[]>();
+  const inboxOk = new Set<number>();
+  const noToken = new Set<number>();
+  const recipientById = new Map<number, any>();
   let inboxCreated = 0;
 
   // Build clean, sanitized translation map so mobile in-app list can dynamically switch language
@@ -767,6 +813,7 @@ export const deliverAdminNotification = async (input: {
   for (const user of recipients || []) {
     const userId = Number(user.id);
     if (!userId) continue;
+    recipientById.set(userId, user);
 
     const userLang = String(user.langCode || 'en').toLowerCase();
     const userTrans = parsedTrans[userLang] || parsedTrans['en'] || {};
@@ -803,6 +850,7 @@ export const deliverAdminNotification = async (input: {
         extraData: slimExtra,
       });
       inboxCreated += 1;
+      inboxOk.add(userId);
     } catch (err) {
       console.warn('Admin notify inbox create failed for user', userId, err);
     }
@@ -813,12 +861,18 @@ export const deliverAdminNotification = async (input: {
         tokensByLang[userLang] = [];
       }
       tokensByLang[userLang].push(fcm);
+      const owners = tokenOwners.get(fcm) || [];
+      owners.push(userId);
+      tokenOwners.set(fcm, owners);
+    } else {
+      noToken.add(userId);
     }
   }
 
   let totalPushSent = 0;
   let totalPushFailed = 0;
   let lastPushSkipped: string | null = null;
+  const failedPushUsers = new Set<number>();
 
   for (const [langCode, tokens] of Object.entries(tokensByLang)) {
     const langTrans = parsedTrans[langCode] || parsedTrans['en'] || {};
@@ -843,8 +897,75 @@ export const deliverAdminNotification = async (input: {
     );
     totalPushSent += pushResult.pushSent;
     totalPushFailed += pushResult.pushFailed;
+    (pushResult.failedTokens || []).forEach(token => {
+      (tokenOwners.get(token) || []).forEach(userId => failedPushUsers.add(userId));
+    });
     if (pushResult.pushSkipped) {
       lastPushSkipped = pushResult.pushSkipped;
+      if (pushResult.pushSkipped !== 'quiet_hours_6am_to_10pm_ist') {
+        tokens.forEach(token => {
+          (tokenOwners.get(token) || []).forEach(userId =>
+            failedPushUsers.add(userId),
+          );
+        });
+      }
+    }
+  }
+
+  const notReceived: Array<{
+    id: number;
+    name: string;
+    userCode: string;
+    mobile: string;
+    reason: string;
+  }> = [];
+  if (targetedIds.length) {
+    const person = (userId: number) => {
+      const user = recipientById.get(userId) || {};
+      return {
+        id: userId,
+        name: String(user.fullName || 'Devotee').trim() || 'Devotee',
+        userCode: String(user.userCode || '').trim(),
+        mobile: String(user.mobileNumber || '').trim(),
+      };
+    };
+    for (const userId of targetedIds) {
+      if (!recipientById.has(userId)) {
+        notReceived.push({
+          ...person(userId),
+          reason: 'Account not found.',
+        });
+        continue;
+      }
+      if (!inboxOk.has(userId) && failedPushUsers.has(userId)) {
+        notReceived.push({
+          ...person(userId),
+          reason: 'Could not save in the app, and the phone alert failed.',
+        });
+        continue;
+      }
+      if (!inboxOk.has(userId)) {
+        notReceived.push({
+          ...person(userId),
+          reason: 'Could not save this notification in the app.',
+        });
+        continue;
+      }
+      if (noToken.has(userId)) {
+        notReceived.push({
+          ...person(userId),
+          reason: 'Saved in the app. This phone has no notification token.',
+        });
+        continue;
+      }
+      if (failedPushUsers.has(userId)) {
+        notReceived.push({
+          ...person(userId),
+          reason: lastPushSkipped === 'quiet_hours_6am_to_10pm_ist'
+            ? 'Saved in the app. Phone alert waited for notification hours.'
+            : 'Saved in the app. Phone alert did not reach this device.',
+        });
+      }
     }
   }
 
@@ -854,6 +975,95 @@ export const deliverAdminNotification = async (input: {
     pushSent: totalPushSent,
     pushFailed: totalPushFailed,
     pushSkipped: totalPushSent > 0 ? null : lastPushSkipped,
+    notReceived,
+    notReceivedCount: notReceived.length,
+  };
+};
+
+const saveDeliveryResult = async (
+  queueId: number | null,
+  delivered: {
+    recipientCount?: number;
+    inboxCreated?: number;
+    pushSent?: number;
+    pushFailed?: number;
+    pushSkipped?: string | null;
+    notReceived?: any[];
+    notReceivedCount?: number;
+  },
+) => {
+  if (!queueId) {
+    return;
+  }
+  const notReceived = Array.isArray(delivered.notReceived)
+    ? delivered.notReceived.slice(0, 1000)
+    : [];
+  try {
+    await mysql.query(
+      `
+      UPDATE admin_notification_queue
+      SET delivery_json = ?
+      WHERE id = ?
+      `,
+      [
+        JSON.stringify({
+          recipientCount: Number(delivered.recipientCount || 0),
+          inboxCreated: Number(delivered.inboxCreated || 0),
+          pushSent: Number(delivered.pushSent || 0),
+          pushFailed: Number(delivered.pushFailed || 0),
+          pushSkipped: delivered.pushSkipped || null,
+          notReceivedCount: Number(
+            delivered.notReceivedCount || notReceived.length,
+          ),
+          notReceived,
+        }),
+        queueId,
+      ],
+    );
+  } catch (err) {
+    console.warn('admin notification delivery_json save failed:', err);
+  }
+};
+
+export const getAdminNotificationDelivery = async (queueId: number) => {
+  await ensureQueueTable();
+  const id = Number(queueId) || 0;
+  if (!id) {
+    const error: any = new Error('Notification id is required.');
+    error.statusCode = 400;
+    throw error;
+  }
+  const rows = await mysql.query<any[]>(
+    `
+    SELECT id, status, recipient_count AS recipientCount, delivery_json AS deliveryJson
+    FROM admin_notification_queue
+    WHERE id = ?
+    LIMIT 1
+    `,
+    [id],
+  );
+  const row = rows?.[0];
+  if (!row) {
+    const error: any = new Error('Notification send was not found.');
+    error.statusCode = 404;
+    throw error;
+  }
+  let delivery: any = null;
+  try {
+    delivery = row.deliveryJson ? JSON.parse(String(row.deliveryJson)) : null;
+  } catch {
+    delivery = null;
+  }
+  return {
+    queueId: id,
+    status: String(row.status || ''),
+    recipientCount: Number(row.recipientCount || delivery?.recipientCount || 0),
+    inboxCreated: Number(delivery?.inboxCreated || 0),
+    pushSent: Number(delivery?.pushSent || 0),
+    pushFailed: Number(delivery?.pushFailed || 0),
+    pushSkipped: delivery?.pushSkipped || null,
+    notReceivedCount: Number(delivery?.notReceivedCount || 0),
+    notReceived: Array.isArray(delivery?.notReceived) ? delivery.notReceived : [],
   };
 };
 
@@ -1214,6 +1424,9 @@ export const flushDueAdminNotifications = async () => {
         `,
         [result.recipientCount, now, job.id],
       );
+      if (userIds.length) {
+        await saveDeliveryResult(Number(job.id), result);
+      }
     } catch (error) {
       console.warn(`Scheduled admin notification ${job.id} failed:`, error);
       await mysql.query(
@@ -1383,6 +1596,27 @@ export const sendAdminNotification = async (input: {
       resolved.email ||
       resolved.mobileNumber ||
       `user #${resolved.id}`;
+  }
+  if (isExcelTarget(String(input.targetRaw || '')) && !userIds.length) {
+    const error: any = new Error(
+      'Upload the Excel sheet and match at least one user before sending.',
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+  if (isExcelTarget(String(input.targetRaw || '')) && userIds.length) {
+    const existing = await loadRecipientsByIds(userIds);
+    const allowed = new Set(
+      (existing || []).map(row => Number(row.id)).filter(id => id > 0),
+    );
+    userIds = userIds.filter(id => allowed.has(id));
+    if (!userIds.length) {
+      const error: any = new Error(
+        'None of the Excel users could be found. Upload the sheet again.',
+      );
+      error.statusCode = 400;
+      throw error;
+    }
   }
   const target = userIds.length ? 'all' : mapTarget(input.targetRaw);
   const schedule = String(input.scheduleRaw || 'now').trim().toLowerCase();
@@ -1603,6 +1837,9 @@ export const sendAdminNotification = async (input: {
     deliverAdminNotification(deliveryInput)
       .then(async delivered => {
         await finalizeQueue('SENT', delivered.recipientCount);
+        if (userIds.length) {
+          await saveDeliveryResult(queueId, delivered);
+        }
         console.log(
           `[Admin notify] queue #${queueId || '-'} done: inbox=${delivered.inboxCreated} push=${delivered.pushSent}`,
         );

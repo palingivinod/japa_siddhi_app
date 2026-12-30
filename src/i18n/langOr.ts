@@ -704,7 +704,8 @@ export const or: TranslationDict = {
   homamDakshina1to10: '₹500 ଯଦି ଆପଣ 1 ରୁ 10 ତାରିଖ ମଧ୍ୟରେ ନାମ ଲେଖନ୍ତି',
   homamDakshina11to20: '₹300 ଯଦି ଆପଣ 11 ରୁ 20 ତାରିଖ ମଧ୍ୟରେ ନାମ ଲେଖନ୍ତି',
   homamDakshina21to25: '₹200 ଯଦି ଆପଣ 21 ରୁ 25 ତାରିଖ ମଧ୍ୟରେ ନାମ ଲେଖନ୍ତି',
-  homamDakshina26plus: '₹100 ଯଦି ଆପଣ 26 ତାରିଖରୁ ନାମ ଲେଖନ୍ତି',
+  homamDakshina26plus:
+    '₹500 ଯଦି ଆପଣ 26 ତାରିଖରୁ ନାମ ଲେଖନ୍ତି। ଏହି ଦେୟ ପରବର୍ତ୍ତୀ ମାସ ପାଇଁ ଗଣାଯିବ, ଆପଣଙ୍କ ପରବର୍ତ୍ତୀ ଦେୟ ତାରିଖ {{date}}।',
   homamDakshinaToday: 'ଆଜି ଆପଣଙ୍କ ଦକ୍ଷିଣା: ₹{{amount}}',
   annaUpdatesTitle: 'ଅନ୍ନଦାନ ଅପଡେଟ୍',
   annaUpdatesStrip: 'ଅନ୍ନଦାନ ଅପଡେଟ୍',

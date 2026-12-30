@@ -725,6 +725,7 @@ const NotificationsScreen = () => {
                 const localized = getLocalizedNotification(item, language);
                 const isAdmin =
                   String(item.actionType || '') === 'ADMIN_BROADCAST' ||
+                  String(item.actionType || '').startsWith('DAILY_ACTIVITY_') ||
                   String(extra.category || '')
                     .toLowerCase()
                     .includes('announcement');
@@ -769,7 +770,9 @@ const NotificationsScreen = () => {
                   extra.audio ||
                   null;
                 const noteAudio = resolveMediaUrl(rawAudio);
-                const templateMedia = parseTemplateMedia(item.mediaList);
+                const templateMedia = parseTemplateMedia(
+                  item.mediaList || extra.mediaList,
+                );
                 const extraMedia = (
                   type: 'image' | 'video' | 'audio',
                   shown: string | null | undefined,

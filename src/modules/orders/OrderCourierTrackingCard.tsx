@@ -35,24 +35,64 @@ const buildDtdcTrackUrl = (awb: string): string => {
 const resolveTrackingUrl = (_order: any, awb: string): string =>
   buildDtdcTrackUrl(awb);
 
+const isOutOfDtdcOrder = (order: any): boolean => {
+  const channel = String(order?.shippingChannel || order?.shipping_channel || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+  return (
+    channel === 'OUT_OF_DTDC' ||
+    channel === 'OUTSIDE_DTDC' ||
+    channel === 'NON_DTDC'
+  );
+};
+
+const resolveOutTrackId = (order: any): string =>
+  String(order?.outDtdcTrackId || order?.out_dtdc_track_id || '').trim();
+
+const urlHasTrackId = (url: string, trackId: string): boolean => {
+  if (!url || !trackId) {
+    return false;
+  }
+  return url.includes(trackId) || url.includes(encodeURIComponent(trackId));
+};
+
 type Props = {
   order: any;
   compact?: boolean;
 };
 
 /**
- * Per-order DTDC AWB + public track link (one unique link per consignment).
+ * Per-order tracking card.
+ * DTDC orders keep the AWB + DTDC link. Out of DTDC orders show the saved
+ * platform track ID and that platform's tracking link.
  */
 const OrderCourierTrackingCard = ({order, compact}: Props) => {
   const {t} = useLanguage();
-  const awb = resolveAwb(order);
-  if (!awb) {
+  const outOfDtdc = isOutOfDtdcOrder(order);
+  const outTrackId = outOfDtdc ? resolveOutTrackId(order) : '';
+  const awb = outOfDtdc ? '' : resolveAwb(order);
+  const trackValue = outOfDtdc ? outTrackId : awb;
+  if (!trackValue) {
     return null;
   }
-  const trackingUrl = resolveTrackingUrl(order, awb);
-  const courierName =
-    String(order?.courierName || order?.courier_name || 'DTDC').trim() ||
-    'DTDC';
+  const courierName = outOfDtdc
+    ? String(
+        order?.outDtdcPlatformName ||
+          order?.out_dtdc_platform_name ||
+          order?.courierName ||
+          'Post',
+      ).trim() || 'Post'
+    : String(order?.courierName || order?.courier_name || 'DTDC').trim() ||
+      'DTDC';
+  const trackingUrl = outOfDtdc
+    ? String(
+        order?.trackingUrl ||
+          order?.courierTrackingUrl ||
+          order?.courier_tracking_url ||
+          '',
+      ).trim()
+    : resolveTrackingUrl(order, awb);
 
   const statusLabel =
     formatCourierStatusLabel(order, t) ||
@@ -62,53 +102,71 @@ const OrderCourierTrackingCard = ({order, compact}: Props) => {
     Clipboard.setString(value);
     if (Platform.OS === 'android') {
       ToastAndroid.show(
-        t('copiedToClipboard') || `${t('copyAwb')} ${t('awbNumberLabel')}`,
+        outOfDtdc
+          ? t('copiedToClipboard') || `${t('copyAwb')} ${t('trackIdLabel')}`
+          : t('copiedToClipboard') || `${t('copyAwb')} ${t('awbNumberLabel')}`,
         ToastAndroid.SHORT,
       );
     }
   };
 
   const openTrack = () => {
-    if (!trackingUrl) {
+    const fallback = outOfDtdc
+      ? trackingUrl ||
+        (courierName.toLowerCase() === 'dtdc'
+          ? 'https://www.dtdc.com/track-your-shipment/'
+          : 'https://www.indiapost.gov.in/')
+      : 'https://www.dtdc.com/track-your-shipment/';
+    const target = trackingUrl || fallback;
+    if (!target) {
       return;
     }
-    Linking.openURL(trackingUrl).catch(() => {
-      Linking.openURL(
-        'https://www.dtdc.com/track-your-shipment/',
-      ).catch(() => {});
+    Linking.openURL(target).catch(() => {
+      Linking.openURL(fallback).catch(() => {});
     });
   };
 
   const title = t('dtdcTrackingTitle', {courier: courierName});
   const titleWithStatus = statusLabel ? `${title} · ${statusLabel}` : title;
+  const idLabel = outOfDtdc ? t('trackIdLabel') : t('awbNumberLabel');
+  const trackButton = outOfDtdc
+    ? courierName.toUpperCase() === 'DTDC'
+      ? t('trackOnDtdc')
+      : t('trackOnPlatform', {courier: courierName})
+    : t('trackOnDtdc');
+  const hint = outOfDtdc
+    ? urlHasTrackId(trackingUrl, trackValue)
+      ? t('platformTrackHintFilled', {courier: courierName})
+      : t('platformTrackHint', {courier: courierName})
+    : t('awbTrackHint');
 
   return (
     <View style={[styles.card, compact && styles.cardCompact]}>
       <Text style={styles.title}>{titleWithStatus}</Text>
       <View style={styles.row}>
         <View style={styles.copyCol}>
-          <Text style={styles.label}>{t('awbNumberLabel')}</Text>
+          <Text style={styles.label}>{idLabel}</Text>
           <Text selectable style={styles.awb}>
-            {awb}
+            {trackValue}
           </Text>
         </View>
         <TouchableOpacity
           style={styles.copyBtn}
-          onPress={() => copyText(awb)}
+          onPress={() => copyText(trackValue)}
           activeOpacity={0.75}
           hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
           <Text style={styles.copyBtnText}>{t('copyAwb')}</Text>
         </TouchableOpacity>
       </View>
-      {trackingUrl ? (
+      {trackingUrl || outOfDtdc ? (
         <TouchableOpacity
           style={styles.trackBtn}
           onPress={openTrack}
           activeOpacity={0.8}>
-          <Text style={styles.trackBtnText}>{t('trackOnDtdc')}</Text>
+          <Text style={styles.trackBtnText}>{trackButton}</Text>
         </TouchableOpacity>
       ) : null}
-      <Text style={styles.hint}>{t('awbTrackHint')}</Text>
+      <Text style={styles.hint}>{hint}</Text>
     </View>
   );
 };

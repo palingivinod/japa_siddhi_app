@@ -15,6 +15,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import {makeSearchParams} from '../../utils/urlCompat';
 import {TemplateMedia} from '../../services/activities';
 import AdminMultiMediaPicker, {firstMediaUrl} from './AdminMultiMediaPicker';
 
@@ -103,7 +104,7 @@ const AdminHomamMasterListScreen = () => {
     }
     setError('');
     try {
-      const params = new URLSearchParams();
+      const params = makeSearchParams();
       if (search.trim()) {
         params.set('search', search.trim());
       }

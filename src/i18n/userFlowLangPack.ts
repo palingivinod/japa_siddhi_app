@@ -90,6 +90,12 @@ export const userFlowLangPack: Record<string, Pack> = {
     awbNumberLabel: 'AWB नंबर',
     trackOnDtdc: 'DTDC पर ट्रैक करें',
     awbTrackHint: 'इस ऑर्डर को ट्रैक करने के लिए यही AWB DTDC पर उपयोग करें।',
+    trackIdLabel: 'ट्रैक आईडी',
+    trackOnPlatform: '{{courier}} पर ट्रैक करें',
+    platformTrackHint:
+      'यह आईडी कॉपी करें, {{courier}} पर ट्रैक करें दबाएँ, फिर आईडी पेस्ट करके ट्रैक करें।',
+    platformTrackHintFilled:
+      'ट्रैक करें दबाएँ, {{courier}} इस आईडी के साथ खुल जाएगा।',
     copyAwb: 'कॉपी',
     currentStatusPrefix: 'वर्तमान स्थिति: {{status}}',
     courierStatusDispatched: 'डिस्पैच हुआ',
@@ -193,6 +199,12 @@ export const userFlowLangPack: Record<string, Pack> = {
     awbNumberLabel: 'AWB నంబర్',
     trackOnDtdc: 'DTDCలో ట్రాక్ చేయండి',
     awbTrackHint: 'ఈ ఆర్డర్‌ను ట్రాక్ చేయడానికి ఈ AWBని DTDCలో ఉపయోగించండి.',
+    trackIdLabel: 'ట్రాక్ ఐడీ',
+    trackOnPlatform: '{{courier}}లో ట్రాక్ చేయండి',
+    platformTrackHint:
+      'ఈ ఐడీని కాపీ చేసి, {{courier}}లో ట్రాక్ చేయండి నొక్కి, ఐడీని పేస్ట్ చేసి ట్రాక్ చేయండి.',
+    platformTrackHintFilled:
+      'ట్రాక్ చేయండి నొక్కితే {{courier}} ఈ ఐడీతో తెరుచుకుంటుంది.',
     copyAwb: 'కాపీ',
     currentStatusPrefix: 'ప్రస్తుత స్థితి: {{status}}',
     courierStatusDispatched: 'డిస్పాచ్ అయింది',
@@ -295,6 +307,12 @@ export const userFlowLangPack: Record<string, Pack> = {
     awbNumberLabel: 'AWB ಸಂಖ್ಯೆ',
     trackOnDtdc: 'DTDC ನಲ್ಲಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',
     awbTrackHint: 'ಈ ಆರ್ಡರ್ ಅನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಲು ಈ AWB ಅನ್ನು DTDC ನಲ್ಲಿ ಬಳಸಿ.',
+    trackIdLabel: 'ಟ್ರ್ಯಾಕ್ ಐಡಿ',
+    trackOnPlatform: '{{courier}} ನಲ್ಲಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',
+    platformTrackHint:
+      'ಈ ಐಡಿಯನ್ನು ನಕಲಿಸಿ, {{courier}} ನಲ್ಲಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ ಒತ್ತಿ, ನಂತರ ಐಡಿಯನ್ನು ಅಂಟಿಸಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ.',
+    platformTrackHintFilled:
+      'ಟ್ರ್ಯಾಕ್ ಮಾಡಿ ಒತ್ತಿದರೆ {{courier}} ಈ ಐಡಿಯೊಂದಿಗೆ ತೆರೆಯುತ್ತದೆ.',
     copyAwb: 'ನಕಲಿಸಿ',
     currentStatusPrefix: 'ಪ್ರಸ್ತುತ ಸ್ಥಿತಿ: {{status}}',
     courierStatusDispatched: 'ಡಿಸ್ಪ್ಯಾಚ್ ಆಗಿದೆ',
@@ -397,6 +415,12 @@ export const userFlowLangPack: Record<string, Pack> = {
     awbNumberLabel: 'AWB எண்',
     trackOnDtdc: 'DTDC இல் கண்காணிக்கவும்',
     awbTrackHint: 'இந்த ஆர்டரைக் கண்காணிக்க இந்த AWB ஐ DTDC இல் பயன்படுத்தவும்.',
+    trackIdLabel: 'டிராக் ஐடி',
+    trackOnPlatform: '{{courier}} இல் கண்காணிக்கவும்',
+    platformTrackHint:
+      'இந்த ஐடியை நகலெடுத்து, {{courier}} இல் கண்காணிக்கவும் என்பதைத் தட்டி, ஐடியை ஒட்டி கண்காணிக்கவும்.',
+    platformTrackHintFilled:
+      'கண்காணிக்கவும் என்பதைத் தட்டினால் {{courier}} இந்த ஐடியுடன் திறக்கும்.',
     copyAwb: 'நகலெடு',
     currentStatusPrefix: 'தற்போதைய நிலை: {{status}}',
     courierStatusDispatched: 'அனுப்பப்பட்டது',
@@ -499,6 +523,12 @@ export const userFlowLangPack: Record<string, Pack> = {
     awbNumberLabel: 'AWB നമ്പർ',
     trackOnDtdc: 'DTDCയിൽ ട്രാക്ക് ചെയ്യുക',
     awbTrackHint: 'ഈ ഓർഡർ ട്രാക്ക് ചെയ്യാൻ ഈ AWB DTDCയിൽ ഉപയോഗിക്കുക.',
+    trackIdLabel: 'ട്രാക്ക് ഐഡി',
+    trackOnPlatform: '{{courier}}-ൽ ട്രാക്ക് ചെയ്യുക',
+    platformTrackHint:
+      'ഈ ഐഡി പകർത്തി, {{courier}}-ൽ ട്രാക്ക് ചെയ്യുക അമർത്തി, ഐഡി ഒട്ടിച്ച് ട്രാക്ക് ചെയ്യുക.',
+    platformTrackHintFilled:
+      'ട്രാക്ക് ചെയ്യുക അമർത്തിയാൽ {{courier}} ഈ ഐഡിയോടെ തുറക്കും.',
     copyAwb: 'പകർത്തുക',
     currentStatusPrefix: 'നിലവിലെ നില: {{status}}',
     courierStatusDispatched: 'ഡിസ്പാച്ച് ചെയ്തു',
@@ -601,6 +631,12 @@ export const userFlowLangPack: Record<string, Pack> = {
     awbNumberLabel: 'AWB क्रमांक',
     trackOnDtdc: 'DTDC वर ट्रॅक करा',
     awbTrackHint: 'ही ऑर्डर ट्रॅक करण्यासाठी हा AWB DTDC वर वापरा.',
+    trackIdLabel: 'ट्रॅक आयडी',
+    trackOnPlatform: '{{courier}} वर ट्रॅक करा',
+    platformTrackHint:
+      'हा आयडी कॉपी करा, {{courier}} वर ट्रॅक करा दाबा, नंतर आयडी पेस्ट करून ट्रॅक करा.',
+    platformTrackHintFilled:
+      'ट्रॅक करा दाबल्यास {{courier}} या आयडीसह उघडेल.',
     copyAwb: 'कॉपी',
     currentStatusPrefix: 'सध्याची स्थिती: {{status}}',
     courierStatusDispatched: 'डिस्पॅच झाले',
@@ -703,6 +739,12 @@ export const userFlowLangPack: Record<string, Pack> = {
     awbNumberLabel: 'AWB নম্বর',
     trackOnDtdc: 'DTDC-তে ট্র্যাক করুন',
     awbTrackHint: 'এই অর্ডার ট্র্যাক করতে এই AWB DTDC-তে ব্যবহার করুন।',
+    trackIdLabel: 'ট্র্যাক আইডি',
+    trackOnPlatform: '{{courier}}-এ ট্র্যাক করুন',
+    platformTrackHint:
+      'এই আইডি কপি করুন, {{courier}}-এ ট্র্যাক করুন চাপুন, তারপর আইডি পেস্ট করে ট্র্যাক করুন।',
+    platformTrackHintFilled:
+      'ট্র্যাক করুন চাপলে {{courier}} এই আইডিসহ খুলবে।',
     copyAwb: 'কপি',
     currentStatusPrefix: 'বর্তমান অবস্থা: {{status}}',
     courierStatusDispatched: 'ডিসপ্যাচ হয়েছে',
@@ -805,6 +847,12 @@ export const userFlowLangPack: Record<string, Pack> = {
     awbNumberLabel: 'AWB ନମ୍ବର',
     trackOnDtdc: 'DTDC ରେ ଟ୍ରାକ୍ କରନ୍ତୁ',
     awbTrackHint: 'ଏହି ଅର୍ଡର ଟ୍ରାକ୍ କରିବାକୁ ଏହି AWB କୁ DTDC ରେ ବ୍ୟବହାର କରନ୍ତୁ।',
+    trackIdLabel: 'ଟ୍ରାକ୍ ଆଇଡି',
+    trackOnPlatform: '{{courier}} ରେ ଟ୍ରାକ୍ କରନ୍ତୁ',
+    platformTrackHint:
+      'ଏହି ଆଇଡି କପି କରନ୍ତୁ, {{courier}} ରେ ଟ୍ରାକ୍ କରନ୍ତୁ ଦବାନ୍ତୁ, ତାପରେ ଆଇଡି ପେଷ୍ଟ କରି ଟ୍ରାକ୍ କରନ୍ତୁ।',
+    platformTrackHintFilled:
+      'ଟ୍ରାକ୍ କରନ୍ତୁ ଦବାଇଲେ {{courier}} ଏହି ଆଇଡି ସହିତ ଖୋଲିବ।',
     copyAwb: 'କପି',
     currentStatusPrefix: 'ବର୍ତ୍ତମାନ ସ୍ଥିତି: {{status}}',
     courierStatusDispatched: 'ଡିସପାଚ୍ ହୋଇଛି',

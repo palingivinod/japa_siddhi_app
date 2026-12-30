@@ -7,11 +7,17 @@ import {
   parseBookingDeepLink,
 } from './bookingDeepLinks';
 import {parseSamuhikaMantraDeepLink} from '../utils/samuhikaDeepLink';
-import {navigateTo} from './navigationRef';
+import {navigateTo, navigateToNotifications, resetToLogin} from './navigationRef';
+import {makeSearchParams, parseUrl} from '../utils/urlCompat';
 import {
   openSharedNotification,
   parseSharedNotificationSlug,
 } from './sharedNotificationLink';
+import {getValidSession} from '../services/session';
+import {
+  savePendingAppDeepLink,
+  takePendingAppDeepLink,
+} from './pendingAppDeepLink';
 
 type PushLike = Record<string, any> | null | undefined;
 
@@ -69,6 +75,18 @@ export const openFromNotificationPayload = async (raw: PushLike) => {
         broadcastId: data.broadcastId,
       })
       .catch(() => undefined);
+  }
+
+  if (action === 'DAILY_ACTIVITY_ANNA') {
+    navigateTo('ActivityDetail' as any, {activityKey: 'annasantharpana'});
+    return;
+  }
+
+  if (action === 'DAILY_ACTIVITY_HOMAM' || action === 'DAILY_ACTIVITY_OTHER') {
+    navigateTo('OtherActivities' as any, {
+      feed: action === 'DAILY_ACTIVITY_HOMAM' ? 'homam' : 'other',
+    });
+    return;
   }
 
   const rawUrl = str(data.url || data.link || data.webUrl);
@@ -328,6 +346,23 @@ export const openFromNotificationPayload = async (raw: PushLike) => {
   );
 };
 
+const payloadHasHttpLink = (data: Record<string, any>) => {
+  const rawUrl = str(data.url || data.link || data.webUrl);
+  const textBlob = `${data.message || ''} ${data.body || ''} ${data.pushBody || ''}`;
+  const extracted = rawUrl || textBlob.match(/https?:\/\/[^\s]+/i)?.[0];
+  return Boolean(extracted && /^https?:\/\//i.test(extracted));
+};
+
+/** Status-bar tap: a notification with a link opens the in-app panel. */
+const openPushOrPanel = async (data: Record<string, any>) => {
+  if (payloadHasHttpLink(data)) {
+    const notificationId = str(data.notificationId || data.id || data.highlightId);
+    navigateToNotifications(notificationId);
+    return;
+  }
+  await openFromNotificationPayload(data);
+};
+
 /** Normalize FCM / Notifee data maps (all values are often strings). */
 export const openFromPushMessage = async (remote: {
   data?: Record<string, any> | null;
@@ -340,7 +375,7 @@ export const openFromPushMessage = async (remote: {
   if (!data.body && remote?.notification?.body) {
     data.body = remote.notification.body;
   }
-  await openFromNotificationPayload(data);
+  await openPushOrPanel(data);
 };
 
 /** japasiddhi://notify?... from native PendingIntent. */
@@ -366,14 +401,19 @@ export const openFromNotifyUrl = async (url: string | null | undefined) => {
         }
       });
   }
-  await openFromNotificationPayload(data);
+  await openPushOrPanel(data);
 };
 
 let lastPaymentResult = '';
 let lastPaymentAt = 0;
 
 const paymentQuery = (raw: string) => {
-  const params = new URL(raw.replace('japasiddhi://', 'https://japasiddhi.app/')).searchParams;
+  const search = parseUrl(
+    raw.replace(/^japasiddhi:\/\//i, 'https://japasiddhi.app/'),
+  ).search;
+  const params = makeSearchParams(
+    search.startsWith('?') ? search.slice(1) : search,
+  );
   return {
     paymentId: params.get('payment_id') || '',
     orderId: params.get('order_id') || '',
@@ -418,7 +458,7 @@ export const parseMonthlySupportDeepLink = (
     // japasiddhi://ms/58 → host=ms path=/58
     // japasiddhi://monthly-support?amount=58 → host=monthly-support
     const asHttp = raw.replace(/^japasiddhi:\/\//i, 'https://');
-    const parsed = new URL(asHttp);
+    const parsed = parseUrl(asHttp);
     search = parsed.search || '';
     const host = parsed.hostname.toLowerCase();
     const parts = parsed.pathname
@@ -451,7 +491,7 @@ export const parseMonthlySupportDeepLink = (
     }
   }
 
-  const params = new URLSearchParams(
+  const params = makeSearchParams(
     search.startsWith('?') ? search.slice(1) : search,
   );
   if (params.get('autopay') === '1' || params.get('openAutopay') === '1') {
@@ -490,120 +530,193 @@ const openMonthlySupportLink = (raw: string) => {
   navigateTo('MonthlySupport', parsed);
 };
 
+const isPaymentDeepLink = (raw: string) => {
+  const lower = raw.toLowerCase();
+  return (
+    lower.startsWith('japasiddhi://payment/success') ||
+    lower.startsWith('japasiddhi://payment/failure')
+  );
+};
+
+const isMonthlySupportDeepLink = (raw: string) => {
+  const lower = raw.toLowerCase();
+  return (
+    lower.includes('japasiddhi://ms') ||
+    lower.includes('japasiddhi://monthly-support') ||
+    /https?:\/\/[^/]+\/ms(\/|$|\?)/i.test(lower) ||
+    /https?:\/\/[^/]+\/monthly-support(\/|$|\?)/i.test(lower)
+  );
+};
+
+const isSamuhikaDeepLink = (raw: string) => {
+  const lower = raw.toLowerCase();
+  return (
+    lower.includes('japasiddhi://samuhika') ||
+    /https?:\/\/[^/]+\/samuhika(\/|$|\?)/i.test(lower)
+  );
+};
+
+const isAnnaDeepLink = (raw: string) => {
+  const lower = raw.toLowerCase();
+  return (
+    lower.includes('annasantharpana') ||
+    /(?:^|[/:])annadanam(?:[/?#]|$)/i.test(lower) ||
+    lower.startsWith('japasiddhi://seva/annadanam') ||
+    lower.startsWith('japasiddhi://seva/annasantharpana')
+  );
+};
+
+const isRoutableAppDeepLink = (raw: string) => {
+  if (!raw) {
+    return false;
+  }
+  return Boolean(
+    parseSharedNotificationSlug(raw) ||
+      isPaymentDeepLink(raw) ||
+      isMonthlySupportDeepLink(raw) ||
+      isSamuhikaDeepLink(raw) ||
+      isBookingDeepLink(raw) ||
+      isAnnaDeepLink(raw) ||
+      raw.toLowerCase().startsWith('japasiddhi://notify'),
+  );
+};
+
+const hasLoggedInSession = async () => {
+  try {
+    const session = await getValidSession();
+    return Boolean(session?.token);
+  } catch {
+    return false;
+  }
+};
+
+/** Route one incoming app / universal link. */
+export const handleAppDeepLink = async (url: string | null | undefined) => {
+  const raw = String(url || '').trim();
+  if (!raw) {
+    return;
+  }
+
+  // Shared admin notification link: japasiddhi://shared-notification/<id>
+  const sharedSlug = parseSharedNotificationSlug(raw);
+  if (sharedSlug) {
+    await openSharedNotification(sharedSlug);
+    return;
+  }
+
+  // Login is required before booking, donation, and payment screens.
+  if (isRoutableAppDeepLink(raw) && !(await hasLoggedInSession())) {
+    await savePendingAppDeepLink(raw);
+    resetToLogin();
+    return;
+  }
+
+  if (isPaymentDeepLink(raw)) {
+    const failed = raw.toLowerCase().startsWith('japasiddhi://payment/failure');
+    if (!acceptPaymentResult(failed ? 'failure' : 'success')) {
+      return;
+    }
+    let payment;
+    try {
+      payment = paymentQuery(raw);
+    } catch {
+      return;
+    }
+    if (failed) {
+      Alert.alert('Payment failed', 'Please try again.', [
+        {text: 'OK', style: 'cancel'},
+        {
+          text: 'Retry',
+          onPress: () => {
+            void startAppPayment({
+              amount:
+                Number.isFinite(payment.amount) && payment.amount > 0
+                  ? payment.amount
+                  : undefined,
+              purpose: payment.purpose,
+              seva: payment.seva,
+              name: payment.name,
+              phone: payment.phone,
+            });
+          },
+        },
+      ]);
+      return;
+    }
+    navigateTo('PaymentConfirmation', {
+      kind: 'RAZORPAY',
+      seva: payment.seva,
+      itemName: payment.seva || payment.purpose || 'Seva offering',
+      purpose: payment.purpose,
+      orderNumber: payment.paymentId,
+      confirmationId: payment.paymentId,
+      razorpayOrderId: payment.orderId,
+      amount: Number.isFinite(payment.amount) ? payment.amount : undefined,
+      name: payment.name,
+      phone: payment.phone,
+    });
+    return;
+  }
+
+  // Monthly Support flyer: japasiddhi://ms/58|custom|autopay or
+  // japasiddhi://monthly-support?amount=58|custom=1|autopay=1
+  // Also https://japasiddhi.onrender.com/ms/58 and /monthly-support
+  if (isMonthlySupportDeepLink(raw)) {
+    openMonthlySupportLink(raw);
+    return;
+  }
+
+  // Samuhika mantra: japasiddhi://samuhika/mantra/123
+  // https://japasiddhi.onrender.com/samuhika/mantra/123
+  if (isSamuhikaDeepLink(raw)) {
+    const parsed = parseSamuhikaMantraDeepLink(raw);
+    if (parsed?.mantraId) {
+      navigateTo('CommunityJapa', {mantraId: parsed.mantraId});
+      return;
+    }
+    navigateTo('CommunityJapa');
+    return;
+  }
+
+  // Booking / seva services: japasiddhi://book/nithya-homam,
+  // https://japasiddhi.onrender.com/book/bana-lingam, japasiddhi://homam, etc.
+  if (isBookingDeepLink(raw)) {
+    const booking = parseBookingDeepLink(raw);
+    if (booking) {
+      if (booking.screen === 'MonthlySupport') {
+        openMonthlySupportLink(raw);
+      } else {
+        navigateTo(booking.screen);
+      }
+      return;
+    }
+  }
+
+  // Direct Anna Santharpana / Annadanam links after booking aliases.
+  if (isAnnaDeepLink(raw)) {
+    navigateTo('GeneralAnnadanam');
+    return;
+  }
+
+  await openFromNotifyUrl(raw);
+};
+
+/** Open a deep link saved while the devotee was logged out. */
+export const openPendingAppDeepLink = async () => {
+  const pending = await takePendingAppDeepLink();
+  if (pending) {
+    await handleAppDeepLink(pending);
+  }
+};
+
 /** Subscribe to cold-start + warm deep links from the tray. */
 export const bindNotifyDeepLinks = () => {
-  const handle = (url: string | null) => {
-    const raw = String(url || '');
-    // Shared admin notification link: japasiddhi://shared-notification/<id>
-    const sharedSlug = parseSharedNotificationSlug(raw);
-    if (sharedSlug) {
-      openSharedNotification(sharedSlug).catch(() => undefined);
-      return;
-    }
-    if (raw.startsWith('japasiddhi://payment/success') || raw.startsWith('japasiddhi://payment/failure')) {
-      const failed = raw.startsWith('japasiddhi://payment/failure');
-      if (!acceptPaymentResult(failed ? 'failure' : 'success')) {
-        return;
-      }
-      let payment;
-      try {
-        payment = paymentQuery(raw);
-      } catch {
-        return;
-      }
-      if (failed) {
-        Alert.alert('Payment failed', 'Please try again.', [
-          {text: 'OK', style: 'cancel'},
-          {
-            text: 'Retry',
-            onPress: () => {
-              void startAppPayment({
-                amount:
-                  Number.isFinite(payment.amount) && payment.amount > 0
-                    ? payment.amount
-                    : undefined,
-                purpose: payment.purpose,
-                seva: payment.seva,
-                name: payment.name,
-                phone: payment.phone,
-              });
-            },
-          },
-        ]);
-        return;
-      }
-      navigateTo('PaymentConfirmation', {
-        kind: 'RAZORPAY',
-        seva: payment.seva,
-        itemName: payment.seva || payment.purpose || 'Seva offering',
-        purpose: payment.purpose,
-        orderNumber: payment.paymentId,
-        confirmationId: payment.paymentId,
-        razorpayOrderId: payment.orderId,
-        amount: Number.isFinite(payment.amount) ? payment.amount : undefined,
-        name: payment.name,
-        phone: payment.phone,
-      });
-      return;
-    }
-
-    // Direct deep links for Anna Santharpana / Annadanam donation form
-    const lower = raw.toLowerCase();
-    if (
-      lower.includes('annasantharpana') ||
-      lower.includes('annadanam') ||
-      lower.startsWith('japasiddhi://seva/annadanam') ||
-      lower.startsWith('japasiddhi://seva/annasantharpana')
-    ) {
-      navigateTo('GeneralAnnadanam');
-      return;
-    }
-
-    // Monthly Support flyer: japasiddhi://ms/58|custom|autopay or
-    // japasiddhi://monthly-support?amount=58|custom=1|autopay=1
-    // Also https://japasiddhi.com/ms/58 (App Links)
-    if (
-      lower.includes('japasiddhi://ms') ||
-      lower.includes('japasiddhi://monthly-support') ||
-      /https?:\/\/[^/]+\/ms(\/|$|\?)/i.test(lower)
-    ) {
-      openMonthlySupportLink(raw);
-      return;
-    }
-
-    // Samuhika mantra: japasiddhi://samuhika/mantra/123
-    // https://japasiddhi.com/samuhika/mantra/123
-    if (
-      lower.includes('japasiddhi://samuhika/mantra') ||
-      /https?:\/\/[^/]+\/samuhika\/mantra\//i.test(lower)
-    ) {
-      const parsed = parseSamuhikaMantraDeepLink(raw);
-      if (parsed?.mantraId) {
-        navigateTo('CommunityJapa', {mantraId: parsed.mantraId});
-        return;
-      }
-    }
-
-    // Booking / seva services: japasiddhi://book/nithya-homam,
-    // https://japasiddhi.com/book/bana-lingam, japasiddhi://homam, etc.
-    if (isBookingDeepLink(raw)) {
-      const booking = parseBookingDeepLink(raw);
-      if (booking) {
-        if (booking.screen === 'MonthlySupport') {
-          openMonthlySupportLink(raw);
-        } else {
-          navigateTo(booking.screen);
-        }
-        return;
-      }
-    }
-
-    openFromNotifyUrl(url).catch(() => undefined);
-  };
   Linking.getInitialURL()
-    .then(handle)
+    .then(url => handleAppDeepLink(url))
     .catch(() => undefined);
-  const sub = Linking.addEventListener('url', ({url}) => handle(url));
+  const sub = Linking.addEventListener('url', ({url}) => {
+    handleAppDeepLink(url).catch(() => undefined);
+  });
   return () => {
     sub.remove();
   };

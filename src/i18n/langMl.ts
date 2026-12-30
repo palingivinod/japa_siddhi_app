@@ -700,7 +700,8 @@ export const ml: TranslationDict = {
   homamDakshina1to10: '₹500 നിങ്ങൾ 1 മുതൽ 10 വരെ എൻറോൾ ചെയ്താൽ',
   homamDakshina11to20: '₹300 നിങ്ങൾ 11 മുതൽ 20 വരെ എൻറോൾ ചെയ്താൽ',
   homamDakshina21to25: '₹200 നിങ്ങൾ 21 മുതൽ 25 വരെ എൻറോൾ ചെയ്താൽ',
-  homamDakshina26plus: '₹100 നിങ്ങൾ 26 മുതൽ എൻറോൾ ചെയ്താൽ',
+  homamDakshina26plus:
+    '₹500 നിങ്ങൾ 26 മുതൽ എൻറോൾ ചെയ്താൽ. ഈ പേയ്‌മെന്റ് അടുത്ത മാസത്തേക്ക് കണക്കാക്കും, നിങ്ങളുടെ അടുത്ത പേയ്‌മെന്റ് തീയതി {{date}}.',
   homamDakshinaToday: 'ഇന്നത്തെ നിങ്ങളുടെ ദക്ഷിണ: ₹{{amount}}',
   annaUpdatesTitle: 'അന്ന സന്തർപ്പണ അപ്‌ഡേറ്റുകൾ',
   annaUpdatesStrip: 'അന്ന സന്തർപ്പണ അപ്‌ഡേറ്റുകൾ',

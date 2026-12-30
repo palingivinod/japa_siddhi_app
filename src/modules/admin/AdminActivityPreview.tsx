@@ -98,7 +98,7 @@ const PreviewBody = ({data, onClose}: {data: ActivityPreviewData; onClose: () =>
       subtitle: String(pack.subtitle || data.item.subtitle || '').trim(),
       description: String(pack.description || data.item.description || '').trim(),
     };
-    content = <ActivityDetailContent item={item} />;
+    content = <ActivityDetailContent item={item} annaEnrolled={enrolled} />;
   } else {
     content = (
       <>
@@ -123,16 +123,24 @@ const PreviewBody = ({data, onClose}: {data: ActivityPreviewData; onClose: () =>
           </TouchableOpacity>
         </View>
         {data.kind === 'activity' ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {ADMIN_LANGUAGES.map(option => (
-              <Chip
-                key={option.code}
-                label={option.nativeName}
-                active={lang === option.code}
-                onPress={() => setLang(option.code)}
-              />
-            ))}
-          </ScrollView>
+          <>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              {ADMIN_LANGUAGES.map(option => (
+                <Chip
+                  key={option.code}
+                  label={option.nativeName}
+                  active={lang === option.code}
+                  onPress={() => setLang(option.code)}
+                />
+              ))}
+            </ScrollView>
+            {data.item.key === 'annasantharpana' ? (
+              <View style={styles.chips}>
+                <Chip label="Not enrolled user" active={!enrolled} onPress={() => setEnrolled(false)} />
+                <Chip label="Enrolled user" active={enrolled} onPress={() => setEnrolled(true)} />
+              </View>
+            ) : null}
+          </>
         ) : data.feed === 'homam' ? (
           <View style={styles.chips}>
             <Chip label="Not enrolled user" active={!enrolled} onPress={() => setEnrolled(false)} />

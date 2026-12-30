@@ -142,6 +142,7 @@ const MonthlySupportScreen = () => {
         name: devoteeName,
         phone: devoteeMobile,
         comments: note,
+        monthlySupport: true,
       });
     },
     [comments, devoteeMobile, devoteeName, t],

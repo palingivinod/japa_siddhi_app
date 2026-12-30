@@ -580,6 +580,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
         linkLabel: link ? linkLabel.trim() : '',
         ...(isAnna ? {eventDate: toIsoDate(eventDate)} : {}),
         translations,
+        notifyUsers: !opts.silent,
       });
       if (opts.silent) {
         // Keep what the admin is typing; only refresh the "saved" details.
@@ -588,9 +589,14 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
         setHasContent(Boolean(serverData.hasData));
       } else {
         applyServerData(response.data?.data || {});
+        const notifyError = String(
+          response.data?.data?.notificationError || '',
+        ).trim();
         Alert.alert(
           'Saved',
-          'Users now see this on the Home card. It replaces the old content.',
+          notifyError
+            ? `Users now see this on the Home card. The notification was not sent: ${notifyError}`
+            : 'Users now see this on the Home card and in Notifications.',
         );
       }
     } catch (err) {
