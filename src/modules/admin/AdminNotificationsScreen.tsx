@@ -23,6 +23,10 @@ import DatePickerModal from '../common/DatePickerModal';
 import apiService, {getApiError} from '../../services/apiService';
 import {TemplateMedia} from '../../services/activities';
 import AdminMultiMediaPicker, {firstMediaUrl} from './AdminMultiMediaPicker';
+import AdminActivityPreview, {
+  ActivityPreviewData,
+  previewNotification,
+} from './AdminActivityPreview';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminLanguageTabs, {
   ADMIN_LANGUAGES,
@@ -210,6 +214,7 @@ const AdminNotificationsScreen = () => {
   const [lastAutoTranslatedAt, setLastAutoTranslatedAt] = useState<number | null>(null);
   const [media, setMedia] = useState<TemplateMedia[]>([]);
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [preview, setPreview] = useState<ActivityPreviewData | null>(null);
   const imageUrl = firstMediaUrl(media, 'image');
   const videoUrl = firstMediaUrl(media, 'video');
   const audioUrl = firstMediaUrl(media, 'audio');
@@ -1187,6 +1192,25 @@ const AdminNotificationsScreen = () => {
         </View>
       ) : null}
 
+      <TouchableOpacity
+        style={[styles.previewBtn, (sending || uploadingMedia) && styles.previewBtnDisabled]}
+        disabled={sending || uploadingMedia}
+        onPress={() =>
+          setPreview(
+            previewNotification({
+              title: translations[activeLang]?.title || translations.en.title,
+              message:
+                translations[activeLang]?.message || translations.en.message,
+              media,
+              linkUrl,
+              linkLabel,
+              translations,
+              lang: activeLang,
+            }),
+          )
+        }>
+        <Text style={styles.previewBtnText}>PREVIEW</Text>
+      </TouchableOpacity>
       <PrimaryButton
         title={
           sending
@@ -1204,6 +1228,7 @@ const AdminNotificationsScreen = () => {
         onPress={send}
         disabled={sending || uploadingMedia || excelBusy}
       />
+      <AdminActivityPreview data={preview} onClose={() => setPreview(null)} />
     </AdminScreenLayout>
   );
 };
@@ -1555,4 +1580,15 @@ const styles = StyleSheet.create({
   chipTextActive: {
     color: Colors.leafGreen,
   },
+  previewBtn: {
+    marginBottom: 10,
+    borderWidth: 1.5,
+    borderColor: Colors.leafGreen,
+    borderRadius: 12,
+    alignItems: 'center',
+    paddingVertical: 12,
+    backgroundColor: Colors.white,
+  },
+  previewBtnDisabled: {opacity: 0.6},
+  previewBtnText: {fontSize: 13, fontWeight: '800', color: Colors.leafGreen},
 });

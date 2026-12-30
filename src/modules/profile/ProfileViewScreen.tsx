@@ -26,6 +26,7 @@ import Colors from '../../theme/colors';
 import ApiErrorPanel from '../common/ApiErrorPanel';
 import ScreenLayout from '../common/ScreenLayout';
 import MenuCard from '../common/MenuCard';
+import {openWebLink} from '../../utils/openWebLink';
 
 const BILVA_PATRA_SITE = 'https://www.bilvapatra.org/';
 
@@ -52,7 +53,7 @@ const ProfileViewScreen = () => {
         );
         return;
       }
-      await Linking.openURL(BILVA_PATRA_SITE);
+      await openWebLink(BILVA_PATRA_SITE);
     } catch {
       Alert.alert(
         t('visitOurSite') || 'Visit our site',

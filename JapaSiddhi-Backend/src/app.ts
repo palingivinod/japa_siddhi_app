@@ -38,8 +38,13 @@ import templeReclaimRoutes from './modules/templeReclaim/templeReclaim.routes';
 import database from './database/mysql';
 import {getSqlitePath} from './database/sqliteEngine';
 import {
+  APPSTORE,
+  PLAYSTORE,
+  isAndroidUserAgent,
+  isIosUserAgent,
   pickLandingLang,
   renderDeepLinkLanding,
+  renderStoreChooser,
   resolveBookingLanding,
   resolveMonthlySupportLanding,
 } from './utils/deepLinkLanding';
@@ -133,6 +138,21 @@ app.get('/', async (_, res) => {
   });
 });
 
+const landingUserAgent = (req: {headers: {['user-agent']?: string}}) =>
+  String(req.headers['user-agent'] || '');
+
+// Phone store chooser. iPhone → App Store, Android → Play Store.
+app.get(['/get-app', '/download'], (req, res) => {
+  const userAgent = landingUserAgent(req);
+  if (isIosUserAgent(userAgent)) {
+    return res.redirect(302, APPSTORE);
+  }
+  if (isAndroidUserAgent(userAgent)) {
+    return res.redirect(302, PLAYSTORE);
+  }
+  return res.status(200).send(renderStoreChooser());
+});
+
 // Direct Web Landing & Deep Link Redirect for Anna Santharpana
 app.get(['/annasantharpana', '/annadanam'], (req, res) => {
   const lang = pickLandingLang({
@@ -147,6 +167,7 @@ app.get(['/annasantharpana', '/annadanam'], (req, res) => {
       appDeepLink: page.deepLink,
       icon: page.icon || '🍲',
       lang,
+      userAgent: landingUserAgent(req),
     }),
   );
 });
@@ -174,6 +195,7 @@ app.get(
       appDeepLink: deepLink,
       icon: '🕉️',
       lang,
+      userAgent: landingUserAgent(req),
     }),
   );
 });
@@ -192,6 +214,7 @@ app.get(['/ms', '/ms/:slug'], (req, res) => {
       appDeepLink: page.deepLink,
       icon: '🙏',
       lang,
+      userAgent: landingUserAgent(req),
     }),
   );
 });
@@ -216,6 +239,7 @@ app.get('/n/:slug', async (req, res) => {
         appDeepLink: 'japasiddhi://shared-notification/unavailable',
         icon: '🔔',
         lang,
+        userAgent: landingUserAgent(req),
       }),
     );
   }
@@ -231,6 +255,7 @@ app.get('/n/:slug', async (req, res) => {
       appDeepLink: `japasiddhi://shared-notification/${slug}`,
       icon: '🔔',
       lang,
+      userAgent: landingUserAgent(req),
     }),
   );
 });
@@ -249,6 +274,7 @@ app.get(['/book', '/book/:slug', '/booking', '/booking/:slug'], (req, res) => {
       appDeepLink: page.deepLink,
       icon: page.icon || '🪔',
       lang,
+      userAgent: landingUserAgent(req),
     }),
   );
 });

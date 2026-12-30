@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
+		B52E7A112F7C3D1E00A1C0F1 /* InAppSafari.m in Sources */ = {isa = PBXBuildFile; fileRef = B52E7A102F7C3D1E00A1C0F1 /* InAppSafari.m */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		A81F0C1E2F6A4B0D9C2E7D11 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = A81F0C1D2F6A4B0D9C2E7D11 /* GoogleService-Info.plist */; };
 		CB68795B3919CA0B78C1FC23 /* Pods_JapaSiddhi.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C5FD8A522D9C0B1A3C033CDB /* Pods_JapaSiddhi.framework */; };
@@ -22,6 +23,7 @@
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = JapaSiddhi/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7218C77D97DC9EDB31DDBF90 /* Pods-JapaSiddhi.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-JapaSiddhi.debug.xcconfig"; path = "Target Support Files/Pods-JapaSiddhi/Pods-JapaSiddhi.debug.xcconfig"; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = JapaSiddhi/AppDelegate.swift; sourceTree = "<group>"; };
+		B52E7A102F7C3D1E00A1C0F1 /* InAppSafari.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = InAppSafari.m; path = JapaSiddhi/InAppSafari.m; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = JapaSiddhi/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		A81F0C1C2F6A4B0D9C2E7D11 /* JapaSiddhi.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = JapaSiddhi.entitlements; path = JapaSiddhi/JapaSiddhi.entitlements; sourceTree = "<group>"; };
 		A81F0C1D2F6A4B0D9C2E7D11 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "JapaSiddhi/GoogleService-Info.plist"; sourceTree = "<group>"; };
@@ -47,6 +49,7 @@
 			children = (
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
+				B52E7A102F7C3D1E00A1C0F1 /* InAppSafari.m */,
 				A81F0C1D2F6A4B0D9C2E7D11 /* GoogleService-Info.plist */,
 				A81F0C1C2F6A4B0D9C2E7D11 /* JapaSiddhi.entitlements */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
@@ -283,6 +286,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
+				B52E7A112F7C3D1E00A1C0F1 /* InAppSafari.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -297,7 +301,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = JapaSiddhi/JapaSiddhi.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 12;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = JapaSiddhi/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
@@ -327,7 +331,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = JapaSiddhi/JapaSiddhi.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 12;
 				INFOPLIST_FILE = JapaSiddhi/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
 				LD_RUNPATH_SEARCH_PATHS = (

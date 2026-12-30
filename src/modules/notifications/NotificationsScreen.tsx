@@ -4,7 +4,6 @@ import {
   Alert,
   Animated,
   Image,
-  Linking,
   Modal,
   StyleSheet,
   Text,
@@ -33,6 +32,7 @@ import {getStoredUser} from '../../services/session';
 import {clearAppBadge, setAppBadgeCount} from '../../services/appBadge';
 import {playIntroVideo} from '../../services/introVideos';
 import InlineVideoPlayer from '../common/InlineVideoPlayer';
+import {openWebLink} from '../../utils/openWebLink';
 
 const notificationEmoji = (item: any) => {
   const action = String(item.actionType || '');
@@ -208,7 +208,7 @@ const renderTextWithLinks = (text: string, baseStyle?: any) => {
               <Text
                 style={styles.linkText}
                 onPress={() => {
-                  Linking.openURL(openTarget).catch(() => {
+                  openWebLink(openTarget).catch(() => {
                     Alert.alert('Link Error', 'Unable to open link in browser.');
                   });
                 }}>
@@ -866,7 +866,7 @@ const NotificationsScreen = () => {
                       <Text
                         style={[styles.linkText, styles.standaloneLink]}
                         onPress={() => {
-                          Linking.openURL(cleanLink).catch(() => {
+                          openWebLink(cleanLink).catch(() => {
                             Alert.alert('Link Error', 'Unable to open link in browser.');
                           });
                         }}>
@@ -878,7 +878,7 @@ const NotificationsScreen = () => {
                         style={styles.openLinkBtn}
                         activeOpacity={0.8}
           onPress={() => {
-                          Linking.openURL(cleanLink).catch(() => {
+                          openWebLink(cleanLink).catch(() => {
                             Alert.alert('Link Error', 'Unable to open link in browser.');
                           });
                         }}>

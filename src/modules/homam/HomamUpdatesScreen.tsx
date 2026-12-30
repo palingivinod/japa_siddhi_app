@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -25,6 +24,7 @@ import {
   HomamUpdate,
   markHomamUpdatesRead,
 } from './homamUpdates';
+import {openWebLink} from '../../utils/openWebLink';
 
 const MONTHS = [
   'Jan',
@@ -130,7 +130,7 @@ const HomamUpdatesScreen = () => {
 
   const openLink = async (url: string) => {
     try {
-      await Linking.openURL(url);
+      await openWebLink(url);
     } catch {
       Alert.alert('Link', 'Could not open this link.');
     }

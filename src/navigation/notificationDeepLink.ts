@@ -9,6 +9,7 @@ import {
 import {parseSamuhikaMantraDeepLink} from '../utils/samuhikaDeepLink';
 import {navigateTo, navigateToNotifications, resetToLogin} from './navigationRef';
 import {makeSearchParams, parseUrl} from '../utils/urlCompat';
+import {openWebLink} from '../utils/openWebLink';
 import {
   openSharedNotification,
   parseSharedNotificationSlug,
@@ -106,7 +107,7 @@ export const openFromNotificationPayload = async (raw: PushLike) => {
     while (/[.,!?)]$/.test(cleanUrl)) {
       cleanUrl = cleanUrl.slice(0, -1);
     }
-    Linking.openURL(cleanUrl).catch(() => {
+    openWebLink(cleanUrl).catch(() => {
       navigateTo(
         'Notifications',
         notificationId ? {highlightId: notificationId} : undefined,

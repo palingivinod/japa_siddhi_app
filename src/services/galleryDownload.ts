@@ -1,6 +1,7 @@
-import {Alert, Linking, NativeModules, Platform, Share} from 'react-native';
+import {Alert, NativeModules, Platform, Share} from 'react-native';
 
 import type {GalleryKind, GalleryPost} from './galleryApi';
+import {openWebLink} from '../utils/openWebLink';
 
 const {FileDownload} = NativeModules;
 
@@ -130,7 +131,7 @@ export const downloadGalleryFile = async (opts: {
   }
 
   try {
-    await Linking.openURL(url);
+    await openWebLink(url);
   } catch {
     await Share.share({title: fileName, url, message: url});
   }

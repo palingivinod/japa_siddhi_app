@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Linking,
   Modal,
   ScrollView,
   StyleSheet,
@@ -26,6 +25,7 @@ import KeyboardSheetBackdrop, {
 import { useSheetBottomPad } from '../../utils/safeArea';
 import { openLocation } from '../../utils/openLocation';
 import { startAppPayment } from '../payments/startAppPayment';
+import {openWebLink} from '../../utils/openWebLink';
 
 export type TempleReclaimItem = {
   id: number;
@@ -289,7 +289,7 @@ const TempleReclaimScreen = () => {
     if (!url) {
       return;
     }
-    Linking.openURL(url).catch(() => {
+    openWebLink(url).catch(() => {
       Alert.alert('Media', 'Unable to open media file.');
     });
   };

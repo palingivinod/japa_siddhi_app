@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Clipboard,
-  Linking,
   Platform,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import {
 import {useLanguage} from '../../i18n/LanguageContext';
 import Colors from '../../theme/colors';
 import {formatCourierStatusLabel} from '../../utils/courierStatusLabel';
+import {openWebLink} from '../../utils/openWebLink';
 
 const resolveAwb = (order: any): string =>
   String(
@@ -121,8 +121,8 @@ const OrderCourierTrackingCard = ({order, compact}: Props) => {
     if (!target) {
       return;
     }
-    Linking.openURL(target).catch(() => {
-      Linking.openURL(fallback).catch(() => {});
+    openWebLink(target).catch(() => {
+      openWebLink(fallback).catch(() => {});
     });
   };
 

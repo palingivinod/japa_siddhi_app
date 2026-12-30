@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -23,6 +22,7 @@ import {
   markAnnaUpdatesRead,
 } from './annaUpdates';
 import {filterVisibleSevaUpdates} from '../../services/sevaUpdateVisibility';
+import {openWebLink} from '../../utils/openWebLink';
 
 const MONTHS = [
   'Jan',
@@ -105,7 +105,7 @@ const AnnaUpdatesScreen = () => {
 
   const openLink = async (url: string) => {
     try {
-      await Linking.openURL(url);
+      await openWebLink(url);
     } catch {
       Alert.alert('Link', 'Could not open this link.');
     }

@@ -1,6 +1,8 @@
 /**
- * HTTPS open-app pages on Render: japasiddhi://… with Play Store fallback.
+ * HTTPS open-app pages on Render: japasiddhi://… with the phone's store as fallback.
  * Copy is localized (en/hi/te/kn/ta/ml/mr/bn/or). Pass ?lang=te to force.
+ * Store links are chosen on the server from User-Agent. Helmet CSP blocks the
+ * inline scripts, so iPhone must not depend on JavaScript to leave Play Store.
  */
 
 import {
@@ -12,13 +14,19 @@ import {
   resolveLandingLang,
 } from './deepLinkLandingI18n';
 
-const PLAYSTORE =
+export const PLAYSTORE =
   'https://play.google.com/store/apps/details?id=com.japasiddhi';
 
-// Set IOS_APP_STORE_URL (e.g. https://apps.apple.com/app/id123…) once live.
-const APPSTORE =
+// Set IOS_APP_STORE_URL to override the live listing.
+export const APPSTORE =
   String(process.env.IOS_APP_STORE_URL || '').trim() ||
-  'https://apps.apple.com/search?term=Japa%20Siddhi';
+  'https://apps.apple.com/app/id6830778361';
+
+export const isAndroidUserAgent = (userAgent?: string | null) =>
+  /Android/i.test(String(userAgent || ''));
+
+export const isIosUserAgent = (userAgent?: string | null) =>
+  /iPhone|iPad|iPod/i.test(String(userAgent || ''));
 
 const escapeHtml = (value: string) =>
   String(value)
@@ -48,12 +56,73 @@ export const pickLandingLang = (input: {
   return landingLangFromAccept(input.acceptLanguage);
 };
 
+const storeChoiceForUserAgent = (userAgent?: string | null) => {
+  if (isIosUserAgent(userAgent)) {
+    return {
+      href: APPSTORE,
+      labelFromPlay: (label: string) => label.replace(/Play Store/g, 'App Store'),
+    };
+  }
+  if (isAndroidUserAgent(userAgent)) {
+    return {
+      href: PLAYSTORE,
+      labelFromPlay: (label: string) => label,
+    };
+  }
+  return {
+    href: '/get-app',
+    labelFromPlay: (label: string) =>
+      label.replace(/\s*\((?:Play Store|App Store)\)\s*/g, '').trim() || label,
+  };
+};
+
+export const renderStoreChooser = (): string => `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download Japa Siddhi</title>
+  <style>
+    body {
+      margin: 0; padding: 24px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #FFFDF9; color: #3A2010;
+      display: flex; justify-content: center; align-items: center; min-height: 90vh;
+    }
+    .card {
+      background: #FFFFFF; border-radius: 20px; padding: 32px 24px;
+      max-width: 440px; width: 100%; text-align: center;
+      border: 1.5px solid #F3E6D0;
+    }
+    h1 { font-size: 22px; color: #2D5016; margin: 0 0 10px; }
+    p { font-size: 14px; color: #665242; line-height: 1.6; margin: 0 0 24px; }
+    a {
+      display: block; font-weight: 800; padding: 14px 20px; border-radius: 12px;
+      text-decoration: none; font-size: 16px; margin-bottom: 12px;
+    }
+    .ios { background: #111111; color: #FFFFFF; }
+    .android { background: #2D5016; color: #FFFFFF; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Download Japa Siddhi</h1>
+    <p>Choose the store for this phone.</p>
+    <a class="ios" href="${escapeHtml(APPSTORE)}">Download on the App Store</a>
+    <a class="android" href="${escapeHtml(PLAYSTORE)}">Get it on Google Play</a>
+  </div>
+</body>
+</html>
+`.trim();
+
 export const renderDeepLinkLanding = (input: {
   title: string;
   subtitle: string;
   appDeepLink: string;
   icon?: string;
   lang?: LandingLang | string | null;
+  userAgent?: string | null;
 }): string => {
   const lang = resolveLandingLang(input.lang);
   const pack = getLandingPack(lang);
@@ -63,7 +132,12 @@ export const renderDeepLinkLanding = (input: {
   const intentUrl = toAndroidIntentUrl(input.appDeepLink);
   const icon = escapeHtml(input.icon || '🪔');
   const openInApp = escapeHtml(pack.ui.openInApp);
-  const downloadPlay = escapeHtml(pack.ui.downloadPlay);
+  const store = storeChoiceForUserAgent(input.userAgent);
+  const downloadLabel = escapeHtml(store.labelFromPlay(pack.ui.downloadPlay));
+  const storeHref = escapeHtml(store.href);
+  const openHref = escapeHtml(
+    isAndroidUserAgent(input.userAgent) ? intentUrl : input.appDeepLink,
+  );
   const notOpening = escapeHtml(pack.ui.notOpening);
   const langLabel = escapeHtml(pack.ui.langLabel);
 
@@ -169,9 +243,9 @@ export const renderDeepLinkLanding = (input: {
     <div class="icon">${icon}</div>
     <h1>${title}</h1>
     <p>${subtitle}</p>
-    <p id="dl-hint" class="hint">${notOpening}</p>
-    <a id="dl-app" href="${escapeHtml(intentUrl)}" class="btn-app" onclick="return window.__openAppDeepLink(event);">${openInApp}</a>
-    <a id="dl-store" href="${PLAYSTORE}" class="btn-play">${downloadPlay}</a>
+    <p id="dl-hint" class="hint show">${notOpening}</p>
+    <a id="dl-app" href="${openHref}" class="btn-app" onclick="return window.__openAppDeepLink(event);">${openInApp}</a>
+    <a id="dl-store" href="${storeHref}" class="btn-play">${downloadLabel}</a>
   </div>
   <script>
     (function () {

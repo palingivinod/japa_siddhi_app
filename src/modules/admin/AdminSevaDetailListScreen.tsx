@@ -31,6 +31,10 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { TranslationKey } from '../../i18n/en';
 import { TemplateMedia } from '../../services/activities';
 import AdminMultiMediaPicker, { firstMediaUrl } from './AdminMultiMediaPicker';
+import AdminActivityPreview, {
+  ActivityPreviewData,
+  previewNotification,
+} from './AdminActivityPreview';
 import {
   formatPreferDatesList,
   hasPastPreferDate,
@@ -526,6 +530,7 @@ const AdminSevaDetailListScreen = () => {
   const [homamUploading, setHomamUploading] = useState<
     '' | 'image' | 'video' | 'audio'
   >('');
+  const [preview, setPreview] = useState<ActivityPreviewData | null>(null);
 
   const handleExportExcel = async () => {
     setExporting(true);
@@ -2354,6 +2359,29 @@ const AdminSevaDetailListScreen = () => {
 
             <TouchableOpacity
               style={[
+                styles.broadcastPreviewBtn,
+                (broadcasting || homamUploading !== '') &&
+                  styles.broadcastSendBtnDisabled,
+              ]}
+              disabled={broadcasting || homamUploading !== ''}
+              onPress={() =>
+                setPreview(
+                  previewNotification({
+                    title: broadcastTitle,
+                    message: broadcastMessage,
+                    media: homamMedia,
+                    linkUrl: homamLinkUrl,
+                    linkLabel: homamLinkLabel,
+                  }),
+                )
+              }
+              activeOpacity={0.85}
+            >
+              <Text style={styles.broadcastPreviewText}>PREVIEW</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
                 styles.broadcastSendBtn,
                 (broadcasting ||
                   homamUploading !== '' ||
@@ -2379,6 +2407,8 @@ const AdminSevaDetailListScreen = () => {
           </View>
         ) : null}
       </View>
+
+      <AdminActivityPreview data={preview} onClose={() => setPreview(null)} />
 
       <Modal
         visible={monthDropdownOpen}
@@ -3878,6 +3908,22 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.textSecondary,
     textAlign: 'center',
+  },
+  broadcastPreviewBtn: {
+    marginTop: 10,
+    borderRadius: 28,
+    borderWidth: 1.5,
+    borderColor: Colors.leafGreen,
+    backgroundColor: Colors.white,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  broadcastPreviewText: {
+    color: Colors.leafGreen,
+    fontWeight: '800',
+    fontSize: 14,
+    letterSpacing: 0.4,
   },
   broadcastSendBtn: {
     marginTop: 10,

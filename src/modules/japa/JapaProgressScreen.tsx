@@ -18,7 +18,7 @@ import {
 } from '@react-navigation/native';
 import {captureRef} from 'react-native-view-shot';
 
-import {PLAYSTORE_URL} from '../../constants/app';
+import {STORE_URL} from '../../constants/app';
 import {shortWeekday} from '../../i18n/calendar';
 import {useLanguage} from '../../i18n/LanguageContext';
 import apiService from '../../services/apiService';
@@ -448,7 +448,7 @@ const JapaProgressScreen = () => {
           result: 'tmpfile',
         }),
       );
-      const caption = `Japa Progress · Japa Siddhi\n${PLAYSTORE_URL}`;
+      const caption = `Japa Progress · Japa Siddhi\n${STORE_URL}`;
       if (Platform.OS === 'android' && NativeModules.AppShare?.shareImage) {
         await NativeModules.AppShare.shareImage(uri, caption);
         return;

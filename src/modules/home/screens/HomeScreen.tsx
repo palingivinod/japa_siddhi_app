@@ -52,7 +52,8 @@ import {
   getLocalizedYantra,
 } from '../../../utils/localizedContent';
 import Colors from '../../../theme/colors';
-import {PLAYSTORE_URL} from '../../../constants/app';
+import {STORE_URL} from '../../../constants/app';
+import {openWebLink} from '../../../utils/openWebLink';
 import AppHeader from '../../common/AppHeader';
 import BottomTabs from '../../common/BottomTabs';
 import PanchangDetails from '../../common/PanchangDetails';
@@ -181,7 +182,7 @@ const HomeScreen = () => {
     try {
       const canOpen = await Linking.canOpenURL(WHATSAPP_GROUP_URL);
       if (canOpen) {
-        await Linking.openURL(WHATSAPP_GROUP_URL);
+        await openWebLink(WHATSAPP_GROUP_URL);
         return;
       }
     } catch {
@@ -364,7 +365,7 @@ const HomeScreen = () => {
         ? trimmed
         : `https://${trimmed}`;
     try {
-      await Linking.openURL(targetUrl);
+      await openWebLink(targetUrl);
     } catch {
       Alert.alert(
         meetingTitle || t('lalithaSahasramClass') || 'Online Class',
@@ -1076,8 +1077,8 @@ const HomeScreen = () => {
   };
 
   const onShareApp = async () => {
-    Clipboard.setString(PLAYSTORE_URL);
-    const message = `Japa Siddhi\n${PLAYSTORE_URL}`;
+    Clipboard.setString(STORE_URL);
+    const message = `Japa Siddhi\n${STORE_URL}`;
     try {
       if (Platform.OS === 'android' && NativeModules.AppShare?.shareLogo) {
         await NativeModules.AppShare.shareLogo(message);
@@ -1085,7 +1086,7 @@ const HomeScreen = () => {
       }
       await Share.share(
         Platform.OS === 'ios'
-          ? {url: PLAYSTORE_URL, message: 'Japa Siddhi'}
+          ? {url: STORE_URL, message: 'Japa Siddhi'}
           : {title: 'Japa Siddhi', message},
       );
     } catch {

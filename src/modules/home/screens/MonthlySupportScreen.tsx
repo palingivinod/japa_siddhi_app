@@ -23,9 +23,9 @@ import ProfileApi from '../../auth/services/profileApi';
 import {getStoredUser} from '../../../services/session';
 import {startAppPayment} from '../../payments/startAppPayment';
 import {digitsOnly} from '../../../utils/validators';
+import {STORE_URL} from '../../../constants/app';
 
 const PRESET_AMOUNTS = [58, 116, 200, 216];
-const PLAYSTORE_URL = 'https://play.google.com/store/apps/details?id=com.japasiddhi';
 const MS_BASE = 'https://japasiddhi.onrender.com/ms';
 
 const buildMonthlySupportShareText = (t: (k: any) => string) => {
@@ -56,7 +56,7 @@ const buildMonthlySupportShareText = (t: (k: any) => string) => {
     t('monthlySupportShareTap'),
     '',
     `📲 ${t('monthlySupportShareIfNotInstalled')}`,
-    PLAYSTORE_URL,
+    STORE_URL,
   ].join('\n');
 };
 
@@ -68,7 +68,7 @@ const buildMonthlySupportShareCaption = (t: (k: any) => string) =>
     t('monthlySupportShareIntro'),
     t('monthlySupportShareCaptionPaste'),
     '',
-    `📲 ${PLAYSTORE_URL}`,
+    `📲 ${STORE_URL}`,
   ].join('\n');
 
 type RouteParams = {
@@ -265,7 +265,7 @@ const MonthlySupportScreen = () => {
       }
       await Share.share(
         Platform.OS === 'ios'
-          ? {url: PLAYSTORE_URL, message}
+          ? {url: STORE_URL, message}
           : {title: shareTitle, message},
       );
     } catch (err: any) {
@@ -297,7 +297,7 @@ const MonthlySupportScreen = () => {
       t('monthlySupportAutopayShareTap'),
       `${MS_BASE}/autopay`,
       '',
-      `📲 ${t('monthlySupportShareIfNotInstalled')} ${PLAYSTORE_URL}`,
+      `📲 ${t('monthlySupportShareIfNotInstalled')} ${STORE_URL}`,
     ].join('\n');
     try {
       await shareWithLogo(message, {

@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Linking,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -20,11 +21,16 @@ import OutlineButton from '../common/OutlineButton';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import SuccessHero from '../common/SuccessHero';
+import {openAppStoreReview} from '../../utils/openWebLink';
 
 const EXTEND_PRESETS = [108, 500, 1000, 2000, 5000];
 const PLAY_MARKET_URL = 'market://details?id=com.japasiddhi';
 
 const openPlayStore = () => {
+  if (Platform.OS === 'ios') {
+    openAppStoreReview();
+    return;
+  }
   Linking.openURL(PLAY_MARKET_URL).catch(() => {
     Linking.openURL(PLAYSTORE_URL).catch(() => undefined);
   });

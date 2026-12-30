@@ -1,9 +1,10 @@
 import React from 'react';
-import {Linking, StyleSheet, Text, TouchableOpacity} from 'react-native';
+import {StyleSheet, Text, TouchableOpacity} from 'react-native';
 
 import ENV from '../../env';
 import {useLanguage} from '../../i18n/LanguageContext';
 import Colors from '../../theme/colors';
+import {openWebLink} from '../../utils/openWebLink';
 import ScreenLayout from '../common/ScreenLayout';
 
 const PrivacyPolicyScreen = () => {
@@ -23,7 +24,7 @@ const PrivacyPolicyScreen = () => {
         {t('privacyContactBody', {email: ENV.SUPPORT_EMAIL})}
       </Text>
       <TouchableOpacity
-        onPress={() => Linking.openURL(ENV.PRIVACY_POLICY_URL)}>
+        onPress={() => openWebLink(ENV.PRIVACY_POLICY_URL).catch(() => undefined)}>
         <Text style={styles.link}>{t('privacyOpenOnline')}</Text>
       </TouchableOpacity>
     </ScreenLayout>

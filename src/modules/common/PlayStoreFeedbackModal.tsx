@@ -2,15 +2,17 @@ import React from 'react';
 import {
   Linking,
   Modal,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 
-import {PLAYSTORE_URL} from '../../constants/app';
+import {PLAYSTORE_URL, STORE_URL} from '../../constants/app';
 import {useLanguage} from '../../i18n/LanguageContext';
 import Colors from '../../theme/colors';
+import {openAppStoreReview} from '../../utils/openWebLink';
 
 const PLAY_MARKET_URL = 'market://details?id=com.japasiddhi';
 
@@ -20,6 +22,10 @@ type Props = {
 };
 
 export const openPlayStoreApp = async () => {
+  if (Platform.OS === 'ios') {
+    await openAppStoreReview();
+    return;
+  }
   try {
     await Linking.openURL(PLAY_MARKET_URL);
   } catch {
@@ -62,7 +68,7 @@ const PlayStoreFeedbackModal: React.FC<Props> = ({visible, onClose}) => {
               {t('rateOnPlayStore') || 'Open Play Store'}
             </Text>
             <Text style={styles.linkUrl} numberOfLines={1}>
-              {PLAYSTORE_URL}
+              {STORE_URL}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.closeBtn} onPress={onClose}>

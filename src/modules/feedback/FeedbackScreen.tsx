@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Alert, Linking, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
+import {Alert, Linking, Platform, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 
 import {useLanguage} from '../../i18n/LanguageContext';
 import {PLAYSTORE_URL} from '../../constants/app';
@@ -9,10 +9,15 @@ import FormField from '../common/FormField';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import {pickFeedbackVideo, type PickedMedia} from '../../services/mediaPick';
+import {openAppStoreReview} from '../../utils/openWebLink';
 
 const PLAY_STORE_APP = 'market://details?id=com.japasiddhi';
 
 const openPlayStoreRating = async () => {
+  if (Platform.OS === 'ios') {
+    await openAppStoreReview();
+    return;
+  }
   try {
     await Linking.openURL(PLAY_STORE_APP);
   } catch {

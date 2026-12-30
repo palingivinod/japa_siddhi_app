@@ -2,7 +2,6 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   Image,
-  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -14,6 +13,7 @@ import {useLanguage} from '../../i18n/LanguageContext';
 import apiService from '../../services/apiService';
 import Colors from '../../theme/colors';
 import ScreenLayout from '../common/ScreenLayout';
+import {openWebLink} from '../../utils/openWebLink';
 
 type Localized = {title: string; message: string};
 
@@ -104,7 +104,7 @@ const SharedNotificationScreen = () => {
           {item.linkUrl ? (
             <TouchableOpacity
               style={styles.button}
-              onPress={() => Linking.openURL(item.linkUrl as string)}>
+              onPress={() => openWebLink(item.linkUrl as string)}>
               <Text style={styles.buttonText}>{t('sharedNotifOpenLink')}</Text>
             </TouchableOpacity>
           ) : null}
@@ -112,7 +112,7 @@ const SharedNotificationScreen = () => {
           {item.videoUrl ? (
             <TouchableOpacity
               style={[styles.button, styles.buttonSecondary]}
-              onPress={() => Linking.openURL(item.videoUrl as string)}>
+              onPress={() => openWebLink(item.videoUrl as string)}>
               <Text style={[styles.buttonText, styles.buttonTextSecondary]}>
                 {t('sharedNotifWatchVideo')}
               </Text>

@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -32,6 +31,7 @@ import FullScreenImage from '../common/FullScreenImage';
 import InlineVideoPlayer from '../common/InlineVideoPlayer';
 import ScreenLayout from '../common/ScreenLayout';
 import ApiErrorPanel from '../common/ApiErrorPanel';
+import {openWebLink} from '../../utils/openWebLink';
 
 const GalleryPostScreen = () => {
   const route = useRoute<any>();
@@ -154,7 +154,7 @@ const GalleryPostScreen = () => {
 
   const openLink = async (url: string) => {
     try {
-      await Linking.openURL(url);
+      await openWebLink(url);
     } catch {
       Alert.alert(t('galleryLink'), t('galleryLinkFailed'));
     }

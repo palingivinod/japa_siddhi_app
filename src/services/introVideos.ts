@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {Linking, NativeModules, Platform} from 'react-native';
+import {NativeModules, Platform} from 'react-native';
+import {openWebLink} from '../utils/openWebLink';
 
 const FIRST_INTRO_KEY = 'intro_video_seen_v1';
 
@@ -58,7 +59,7 @@ export const playIntroVideo = async (url: string) => {
     }
   }
   try {
-    await Linking.openURL(url);
+    await openWebLink(url);
     return true;
   } catch {
     return false;

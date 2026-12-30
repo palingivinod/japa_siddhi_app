@@ -1,8 +1,9 @@
-import {Alert, DeviceEventEmitter, Linking, NativeModules} from 'react-native';
+import {Alert, DeviceEventEmitter, NativeModules} from 'react-native';
 
 import apiService, {getApiError} from '../../services/apiService';
 import {navigateTo} from '../../navigation/navigationRef';
 import {paymentsPageUrl} from './paymentsPageUrl';
+import {openWebLink} from '../../utils/openWebLink';
 
 export type AppPaymentInput = {
   amount?: number;
@@ -31,7 +32,7 @@ export type AppPaymentInput = {
 };
 
 const websiteFallback = (input: AppPaymentInput) =>
-  Linking.openURL(
+  openWebLink(
     paymentsPageUrl({
       amount:
         Number.isFinite(Number(input.amount)) && Number(input.amount) > 0

@@ -1,11 +1,12 @@
 import React, {useEffect, useState} from 'react';
-import {Image, Linking, StyleSheet, Text, View} from 'react-native';
+import {Image, StyleSheet, Text, View} from 'react-native';
 
 import {useLanguage} from '../../i18n/LanguageContext';
 import apiService from '../../services/apiService';
 import Colors from '../../theme/colors';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
+import {openWebLink} from '../../utils/openWebLink';
 
 const WhatsAppSupportScreen = () => {
   const {t} = useLanguage();
@@ -35,7 +36,7 @@ const WhatsAppSupportScreen = () => {
       </View>
       <PrimaryButton
         title={t('openWhatsapp')}
-        onPress={() => Linking.openURL(url)}
+        onPress={() => openWebLink(url)}
       />
     </ScreenLayout>
   );

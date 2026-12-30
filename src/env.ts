@@ -47,7 +47,7 @@ const ENV = {
 
   PLAYSTORE_URL: 'https://play.google.com/store/apps/details?id=com.japasiddhi',
 
-  APPSTORE_URL: '',
+  APPSTORE_URL: 'https://apps.apple.com/app/id6830778361',
 
   SUPPORT_EMAIL: 'bilvapatratrust@gmail.com',
 

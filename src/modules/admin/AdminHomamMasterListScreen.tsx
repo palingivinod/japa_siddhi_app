@@ -18,6 +18,10 @@ import AdminScreenLayout from './AdminScreenLayout';
 import {makeSearchParams} from '../../utils/urlCompat';
 import {TemplateMedia} from '../../services/activities';
 import AdminMultiMediaPicker, {firstMediaUrl} from './AdminMultiMediaPicker';
+import AdminActivityPreview, {
+  ActivityPreviewData,
+  previewNotification,
+} from './AdminActivityPreview';
 
 type MasterDevotee = {
   userId: number;
@@ -97,6 +101,7 @@ const AdminHomamMasterListScreen = () => {
   const [uploading, setUploading] = useState<'image' | 'video' | 'audio' | ''>(
     '',
   );
+  const [preview, setPreview] = useState<ActivityPreviewData | null>(null);
 
   const load = useCallback(async (opts?: {silent?: boolean}) => {
     if (!opts?.silent) {
@@ -448,6 +453,25 @@ const AdminHomamMasterListScreen = () => {
           </Text>
           <TouchableOpacity
             style={[
+              styles.previewBtn,
+              (broadcasting || uploading !== '') && styles.sendBtnDisabled,
+            ]}
+            disabled={broadcasting || uploading !== ''}
+            onPress={() =>
+              setPreview(
+                previewNotification({
+                  title: broadcastTitle,
+                  message: broadcastMessage,
+                  media,
+                  linkUrl,
+                  linkLabel,
+                }),
+              )
+            }>
+            <Text style={styles.previewBtnText}>PREVIEW</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
               styles.sendBtn,
               (broadcasting ||
                 uploading !== '' ||
@@ -469,6 +493,7 @@ const AdminHomamMasterListScreen = () => {
           </TouchableOpacity>
         </View>
       ) : null}
+      <AdminActivityPreview data={preview} onClose={() => setPreview(null)} />
     </AdminScreenLayout>
   );
 };
@@ -666,6 +691,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.textSecondary,
   },
+  previewBtn: {
+    marginBottom: 10,
+    borderWidth: 1.5,
+    borderColor: Colors.leafGreen,
+    borderRadius: 14,
+    alignItems: 'center',
+    paddingVertical: 12,
+    backgroundColor: Colors.white,
+  },
+  previewBtnText: {fontSize: 13, fontWeight: '800', color: Colors.leafGreen},
   sendBtn: {
     backgroundColor: Colors.sacredBrown,
     borderRadius: 14,

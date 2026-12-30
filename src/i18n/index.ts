@@ -1,3 +1,5 @@
+import {Platform} from 'react-native';
+
 import en, {TranslationDict, TranslationKey} from './en';
 import {dictionaries, TITLE_TO_KEY} from './locales';
 
@@ -25,6 +27,9 @@ export function translate(
   vars?: Vars,
 ): string {
   let value = dict[key] ?? en[key] ?? String(key);
+  if (Platform.OS === 'ios') {
+    value = value.replace(/Google Play|Play Store/g, 'App Store');
+  }
   if (vars) {
     Object.entries(vars).forEach(([name, raw]) => {
       value = value.replace(new RegExp(`{{${name}}}`, 'g'), String(raw));

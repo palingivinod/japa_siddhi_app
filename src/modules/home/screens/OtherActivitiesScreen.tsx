@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -26,6 +25,7 @@ import Colors from '../../../theme/colors';
 import FullScreenImage from '../../common/FullScreenImage';
 import InlineVideoPlayer from '../../common/InlineVideoPlayer';
 import ScreenLayout from '../../common/ScreenLayout';
+import {openWebLink} from '../../../utils/openWebLink';
 
 /** The post cards members see. Also used by the admin preview. */
 export const OtherActivityPosts = ({
@@ -60,7 +60,7 @@ export const OtherActivityPosts = ({
 
   const openLink = async (url: string) => {
     try {
-      await Linking.openURL(url);
+      await openWebLink(url);
     } catch {
       Alert.alert('Link', 'Could not open this link.');
     }

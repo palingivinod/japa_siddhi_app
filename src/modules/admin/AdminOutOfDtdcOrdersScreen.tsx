@@ -222,7 +222,13 @@ const AdminOutOfDtdcOrdersScreen = () => {
   };
 
   return (
-    <AdminScreenLayout title="Out of DTDC" tab="AdminOrders" showBack>
+    <AdminScreenLayout
+      title="Out of DTDC"
+      tab="AdminOrders"
+      showBack
+      enableScrollToTop
+      enableScrollBottom
+      enableFastScroll>
       <Text style={styles.heading}>Out of DTDC</Text>
       <Text style={styles.sub}>
         Select the platform and enter the track ID. The devotee then sees that

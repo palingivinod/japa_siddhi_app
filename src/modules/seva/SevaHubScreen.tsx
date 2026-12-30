@@ -17,7 +17,7 @@ import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import Clipboard from 'react-native/Libraries/Components/Clipboard/Clipboard';
 
 import AppIcon, {AppIconName} from '../../components/icons/AppIcon';
-import {PLAYSTORE_URL} from '../../constants/app';
+import {STORE_URL} from '../../constants/app';
 import {useLanguage} from '../../i18n/LanguageContext';
 import {
   BookingScreen,
@@ -77,7 +77,7 @@ const buildAllSevaShareText = (items: SevaItem[]) => {
     lines.push('');
   });
   lines.push('Download app:');
-  lines.push(PLAYSTORE_URL);
+  lines.push(STORE_URL);
   return lines.join('\n');
 };
 
@@ -357,7 +357,7 @@ const SevaHubScreen = () => {
       }
       await Share.share(
         Platform.OS === 'ios'
-          ? {url: PLAYSTORE_URL, message}
+          ? {url: STORE_URL, message}
           : {title: 'Japa Siddhi - Spiritual Services', message},
       );
     } catch (err: any) {
