@@ -2,7 +2,7 @@ import {Platform} from 'react-native';
 
 export const APP_NAME = 'Japa Siddhi';
 
-export const APP_VERSION = '1.3.7';
+export const APP_VERSION = '1.4.0';
 
 export const SUPPORT_EMAIL = 'bilvapatratrust@gmail.com';
 
