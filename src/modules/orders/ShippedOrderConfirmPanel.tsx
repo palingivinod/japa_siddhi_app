@@ -13,9 +13,6 @@ import {useNavigation} from '@react-navigation/native';
 import {useLanguage} from '../../i18n/LanguageContext';
 import apiService from '../../services/apiService';
 import Colors from '../../theme/colors';
-import {openWebLink} from '../../utils/openWebLink';
-
-const AUTOPAY_URL = 'https://japasiddhi.onrender.com/ms/autopay';
 
 type Props = {
   orderId: number | string;
@@ -223,7 +220,7 @@ const ShippedOrderConfirmPanel = ({
       <TouchableOpacity
         style={styles.donateNowBtn}
         onPress={() => {
-          openWebLink(AUTOPAY_URL).catch(() => undefined);
+          navigation.navigate('MonthlySupport');
         }}
         activeOpacity={0.85}>
         <Text style={styles.donateNowBtnText}>
