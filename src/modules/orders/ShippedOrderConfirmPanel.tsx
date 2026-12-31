@@ -13,6 +13,9 @@ import {useNavigation} from '@react-navigation/native';
 import {useLanguage} from '../../i18n/LanguageContext';
 import apiService from '../../services/apiService';
 import Colors from '../../theme/colors';
+import {openWebLink} from '../../utils/openWebLink';
+
+const AUTOPAY_URL = 'https://japasiddhi.onrender.com/ms/autopay';
 
 type Props = {
   orderId: number | string;
@@ -212,6 +215,37 @@ const ShippedOrderConfirmPanel = ({
           </Text>
         </TouchableOpacity>
       )}
+
+      <Text style={styles.sevaLead}>
+        {t('orderSevaLead') ||
+          'If you like our service please be a part of seva by small contributions Rs 58/- or 116/- or 200/- or 216/- per month'}
+      </Text>
+      <TouchableOpacity
+        style={styles.donateNowBtn}
+        onPress={() => {
+          openWebLink(AUTOPAY_URL).catch(() => undefined);
+        }}
+        activeOpacity={0.85}>
+        <Text style={styles.donateNowBtnText}>
+          {t('orderDonateNow') || 'Donate Now'}
+        </Text>
+      </TouchableOpacity>
+      <Text style={styles.suggestion}>
+        <Text style={styles.suggestionLabel}>
+          {t('orderSuggestionLabel') || 'Suggestion:'}
+        </Text>
+        {' '}
+        {t('orderSuggestionBody') ||
+          'Many devotees requested an auto-debit / autopay facility each month so that their monthly seva support continues seamlessly without forgetting or skipping. You can set autopay in Donate Now screen.'}
+      </Text>
+      <Text style={styles.cancelNote}>
+        {t('orderContributionCancel') ||
+          'You can cancel at any point of time if not interested'}
+      </Text>
+      <Text style={styles.blessing}>
+        {t('orderContributionBlessing') ||
+          'Your contribution will be in each and every Shivling we distribute and in the Anna Santharpana we do. You will be receiving the punya of Shiva Linga Pratishtha and your family will be guarded by Maa Kali and Bhairava throughout your life 🙌'}
+      </Text>
     </Animated.View>
   );
 };
@@ -292,5 +326,63 @@ const styles = StyleSheet.create({
     color: '#15803D',
     fontWeight: '700',
     fontSize: 13,
+  },
+  sevaLead: {
+    marginTop: 16,
+    marginBottom: 12,
+    paddingHorizontal: 4,
+    textAlign: 'left',
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#5A3B16',
+    fontWeight: '700',
+  },
+  donateNowBtn: {
+    alignSelf: 'center',
+    width: '70%',
+    maxWidth: 240,
+    borderWidth: 1.5,
+    borderColor: '#C4841D',
+    backgroundColor: '#FFF1D6',
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  donateNowBtnText: {
+    color: '#8A4B0F',
+    fontWeight: '700',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  suggestion: {
+    marginTop: 12,
+    paddingHorizontal: 4,
+    textAlign: 'left',
+    fontSize: 13,
+    lineHeight: 20,
+    color: '#4A3420',
+    fontWeight: '400',
+  },
+  suggestionLabel: {
+    fontWeight: '800',
+    color: '#4A3420',
+  },
+  cancelNote: {
+    marginTop: 12,
+    marginBottom: 8,
+    paddingHorizontal: 4,
+    textAlign: 'left',
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#7A5A32',
+  },
+  blessing: {
+    paddingHorizontal: 4,
+    textAlign: 'left',
+    fontSize: 13,
+    lineHeight: 20,
+    color: '#4A3420',
   },
 });

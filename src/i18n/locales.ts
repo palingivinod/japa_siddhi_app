@@ -64,7 +64,7 @@ export const hi: TranslationDict = {
   tileHomaBhasmaSub: 'धारण भस्मम् का अनुरोध',
   homaBhasma: 'होम भस्मम्',
   homaBhasmaDesc:
-    'आपको पवित्र हवन भस्म निःशुल्क मिलेगी। यह सारी नकारात्मक ऊर्जा हटाती है और एक शक्तिशाली आध्यात्मिक ढाल बनकर शरीर में प्रवेश करने वाली बुरी शक्तियों को रोकती है।',
+    'आपको पवित्र धारण भस्म निःशुल्क मिलेगी। यह सारी नकारात्मक ऊर्जा हटाती है और एक शक्तिशाली आध्यात्मिक ढाल बनकर शरीर में प्रवेश करने वाली बुरी शक्तियों को रोकती है।',
   homaBhasmaRegisterNote:
     'नोट: हर महीने केवल 150 ग्राम भेजी जाएगी।\nभक्त अगले महीने में वही फिर से ऑर्डर कर सकते हैं।',
   tileShivakoti: 'शिव कोटि पुस्तकें',
@@ -75,8 +75,8 @@ export const hi: TranslationDict = {
     'नोट: हर महीने 2–3 पुस्तकें पुस्तक पूरा होने के निकट भेजी जाएंगी, या हर महीने के अंत में आप शिव कोटि पुस्तकों के लिए फिर से पंजीकरण कर सकते हैं।',
   tileGouMayaBhasma: 'पूजा भस्म',
   tileGouMayaBhasmaSub: 'पूजा भस्म का अनुरोध',
-  tileYantras: 'यंत्र',
-  tileYantrasSub: 'पवित्र यंत्र का अनुरोध',
+  tileYantras: 'पूजा यंत्र',
+  tileYantrasSub: 'घर की पूजा के लिए 3 X 3 यंत्र का अनुरोध करें',
   tileTempleReclaim: 'मंदिर पुनरुद्धार / जीर्णोद्धार',
   tileTempleReclaimSub: 'पवित्र मंदिरों के जीर्णोद्धार में सहयोग करें',
   tileLekhanaGrandhalu: 'लेखन ग्रंथालु',
@@ -89,7 +89,7 @@ export const hi: TranslationDict = {
   templePrathistaFreeNote: 'यह पूरी तरह से निःशुल्क है',
   templePrathistaSizeNote: 'अनुरोध पर 5x5 आकार का यंत्र भेजा जाएगा',
   willingToDonateClickHere: 'यदि आप दान करना चाहते हैं तो यहाँ क्लिक करें',
-  yantras: 'यंत्र',
+  yantras: 'पूजा यंत्र',
   yantrasDesc:
     'आपको अपने आध्यात्मिक अभ्यास और घर की वेदी के लिए पवित्र यंत्र निःशुल्क प्राप्त होंगे।',
   yantrasRegisterNote:
@@ -1219,6 +1219,17 @@ export const hi: TranslationDict = {
   noAppAccountCount: '({{count}} ऐप खाता नहीं)',
   noAppAccountLabel: 'ऐप खाता नहीं',
   monthLabelShort: 'महीना: {{month}}',
+  orderSevaLead:
+    'यदि आपको हमारी सेवा पसंद है तो कृपया छोटे सहयोग से सेवा का हिस्सा बनें Rs 58/- या 116/- या 200/- या 216/- प्रति माह',
+  orderDonateNow: 'अभी दान करें',
+  orderSuggestionLabel: 'सुझाव:',
+  orderSuggestionBody:
+    'कई भक्तों ने हर महीने ऑटो-डेबिट / ऑटोपे सुविधा का अनुरोध किया ताकि उनका मासिक सेवा सहयोग बिना भूले या छोड़े आसानी से चलता रहे। आप अभी दान करें स्क्रीन पर ऑटोपे सेट कर सकते हैं।',
+  orderContributionCancel: 'यदि रुचि न हो तो आप किसी भी समय रद्द कर सकते हैं',
+  orderContributionBlessing:
+    'आपका योगदान हमारे द्वारा वितरित प्रत्येक शिवलिंग और हमारे अन्न संतर्पण में रहेगा। आपको शिव लिंग प्रतिष्ठा का पुण्य मिलेगा और आपके परिवार की रक्षा माँ काली और भैरव जीवन भर करेंगे 🙌',
+  alternatePhoneSameAsPrimary:
+    'वैकल्पिक फ़ोन नंबर आपके मुख्य मोबाइल नंबर से अलग होना चाहिए। कृपया कोई दूसरा नंबर दर्ज करें।',
 };
 
 /** Telugu */
@@ -1273,7 +1284,7 @@ export const te: TranslationDict = {
   tileHomaBhasmaSub: 'ధారణ భస్మం విన్నపం చేయండి',
   homaBhasma: 'హోమ భస్మం',
   homaBhasmaDesc:
-    'పవిత్ర హవన భస్మ ఉచితంగా అందుతుంది. ఇది ప్రతికూల శక్తిని తొలగించి, శరీరంలోకి ప్రవేశించే దుష్ట శక్తులను అడ్డుకునే శక్తివంతమైన ఆధ్యాత్మిక కవచంగా పనిచేస్తుంది.',
+    'పవిత్ర ధారణ భస్మ ఉచితంగా అందుతుంది. ఇది ప్రతికూల శక్తిని తొలగించి, శరీరంలోకి ప్రవేశించే దుష్ట శక్తులను అడ్డుకునే శక్తివంతమైన ఆధ్యాత్మిక కవచంగా పనిచేస్తుంది.',
   homaBhasmaRegisterNote:
     'గమనిక: ప్రతి నెలా కేవలం 150 గ్రాములు మాత్రమే పంపబడతాయి.\nభక్తులు తదుపరి నెలలో అదే మళ్లీ ఆర్డర్ చేసుకోవచ్చు.',
   tileShivakoti: 'శివ కోటి పుస్తకాలు',
@@ -1284,8 +1295,8 @@ export const te: TranslationDict = {
     'గమనిక: ప్రతి నెలా 2–3 పుస్తకాలు పంపబడతాయి, పుస్తకం పూర్తికి దగ్గరగా ఉన్న లేదా ప్రతి నెల చివరలో మీరు శివ కోటి పుస్తకాల కోసం మళ్లీ నమోదు చేసుకోవచ్చు.',
   tileGouMayaBhasma: 'పూజ భస్మం',
   tileGouMayaBhasmaSub: 'పూజ భస్మం అభ్యర్థన',
-  tileYantras: 'యంత్రాలు',
-  tileYantrasSub: 'పవిత్ర యంత్రాలు అభ్యర్థించండి',
+  tileYantras: 'పూజా యంత్రాలు',
+  tileYantrasSub: 'ఇంటి పూజ కోసం 3 X 3 యంత్రాలను అభ్యర్థించండి',
   tileTempleReclaim: 'ఆలయ పునరుద్ధరణ / జీర్ణోద్ధరణ',
   tileTempleReclaimSub: 'పవిత్ర ఆలయాల పునరుద్ధరణకు సహకరించండి',
   tileLekhanaGrandhalu: 'లేఖన గ్రంథాలు',
@@ -1298,7 +1309,7 @@ export const te: TranslationDict = {
   templePrathistaFreeNote: 'ఇది పూర్తిగా ఉచితం',
   templePrathistaSizeNote: 'అభ్యర్థనపై 5x5 పరిమాణపు యంత్రం పంపబడుతుంది',
   willingToDonateClickHere: 'మీరు విరాళం ఇవ్వాలనుకుంటే ఇక్కడ క్లిక్ చేయండి',
-  yantras: 'యంత్రాలు',
+  yantras: 'పూజా యంత్రాలు',
   yantrasDesc:
     'మీ ఆధ్యాత్మిక సాధన మరియు ఇంటి పూజా స్థలం కోసం పవిత్ర యంత్రాలు ఉచితంగా అందుతాయి.',
   yantrasRegisterNote:
@@ -2518,6 +2529,17 @@ export const te: TranslationDict = {
   noAppAccountCount: '({{count}} యాప్ ఖాతా లేదు)',
   noAppAccountLabel: 'యాప్ ఖాతా లేదు',
   monthLabelShort: 'నెల: {{month}}',
+  orderSevaLead:
+    'మా సేవ మీకు నచ్చితే, దయచేసి చిన్న విరాళాలతో సేవలో భాగస్వాములు కండి Rs 58/- లేదా 116/- లేదా 200/- లేదా 216/- నెలకు',
+  orderDonateNow: 'ఇప్పుడే విరాళం ఇవ్వండి',
+  orderSuggestionLabel: 'సూచన:',
+  orderSuggestionBody:
+    'తమ నెలవారీ సేవా సహకారం మర్చిపోకుండా లేదా దాటవేయకుండా సజావుగా కొనసాగేందుకు ప్రతి నెలా ఆటో-డెబిట్ / ఆటోపే సదుపాయం కావాలని పలువురు భక్తులు కోరారు. మీరు ఇప్పుడే విరాళం ఇవ్వండి స్క్రీన్‌లో ఆటోపే సెట్ చేయవచ్చు.',
+  orderContributionCancel: 'ఆసక్తి లేకపోతే మీరు ఎప్పుడైనా రద్దు చేయవచ్చు',
+  orderContributionBlessing:
+    'మేము పంపిణీ చేసే ప్రతి శివలింగంలో మరియు మేము చేసే అన్న సంతర్పణలో మీ విరాళం ఉంటుంది. మీకు శివ లింగ ప్రతిష్ఠ పుణ్యం లభిస్తుంది మరియు మీ కుటుంబాన్ని మా కాళి మరియు భైరవుడు జీవితాంతం కాపాడతారు 🙌',
+  alternatePhoneSameAsPrimary:
+    'ప్రత్యామ్నాయ ఫోన్ నంబర్ మీ ప్రధాన మొబైల్ నంబర్‌కు భిన్నంగా ఉండాలి. దయచేసి వేరే నంబర్ నమోదు చేయండి.',
 };
 
 
@@ -2791,6 +2813,8 @@ export const TITLE_TO_KEY: Record<string, TranslationKey> = {
   'Pooja Bhasma': 'tileGouMayaBhasma',
   Yantras: 'tileYantras',
   Yantra: 'tileYantras',
+  'Pooja Yantras': 'tileYantras',
+  'Request 3 X 3 yantras for home pooja': 'tileYantrasSub',
   'Bhirava Pendent': 'tileBirava',
   'Bhirava Pendant': 'tileBirava',
   'Birava Pendant': 'tileBirava',

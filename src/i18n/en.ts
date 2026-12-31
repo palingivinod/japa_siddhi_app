@@ -425,7 +425,7 @@ const en = {
   tileHomaBhasmaSub: 'Request Dhaarana Bhasmam',
   homaBhasma: 'Homa Bhasmam',
   homaBhasmaDesc:
-    'You will receive the holy havan bhasmam free of charge. It will remove all the negative energy and acts as a powerful spiritual shield that wards off evil forces entering into the body.',
+    'You will receive the holy Dhaarana bhasmam free of charge. It will remove all the negative energy and acts as a powerful spiritual shield that wards off evil forces entering into the body.',
   homaBhasmaRegisterNote:
     'Note: Every month, only 150 grams will be sent.\nDevotees can reorder the same in the next month.',
   tileShivakoti: 'Siva Koti Books',
@@ -441,8 +441,8 @@ const en = {
     'Bhasma for doing pooja, abhishekam and alankaram. Bhasma is manufactured from desi cow dung.',
   gouMayaRegisterNote:
     'Note: Every month, only 150 grams will be sent.\nDevotees can reorder the same in the next month.',
-  tileYantras: 'Yantras',
-  tileYantrasSub: 'Request sacred yantras',
+  tileYantras: 'Pooja Yantras',
+  tileYantrasSub: 'Request 3 X 3 yantras for home pooja',
   tileTempleReclaim: 'Temple Reclaim / Rejuvenate',
   tileTempleReclaimSub: 'Support now to Restore & revive sacred temples',
   tileLekhanaGrandhalu: 'Lekhana Grandhalu',
@@ -455,7 +455,7 @@ const en = {
   templePrathistaFreeNote: 'This is Completely free of charge',
   templePrathistaSizeNote: 'Yantra size 5x5 yantra will be sent on request',
   willingToDonateClickHere: 'If you are willing to Donate click here',
-  yantras: 'Yantras',
+  yantras: 'Pooja Yantras',
   yantrasDesc:
     'You will receive sacred yantras free of charge for your spiritual practice and home altar.',
   yantrasPickSub: 'Choose a yantra, then enter delivery details.',
@@ -1059,7 +1059,7 @@ const en = {
   alternatePhoneInvalid: 'Enter a valid alternative phone number.',
   alternatePhoneRequired: 'Alternative phone number is required.',
   alternatePhoneSameAsPrimary:
-    'Primary number and Alternative number Not same',
+    'The alternative phone number must be different from your primary mobile number. Please enter a different number.',
   alternatePhoneRowLabel: 'Alternative mobile',
   comments: 'Comments',
   tellUsMore: 'Tell us more',
@@ -1929,6 +1929,16 @@ const en = {
     'I will abide throughout my life to all these above sankalp/promise made by me',
   banaSankalpRequired:
     'Please accept all Sankalp / promise checkboxes to continue.',
+  orderSevaLead:
+    'If you like our service please be a part of seva by small contributions Rs 58/- or 116/- or 200/- or 216/- per month',
+  orderDonateNow: 'Donate Now',
+  orderSuggestionLabel: 'Suggestion:',
+  orderSuggestionBody:
+    'Many devotees requested an auto-debit / autopay facility each month so that their monthly seva support continues seamlessly without forgetting or skipping. You can set autopay in Donate Now screen.',
+  orderContributionCancel:
+    'You can cancel at any point of time if not interested',
+  orderContributionBlessing:
+    'Your contribution will be in each and every Shivling we distribute and in the Anna Santharpana we do. You will be receiving the punya of Shiva Linga Pratishtha and your family will be guarded by Maa Kali and Bhairava throughout your life 🙌',
 } as const;
 
 export type TranslationKey = keyof typeof en;
