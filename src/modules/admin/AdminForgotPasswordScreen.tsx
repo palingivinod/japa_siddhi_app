@@ -39,7 +39,7 @@ const AdminForgotPasswordScreen = () => {
   const sendOtp = async () => {
     const trimmed = email.trim().toLowerCase();
     if (!trimmed.includes('@')) {
-      Alert.alert('Required', 'Enter the admin email address.');
+      Alert.alert('Email required', 'Enter the admin email address.');
       return;
     }
     setBusy(true);
@@ -61,15 +61,15 @@ const AdminForgotPasswordScreen = () => {
   const resetPassword = async () => {
     const trimmed = email.trim().toLowerCase();
     if (otp.trim().length !== 4) {
-      Alert.alert('Required', 'Enter the 4-digit OTP from email.');
+      Alert.alert('OTP required', 'Enter the 4-digit OTP from email.');
       return;
     }
     if (newPassword.trim().length < 6) {
-      Alert.alert('Required', 'New password must be at least 6 characters.');
+      Alert.alert('Password too short', 'New password must be at least 6 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('Required', 'Passwords do not match.');
+      Alert.alert('Passwords do not match', 'Passwords do not match.');
       return;
     }
 

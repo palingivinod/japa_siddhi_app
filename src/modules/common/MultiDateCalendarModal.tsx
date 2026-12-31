@@ -10,6 +10,7 @@ import {
 import {Calendar, DateData} from 'react-native-calendars';
 
 import Colors from '../../theme/colors';
+import {translateNow} from '../../i18n';
 import {formatPreferDateLabel, parsePreferDates} from '../../utils/preferDates';
 import {useSheetBottomPad} from '../../utils/safeArea';
 
@@ -96,7 +97,7 @@ const MultiDateCalendarModal: React.FC<Props> = ({
       if (diffDays > confirmAfterDays) {
         const label = formatPreferDateLabel(iso);
         Alert.alert(
-          'Confirm Prefer Date',
+          translateNow('alertConfirmPreferDate'),
           `You are selecting ${label}, which is ${diffDays} days from today. Are you sure you want to select this date?`,
           [
             {text: 'Change Date', style: 'cancel'},

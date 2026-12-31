@@ -23,6 +23,7 @@ import {
   matchesDynamicItemFilter,
 } from './adminOrderFilters';
 import {compactText, phoneSearchCandidates} from './adminSearch';
+import {formatAdminDateTime} from './adminDateDisplay';
 
 const digitsOnly = (value?: string) => String(value || '').replace(/\D/g, '');
 
@@ -972,7 +973,7 @@ const AdminOrdersScreen = () => {
                 textAlignVertical="top"
               />
               {order.adminNoteAt ? (
-                <Text style={styles.noteSavedAt}>Saved: {order.adminNoteAt}</Text>
+                <Text style={styles.noteSavedAt}>Saved: {formatAdminDateTime(order.adminNoteAt, order.adminNoteAt)}</Text>
               ) : null}
               <View style={styles.noteActions}>
                 <TouchableOpacity

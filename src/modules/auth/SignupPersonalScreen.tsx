@@ -170,7 +170,7 @@ const SignupPersonalScreen = () => {
 
   const next = () => {
     if (fullName.trim().length < 3) {
-      Alert.alert(t('required'), t('enterFullName'));
+      Alert.alert(t('alertNameRequired'), t('enterFullName'));
       return;
     }
     const code =
@@ -180,7 +180,7 @@ const SignupPersonalScreen = () => {
     const mobile = mobileNumber.replace(/\D/g, '');
     if (!isValidProfileMobile(code, mobile)) {
       Alert.alert(
-        t('required'),
+        t('alertInvalidMobile'),
         code === '91'
           ? t('enterMobileDigits', {digits: MOBILE_DIGITS})
           : t('enterValidMobileNumber'),
@@ -188,19 +188,19 @@ const SignupPersonalScreen = () => {
       return;
     }
     if (!dob.trim()) {
-      Alert.alert(t('required'), t('enterDateOfBirth'));
+      Alert.alert(t('alertDobRequired'), t('enterDateOfBirth'));
       return;
     }
     if (!isValidDdMmYyyy(dob)) {
-      Alert.alert(t('required'), t('enterDateOfBirth'));
+      Alert.alert(t('alertDobRequired'), t('enterDateOfBirth'));
       return;
     }
     if (false && maritalStatus === 'Married' && spouseName.trim().length < 2) {
-      Alert.alert(t('required'), t('enterSpouseNameMarried'));
+      Alert.alert(t('alertSpouseNameRequired'), t('enterSpouseNameMarried'));
       return;
     }
     if (maritalStatus === 'Married' && spouseDob.trim() && !isValidDdMmYyyy(spouseDob)) {
-      Alert.alert(t('required'), `${t('spouseDateOfBirth')}: ${DATE_PLACEHOLDER}`);
+      Alert.alert(t('alertInvalidSpouseDob'), `${t('spouseDateOfBirth')}: ${DATE_PLACEHOLDER}`);
       return;
     }
     if (
@@ -208,7 +208,7 @@ const SignupPersonalScreen = () => {
       anniversary.trim() &&
       !isValidDdMmYyyy(anniversary)
     ) {
-      Alert.alert(t('required'), `${t('anniversaryDate')}: ${DATE_PLACEHOLDER}`);
+      Alert.alert(t('alertInvalidAnniversary'), `${t('anniversaryDate')}: ${DATE_PLACEHOLDER}`);
       return;
     }
     if (!ensureEnglishAddress(t, address, city, stateName)) {

@@ -55,7 +55,7 @@ const AdminRegionAnalyticsScreen = () => {
         return;
       }
       Alert.alert(
-        'Region analytics',
+        'Could not load region analytics',
         getApiError(error, 'Could not load region analytics.'),
       );
     } finally {

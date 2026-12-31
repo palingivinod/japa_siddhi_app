@@ -45,7 +45,7 @@ const ChallengeCompleteScreen = () => {
       });
       navigation.navigate('ChallengeLeaderboard', {id: challengeId});
     } catch (error) {
-      Alert.alert(t('ratingTitle'), getApiError(error, t('couldNotSaveRating')));
+      Alert.alert(t('alertCouldNotSaveRating'), getApiError(error, t('couldNotSaveRating')));
     } finally {
       setSaving(false);
     }

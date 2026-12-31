@@ -78,7 +78,7 @@ const ForgotPasswordScreen = () => {
   const sendOtp = async () => {
     const value = identifier.trim();
     if (!value) {
-      Alert.alert(t('required'), t('enterEmailOrMobile'));
+      Alert.alert(t('alertEmailOrMobileRequired'), t('enterEmailOrMobile'));
       return;
     }
 
@@ -90,7 +90,7 @@ const ForgotPasswordScreen = () => {
         .replace(/\D/g, '')
         .slice(0, nationalMobileMaxLength(selectedCode));
       if (!isValidProfileMobile(selectedCode, mobile)) {
-        Alert.alert(t('required'), t('enterValidMobileNumber'));
+        Alert.alert(t('alertInvalidMobile'), t('enterValidMobileNumber'));
         return;
       }
     }
@@ -176,7 +176,7 @@ const ForgotPasswordScreen = () => {
   const resetPassword = async () => {
     if (otp.trim().length !== otpLength) {
       Alert.alert(
-        t('required'),
+        t('alertOtpRequired'),
         resetChannel === 'phone'
           ? t('enterSixDigitOtp')
           : t('enterFourDigitOtpFromEmail'),
@@ -184,11 +184,11 @@ const ForgotPasswordScreen = () => {
       return;
     }
     if (newPassword.trim().length < 6) {
-      Alert.alert(t('required'), t('newPasswordMinLength'));
+      Alert.alert(t('alertPasswordTooShort'), t('newPasswordMinLength'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert(t('required'), t('passwordsDoNotMatch'));
+      Alert.alert(t('alertPasswordsDoNotMatch'), t('passwordsDoNotMatch'));
       return;
     }
 

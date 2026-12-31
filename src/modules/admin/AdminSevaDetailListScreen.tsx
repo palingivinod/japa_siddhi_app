@@ -36,13 +36,18 @@ import AdminActivityPreview, {
   previewNotification,
 } from './AdminActivityPreview';
 import {
-  formatPreferDatesList,
   hasPastPreferDate,
   hasUpcomingPreferDate,
   parsePreferDates,
   preferDatesInclude,
 } from '../../utils/preferDates';
 import { formatPaymentUtr } from './paymentDisplay';
+import {
+  formatAdminDate,
+  formatAdminDateList,
+  formatAdminDateTime,
+  formatAdminLocalDate,
+} from './adminDateDisplay';
 
 export type SevaDonationItem = {
   id: string;
@@ -305,12 +310,7 @@ const defaultLater = () => {
   return d;
 };
 
-const formatDateLabel = (date: Date) =>
-  date.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+const formatDateLabel = (date: Date) => formatAdminLocalDate(date);
 
 const formatTimeLabel = (date: Date) =>
   date.toLocaleTimeString('en-IN', {
@@ -323,7 +323,7 @@ const handleCall = (mobile?: string) => {
   if (!mobile) return;
   const clean = mobile.replace(/[^\d+]/g, '');
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -334,72 +334,52 @@ const handleWhatsApp = (mobile?: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
 /**
- * Formats prefer date(s). Multi-day lists become "11 Dec 2026, 12 Dec 2026".
- * Single dates stay DD.MM.YYYY for existing admin cards.
+ * Formats prefer date(s) as DD-MM-YYYY.
  */
 const formatPreferDate = (raw?: string | null): string => {
   if (!raw) return '';
   const multi = parsePreferDates(raw);
   if (multi.length > 1) {
-    return formatPreferDatesList(raw);
+    return formatAdminDateList(multi);
   }
   const str = multi[0] || String(raw).trim();
   if (!str) return '';
-
-  // Already DD.MM.YYYY
-  if (/^\d{2}\.\d{2}\.\d{4}$/.test(str)) {
-    return str;
-  }
-
-  // YYYY-MM-DD or YYYY/MM/DD
-  const match = str.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
-  if (match) {
-    const [, y, m, d] = match;
-    return `${d.padStart(2, '0')}.${m.padStart(2, '0')}.${y}`;
-  }
-
-  try {
-    const parsed = new Date(str);
-    if (!isNaN(parsed.getTime())) {
-      const dd = String(parsed.getDate()).padStart(2, '0');
-      const mm = String(parsed.getMonth() + 1).padStart(2, '0');
-      const yyyy = parsed.getFullYear();
-      return `${dd}.${mm}.${yyyy}`;
-    }
-  } catch {
-    // fallback
-  }
-
-  return str;
+  return formatAdminDate(str) || str;
 };
 
 /**
- * Formats datetime strings (e.g. donatedAt) to DD.MM.YYYY HH:mm:ss
+ * Formats datetime strings (e.g. donatedAt) to DD-MM-YYYY HH:mm:ss
  */
 const formatDisplayDate = (raw?: string | null): string => {
   if (!raw) return '—';
   const str = String(raw).trim();
   if (!str || str === '—') return '—';
 
-  // YYYY-MM-DD HH:mm:ss
-  const matchWithTime = str.match(
-    /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\s+(\d{1,2}:\d{2}(?::\d{2})?)/,
-  );
-  if (matchWithTime) {
-    const [, y, m, d, time] = matchWithTime;
-    return `${d.padStart(2, '0')}.${m.padStart(2, '0')}.${y} ${time}`;
+  if (/Z$/i.test(str) || /[+-]\d{2}:?\d{2}$/.test(str)) {
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+      const dd = String(parsed.getDate()).padStart(2, '0');
+      const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+      const yyyy = parsed.getFullYear();
+      const hh = String(parsed.getHours()).padStart(2, '0');
+      const min = String(parsed.getMinutes()).padStart(2, '0');
+      const sec = String(parsed.getSeconds()).padStart(2, '0');
+      return `${dd}-${mm}-${yyyy} ${hh}:${min}:${sec}`;
+    }
   }
 
-  // YYYY-MM-DD
-  const matchDate = str.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
-  if (matchDate) {
-    const [, y, m, d] = matchDate;
-    return `${d.padStart(2, '0')}.${m.padStart(2, '0')}.${y}`;
+  const shown = formatAdminDateTime(str, '');
+  if (shown && shown !== str) {
+    return shown;
+  }
+  const dateOnly = formatAdminDate(str, '');
+  if (dateOnly && /^\d{2}-\d{2}-\d{4}$/.test(dateOnly)) {
+    return dateOnly;
   }
 
   try {
@@ -411,7 +391,7 @@ const formatDisplayDate = (raw?: string | null): string => {
       const hh = String(parsed.getHours()).padStart(2, '0');
       const min = String(parsed.getMinutes()).padStart(2, '0');
       const sec = String(parsed.getSeconds()).padStart(2, '0');
-      return `${dd}.${mm}.${yyyy} ${hh}:${min}:${sec}`;
+      return `${dd}-${mm}-${yyyy} ${hh}:${min}:${sec}`;
     }
   } catch {
     // fallback
@@ -743,7 +723,7 @@ const AdminSevaDetailListScreen = () => {
       return;
     }
     Alert.alert(
-      'Prefer date',
+      'Preferred date required',
       `Choose a prefer date for ${
         devotee.name || 'this devotee'
       }. It is optional and you can add or change it later.`,
@@ -812,7 +792,7 @@ const AdminSevaDetailListScreen = () => {
       onPress: openPicker,
     });
     Alert.alert(
-      'Prefer date',
+      'Preferred date required',
       `${devotee.name || 'Devotee'}${
         devotee.preferDate
           ? ` - ${formatPreferDate(devotee.preferDate)}`
@@ -952,7 +932,7 @@ const AdminSevaDetailListScreen = () => {
     }
     const name = editDonorName.trim();
     if (!name) {
-      Alert.alert('Required', 'Devotee name is required.');
+      Alert.alert('Name required', 'Devotee name is required.');
       return;
     }
     setSavingEdit(true);
@@ -1046,7 +1026,7 @@ const AdminSevaDetailListScreen = () => {
       );
     } catch (err) {
       Alert.alert(
-        'Send Error',
+        'Could not send message',
         getApiError(err, 'Failed to send reply to devotee.'),
       );
     } finally {
@@ -1233,7 +1213,7 @@ const AdminSevaDetailListScreen = () => {
       broadcastScheduledAt.getTime() <= Date.now() + 60_000
     ) {
       Alert.alert(
-        'Schedule Error',
+        'Invalid schedule',
         'Pick a date and time at least one minute in the future.',
       );
       return;

@@ -114,7 +114,7 @@ const AdminRewardStockScreen = () => {
         );
         const match = rows.find((row: any) => String(row.id) === rewardId);
         if (!match) {
-          Alert.alert('Not found', 'Reward could not be loaded.');
+          Alert.alert('Reward not found', 'Reward could not be loaded.');
           return;
         }
         const rewardName = String(match.name || match.title || '');
@@ -150,7 +150,7 @@ const AdminRewardStockScreen = () => {
         );
       })
       .catch(err => {
-        Alert.alert('Rewards', getApiError(err, 'Could not load reward.'));
+        Alert.alert('Could not load reward', getApiError(err, 'Could not load reward.'));
       })
       .finally(() => {
         if (alive) {
@@ -191,7 +191,7 @@ const AdminRewardStockScreen = () => {
               setAdminMarkedOos(!nextInStock);
             } catch (err) {
               Alert.alert(
-                'Stock',
+                'Could not update stock',
                 getApiError(err, 'Could not update stock status.'),
               );
             } finally {
@@ -257,7 +257,7 @@ const AdminRewardStockScreen = () => {
     const eligibility =
       Number.isFinite(parsed) && parsed > 0 ? parsed : fromName > 0 ? fromName : 0;
     if (orderPrefix.length < 2) {
-      Alert.alert('Rewards', 'Order ID must be at least 2 letters (A–Z).');
+      Alert.alert('Invalid order ID', 'Order ID must be at least 2 letters (A–Z).');
       return;
     }
     if (prefixConflict) {

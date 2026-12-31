@@ -14,6 +14,7 @@ import {
   DEFAULT_LANG,
   getDictionary,
   resolveLanguage,
+  setActiveLanguage,
   translate,
   translateTitle,
   TranslationKey,
@@ -46,7 +47,9 @@ export const LanguageProvider: React.FC<{children: React.ReactNode}> = ({
   useEffect(() => {
     getLanguage()
       .then(code => {
-        setLanguage(resolveLanguage(code));
+        const next = resolveLanguage(code);
+        setActiveLanguage(next);
+        setLanguage(next);
       })
       .finally(() => setReady(true));
   }, []);
@@ -69,6 +72,7 @@ export const LanguageProvider: React.FC<{children: React.ReactNode}> = ({
   const setAppLanguage = useCallback(async (code: string) => {
     const next = resolveLanguage(code);
     await saveLanguage(next);
+    setActiveLanguage(next);
     setLanguage(next);
     // Keep server language in sync so push/admin notifications match app language.
     try {

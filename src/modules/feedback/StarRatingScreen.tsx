@@ -3,6 +3,7 @@ import {Alert, StyleSheet, Text} from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
 
 import apiService, {getApiError} from '../../services/apiService';
+import {useLanguage} from '../../i18n/LanguageContext';
 import Colors from '../../theme/colors';
 import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
@@ -11,6 +12,7 @@ import StarPicker from '../common/StarPicker';
 const StarRatingScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
+  const {t} = useLanguage();
   const [rating, setRating] = useState(5);
   const [saving, setSaving] = useState(false);
 
@@ -32,7 +34,7 @@ const StarRatingScreen = () => {
       await apiService.post('/feedback', formData);
       navigation.replace('FeedbackConfirmation');
     } catch (error) {
-      Alert.alert('Rating', getApiError(error, 'Could not save rating.'));
+      Alert.alert(t('alertCouldNotSaveRating'), getApiError(error, 'Could not save rating.'));
     } finally {
       setSaving(false);
     }

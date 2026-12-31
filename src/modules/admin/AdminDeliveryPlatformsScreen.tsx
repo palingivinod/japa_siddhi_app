@@ -69,7 +69,7 @@ const AdminDeliveryPlatformsScreen = () => {
     const name = form.name.trim();
     const trackingUrl = form.trackingUrl.trim();
     if (!name || !trackingUrl) {
-      Alert.alert('Required', 'Enter a platform name and tracking URL.');
+      Alert.alert('Platform details required', 'Enter a platform name and tracking URL.');
       return;
     }
     setSaving(true);

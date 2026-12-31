@@ -141,7 +141,7 @@ const CalendarTaskScreen = () => {
 
   const save = async () => {
     if (!title.trim()) {
-      Alert.alert(t('calTitleRequired'));
+      Alert.alert(t('alertTaskNameRequired'), t('calTitleRequired'));
       return;
     }
     if (busy) {
@@ -162,7 +162,7 @@ const CalendarTaskScreen = () => {
           : await createTask(input);
       navigation.goBack();
       if (!result.remindersOk) {
-        Alert.alert(t('calReminderPermission'));
+        Alert.alert(t('alertReminderPermission'), t('calReminderPermission'));
       } else if (result.needsExactAlarm) {
         // After leave so the settings prompt is not dropped with this screen.
         setTimeout(() => {

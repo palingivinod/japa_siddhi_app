@@ -108,7 +108,7 @@ const AdminRewardsScreen = () => {
       );
     } catch (err) {
       setRewards([]);
-      Alert.alert('Rewards', getApiError(err, 'Could not load rewards.'));
+      Alert.alert('Could not load rewards', getApiError(err, 'Could not load rewards.'));
     } finally {
       setLoading(false);
     }
@@ -182,11 +182,11 @@ const AdminRewardsScreen = () => {
             ? fromName
             : 0;
     if (!title || !desc) {
-      Alert.alert('Rewards', 'Title and description are required.');
+      Alert.alert('Reward details required', 'Title and description are required.');
       return;
     }
     if (orderPrefix.length < 2) {
-      Alert.alert('Rewards', 'Order ID must be at least 2 letters (A–Z).');
+      Alert.alert('Invalid order ID', 'Order ID must be at least 2 letters (A–Z).');
       return;
     }
     if (prefixConflict) {
@@ -198,7 +198,7 @@ const AdminRewardsScreen = () => {
     }
     if (tab === 'relative' && eligibility <= 0) {
       Alert.alert(
-        'Rewards',
+        'Japa count required',
         'Enter the extra japa count (present + N), e.g. 3000.',
       );
       return;
@@ -242,7 +242,7 @@ const AdminRewardsScreen = () => {
       setShowAdd(false);
       await load();
     } catch (err) {
-      Alert.alert('Rewards', getApiError(err, 'Could not add reward.'));
+      Alert.alert('Could not add reward', getApiError(err, 'Could not add reward.'));
     } finally {
       setSaving(false);
     }
@@ -319,7 +319,7 @@ const AdminRewardsScreen = () => {
             setRewards(current => current.filter(row => row.id !== item.id));
           } catch (err) {
             Alert.alert(
-              'Rewards',
+              'Could not delete reward',
               getApiError(err, 'Could not delete reward.'),
             );
           } finally {

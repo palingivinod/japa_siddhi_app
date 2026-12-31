@@ -2,6 +2,7 @@ import {Alert, NativeModules, Platform, Share} from 'react-native';
 
 import type {GalleryKind, GalleryPost} from './galleryApi';
 import {openWebLink} from '../utils/openWebLink';
+import {translateNow} from '../i18n';
 
 const {FileDownload} = NativeModules;
 
@@ -123,7 +124,7 @@ export const downloadGalleryFile = async (opts: {
     const savedUri = await FileDownload.saveUrlFile(url, fileName, mimeType);
     if (!opts.quiet) {
       Alert.alert(
-        'Downloaded',
+        translateNow('alertDownloaded'),
         `${fileName} saved to Downloads.${savedUri ? `\n\n${savedUri}` : ''}`,
       );
     }
@@ -149,7 +150,7 @@ export const downloadGalleryPost = async (post: GalleryPost) => {
         quiet: true,
       });
     }
-    Alert.alert('Downloaded', `${files.length} files saved to Downloads.`);
+    Alert.alert(translateNow('alertDownloaded'), `${files.length} files saved to Downloads.`);
     return;
   }
   if (files.length === 1) {

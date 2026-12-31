@@ -19,7 +19,7 @@ export const ensureEnglishAddress = (
   if (parts.every(isEnglishAddress)) {
     return true;
   }
-  Alert.alert(t('address'), t('addressEnglishOnlyError'), [
+  Alert.alert(t('alertAddressEnglishOnly'), t('addressEnglishOnlyError'), [
     {text: t('ok') || 'OK'},
   ]);
   return false;

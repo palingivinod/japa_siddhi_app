@@ -23,6 +23,7 @@ import DatePickerModal from '../common/DatePickerModal';
 import apiService, {getApiError} from '../../services/apiService';
 import {TemplateMedia} from '../../services/activities';
 import AdminMultiMediaPicker, {firstMediaUrl} from './AdminMultiMediaPicker';
+import {formatAdminLocalDate} from './adminDateDisplay';
 import AdminActivityPreview, {
   ActivityPreviewData,
   previewNotification,
@@ -158,12 +159,7 @@ const defaultLater = () => {
   return d;
 };
 
-const formatDateLabel = (date: Date) =>
-  date.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+const formatDateLabel = (date: Date) => formatAdminLocalDate(date);
 
 const formatTimeLabel = (date: Date) =>
   date.toLocaleTimeString('en-IN', {
@@ -508,7 +504,7 @@ const AdminNotificationsScreen = () => {
   const copyFromEnglish = () => {
     const en = translations.en;
     if (!en.title.trim() && !en.message.trim()) {
-      Alert.alert('Notice', 'Enter English notification title and message first.');
+      Alert.alert('English text required', 'Enter English notification title and message first.');
       return;
     }
     setTranslations(prev => ({
@@ -531,13 +527,13 @@ const AdminNotificationsScreen = () => {
 
     if (!primaryTitle || !primaryMessage) {
       Alert.alert(
-        'Required',
+        'Notification text required',
         'Enter at least an English or primary notification title and message.',
       );
       return;
     }
     if (schedule === 'Later' && scheduledAt.getTime() <= Date.now() + 60_000) {
-      Alert.alert('Schedule', 'Pick a date and time at least one minute from now.');
+      Alert.alert('Invalid schedule', 'Pick a date and time at least one minute from now.');
       return;
     }
     if (selectedMode && !selectedUserIds.length) {

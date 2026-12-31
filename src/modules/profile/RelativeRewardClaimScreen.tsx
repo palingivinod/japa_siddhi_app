@@ -55,7 +55,7 @@ const RelativeRewardClaimScreen = () => {
       setInStock(data.inStock !== false);
     } catch (err) {
       Alert.alert(
-        t('rewards') || 'Rewards',
+        t('alertCouldNotLoadRewards'),
         getApiError(err, t('couldNotLoadRewards')),
       );
     } finally {
@@ -80,7 +80,7 @@ const RelativeRewardClaimScreen = () => {
   const onGrab = () => {
     if (claimed) {
       Alert.alert(
-        t('rewards') || 'Rewards',
+        t('alertRewardAlreadyClaimed'),
         t('marakataAlreadyClaimed') ||
           'You have already grabbed this reward.',
       );
@@ -88,7 +88,7 @@ const RelativeRewardClaimScreen = () => {
     }
     if (!inStock) {
       Alert.alert(
-        t('outOfStockTitle') || 'Out of Stock',
+        t('alertRewardOutOfStock'),
         t('outOfStockRewardMsg') ||
           'This reward item is currently out of stock.',
       );
@@ -96,7 +96,7 @@ const RelativeRewardClaimScreen = () => {
     }
     if (!eligibility.isEligible) {
       Alert.alert(
-        localized.title || rewardName,
+        t('alertRewardNotEligible'),
         t('marakataNotEligibleYet', {
           present: totalJapas.toLocaleString('en-IN'),
           target: unlockTarget.toLocaleString('en-IN'),
@@ -108,7 +108,7 @@ const RelativeRewardClaimScreen = () => {
       return;
     }
     if (!rewardId) {
-      Alert.alert(t('rewards'), t('missingRewardDetails'));
+      Alert.alert(t('alertMissingRewardDetails'), t('missingRewardDetails'));
       return;
     }
     navigation.navigate('MilestoneRewardAddress', {

@@ -131,7 +131,7 @@ const MonthlySupportScreen = () => {
   const handlePayAmount = useCallback(
     async (amount: number) => {
       if (!Number.isFinite(amount) || amount < 1) {
-        Alert.alert(t('validationTitle'), t('validContributionAmount'));
+        Alert.alert(t('alertInvalidAmount'), t('validContributionAmount'));
         return;
       }
       const note = String(comments || '').trim();

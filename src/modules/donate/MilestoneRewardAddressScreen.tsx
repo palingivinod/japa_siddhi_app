@@ -166,12 +166,12 @@ const MilestoneRewardAddressScreen = () => {
       setCity(String(found?.cityName || ''));
       setStateName(String(found?.stateName || ''));
       if (!found?.cityName || !found?.stateName) {
-        Alert.alert(t('pinCode'), t('pinNotFound'));
+        Alert.alert(t('alertPinNotFound'), t('pinNotFound'));
       }
     } catch {
       setCity('');
       setStateName('');
-      Alert.alert(t('pinCode'), t('pinNotFound'));
+      Alert.alert(t('alertPinNotFound'), t('pinNotFound'));
     } finally {
       setDetectingPin(false);
     }
@@ -186,7 +186,7 @@ const MilestoneRewardAddressScreen = () => {
       !stateName.trim() ||
       !pinCode.trim()
     ) {
-      Alert.alert(t('required'), t('enterAllDeliveryDetails'));
+      Alert.alert(t('alertRequiredDetails'), t('enterAllDeliveryDetails'));
       return;
     }
     if (!ensureEnglishAddress(t, address)) {
@@ -196,7 +196,7 @@ const MilestoneRewardAddressScreen = () => {
       mobileCountry.callingCode.replace(/\D/g, '') || '91';
     if (!isValidProfileMobile(countryCode, mobile)) {
       Alert.alert(
-        t('required'),
+        t('alertInvalidMobile'),
         countryCode === '91'
           ? t('enterValidMobileDigits', {digits: MOBILE_DIGITS})
           : t('enterValidMobileNumber'),
@@ -204,7 +204,7 @@ const MilestoneRewardAddressScreen = () => {
       return;
     }
     if (!isAlternatePhoneValid(alternate)) {
-      Alert.alert(t('required'), t('alternatePhoneInvalid'));
+      Alert.alert(t('alertInvalidAlternatePhone'), t('alternatePhoneInvalid'));
       return;
     }
     if (
@@ -214,11 +214,11 @@ const MilestoneRewardAddressScreen = () => {
         mobileCountry.callingCode,
       )
     ) {
-      Alert.alert(t('required'), t('alternatePhoneSameAsPrimary'));
+      Alert.alert(t('alertAlternatePhoneSame'), t('alternatePhoneSameAsPrimary'));
       return;
     }
     if (!isValidPin(pinCode)) {
-      Alert.alert(t('required'), t('pinCodeMandatory'));
+      Alert.alert(t('alertInvalidPin'), t('pinCodeMandatory'));
       return;
     }
     const goOverview = () => {

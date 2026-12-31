@@ -19,6 +19,7 @@ import {pickAudioFile, pickFeedbackVideo} from '../../services/mediaPick';
 import {pickProfilePhoto} from '../../services/profilePhoto';
 import {autoTranslateFields} from '../../services/translationService';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminLocalDate} from './adminDateDisplay';
 import AdminLanguageTabs, {
   ADMIN_LANGUAGES,
   AdminSupportedLang,
@@ -79,12 +80,7 @@ const parseStamp = (value?: string | null): Date | null => {
   return Number.isFinite(parsed) ? new Date(parsed) : null;
 };
 
-const formatDateLabel = (date: Date) =>
-  date.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+const formatDateLabel = (date: Date) => formatAdminLocalDate(date);
 
 const formatTimeLabel = (date: Date) =>
   date.toLocaleTimeString('en-IN', {
@@ -239,7 +235,7 @@ const AdminMantraEditScreen = () => {
         setShownCategory(String(data.categoryCode));
       }
     } catch (err) {
-      Alert.alert('Error', getApiError(err, 'Could not load mantra.'));
+      Alert.alert('Could not load mantra', getApiError(err, 'Could not load mantra.'));
     } finally {
       setLoading(false);
     }
@@ -356,7 +352,7 @@ const AdminMantraEditScreen = () => {
   const copyFromEnglish = () => {
     const en = translations.en;
     if (!en.name.trim()) {
-      Alert.alert('Notice', 'Enter English mantra details first.');
+      Alert.alert('English details required', 'Enter English mantra details first.');
       return;
     }
     setTranslations(prev => ({
@@ -466,7 +462,7 @@ const AdminMantraEditScreen = () => {
       setAudioUrl(String(uploaded));
     } catch (err: any) {
       if (String(err?.message || '') === 'not_audio') {
-        Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
+        Alert.alert('Audio file required', 'Please select an audio file (MP3, M4A, WAV).');
         return;
       }
       Alert.alert(
@@ -482,7 +478,7 @@ const AdminMantraEditScreen = () => {
     const primaryName =
       translations.en.name.trim() || translations[activeLang].name.trim();
     if (!primaryName) {
-      Alert.alert('Required', 'Enter at least an English or primary Mantra Name.');
+      Alert.alert('Mantra name required', 'Enter at least an English or primary Mantra Name.');
       return;
     }
 
@@ -491,7 +487,7 @@ const AdminMantraEditScreen = () => {
     setSaving(true);
     try {
       if (!isEdit && !categoryCode) {
-        Alert.alert('Required', 'Choose a category before adding the mantra.');
+        Alert.alert('Category required', 'Choose a category before adding the mantra.');
         setSaving(false);
         return;
       }
@@ -900,7 +896,7 @@ const AdminMantraEditScreen = () => {
                 onPress={async () => {
                   if (!deadlineAt) {
                     Alert.alert(
-                      'Required',
+                      'Deadline required',
                       'Pick a deadline date and time first.',
                     );
                     return;

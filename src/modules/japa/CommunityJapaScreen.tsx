@@ -355,7 +355,7 @@ const CommunityJapaScreen = () => {
       setAudioPlaying(false);
       setAudioUrlPlaying(null);
       Alert.alert(
-        'Audio',
+        t('alertCouldNotPlayAudio'),
         t('mediaPlayError') ||
           'Could not play this file. Check your connection.',
       );
@@ -553,7 +553,7 @@ const CommunityJapaScreen = () => {
         );
         return;
       }
-      Alert.alert(t('couldNotJoin'), msg);
+      Alert.alert(t('alertCouldNotJoinChallenge'), msg);
     }
   };
 

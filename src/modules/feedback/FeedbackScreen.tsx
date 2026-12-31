@@ -40,10 +40,10 @@ const FeedbackScreen = () => {
     } catch (error: any) {
       const code = String(error?.message || '');
       if (code === 'permission') {
-        Alert.alert(t('feedback'), t('allowCameraVideo'));
+        Alert.alert(t('alertPhotoPermission'), t('allowCameraVideo'));
         return;
       }
-      Alert.alert(t('feedback'), t('couldNotPickVideo'));
+      Alert.alert(t('alertCouldNotPickVideo'), t('couldNotPickVideo'));
     }
   };
 
@@ -53,7 +53,7 @@ const FeedbackScreen = () => {
     }
     const text = message.trim();
     if (!text && !video) {
-      Alert.alert(t('feedback'), t('feedbackNeedComment'));
+      Alert.alert(t('alertCommentRequired'), t('feedbackNeedComment'));
       return;
     }
     setSaving(true);
@@ -71,9 +71,9 @@ const FeedbackScreen = () => {
       await apiService.post('/feedback', formData);
       setMessage('');
       setVideo(null);
-      Alert.alert(t('feedback'), t('feedbackThanksSent'));
+      Alert.alert(t('alertFeedbackSent'), t('feedbackThanksSent'));
     } catch (error) {
-      Alert.alert(t('feedback'), getApiError(error, t('feedbackCouldNotSend')));
+      Alert.alert(t('alertCouldNotSendFeedback'), getApiError(error, t('feedbackCouldNotSend')));
     } finally {
       setSaving(false);
     }

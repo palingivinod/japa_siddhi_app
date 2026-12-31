@@ -202,7 +202,7 @@ const AnalyticsTemplate = ({
           : {title: caption, message: caption, url: uri},
       );
     } catch {
-      Alert.alert('Share', 'Could not share this screen. Please try again.');
+      Alert.alert(t('alertCouldNotShare'), 'Could not share this screen. Please try again.');
     } finally {
       setSharing(false);
     }

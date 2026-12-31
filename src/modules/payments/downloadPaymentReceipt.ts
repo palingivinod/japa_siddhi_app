@@ -1,6 +1,7 @@
 import {Alert, NativeModules, Platform, Share} from 'react-native';
 
 import apiService, {getApiError} from '../../services/apiService';
+import {translateNow} from '../../i18n';
 
 const {FileDownload} = NativeModules;
 
@@ -55,7 +56,7 @@ export const downloadPaymentReceipt = async (input: ReceiptDownloadInput) => {
       mimeType,
     );
     Alert.alert(
-      'Receipt downloaded',
+      translateNow('alertReceiptDownloaded'),
       `${fileName} saved to Downloads.${savedUri ? `\n\n${savedUri}` : ''}`,
     );
     return;
@@ -65,12 +66,12 @@ export const downloadPaymentReceipt = async (input: ReceiptDownloadInput) => {
     title: fileName,
     message: `Japa Siddhi payment receipt (${paymentId})`,
   });
-  Alert.alert('Receipt ready', `${fileName} is ready to share.`);
+  Alert.alert(translateNow('alertReceiptReady'), `${fileName} is ready to share.`);
 };
 
 export const alertReceiptError = (err: unknown) => {
   Alert.alert(
-    'Receipt download failed',
+    translateNow('alertCouldNotDownload'),
     getApiError(err, 'Could not download payment receipt.'),
   );
 };

@@ -61,7 +61,7 @@ const handleCall = (mobile?: string) => {
   }
   const clean = value.replace(/[^\d+]/g, '');
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -72,7 +72,7 @@ const handleMessage = (mobile?: string) => {
   }
   const clean = value.replace(/[^\d+]/g, '');
   Linking.openURL(`sms:${clean}`).catch(() => {
-    Alert.alert('Message Error', 'Unable to open messages.');
+    Alert.alert('Could not open messages', 'Unable to open messages.');
   });
 };
 
@@ -86,7 +86,7 @@ const handleWhatsApp = (mobile?: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
@@ -134,7 +134,7 @@ const AdminOrderBlockedUsersScreen = () => {
   const runSearch = async () => {
     const q = search.trim();
     if (q.length < 2) {
-      Alert.alert('Search', 'Enter at least 2 characters to search.');
+      Alert.alert('Search text required', 'Enter at least 2 characters to search.');
       return;
     }
     setSearching(true);
@@ -197,7 +197,7 @@ const AdminOrderBlockedUsersScreen = () => {
     const name = orderName.trim();
     const idText = orderId.trim();
     if (!name || !idText) {
-      Alert.alert('Required', 'Please enter order name and order id.');
+      Alert.alert('Order details required', 'Please enter order name and order id.');
       return;
     }
 

@@ -31,7 +31,7 @@ const BanaLingamReviewScreen = () => {
 
   const submitOrder = async () => {
     if (!hasAddress) {
-      Alert.alert(t('baanalingamSeva'), t('addAddressBeforeApplication'));
+      Alert.alert(t('alertAddressRequired'), t('addAddressBeforeApplication'));
       return;
     }
     setDisclaimerAccepted(true);
@@ -107,7 +107,7 @@ const BanaLingamReviewScreen = () => {
           ],
         );
       } else {
-        Alert.alert(t('applicationOverview'), msg);
+        Alert.alert(t('alertCouldNotSubmitApplication'), msg);
       }
     } finally {
       setSaving(false);

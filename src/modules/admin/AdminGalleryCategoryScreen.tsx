@@ -40,6 +40,7 @@ import {
 } from '../../services/galleryApi';
 import type {PickedPhoto} from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminIstDateTime} from './adminDateDisplay';
 
 type PickedFile = {
   uri: string;
@@ -57,13 +58,7 @@ const formatPostDate = (value?: string) => {
   if (Number.isNaN(date.getTime())) {
     return '';
   }
-  return date.toLocaleString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatAdminIstDateTime(date.getTime());
 };
 
 const AdminGalleryCategoryScreen = () => {
@@ -105,7 +100,7 @@ const AdminGalleryCategoryScreen = () => {
         (catalog.posts || []).filter(item => item.categoryId === categoryId),
       );
     } catch (err: any) {
-      Alert.alert('Gallery', getApiError(err, 'Could not load posts.'));
+      Alert.alert('Could not load gallery', getApiError(err, 'Could not load posts.'));
     } finally {
       setLoading(false);
     }
@@ -134,7 +129,7 @@ const AdminGalleryCategoryScreen = () => {
       }
       setSubImage(picked);
     } catch (err: any) {
-      Alert.alert('Photo', err?.message || 'Could not pick a photo.');
+      Alert.alert('Could not pick photo', err?.message || 'Could not pick a photo.');
     }
   };
 
@@ -148,7 +143,7 @@ const AdminGalleryCategoryScreen = () => {
       !subImage
     ) {
       Alert.alert(
-        'Subcategory',
+        'Subcategory details required',
         'Add a title, description, or image. All of these are optional, but at least one is needed.',
       );
       return;
@@ -169,7 +164,7 @@ const AdminGalleryCategoryScreen = () => {
       setSubImage(null);
     } catch (err: any) {
       Alert.alert(
-        'Subcategory',
+        'Could not save subcategory',
         getApiError(err, 'Could not add subcategory.'),
       );
     } finally {
@@ -221,7 +216,7 @@ const AdminGalleryCategoryScreen = () => {
     setFiles(current => {
       const room = Math.max(0, MAX_BATCH - current.length);
       if (room === 0) {
-        Alert.alert('Gallery', `You can post up to ${MAX_BATCH} files at a time.`);
+        Alert.alert('File limit reached', `You can post up to ${MAX_BATCH} files at a time.`);
         return current;
       }
       return [...current, ...next.slice(0, room)];
@@ -238,7 +233,7 @@ const AdminGalleryCategoryScreen = () => {
       }
       addFiles(mapped);
     } catch (err: any) {
-      Alert.alert('Media', err?.message || 'Could not pick photos.');
+      Alert.alert('Could not pick media', err?.message || 'Could not pick photos.');
     }
   };
 
@@ -252,7 +247,7 @@ const AdminGalleryCategoryScreen = () => {
       }
       addFiles(mapped);
     } catch (err: any) {
-      Alert.alert('Media', err?.message || 'Could not pick videos.');
+      Alert.alert('Could not pick media', err?.message || 'Could not pick videos.');
     }
   };
 
@@ -267,10 +262,10 @@ const AdminGalleryCategoryScreen = () => {
       addFiles(mapped);
     } catch (err: any) {
       if (String(err?.message || '') === 'not_audio') {
-        Alert.alert('Audio only', 'Please select an audio file.');
+        Alert.alert('Audio file required', 'Please select an audio file.');
         return;
       }
-      Alert.alert('Media', err?.message || 'Could not pick audio files.');
+      Alert.alert('Could not pick media', err?.message || 'Could not pick audio files.');
     }
   };
 
@@ -279,7 +274,7 @@ const AdminGalleryCategoryScreen = () => {
       const picked = await pickGalleryDocuments(10);
       addFiles(picked.map(file => ({...file, kind: 'document' as const})));
     } catch (err: any) {
-      Alert.alert('Document', err?.message || 'Could not pick documents.');
+      Alert.alert('Could not pick documents', err?.message || 'Could not pick documents.');
     }
   };
 
@@ -300,7 +295,7 @@ const AdminGalleryCategoryScreen = () => {
       readyLinks.length === 0
     ) {
       Alert.alert(
-        'Post',
+        'Post details required',
         'Add a title, description, link, photo, video, audio, or document. None of these are required on their own.',
       );
       return;
@@ -351,7 +346,7 @@ const AdminGalleryCategoryScreen = () => {
       resetForm();
     } catch (err: any) {
       Alert.alert(
-        'Post',
+        'Could not save post',
         getApiError(
           err,
           editing ? 'Could not update this post.' : 'Could not add this post.',

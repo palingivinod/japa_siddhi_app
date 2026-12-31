@@ -194,7 +194,7 @@ const AdminYantraEditScreen = () => {
   const copyFromEnglish = () => {
     const en = translations.en;
     if (!en.title.trim() && !en.description.trim()) {
-      Alert.alert('Notice', 'Enter English title and description first.');
+      Alert.alert('English text required', 'Enter English title and description first.');
       return;
     }
     setTranslations(prev => ({

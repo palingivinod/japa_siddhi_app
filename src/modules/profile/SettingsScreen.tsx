@@ -96,7 +96,7 @@ const SettingsScreen = () => {
       return;
     }
     if (!biometryAvailable) {
-      Alert.alert(t('quickLoginTitle'), t('quickLoginNotAvailable'));
+      Alert.alert(t('alertQuickLoginUnavailable'), t('quickLoginNotAvailable'));
       return;
     }
     setQuickBusy(true);
@@ -107,9 +107,9 @@ const SettingsScreen = () => {
         Alert.alert(t('quickLoginTitle'), t('quickLoginOn'));
       } else if (result === 'unavailable') {
         setBiometryAvailable(false);
-        Alert.alert(t('quickLoginTitle'), t('quickLoginNotAvailable'));
+        Alert.alert(t('alertQuickLoginUnavailable'), t('quickLoginNotAvailable'));
       } else if (result === 'failed') {
-        Alert.alert(t('quickLoginTitle'), t('quickLoginFailed'));
+        Alert.alert(t('alertQuickLoginFailed'), t('quickLoginFailed'));
       }
     } finally {
       setQuickBusy(false);
@@ -128,7 +128,7 @@ const SettingsScreen = () => {
             await logoutToLogin(navigation);
           } catch (err: any) {
             Alert.alert(
-              t('deleteFailed'),
+              t('alertCouldNotDelete'),
               getApiError(err, t('couldNotDelete')),
             );
           }

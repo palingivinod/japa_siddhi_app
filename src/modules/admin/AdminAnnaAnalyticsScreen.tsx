@@ -12,6 +12,7 @@ import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import {n} from './EngagementUi';
+import {formatAdminDateTime} from './adminDateDisplay';
 
 type Reader = {
   userId: number;
@@ -134,7 +135,7 @@ const AdminAnnaAnalyticsScreen = () => {
                   {item.title || 'Anna Santharpana'}
                 </Text>
                 {item.sentAt ? (
-                  <Text style={styles.cardDate}>{item.sentAt} (IST)</Text>
+                  <Text style={styles.cardDate}>{formatAdminDateTime(item.sentAt, item.sentAt)} (IST)</Text>
                 ) : null}
                 <Text style={styles.cardMsg} numberOfLines={2}>
                   {item.message}

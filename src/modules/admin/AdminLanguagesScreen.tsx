@@ -90,7 +90,7 @@ const AdminLanguagesScreen = () => {
       }
     } catch (err) {
       Alert.alert(
-        'Error',
+        'Could not change language',
         getApiError(err, 'Could not change app language.'),
       );
     } finally {

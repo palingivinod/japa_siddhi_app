@@ -124,7 +124,7 @@ const HomamUpdatesScreen = () => {
     const ok = await playIntroVideo(uri);
     setPlaying('');
     if (!ok) {
-      Alert.alert('Audio', 'Could not play this audio. Check your connection.');
+      Alert.alert(t('alertCouldNotPlayAudio'), 'Could not play this audio. Check your connection.');
     }
   };
 
@@ -132,7 +132,7 @@ const HomamUpdatesScreen = () => {
     try {
       await openWebLink(url);
     } catch {
-      Alert.alert('Link', 'Could not open this link.');
+      Alert.alert(t('alertCouldNotOpenLink'), 'Could not open this link.');
     }
   };
 

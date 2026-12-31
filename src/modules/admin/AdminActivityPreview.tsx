@@ -128,7 +128,7 @@ const Chip = ({label, active, onPress}: {label: string; active: boolean; onPress
 
 const openPreviewLink = (url: string) => {
   Linking.openURL(url).catch(() => {
-    Alert.alert('Link Error', 'Unable to open link in browser.');
+    Alert.alert('Could not open link', 'Unable to open link in browser.');
   });
 };
 
@@ -197,7 +197,7 @@ const NotificationPreviewCard = ({
                 const ok = await playIntroVideo(uri);
                 if (!ok) {
                   Alert.alert(
-                    'Audio',
+                    'Could not play audio',
                     'Could not play this audio. Check your connection.',
                   );
                 }

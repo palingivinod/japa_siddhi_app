@@ -15,6 +15,7 @@ import Colors from '../../theme/colors';
 import {useLanguage} from '../../i18n/LanguageContext';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminDateTime} from './adminDateDisplay';
 
 export type NotificationAnalyticsRecipient = {
   userId: number;
@@ -143,18 +144,22 @@ const formatDate = (raw: string) => {
       parts.find(part => part.type === type)?.value || '00';
     let hour = get('hour');
     if (hour === '24') hour = '00';
-    return `${get('year')}-${get('month')}-${get('day')} ${hour}:${get(
-      'minute',
-    )}:${get('second')}`;
+    return formatAdminDateTime(
+      `${get('year')}-${get('month')}-${get('day')} ${hour}:${get(
+        'minute',
+      )}:${get('second')}`,
+    );
   };
 
   // Backend already sends IST wall with +05:30 — show that clock (no second shift).
   if (/\+05:30$/.test(trimmed)) {
-    return trimmed
-      .replace('T', ' ')
-      .replace(/\+05:30$/, '')
-      .trim()
-      .slice(0, 19);
+    return formatAdminDateTime(
+      trimmed
+        .replace('T', ' ')
+        .replace(/\+05:30$/, '')
+        .trim()
+        .slice(0, 19),
+    );
   }
 
   const naive = trimmed.match(
@@ -162,7 +167,7 @@ const formatDate = (raw: string) => {
   );
   // Naive queue stamps are already IST wall clock.
   if (naive && !/Z$/i.test(trimmed) && !/[+-]\d{2}:?\d{2}$/.test(trimmed)) {
-    return `${naive[1]} ${naive[2]}`;
+    return formatAdminDateTime(`${naive[1]} ${naive[2]}`);
   }
 
   if (/Z$/i.test(trimmed) || /[+-]\d{2}:?\d{2}$/.test(trimmed)) {
@@ -172,7 +177,7 @@ const formatDate = (raw: string) => {
     }
   }
 
-  return trimmed.replace('T', ' ').slice(0, 19);
+  return formatAdminDateTime(trimmed.replace('T', ' ').slice(0, 19));
 };
 
 const PAGE_SIZE = 30;

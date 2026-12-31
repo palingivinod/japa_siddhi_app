@@ -125,27 +125,27 @@ const HomamEnrollScreen = () => {
     const cleanPurpose = purpose.trim();
 
     if (!cleanName) {
-      Alert.alert(t('required'), t('nameRequired'));
+      Alert.alert(t('alertNameRequired'), t('nameRequired'));
       return;
     }
     if (!cleanMobile || !isMobile(cleanMobile)) {
-      Alert.alert(t('required'), t('validMobile'));
+      Alert.alert(t('alertInvalidMobile'), t('validMobile'));
       return;
     }
     if (!cleanGothram) {
-      Alert.alert(t('required'), t('gothramRequired'));
+      Alert.alert(t('alertGothramRequired'), t('gothramRequired'));
       return;
     }
     if (!cleanNakshatram) {
-      Alert.alert(t('required'), t('nakshatramRequired'));
+      Alert.alert(t('alertNakshatramRequired'), t('nakshatramRequired'));
       return;
     }
     if (!cleanPurpose) {
-      Alert.alert(t('required'), t('purposeRequired'));
+      Alert.alert(t('alertPurposeRequired'), t('purposeRequired'));
       return;
     }
     if (!comments.trim()) {
-      Alert.alert(t('required'), t('commentsRequired'));
+      Alert.alert(t('alertCommentsRequired'), t('commentsRequired'));
       return;
     }
 

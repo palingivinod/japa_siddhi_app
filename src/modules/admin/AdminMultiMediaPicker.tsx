@@ -134,7 +134,7 @@ const AdminMultiMediaPicker = ({
           'Please allow camera or gallery access to attach this file.',
         );
       } else if (code === 'not_audio') {
-        Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
+        Alert.alert('Audio file required', 'Please select an audio file (MP3, M4A, WAV).');
       } else {
         Alert.alert(
           'Upload failed',

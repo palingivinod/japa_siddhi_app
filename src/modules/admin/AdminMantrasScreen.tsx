@@ -173,7 +173,7 @@ const AdminMantrasScreen = () => {
       setCategoryAudioUrl(String(uploaded));
     } catch (err: any) {
       if (String(err?.message || '') === 'not_audio') {
-        Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
+        Alert.alert('Audio file required', 'Please select an audio file (MP3, M4A, WAV).');
         return;
       }
       Alert.alert(
@@ -332,7 +332,7 @@ const AdminMantrasScreen = () => {
     }
     const name = categoryName.trim();
     if (name.length < 2) {
-      Alert.alert('Required', 'Enter a category name.');
+      Alert.alert('Category name required', 'Enter a category name.');
       return;
     }
     setSavingCategory(true);
@@ -362,7 +362,7 @@ const AdminMantrasScreen = () => {
   const saveCategory = async () => {
     const name = categoryName.trim();
     if (name.length < 2) {
-      Alert.alert('Required', 'Enter a category name.');
+      Alert.alert('Category name required', 'Enter a category name.');
       return;
     }
     setSavingCategory(true);

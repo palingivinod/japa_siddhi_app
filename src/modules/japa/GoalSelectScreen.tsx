@@ -189,24 +189,24 @@ const GoalSelectScreen = () => {
     if (isDailyMode) {
       if (dailyGoal < 1) {
         Alert.alert(
-          t('setYourGoal'),
+          t('alertGoalRequired'),
           t('enterDailyGoalCount') || 'Enter daily japa count',
         );
         return;
       }
     } else if (goal < 1) {
-      Alert.alert(t('setYourGoal'), t('setGoalCountToStart'));
+      Alert.alert(t('alertGoalRequired'), t('setGoalCountToStart'));
       return;
     }
     if (!endDate) {
-      Alert.alert(t('setYourGoal'), t('pickGoalDateFromCalendar'));
+      Alert.alert(t('alertGoalDateRequired'), t('pickGoalDateFromCalendar'));
       return;
     }
     if (!isDailyMode && isTodayCustom && todayTargetInput !== '') {
       const parsed = Number(String(todayTargetInput).replace(/[^\d]/g, ''));
       if (parsed < defaultDailyTarget) {
         Alert.alert(
-          t('setYourGoal'),
+          t('alertInvalidDailyTarget'),
           t('customTargetMinError', {count: defaultDailyTarget}) ||
             `Must be at least ${defaultDailyTarget} Japas per day.`,
         );

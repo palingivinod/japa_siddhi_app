@@ -15,6 +15,7 @@ import PrimaryButton from '../common/PrimaryButton';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminUserStatus} from './adminData';
+import {adminDateToYmd, formatAdminDate} from './adminDateDisplay';
 
 const Field = ({
   label,
@@ -90,7 +91,7 @@ const AdminUserEditScreen = () => {
       setMobileNumber(String(data.mobileNumber || ''));
       setStatus(data.status === 'Blocked' ? 'Blocked' : 'Active');
       setGender(String(data.gender || ''));
-      setDateOfBirth(String(data.dateOfBirth || ''));
+      setDateOfBirth(formatAdminDate(String(data.dateOfBirth || ''), String(data.dateOfBirth || '')));
       setAddress(String(data.address || ''));
       setPostalCode(String(data.postalCode || ''));
       setRegion(String(data.region || ''));
@@ -98,13 +99,15 @@ const AdminUserEditScreen = () => {
       setCityName(String(data.cityName || ''));
       setMaritalStatus(String(data.maritalStatus || ''));
       setSpouseName(String(data.spouseName || ''));
-      setSpouseDob(String(data.spouseDob || ''));
-      setAnniversaryDate(String(data.anniversaryDate || ''));
+      setSpouseDob(formatAdminDate(String(data.spouseDob || ''), String(data.spouseDob || '')));
+      setAnniversaryDate(
+        formatAdminDate(String(data.anniversaryDate || ''), String(data.anniversaryDate || '')),
+      );
       setGothram(String(data.gothram || ''));
       setNakshatram(String(data.nakshatram || ''));
       setAllowShivaLingaReorder(Boolean(data.allowShivaLingaReorder));
     } catch (err) {
-      Alert.alert('Error', getApiError(err, 'Could not load user.'));
+      Alert.alert('Could not load user', getApiError(err, 'Could not load user.'));
     } finally {
       setLoading(false);
     }
@@ -118,12 +121,12 @@ const AdminUserEditScreen = () => {
 
   const save = async () => {
     if (!name.trim()) {
-      Alert.alert('Required', 'Enter the user name.');
+      Alert.alert('Name required', 'Enter the user name.');
       return;
     }
     const mobile = mobileNumber.replace(/\D/g, '');
     if (mobile.length < 6 || /^0+$/.test(mobile)) {
-      Alert.alert('Required', 'Enter a valid mobile number.');
+      Alert.alert('Invalid mobile number', 'Enter a valid mobile number.');
       return;
     }
     setSaving(true);
@@ -135,14 +138,14 @@ const AdminUserEditScreen = () => {
         mobileNumber: mobileNumber.replace(/\D/g, ''),
         status: status === 'Blocked' ? 'BLOCKED' : 'ACTIVE',
         gender: gender.trim(),
-        dateOfBirth: dateOfBirth.trim(),
+        dateOfBirth: adminDateToYmd(dateOfBirth),
         address: address.trim(),
         postalCode: postalCode.replace(/\D/g, ''),
         region: region.trim(),
         maritalStatus: maritalStatus.trim(),
         spouseName: spouseName.trim(),
-        spouseDob: spouseDob.trim(),
-        anniversaryDate: anniversaryDate.trim(),
+        spouseDob: adminDateToYmd(spouseDob),
+        anniversaryDate: adminDateToYmd(anniversaryDate),
         gothram: gothram.trim(),
         nakshatram: nakshatram.trim(),
         allowShivaLingaReorder,
@@ -252,7 +255,7 @@ const AdminUserEditScreen = () => {
             label="Date of birth"
             value={dateOfBirth}
             onChangeText={setDateOfBirth}
-            placeholder="YYYY-MM-DD"
+            placeholder="DD-MM-YYYY"
           />
           <Field
             label="Marital status"
@@ -268,13 +271,13 @@ const AdminUserEditScreen = () => {
             label="Spouse DOB"
             value={spouseDob}
             onChangeText={setSpouseDob}
-            placeholder="YYYY-MM-DD"
+            placeholder="DD-MM-YYYY"
           />
           <Field
             label="Anniversary"
             value={anniversaryDate}
             onChangeText={setAnniversaryDate}
-            placeholder="YYYY-MM-DD"
+            placeholder="DD-MM-YYYY"
           />
           <Field label="Gothram" value={gothram} onChangeText={setGothram} />
           <Field

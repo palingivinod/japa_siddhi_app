@@ -26,7 +26,7 @@ const AdminMultilingualContentScreen = () => {
           <TouchableOpacity
             style={styles.pill}
             onPress={() =>
-              Alert.alert('Edit content', `${item.title} editor coming next.`)
+              Alert.alert('Could not update content', `${item.title} editor coming next.`)
             }>
             <Text style={styles.pillText}>Edit</Text>
           </TouchableOpacity>

@@ -60,7 +60,7 @@ const DeliveryStatusScreen = () => {
       setShowPlayStoreFeedback(true);
     } catch (err) {
       Alert.alert(
-        t('validationTitle'),
+        t('alertCouldNotMarkReceived'),
         getApiError(err, t('orderReceivedFailed')),
       );
     } finally {

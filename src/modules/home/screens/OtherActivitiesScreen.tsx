@@ -37,6 +37,7 @@ export const OtherActivityPosts = ({
   posts: OtherPost[];
   homamEnrolled: boolean;
 }) => {
+  const {t} = useLanguage();
   const {width: screenWidth} = useWindowDimensions();
   const [playing, setPlaying] = useState('');
   const [viewerUri, setViewerUri] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export const OtherActivityPosts = ({
     const ok = await playIntroVideo(uri);
     setPlaying('');
     if (!ok) {
-      Alert.alert('Audio', 'Could not play this audio. Check your connection.');
+      Alert.alert(t('alertCouldNotPlayAudio'), 'Could not play this audio. Check your connection.');
     }
   };
 
@@ -62,7 +63,7 @@ export const OtherActivityPosts = ({
     try {
       await openWebLink(url);
     } catch {
-      Alert.alert('Link', 'Could not open this link.');
+      Alert.alert(t('alertCouldNotOpenLink'), 'Could not open this link.');
     }
   };
 

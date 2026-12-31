@@ -1,5 +1,6 @@
 import { Alert } from 'react-native';
 import {openWebLink} from './openWebLink';
+import {translateNow} from '../i18n';
 
 const COORDS_RE =
   /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
@@ -39,6 +40,6 @@ export const openLocation = (raw?: string | null) => {
     return;
   }
   openWebLink(url).catch(() => {
-    Alert.alert('Location', 'Unable to open this location.');
+    Alert.alert(translateNow('alertLocationUnavailable'), 'Unable to open this location.');
   });
 };

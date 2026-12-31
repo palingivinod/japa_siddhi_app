@@ -237,21 +237,25 @@ const RamakotiBooksScreen = () => {
       );
       return;
     }
-    if (!fullName.trim() || !isMobile(mobile)) {
-      Alert.alert(t('ramakotiSeva'), t('baanalingamFieldsRequired'));
+    if (!fullName.trim()) {
+      Alert.alert(t('alertNameRequired'), t('nameRequired'));
+      return;
+    }
+    if (!isMobile(mobile)) {
+      Alert.alert(t('alertInvalidMobile'), t('enterValidMobileNumber'));
       return;
     }
     if (!isAlternatePhoneValid(alternate)) {
-      Alert.alert(t('ramakotiSeva'), t('alternatePhoneInvalid'));
+      Alert.alert(t('alertInvalidAlternatePhone'), t('alternatePhoneInvalid'));
       return;
     }
     if (isAlternateSameAsPrimary(mobile, alternate)) {
-      Alert.alert(t('ramakotiSeva'), t('alternatePhoneSameAsPrimary'));
+      Alert.alert(t('alertAlternatePhoneSame'), t('alternatePhoneSameAsPrimary'));
       return;
     }
     if (!address.trim()) {
       Alert.alert(
-        t('ramakotiSeva'),
+        t('alertAddressRequired'),
         t('flatDoorStreetAreaNote') ||
           '* Please enter flat no, door no, street and area name',
       );

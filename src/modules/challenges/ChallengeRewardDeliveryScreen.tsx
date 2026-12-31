@@ -136,12 +136,12 @@ const ChallengeRewardDeliveryScreen = () => {
       setCity(String(found?.cityName || ''));
       setState(String(found?.stateName || ''));
       if (!found?.cityName || !found?.stateName) {
-        Alert.alert(t('pinCode'), t('pinNotFound'));
+        Alert.alert(t('alertPinNotFound'), t('pinNotFound'));
       }
     } catch {
       setCity('');
       setState('');
-      Alert.alert(t('pinCode'), t('pinNotFound'));
+      Alert.alert(t('alertPinNotFound'), t('pinNotFound'));
     } finally {
       setDetectingPin(false);
     }
@@ -156,7 +156,7 @@ const ChallengeRewardDeliveryScreen = () => {
       !state.trim() ||
       !pinCode.trim()
     ) {
-      Alert.alert(t('required'), t('enterAllDeliveryDetails'));
+      Alert.alert(t('alertRequiredDetails'), t('enterAllDeliveryDetails'));
       return;
     }
     if (!ensureEnglishAddress(t, address)) {
@@ -166,7 +166,7 @@ const ChallengeRewardDeliveryScreen = () => {
       mobileCountry.callingCode.replace(/\D/g, '') || '91';
     if (!isValidProfileMobile(countryCode, mobile)) {
       Alert.alert(
-        t('required'),
+        t('alertInvalidMobile'),
         countryCode === '91'
           ? t('enterValidMobileDigits', {digits: MOBILE_DIGITS})
           : t('enterValidMobileNumber'),
@@ -174,7 +174,7 @@ const ChallengeRewardDeliveryScreen = () => {
       return;
     }
     if (!isAlternatePhoneValid(alternate)) {
-      Alert.alert(t('required'), t('alternatePhoneInvalid'));
+      Alert.alert(t('alertInvalidAlternatePhone'), t('alternatePhoneInvalid'));
       return;
     }
     if (
@@ -184,15 +184,15 @@ const ChallengeRewardDeliveryScreen = () => {
         mobileCountry.callingCode,
       )
     ) {
-      Alert.alert(t('required'), t('alternatePhoneSameAsPrimary'));
+      Alert.alert(t('alertAlternatePhoneSame'), t('alternatePhoneSameAsPrimary'));
       return;
     }
     if (!isValidPin(pinCode)) {
-      Alert.alert(t('required'), t('pinCodeMandatory'));
+      Alert.alert(t('alertInvalidPin'), t('pinCodeMandatory'));
       return;
     }
     if (!challengeId) {
-      Alert.alert(t('rewards'), t('missingChallengeDetails'));
+      Alert.alert(t('alertMissingRewardDetails'), t('missingChallengeDetails'));
       return;
     }
     const placeDelivery = async () => {
@@ -222,7 +222,7 @@ const ChallengeRewardDeliveryScreen = () => {
         });
       } catch (err) {
         Alert.alert(
-          t('deliveryTitle'),
+          t('alertCouldNotSaveDelivery'),
           getApiError(err, t('couldNotSaveDelivery')),
         );
       } finally {

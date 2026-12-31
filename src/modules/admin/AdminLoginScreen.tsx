@@ -29,17 +29,17 @@ const AdminLoginScreen = () => {
   const signIn = async () => {
     const value = identifier.trim();
     if (!value || !password.trim()) {
-      Alert.alert('Required', 'Enter admin email or mobile number and password.');
+      Alert.alert('Login details required', 'Enter admin email or mobile number and password.');
       return;
     }
     if (value.includes('@') && !value.includes('.')) {
-      Alert.alert('Required', 'Enter a valid admin email.');
+      Alert.alert('Invalid email', 'Enter a valid admin email.');
       return;
     }
     if (!value.includes('@')) {
       const digits = value.replace(/\D/g, '');
       if (digits.length < 8) {
-        Alert.alert('Required', 'Enter a valid mobile number.');
+        Alert.alert('Invalid mobile number', 'Enter a valid mobile number.');
         return;
       }
     }

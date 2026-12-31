@@ -28,6 +28,7 @@ import {
   PreviousOutOfDtdcTrackId as PreviousTrackRow,
 } from './previousOutOfDtdcTrackId';
 import {AdminOrderStatus} from './adminData';
+import {formatAdminDateTime} from './adminDateDisplay';
 
 type DtdcFailKind = 'missing' | 'not_deliverable' | 'other';
 
@@ -328,26 +329,34 @@ const formatWhen = (raw?: string | null): string => {
   // Backend may already send IST wall (no zone) after cleanTimestamp fix.
   if (/\+05:30$/.test(str)) {
     const m = str.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
-    return m ? `${m[1]} ${m[2]}` : str.replace('T', ' ').slice(0, 16);
+    return formatAdminDateTime(
+      m ? `${m[1]} ${m[2]}` : str.replace('T', ' ').slice(0, 16),
+      '—',
+    );
   }
   if (/Z$/i.test(str) || /[+-]\d{2}:\d{2}$/.test(str)) {
     const ms = Date.parse(str.includes(' ') ? str.replace(' ', 'T') : str);
     if (Number.isFinite(ms)) {
-      return toIstWall(ms);
+      return formatAdminDateTime(toIstWall(ms), '—');
     }
   }
   // Prefer backend IST wall "YYYY-MM-DD HH:mm" as-is (no second conversion).
   const wall = str.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2})?/);
   if (wall) {
-    return `${wall[1]} ${wall[2]}`;
+    return formatAdminDateTime(`${wall[1]} ${wall[2]}`, '—');
   }
   const parsed = new Date(
     str.includes(' ') && !str.includes('T') ? str.replace(' ', 'T') : str,
   );
   if (!Number.isNaN(parsed.getTime())) {
-    return toIstWall(parsed.getTime());
+    return formatAdminDateTime(toIstWall(parsed.getTime()), '—');
   }
-  return str.replace(/\.\d+.*$/, '').replace('T', ' ').slice(0, 16) || str;
+  return (
+    formatAdminDateTime(
+      str.replace(/\.\d+.*$/, '').replace('T', ' ').slice(0, 16),
+      '—',
+    ) || str
+  );
 };
 
 const copyToClipboard = (text: string, label = 'Text') => {
@@ -374,7 +383,7 @@ const handleCall = (mobile?: string) => {
   if (!mobile) return;
   const clean = mobile.replace(/[^\d+]/g, '');
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -385,7 +394,7 @@ const handleWhatsApp = (mobile?: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
@@ -743,11 +752,11 @@ const AdminOrderDetailsScreen = () => {
       const shopify = response.data?.data?.shopify || null;
       setOrder(prev => (prev ? {...prev, shopify} : prev));
       Alert.alert(
-        response.data?.success ? 'Shopify' : 'Shopify not updated',
+        response.data?.success ? 'Sent to Shopify' : 'Shopify not updated',
         String(response.data?.message || ''),
       );
     } catch (err) {
-      Alert.alert('Shopify', getApiError(err, 'Could not send to Shopify.'));
+      Alert.alert('Could not send to Shopify', getApiError(err, 'Could not send to Shopify.'));
     } finally {
       setSaving(false);
     }
@@ -798,16 +807,16 @@ const AdminOrderDetailsScreen = () => {
     const address = editAddress.trim();
     const fullName = editFullName.trim();
     if (!fullName) {
-      Alert.alert('Required', 'Enter the full name.');
+      Alert.alert('Name required', 'Enter the full name.');
       return;
     }
     if (!address) {
-      Alert.alert('Required', 'Enter the delivery address.');
+      Alert.alert('Address required', 'Enter the delivery address.');
       return;
     }
     const email = editEmail.trim();
     if (email && !email.includes('@')) {
-      Alert.alert('Required', 'Enter a valid email.');
+      Alert.alert('Invalid email', 'Enter a valid email.');
       return;
     }
     setSaving(true);
@@ -1041,11 +1050,11 @@ const AdminOrderDetailsScreen = () => {
       return;
     }
     if (!trackPlatformId) {
-      Alert.alert('Required', 'Select a delivery platform.');
+      Alert.alert('Delivery platform required', 'Select a delivery platform.');
       return;
     }
     if (!trackIdDraft.trim()) {
-      Alert.alert('Required', 'Enter the track ID.');
+      Alert.alert('Track ID required', 'Enter the track ID.');
       return;
     }
     setSaving(true);

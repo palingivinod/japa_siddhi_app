@@ -106,7 +106,7 @@ const ChallengeRewardSelectScreen = () => {
         }
       })
       .catch(err => {
-        Alert.alert(t('rewards'), getApiError(err, t('couldNotLoadRewards')));
+        Alert.alert(t('alertCouldNotLoadRewards'), getApiError(err, t('couldNotLoadRewards')));
       })
       .finally(() => setLoading(false));
   }, [challengeId, t]);
@@ -131,7 +131,7 @@ const ChallengeRewardSelectScreen = () => {
     }
     if (item.inStock === false) {
       Alert.alert(
-        t('outOfStockTitle') || 'Out of Stock',
+        t('alertRewardOutOfStock'),
         t('outOfStockRewardMsg') ||
           'This reward item is currently out of stock.',
         [{text: t('ok') || 'OK'}],
@@ -168,7 +168,7 @@ const ChallengeRewardSelectScreen = () => {
       return;
     }
     if (!selected) {
-      Alert.alert(t('selectRewardTitle'), t('chooseSacredRewardContinue'));
+      Alert.alert(t('alertRewardNotSelected'), t('chooseSacredRewardContinue'));
       return;
     }
     const eligibility = checkRewardEligibility(selected.name, userTotalJapas, language, selected.eligibilityCriteria);

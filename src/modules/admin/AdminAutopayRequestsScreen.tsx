@@ -19,6 +19,7 @@ import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import {matchesAdminSearch} from './adminSearch';
+import {formatAdminDateTime} from './adminDateDisplay';
 
 const copyDetail = (text?: string | null, label = 'Detail') => {
   const value = String(text || '').trim();
@@ -62,7 +63,7 @@ const handleCall = (mobile?: string) => {
   if (!mobile) return;
   const clean = mobile.replace(/[^\d+]/g, '');
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -73,7 +74,7 @@ const handleWhatsApp = (mobile?: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
@@ -88,10 +89,10 @@ const formatDate = (raw?: string) => {
   }
   const match = str.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})/);
   if (match) {
-    return `${match[1]} ${match[2]}`;
+    return formatAdminDateTime(`${match[1]} ${match[2]}`, '—');
   }
   const cleaned = str.replace(/\.\d+.*$/, '').replace(/([+-]\d{2}(:?\d{2})?|Z)$/i, '').trim();
-  return cleaned || str;
+  return formatAdminDateTime(cleaned || str, '—');
 };
 
 const statusTone = (status: string) => {
@@ -213,7 +214,7 @@ const AdminAutopayRequestsScreen = () => {
         prev.map(r => (r.id === item.id ? {...r, status: nextStatus} : r)),
       );
     } catch (err) {
-      Alert.alert('Status Update', getApiError(err, 'Failed to update status.'));
+      Alert.alert('Could not update status', getApiError(err, 'Failed to update status.'));
     } finally {
       setUpdatingId(null);
     }

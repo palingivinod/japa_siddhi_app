@@ -222,7 +222,7 @@ const SevaRequestScreen = () => {
           setReorderCooldown(null);
           setGatesReady(true);
           Alert.alert(
-            t(request.titleKey),
+            t('alertCouldNotLoadOrders'),
             t('couldNotLoadOrders') ||
               'Could not verify your existing orders. Please try again.',
             [{text: t('ok') || 'OK'}],
@@ -410,22 +410,22 @@ const SevaRequestScreen = () => {
       return;
     }
     if (!fullName.trim() || !mobile.trim() || !address.trim()) {
-      Alert.alert(screenTitle, t('baanalingamFieldsRequired'));
+      Alert.alert(t('alertRequiredDetails'), t('baanalingamFieldsRequired'));
       return;
     }
     if (!isMobile(mobile)) {
       Alert.alert(
-        screenTitle,
+        t('alertInvalidMobile'),
         t('enterValidMobileDigits', {digits: String(MOBILE_DIGITS)}),
       );
       return;
     }
     if (!isAlternatePhoneValid(alternate)) {
-      Alert.alert(screenTitle, t('alternatePhoneInvalid'));
+      Alert.alert(t('alertInvalidAlternatePhone'), t('alternatePhoneInvalid'));
       return;
     }
     if (isAlternateSameAsPrimary(mobile, alternate)) {
-      Alert.alert(screenTitle, t('alternatePhoneSameAsPrimary'));
+      Alert.alert(t('alertAlternatePhoneSame'), t('alternatePhoneSameAsPrimary'));
       return;
     }
     if (!ensureEnglishAddress(t, address)) {

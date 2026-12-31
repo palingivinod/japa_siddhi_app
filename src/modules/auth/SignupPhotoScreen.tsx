@@ -41,14 +41,14 @@ const SignupPhotoScreen = () => {
     } catch (error: any) {
       const code = String(error?.message || '');
       if (code === 'permission') {
-        Alert.alert(t('profilePhoto'), t('allowCameraPhotoAccess'));
+        Alert.alert(t('alertPhotoPermission'), t('allowCameraPhotoAccess'));
         return;
       }
       if (code === 'camera_unavailable') {
-        Alert.alert(t('profilePhoto'), t('cameraUnavailable'));
+        Alert.alert(t('alertCameraUnavailable'), t('cameraUnavailable'));
         return;
       }
-      Alert.alert(t('profilePhoto'), t('couldNotPickPhoto'));
+      Alert.alert(t('alertCouldNotPickPhoto'), t('couldNotPickPhoto'));
     }
   };
 
@@ -74,13 +74,13 @@ const SignupPhotoScreen = () => {
       socialProvider === 'facebook' ? 'facebook' : 'google';
     if (!isMobile(mobileNumber) || /^0+$/.test(mobileNumber)) {
       Alert.alert(
-        t('mobileRequiredTitle'),
+        t('alertInvalidMobile'),
         t('goBackEnterMobile', {digits: MOBILE_DIGITS}),
       );
       return;
     }
     if (!toIso(params.dob)) {
-      Alert.alert(t('required'), t('enterDateOfBirth'));
+      Alert.alert(t('alertDobRequired'), t('enterDateOfBirth'));
       return;
     }
     if (!isGoogleSignup && password.length < 6) {
@@ -141,7 +141,7 @@ const SignupPhotoScreen = () => {
         error?.message ||
         t('couldNotCreateProfile');
       Alert.alert(
-        t('registrationTitle'),
+        t('alertCouldNotCompleteRegistration'),
         /UNIQUE|firebase_uid/i.test(String(message))
           ? t('accountMayExist')
           : message,

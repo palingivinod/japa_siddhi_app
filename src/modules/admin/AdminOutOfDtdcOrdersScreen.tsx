@@ -145,11 +145,11 @@ const AdminOutOfDtdcOrdersScreen = () => {
   const saveTracking = async (order: OutOrder) => {
     const draft = drafts[order.id] || {platformId: '', trackId: ''};
     if (!draft.platformId) {
-      Alert.alert('Required', 'Select a delivery platform.');
+      Alert.alert('Delivery platform required', 'Select a delivery platform.');
       return;
     }
     if (!draft.trackId.trim()) {
-      Alert.alert('Required', 'Enter the track ID.');
+      Alert.alert('Track ID required', 'Enter the track ID.');
       return;
     }
     setBusyId(order.id);
@@ -325,7 +325,7 @@ const AdminOutOfDtdcOrdersScreen = () => {
               <TouchableOpacity
                 onPress={() =>
                   Linking.openURL(order.courierTrackingUrl || '').catch(() => {
-                    Alert.alert('Link error', 'Unable to open tracking link.');
+                    Alert.alert('Could not open link', 'Unable to open tracking link.');
                   })
                 }>
                 <Text style={styles.link}>Open saved tracking link</Text>

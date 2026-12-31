@@ -23,6 +23,7 @@ import {
 import {pickAndCropPhotos, pickCroppedPhoto} from '../../services/cropPhoto';
 import {resolveMediaUrl} from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminIstDateTime} from './adminDateDisplay';
 import AdminOtherActivitiesForm from './AdminOtherActivitiesForm';
 import AdminActivityPreview, {
   ActivityPreviewData,
@@ -133,20 +134,13 @@ const shortFileName = (url: string) => {
   }
 };
 
-const MONTHS_SHORT_UI = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-/** "2026-11-29T12:05:00.000Z" -> "29 Nov 2026, 17:35" (India time). */
+/** India-time saved stamp, shown as DD-MM-YYYY HH:mm. */
 const formatSavedAt = (iso: string): string => {
   const date = new Date(iso);
   if (!iso || Number.isNaN(date.getTime())) {
     return '';
   }
-  const ist = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(ist.getUTCDate())} ${MONTHS_SHORT_UI[ist.getUTCMonth()]} ${ist.getUTCFullYear()}, ${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}`;
+  return formatAdminIstDateTime(date.getTime());
 };
 
 const emptyFields = (): LangFields => ({title: '', subtitle: '', description: ''});
@@ -286,7 +280,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
       const response = await apiService.get(`/admin/activities/${activityKey}`);
       applyServerData(response.data?.data || {});
     } catch (err) {
-      Alert.alert('Error', getApiError(err, 'Could not load this activity.'));
+      Alert.alert('Could not load activity', getApiError(err, 'Could not load this activity.'));
     } finally {
       setLoading(false);
     }
@@ -389,7 +383,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
   const copyFromEnglish = () => {
     const en = translations.en;
     if (!en.title.trim()) {
-      Alert.alert('Notice', 'Enter the English title first.');
+      Alert.alert('English title required', 'Enter the English title first.');
       return;
     }
     setTranslations(prev => ({
@@ -446,7 +440,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
       return;
     }
     if (message === 'not_audio') {
-      Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
+      Alert.alert('Audio file required', 'Please select an audio file (MP3, M4A, WAV).');
       return;
     }
     Alert.alert(
@@ -555,7 +549,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
       translations.en.title.trim() || translations[activeLang].title.trim();
     if (!title) {
       if (!opts.silent) {
-        Alert.alert('Required', 'Enter at least an English title.');
+        Alert.alert('Title required', 'Enter at least an English title.');
       }
       return;
     }
@@ -635,7 +629,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
       translations.en[field].trim() || translations[activeLang][field].trim();
     const title = pick('title');
     if (!title) {
-      Alert.alert('Required', 'Enter at least an English title.');
+      Alert.alert('Title required', 'Enter at least an English title.');
       return;
     }
     const link = parsePreviewActivityLink(linkUrl);
@@ -685,7 +679,7 @@ const ActivityForm = ({activityKey}: {activityKey: ActivityKey}) => {
               );
               applyServerData(response.data?.data || {});
             } catch (err) {
-              Alert.alert('Failed', getApiError(err, 'Could not clear.'));
+              Alert.alert('Could not clear content', getApiError(err, 'Could not clear.'));
             } finally {
               setSaving(false);
             }

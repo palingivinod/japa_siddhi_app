@@ -126,7 +126,7 @@ const ChallengeDetailsScreen = () => {
       startChallengeJapa(navigation, next);
     } catch (err: any) {
       Alert.alert(
-        t('challenge'),
+        t('alertCouldNotJoinChallenge'),
         err?.response?.data?.message || t('couldNotJoinChallenge'),
       );
     } finally {

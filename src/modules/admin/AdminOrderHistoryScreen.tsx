@@ -27,6 +27,7 @@ import {
   matchesDynamicItemFilter,
 } from './adminOrderFilters';
 import {compactText, phoneSearchCandidates} from './adminSearch';
+import {formatAdminDateTime} from './adminDateDisplay';
 
 const digitsOnly = (value?: string) => String(value || '').replace(/\D/g, '');
 
@@ -186,14 +187,14 @@ const orderUserIdValue = (order: AdminOrder) =>
     ? Number(order.userId)
     : 999999999;
 
-/** Order list timestamps without seconds (YYYY-MM-DD HH:mm IST wall). */
+/** Order list timestamps without seconds, shown as DD-MM-YYYY HH:mm IST. */
 const formatOrderWhen = (raw?: string | null): string => {
   const str = String(raw || '').trim();
   if (!str) {
     return '';
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-    return str;
+    return formatAdminDateTime(str);
   }
   if (/Z$/i.test(str) || /[+-]\d{2}:\d{2}$/.test(str)) {
     const ms = Date.parse(str.includes(' ') ? str.replace(' ', 'T') : str);
@@ -213,18 +214,20 @@ const formatOrderWhen = (raw?: string | null): string => {
       if (hour === '24') {
         hour = '00';
       }
-      return `${get('year')}-${get('month')}-${get('day')} ${hour}:${get(
-        'minute',
-      )}`;
+      return formatAdminDateTime(
+        `${get('year')}-${get('month')}-${get('day')} ${hour}:${get('minute')}`,
+      );
     }
   }
   const match = str.match(
     /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2})?/,
   );
   if (match) {
-    return `${match[1]} ${match[2]}`;
+    return formatAdminDateTime(`${match[1]} ${match[2]}`);
   }
-  return str.replace(/:\d{2}(?=\s|$)/, '').slice(0, 16);
+  return formatAdminDateTime(
+    str.replace(/:\d{2}(?=\s|$)/, '').slice(0, 16),
+  );
 };
 
 const matchesHistoryCategory = (order: AdminOrder, filterId: HistoryItemFilter): boolean =>
@@ -315,7 +318,7 @@ const handleCall = (mobile?: string) => {
   if (!mobile) return;
   const clean = mobile.replace(/[^\d+]/g, '');
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -326,7 +329,7 @@ const handleWhatsApp = (mobile?: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 

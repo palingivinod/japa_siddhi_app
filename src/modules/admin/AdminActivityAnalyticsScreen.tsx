@@ -11,6 +11,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminDateTime} from './adminDateDisplay';
 import {
   Counts,
   EngagementNote,
@@ -272,7 +273,7 @@ const AdminActivityAnalyticsScreen = () => {
                       {item.title || 'Anna Santharpana'}
                     </Text>
                     {item.sentAt ? (
-                      <Text style={styles.cardDate}>{item.sentAt} (IST)</Text>
+                      <Text style={styles.cardDate}>{formatAdminDateTime(item.sentAt, item.sentAt)} (IST)</Text>
                     ) : null}
                     <Text style={styles.cardMsg} numberOfLines={2}>
                       {item.message}

@@ -186,7 +186,7 @@ const AdminSevaCategoryEditScreen = () => {
   const copyFromEnglish = () => {
     const en = translations.en;
     if (!en.title.trim()) {
-      Alert.alert('Notice', 'Enter English category name first.');
+      Alert.alert('English name required', 'Enter English category name first.');
       return;
     }
     setTranslations(prev => ({

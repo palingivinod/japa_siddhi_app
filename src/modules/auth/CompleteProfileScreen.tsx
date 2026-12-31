@@ -233,14 +233,14 @@ const CompleteProfileScreen = ({
     } catch (error: any) {
       const code = String(error?.message || '');
       if (code === 'permission') {
-        Alert.alert(t('profilePicture'), t('allowCameraPhotoAccess'));
+        Alert.alert(t('alertPhotoPermission'), t('allowCameraPhotoAccess'));
         return;
       }
       if (code === 'camera_unavailable') {
-        Alert.alert(t('profilePicture'), t('cameraUnavailable'));
+        Alert.alert(t('alertCameraUnavailable'), t('cameraUnavailable'));
         return;
       }
-      Alert.alert(t('profilePicture'), t('couldNotPickPhoto'));
+      Alert.alert(t('alertCouldNotPickPhoto'), t('couldNotPickPhoto'));
     }
   };
 
@@ -248,31 +248,43 @@ const CompleteProfileScreen = ({
   if (!isFormValid) {
     // Tell the devotee which field is blocking — generic "fill all" was confusing
     // especially for Telugu/other names that failed the old A-Za-z-only check.
+    let title = t('alertRequiredDetails');
     let message = t('fillRequiredSignup');
     if (!isNameValid) {
+      title = t('alertInvalidName');
       message = t('enterValidName');
     } else if (!isEmailValid) {
+      title = t('alertInvalidEmail');
       message = t('enterEmailPlaceholder');
     } else if (!isMobileValid) {
+      title = t('alertInvalidMobile');
       message = t('enterValidMobileNumber');
     } else if (!isDOBValid) {
+      title = t('alertDobRequired');
       message = t('enterDateOfBirth');
     } else if (!gender) {
+      title = t('alertGenderRequired');
       message = t('selectGender');
     } else if (!country) {
+      title = t('alertCountryRequired');
       message = t('selectCountry');
     } else if (!pinCode.trim()) {
+      title = t('alertPinRequired');
       message = t('enterPinCode');
     } else if (pinCode.length !== 6) {
+      title = t('alertInvalidPin');
       message = t('enterPinCode');
     } else if (!stateModel?.id) {
+      title = t('alertStateRequired');
       message = t('enterState');
     } else if (!cityModel?.id) {
+      title = t('alertCityRequired');
       message = t('enterCity');
     } else if (!acceptedTerms) {
+      title = t('alertTermsRequired');
       message = t('agreeTermsPrefix');
     }
-    Alert.alert(t('validation'), message);
+    Alert.alert(title, message);
     return;
   }
 
@@ -284,7 +296,7 @@ const CompleteProfileScreen = ({
     if (number || Platform.OS !== 'ios') {
       if (!isValidProfileMobile(code, number)) {
         Alert.alert(
-          t('validation'),
+          t('alertInvalidMobile'),
           code === '91'
             ? t('enterMobileDigits', {digits: MOBILE_DIGITS})
             : t('enterValidMobileNumber'),
@@ -294,7 +306,7 @@ const CompleteProfileScreen = ({
     }
 
   if (false && maritalStatus === 'Married' && spouseName.trim().length < 3) {
-    Alert.alert(t('validation'), t('spouseNameRequiredMarried'));
+    Alert.alert(t('alertSpouseNameRequired'), t('spouseNameRequiredMarried'));
     return;
   }
 
@@ -414,7 +426,7 @@ const CompleteProfileScreen = ({
       await resetToHomeAfterAuth(navigation);
     } catch (error: any) {
       Alert.alert(
-        t('registrationTitle'),
+        t('alertCouldNotCompleteRegistration'),
         error?.response?.data?.message ||
           t('couldNotCompleteRegistration'),
       );
@@ -672,7 +684,7 @@ const CompleteProfileScreen = ({
             } catch {
               setStateModel(null);
               setCityModel(null);
-              Alert.alert(t('pinCode'), t('pinNotFound'));
+              Alert.alert(t('alertPinNotFound'), t('pinNotFound'));
             }
           }}
         />

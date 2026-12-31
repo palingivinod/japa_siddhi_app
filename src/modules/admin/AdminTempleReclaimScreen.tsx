@@ -50,7 +50,7 @@ const handleCall = (phone: string) => {
     return;
   }
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -63,7 +63,7 @@ const handleWhatsApp = (phone: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
@@ -246,7 +246,7 @@ const AdminTempleReclaimScreen = () => {
         ]);
       }
     } catch (err) {
-      Alert.alert('Image Upload', getApiError(err, 'Failed to upload image.'));
+      Alert.alert('Could not upload image', getApiError(err, 'Failed to upload image.'));
     } finally {
       setUploadingImage(false);
     }
@@ -285,7 +285,7 @@ const AdminTempleReclaimScreen = () => {
         ]);
       }
     } catch (err) {
-      Alert.alert('Video Upload', getApiError(err, 'Failed to upload video.'));
+      Alert.alert('Could not upload video', getApiError(err, 'Failed to upload video.'));
     } finally {
       setUploadingVideo(false);
     }
@@ -324,7 +324,7 @@ const AdminTempleReclaimScreen = () => {
         ]);
       }
     } catch (err) {
-      Alert.alert('Audio Upload', getApiError(err, 'Failed to upload audio.'));
+      Alert.alert('Could not upload audio', getApiError(err, 'Failed to upload audio.'));
     } finally {
       setUploadingAudio(false);
     }
@@ -334,11 +334,11 @@ const AdminTempleReclaimScreen = () => {
     const cleanName = templeName.trim();
     const amt = Number(targetAmount.replace(/[^\d.]/g, ''));
     if (!cleanName) {
-      Alert.alert('Temple name', 'Please enter the temple name.');
+      Alert.alert('Temple name required', 'Please enter the temple name.');
       return;
     }
     if (!Number.isFinite(amt) || amt <= 0) {
-      Alert.alert('Amount', 'Please enter a valid target amount.');
+      Alert.alert('Invalid amount', 'Please enter a valid target amount.');
       return;
     }
     setSaving(true);
@@ -412,7 +412,7 @@ const AdminTempleReclaimScreen = () => {
       const list = res.data?.data?.donors;
       setDonors(Array.isArray(list) ? list : []);
     } catch (err) {
-      Alert.alert('Donors', getApiError(err, 'Could not load donors.'));
+      Alert.alert('Could not load donors', getApiError(err, 'Could not load donors.'));
     } finally {
       setDonorsLoading(false);
     }
@@ -490,7 +490,7 @@ const AdminTempleReclaimScreen = () => {
         ]);
       }
     } catch (err) {
-      Alert.alert('Image Upload', getApiError(err, 'Failed to upload image.'));
+      Alert.alert('Could not upload image', getApiError(err, 'Failed to upload image.'));
     } finally {
       setReplyUploadingImage(false);
     }
@@ -529,7 +529,7 @@ const AdminTempleReclaimScreen = () => {
         ]);
       }
     } catch (err) {
-      Alert.alert('Video Upload', getApiError(err, 'Failed to upload video.'));
+      Alert.alert('Could not upload video', getApiError(err, 'Failed to upload video.'));
     } finally {
       setReplyUploadingVideo(false);
     }
@@ -568,7 +568,7 @@ const AdminTempleReclaimScreen = () => {
         ]);
       }
     } catch (err) {
-      Alert.alert('Audio Upload', getApiError(err, 'Failed to upload audio.'));
+      Alert.alert('Could not upload audio', getApiError(err, 'Failed to upload audio.'));
     } finally {
       setReplyUploadingAudio(false);
     }
@@ -580,7 +580,7 @@ const AdminTempleReclaimScreen = () => {
       replyVideoUrls.length > 0 ||
       replyAudioUrls.length > 0;
     if (!donorsFor || (!replyText.trim() && !hasMedia) || replyTargetIds.length === 0) {
-      Alert.alert('Message', 'Please enter a message or attach media to send.');
+      Alert.alert('Message required', 'Please enter a message or attach media to send.');
       return;
     }
     setSendingReply(true);

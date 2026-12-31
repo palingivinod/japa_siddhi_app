@@ -197,7 +197,7 @@ const MonthlySupportThankYouScreen = () => {
   const onDownloadReceipt = async () => {
     if (!paymentId) {
       Alert.alert(
-        t('validationTitle') || 'Receipt',
+        t('alertReceiptUnavailable'),
         'Payment id is missing. Receipt can be downloaded from payment history.',
       );
       return;

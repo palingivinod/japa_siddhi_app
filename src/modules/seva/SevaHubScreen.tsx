@@ -297,7 +297,7 @@ const SevaHubScreen = () => {
       !isSevaOfferingInStock(sevaStock, item.route, item.stockKey)
     ) {
       Alert.alert(
-        t('outOfStockTitle') || 'Out of Stock',
+        t('alertItemOutOfStock'),
         t('sevaItemOutOfStockSoon', {item: item.itemName}) ||
           `${item.itemName} is not available right now. It will be in stock soon.`,
         [{text: t('ok') || 'OK'}],

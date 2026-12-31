@@ -202,7 +202,7 @@ const PersonalDetailsScreen = () => {
       const data = await ProfileApi.getProfile();
       applyProfile(data);
     } catch {
-      Alert.alert(t('profileTitle'), t('couldNotLoadProfile'));
+      Alert.alert(t('alertCouldNotLoadProfile'), t('couldNotLoadProfile'));
     } finally {
       setLoading(false);
     }
@@ -239,7 +239,7 @@ const PersonalDetailsScreen = () => {
       const missingLabel =
         missing.length === 1 ? missing[0] : `${missing.join(' and ')}`;
       Alert.alert(
-        t('required') || 'Required',
+        t('alertRequiredDetails'),
         `Please enter your ${missingLabel} to continue.`,
       );
       return;
@@ -258,7 +258,7 @@ const PersonalDetailsScreen = () => {
     const phoneOptional = Platform.OS === 'ios';
     if ((mobile || !phoneOptional) && !isValidProfileMobile(countryCode, mobile)) {
       Alert.alert(
-        t('required'),
+        t('alertInvalidMobile'),
         countryCode === '91'
           ? t('enterValidMobileDigits', {digits: String(MOBILE_DIGITS)}) ||
               t('enterValidMobileNumber')
@@ -268,11 +268,11 @@ const PersonalDetailsScreen = () => {
     }
     const isoDob = parseDob(dobText);
     if (!isoDob) {
-      Alert.alert(t('required'), t('enterDateOfBirth'));
+      Alert.alert(t('alertDobRequired'), t('enterDateOfBirth'));
       return;
     }
     if (pinCode && pinCode.trim() && !/^[0-9]{6}$/.test(pinCode.trim())) {
-      Alert.alert(t('required'), t('enterPinCode'));
+      Alert.alert(t('alertInvalidPin'), t('enterPinCode'));
       return;
     }
     if (!ensureEnglishAddress(t, address)) {
@@ -332,7 +332,7 @@ const PersonalDetailsScreen = () => {
       }
 
       setEditing(false);
-      Alert.alert(t('savedTitle'), t('personalDetailsUpdated'), [
+      Alert.alert(t('alertDetailsSaved'), t('personalDetailsUpdated'), [
         {
           text: t('ok') || 'OK',
           onPress: () => {
@@ -344,7 +344,7 @@ const PersonalDetailsScreen = () => {
       ]);
     } catch (error: any) {
       Alert.alert(
-        t('updateFailedTitle'),
+        t('alertCouldNotUpdateDetails'),
         error?.response?.data?.message || t('couldNotSavePersonal'),
       );
     } finally {

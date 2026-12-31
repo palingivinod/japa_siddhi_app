@@ -18,6 +18,7 @@ import AdminScreenLayout from './AdminScreenLayout';
 import {makeSearchParams} from '../../utils/urlCompat';
 import {TemplateMedia} from '../../services/activities';
 import AdminMultiMediaPicker, {firstMediaUrl} from './AdminMultiMediaPicker';
+import {formatAdminDate, formatAdminIstDateTime} from './adminDateDisplay';
 import AdminActivityPreview, {
   ActivityPreviewData,
   previewNotification,
@@ -43,18 +44,15 @@ const formatDisplayDate = (raw?: string) => {
   if (!raw) {
     return '—';
   }
+  const str = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return formatAdminDate(str, '—');
+  }
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) {
-    const m = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    return m ? `${m[3]}.${m[2]}.${m[1]}` : String(raw).slice(0, 16);
+    return formatAdminDate(str, String(raw).slice(0, 16));
   }
-  return d.toLocaleString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatAdminIstDateTime(d.getTime());
 };
 
 const handleCall = (phone: string) => {
@@ -63,7 +61,7 @@ const handleCall = (phone: string) => {
     return;
   }
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -76,7 +74,7 @@ const handleWhatsApp = (phone: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 

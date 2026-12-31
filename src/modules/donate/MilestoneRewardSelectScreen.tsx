@@ -98,7 +98,7 @@ const MilestoneRewardSelectScreen = () => {
         setHasMarakataOrder(Boolean(data.hasMarakataOrder));
       })
       .catch(err => {
-        Alert.alert(t('rewards'), getApiError(err, t('couldNotLoadRewards')));
+        Alert.alert(t('alertCouldNotLoadRewards'), getApiError(err, t('couldNotLoadRewards')));
       })
       .finally(() => setLoading(false));
   }, [target, t]);
@@ -138,7 +138,7 @@ const MilestoneRewardSelectScreen = () => {
     }
     if (item.inStock === false) {
       Alert.alert(
-        t('outOfStockTitle') || 'Out of Stock',
+        t('alertRewardOutOfStock'),
         t('outOfStockRewardMsg') ||
           'This reward item is currently out of stock.',
         [{text: t('ok') || 'OK'}],
@@ -164,11 +164,11 @@ const MilestoneRewardSelectScreen = () => {
 
   const continueNext = () => {
     if (claimed) {
-      Alert.alert(t('rewards'), t('rewardAlreadySubmitted'));
+      Alert.alert(t('alertRewardAlreadyClaimed'), t('rewardAlreadySubmitted'));
       return;
     }
     if (!selected) {
-      Alert.alert(t('selectRewardTitle'), t('chooseRewardToContinue'));
+      Alert.alert(t('alertRewardNotSelected'), t('chooseRewardToContinue'));
       return;
     }
     if (showGharGharPopup(selected.name)) {

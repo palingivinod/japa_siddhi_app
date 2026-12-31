@@ -86,16 +86,16 @@ const RaiseTicketScreen = () => {
     } catch (error: any) {
       const code = String(error?.message || '');
       if (code === 'permission') {
-        Alert.alert(t('uploadScreenshot'), t('allowScreenshot'));
+        Alert.alert(t('alertPhotoPermission'), t('allowScreenshot'));
         return;
       }
-      Alert.alert(t('uploadScreenshot'), t('couldNotPickPhoto'));
+      Alert.alert(t('alertCouldNotPickPhoto'), t('couldNotPickPhoto'));
     }
   };
 
   const submit = async () => {
     if (!subject.trim() || !message.trim()) {
-      Alert.alert(t('raiseTicket'), t('ticketSubjectRequired'));
+      Alert.alert(t('alertSubjectRequired'), t('ticketSubjectRequired'));
       return;
     }
     setSaving(true);
@@ -112,10 +112,10 @@ const RaiseTicketScreen = () => {
         } as any);
       }
       await apiService.post('/customer-care', formData);
-      Alert.alert(t('raiseTicket'), t('ticketSubmittedCheck'));
+      Alert.alert(t('alertTicketSubmitted'), t('ticketSubmittedCheck'));
       navigation.goBack();
     } catch (error) {
-      Alert.alert(t('raiseTicket'), getApiError(error, t('couldNotSubmitTicket')));
+      Alert.alert(t('alertCouldNotSubmitTicket'), getApiError(error, t('couldNotSubmitTicket')));
     } finally {
       setSaving(false);
     }

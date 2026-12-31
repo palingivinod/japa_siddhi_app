@@ -17,6 +17,7 @@ import AdminScreenLayout from './AdminScreenLayout';
 import AdminMediaLink from './AdminMediaLink';
 import {AdminFeedback} from './adminData';
 import {matchesAdminSearch} from './adminSearch';
+import {formatAdminDateTime, formatAdminIstDateTime} from './adminDateDisplay';
 
 const formatFeedbackDate = (raw?: string | null) => {
   const str = String(raw || '').trim();
@@ -27,17 +28,9 @@ const formatFeedbackDate = (raw?: string | null) => {
     str.includes(' ') && !str.includes('T') ? str.replace(' ', 'T') : str,
   );
   if (!Number.isFinite(ms)) {
-    return str.slice(0, 16);
+    return formatAdminDateTime(str.slice(0, 16), str.slice(0, 16));
   }
-  return new Date(ms).toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
+  return formatAdminIstDateTime(ms, {hour12: true});
 };
 
 const AdminFeedbackScreen = () => {
@@ -73,7 +66,7 @@ const AdminFeedbackScreen = () => {
       );
     } catch (err) {
       setItems([]);
-      Alert.alert('Feedback', getApiError(err, 'Could not load feedback.'));
+      Alert.alert('Could not load feedback', getApiError(err, 'Could not load feedback.'));
     } finally {
       setLoading(false);
       setRefreshing(false);

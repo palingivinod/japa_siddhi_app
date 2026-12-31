@@ -63,7 +63,7 @@ const SpiritualDetailsScreen = () => {
       applyProfile(data);
     } catch {
       if (!route.params?.profile) {
-        Alert.alert(t('profileTitle'), t('couldNotLoadSpiritual'));
+        Alert.alert(t('alertCouldNotLoadProfile'), t('couldNotLoadSpiritual'));
       }
     } finally {
       setLoading(false);
@@ -101,10 +101,10 @@ const SpiritualDetailsScreen = () => {
       }
 
       setEditing(false);
-      Alert.alert(t('savedTitle'), t('spiritualDetailsUpdated'));
+      Alert.alert(t('alertDetailsSaved'), t('spiritualDetailsUpdated'));
     } catch (error: any) {
       Alert.alert(
-        t('updateFailedTitle'),
+        t('alertCouldNotUpdateDetails'),
         error?.response?.data?.message || t('couldNotSaveSpiritual'),
       );
     } finally {

@@ -105,7 +105,7 @@ const AdminProductsScreen = () => {
     } catch (err) {
       setSevaOfferings(mergeSevaOfferings([]));
       Alert.alert(
-        'Seva Hub Stock',
+        'Could not load stock',
         getApiError(err, 'Could not load seva offerings.'),
       );
     } finally {
@@ -133,7 +133,7 @@ const AdminProductsScreen = () => {
       );
     } catch (err) {
       Alert.alert(
-        'Seva stock',
+        'Could not update stock',
         getApiError(err, 'Could not update seva offering stock.'),
       );
     } finally {
@@ -163,7 +163,7 @@ const AdminProductsScreen = () => {
                 current.filter(row => row.key !== item.key),
               );
             } catch (err) {
-              Alert.alert('Delete', getApiError(err, 'Could not delete.'));
+              Alert.alert('Delete failed', getApiError(err, 'Could not delete.'));
             } finally {
               setBusyId('');
             }

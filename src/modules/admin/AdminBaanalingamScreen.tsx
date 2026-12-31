@@ -66,7 +66,7 @@ const AdminBaanalingamScreen = () => {
     } catch (err) {
       setItems([]);
       Alert.alert(
-        'Error',
+        'Could not load applications',
         getApiError(err, 'Could not load Baanalingam applications.'),
       );
     } finally {

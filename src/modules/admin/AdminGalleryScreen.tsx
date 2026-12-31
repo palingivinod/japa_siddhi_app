@@ -41,7 +41,7 @@ const AdminGalleryScreen = () => {
       const catalog = await loadAdminGallery();
       setCategories((catalog.categories || []).filter(isTopLevelCategory));
     } catch (err: any) {
-      Alert.alert('Gallery', getApiError(err, 'Could not load gallery.'));
+      Alert.alert('Could not load gallery', getApiError(err, 'Could not load gallery.'));
     } finally {
       setLoading(false);
     }
@@ -66,7 +66,7 @@ const AdminGalleryScreen = () => {
       }
       setImage(picked);
     } catch (err: any) {
-      Alert.alert('Photo', err?.message || 'Could not pick a photo.');
+      Alert.alert('Could not pick photo', err?.message || 'Could not pick a photo.');
     }
   };
 
@@ -76,7 +76,7 @@ const AdminGalleryScreen = () => {
     }
     if (!title.trim() && !description.trim() && !image) {
       Alert.alert(
-        'Category',
+        'Category details required',
         'Add a title, description, or image. All of these are optional, but at least one is needed.',
       );
       return;
@@ -93,7 +93,7 @@ const AdminGalleryScreen = () => {
       setDescription('');
       setImage(null);
     } catch (err: any) {
-      Alert.alert('Category', getApiError(err, 'Could not add category.'));
+      Alert.alert('Could not save category', getApiError(err, 'Could not add category.'));
     } finally {
       setSaving(false);
     }

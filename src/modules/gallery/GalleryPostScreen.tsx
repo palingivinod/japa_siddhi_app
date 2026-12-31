@@ -120,7 +120,7 @@ const GalleryPostScreen = () => {
       });
     } catch (err: any) {
       setPlaying(false);
-      Alert.alert(t('galleryAudio'), err?.message || t('galleryPlayFailed'));
+      Alert.alert(t('alertCouldNotPlayAudio'), err?.message || t('galleryPlayFailed'));
     } finally {
       setAudioBusy(false);
     }
@@ -144,7 +144,7 @@ const GalleryPostScreen = () => {
       }
     } catch (err: any) {
       Alert.alert(
-        t('galleryDownload'),
+        t('alertCouldNotDownload'),
         err?.message || t('galleryDownloadFailed'),
       );
     } finally {
@@ -156,7 +156,7 @@ const GalleryPostScreen = () => {
     try {
       await openWebLink(url);
     } catch {
-      Alert.alert(t('galleryLink'), t('galleryLinkFailed'));
+      Alert.alert(t('alertCouldNotOpenLink'), t('galleryLinkFailed'));
     }
   };
 

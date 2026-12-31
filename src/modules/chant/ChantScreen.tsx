@@ -861,7 +861,7 @@ const ChantScreen = () => {
       return;
     }
     if (next.length < 2) {
-      Alert.alert(t('validation') || 'Validation', t('enterMantraName') || 'Enter the mantra name.');
+      Alert.alert(t('alertMantraNameRequired'), t('enterMantraName') || 'Enter the mantra name.');
       return;
     }
     if (next === chip.name) {
@@ -881,7 +881,7 @@ const ChantScreen = () => {
       setEditingMantra(false);
     } catch (error) {
       Alert.alert(
-        t('errorTitle') || 'Error',
+        t('alertCouldNotUpdateMantra'),
         getApiError(error, 'Could not update the mantra name.'),
       );
     }

@@ -189,7 +189,7 @@ const HomeScreen = () => {
       // fall through
     }
     Alert.alert(
-      t('joinWhatsAppGroup') || 'Join our WhatsApp group',
+      t('alertCouldNotOpenWhatsApp'),
       t('couldNotOpenLink') || 'Could not open WhatsApp. Please try again.',
     );
   };
@@ -368,7 +368,7 @@ const HomeScreen = () => {
       await openWebLink(targetUrl);
     } catch {
       Alert.alert(
-        meetingTitle || t('lalithaSahasramClass') || 'Online Class',
+        t('alertCouldNotOpenMeeting'),
         'Could not open Google Meet. Please ensure a browser or the Google Meet app is installed.',
       );
     }
@@ -867,8 +867,7 @@ const HomeScreen = () => {
               ? missing[0]
               : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`;
           Alert.alert(
-            (t as any)('profileDetailsRequiredTitle') ||
-              'Profile details required 🙏',
+            t('alertProfileDetailsRequired'),
             `Please enter your ${missingLabel} in your profile to continue.`,
             [
               {
@@ -1008,7 +1007,7 @@ const HomeScreen = () => {
     // Counts every tap (admin: Our Activities Analytics).
     logEngagement('ACTIVITY_OPEN', key, 'home');
     if (!info.hasData) {
-      Alert.alert(card?.title || t('ourActivities'), t('activityNoData'), [
+      Alert.alert(t('alertNoActivityDetails'), t('activityNoData'), [
         {text: t('ok') || 'OK'},
       ]);
       return;
@@ -1582,7 +1581,7 @@ const HomeScreen = () => {
                   onPress={() => {
                     if (outOfStock) {
                       Alert.alert(
-                        t('outOfStockTitle') || 'Out of Stock',
+                        t('alertItemOutOfStock'),
                         t('sevaItemOutOfStockSoon', {item: item.itemName}) ||
                           `${item.itemName} is not available right now. It will be in stock soon.`,
                         [{text: t('ok') || 'OK'}],

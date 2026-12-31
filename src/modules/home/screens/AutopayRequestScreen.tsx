@@ -128,7 +128,7 @@ const AutopayRequestScreen = () => {
     const amount = resolveAmount();
     if (!amount) {
       Alert.alert(
-        t('validationTitle') || 'Required',
+        t('alertInvalidAmount'),
         t('selectAutopayAmountFirst') ||
           'Please select an amount, or tap Custom to enter your own amount.',
       );
@@ -138,14 +138,14 @@ const AutopayRequestScreen = () => {
     const digits = digitsOnly(mobile);
     if (!isValidProfileMobile(code, digits)) {
       Alert.alert(
-        t('validationTitle') || 'Required',
+        t('alertInvalidMobile'),
         t('autopayPhoneInvalid') || 'Please enter a valid mobile number.',
       );
       return;
     }
     if (!preferredDay) {
       Alert.alert(
-        t('validationTitle') || 'Required',
+        t('alertPreferDateRequired'),
         t('selectAutopayPreferDate') ||
           'Please select your preferred day (1–30).',
       );
@@ -153,7 +153,7 @@ const AutopayRequestScreen = () => {
     }
     if (!isAlternatePhoneOptionalValid(upiPhone)) {
       Alert.alert(
-        t('validationTitle') || 'Required',
+        t('alertInvalidUpiPhone'),
         t('autopayUpiPhoneInvalid') ||
           'Enter a valid UPI-linked phone number, or leave it empty.',
       );
@@ -173,7 +173,7 @@ const AutopayRequestScreen = () => {
           setProfileHasPhone(true);
         } catch (phoneErr: any) {
           Alert.alert(
-            t('validationTitle') || 'Unable to save',
+            t('alertCouldNotSaveMobile'),
             getApiError(
               phoneErr,
               'Could not save your mobile number. Please try again.',
@@ -224,7 +224,7 @@ const AutopayRequestScreen = () => {
         showAlreadySent();
       } else {
         Alert.alert(
-          t('validationTitle') || 'Unable to submit',
+          t('alertCouldNotSubmitAutopay'),
           getApiError(err, 'Could not submit Autopay request. Please try again.'),
           [{text: t('ok') || 'OK', style: 'default'}],
         );

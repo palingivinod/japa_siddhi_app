@@ -173,25 +173,25 @@ const GeneralAnnadanamScreen = () => {
 
   const continuePay = async () => {
     if (fullName.trim().length < 2) {
-      Alert.alert(t('validationTitle'), t('enterDevoteeName'));
+      Alert.alert(t('alertNameRequired'), t('enterDevoteeName'));
       return;
     }
     const cleanMobile = mobile.replace(/\D/g, '');
     if (!isMobile(cleanMobile) || /^0+$/.test(cleanMobile)) {
       Alert.alert(
-        t('validationTitle'),
+        t('alertInvalidMobile'),
         t('enterValidMobileDigits', {digits: String(MOBILE_DIGITS)}),
       );
       return;
     }
     if (!occasion) {
-      Alert.alert(t('validationTitle'), t('selectOccasion'));
+      Alert.alert(t('alertOccasionRequired'), t('selectOccasion'));
       return;
     }
     if (occasion === 'Anniversary') {
       if (spouseName.trim().length < 2) {
         Alert.alert(
-          t('validationTitle'),
+          t('alertSpouseNameRequired'),
           t('spouseNameRequired') ||
             t('enterSpouseNameMarried') ||
             'Spouse name is required.',
@@ -199,31 +199,31 @@ const GeneralAnnadanamScreen = () => {
         return;
       }
       if (!anniversaryForWhom) {
-        Alert.alert(t('validationTitle'), t('selectForWhom'));
+        Alert.alert(t('alertForWhomRequired'), t('selectForWhom'));
         return;
       }
     } else if (noForWhom) {
       // Puja related / Others: nothing to ask about "for whom".
     } else if (!forWhom) {
-      Alert.alert(t('validationTitle'), t('selectForWhom'));
+      Alert.alert(t('alertForWhomRequired'), t('selectForWhom'));
       return;
     } else if (forWhom !== 'Self' && personName.trim().length < 2) {
-      Alert.alert(t('validationTitle'), t('enterPersonName'));
+      Alert.alert(t('alertPersonNameRequired'), t('enterPersonName'));
       return;
     }
     if (!preferDates.length) {
       Alert.alert(
-        t('validationTitle'),
+        t('alertPreferDatesRequired'),
         t('selectPreferDates') || t('selectPreferDate'),
       );
       return;
     }
     if (persons <= 0) {
-      Alert.alert(t('validationTitle'), t('enterPersonsCount'));
+      Alert.alert(t('alertPersonsRequired'), t('enterPersonsCount'));
       return;
     }
     if (!comments.trim()) {
-      Alert.alert(t('validationTitle'), t('commentsRequired'));
+      Alert.alert(t('alertCommentsRequired'), t('commentsRequired'));
       return;
     }
 
@@ -278,7 +278,7 @@ const GeneralAnnadanamScreen = () => {
     } catch {
       Clipboard.setString(appUrl);
       Alert.alert(
-        t('shareFormLink') || 'Share Form Link',
+        t('alertFormLinkCopied'),
         t('formLinkCopied') || 'Form link copied to clipboard!',
       );
     }
@@ -288,7 +288,7 @@ const GeneralAnnadanamScreen = () => {
     const appUrl = 'https://japasiddhi.onrender.com/annasantharpana';
     Clipboard.setString(appUrl);
     Alert.alert(
-      t('shareFormLink') || 'Share Form Link',
+      t('alertFormLinkCopied'),
       t('formLinkCopied') || 'Form link copied to clipboard!',
     );
   };

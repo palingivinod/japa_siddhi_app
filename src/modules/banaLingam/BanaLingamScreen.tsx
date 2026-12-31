@@ -294,30 +294,30 @@ const BanaLingamScreen = () => {
       return;
     }
     if (!fullName.trim() || !mobile.trim() || !address.trim()) {
-      Alert.alert(t('baanalingamSeva'), t('baanalingamFieldsRequired'));
+      Alert.alert(t('alertRequiredDetails'), t('baanalingamFieldsRequired'));
       return;
     }
     if (!isMobile(mobile)) {
       Alert.alert(
-        t('baanalingamSeva'),
+        t('alertInvalidMobile'),
         t('enterValidMobileDigits', {digits: String(MOBILE_DIGITS)}),
       );
       return;
     }
     if (!isAlternatePhoneValid(alternate)) {
-      Alert.alert(t('baanalingamSeva'), t('alternatePhoneInvalid'));
+      Alert.alert(t('alertInvalidAlternatePhone'), t('alternatePhoneInvalid'));
       return;
     }
     if (isAlternateSameAsPrimary(mobile, alternate)) {
-      Alert.alert(t('baanalingamSeva'), t('alternatePhoneSameAsPrimary'));
+      Alert.alert(t('alertAlternatePhoneSame'), t('alternatePhoneSameAsPrimary'));
       return;
     }
     if (!purpose) {
-      Alert.alert(t('baanalingamSeva'), t('purposeRequiredBaanalingam'));
+      Alert.alert(t('alertPurposeRequired'), t('purposeRequiredBaanalingam'));
       return;
     }
     if (!allSankalpAccepted) {
-      Alert.alert(t('baanalingamSeva'), t('banaSankalpRequired'));
+      Alert.alert(t('alertSankalpRequired'), t('banaSankalpRequired'));
       return;
     }
     if (!ensureEnglishAddress(t, address)) {

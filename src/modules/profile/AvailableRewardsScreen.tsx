@@ -523,7 +523,7 @@ const AvailableRewardsScreen = () => {
 
     if (outOfStock) {
       Alert.alert(
-        title,
+        t('alertRewardOutOfStock'),
         description ||
           t('outOfStockRewardMsg') ||
           'This reward item is currently out of stock.',
@@ -534,7 +534,7 @@ const AvailableRewardsScreen = () => {
 
     if (eligibility.blockedByBaanalingam) {
       Alert.alert(
-        title,
+        t('alertRewardNotEligible'),
         message(
           t('marakataBlockedByBaanalingam') ||
             'You already ordered/received Baanalingam, so Markata Shivalinga is not available — even at 8,000 Japas.',
@@ -545,7 +545,7 @@ const AvailableRewardsScreen = () => {
     }
     if (eligibility.blockedByMarakata) {
       Alert.alert(
-        title,
+        t('alertRewardNotEligible'),
         message(
           t('shivaLingaAlreadyOrderedMessage', {
             item: t('marakataShivlingItemName') || 'Marakata Shivling',
@@ -571,7 +571,7 @@ const AvailableRewardsScreen = () => {
         `Unlocks at present (${userTotalJapas.toLocaleString('en-IN')}) + ${extra.toLocaleString('en-IN')} = ${(meta.unlockTarget || eligibility.requiredJapas).toLocaleString('en-IN')} Japas.`;
       if (!eligibility.isEligible) {
         Alert.alert(
-          title,
+          t('alertRewardNotEligible'),
           message(
             `${lockedLine}\n\n${t('needMoreJapasReward', {
               count: eligibility.remainingJapas.toLocaleString('en-IN'),
@@ -581,7 +581,7 @@ const AvailableRewardsScreen = () => {
         );
         return;
       }
-      Alert.alert(title, message(t('youAreEligibleForReward')), [
+      Alert.alert(t('alertRewardEligible'), message(t('youAreEligibleForReward')), [
         {text: t('ok')},
         {
           text: t('clickHereToGrabReward'),
@@ -599,7 +599,7 @@ const AvailableRewardsScreen = () => {
 
     if (!eligibility.isEligible) {
       Alert.alert(
-        title,
+        t('alertRewardNotEligible'),
         message(
           t('youAreNotEligibleReward', {
             count: userTotalJapas.toLocaleString('en-IN'),
@@ -612,7 +612,7 @@ const AvailableRewardsScreen = () => {
     }
 
     if (isYantra) {
-      Alert.alert(title, message(t('youAreEligibleForReward')), [
+      Alert.alert(t('alertRewardEligible'), message(t('youAreEligibleForReward')), [
         {text: t('ok')},
         {
           text: t('clickHereToGrabReward'),
@@ -636,7 +636,7 @@ const AvailableRewardsScreen = () => {
     }
 
     if (isMarakata) {
-      Alert.alert(title, message(t('youAreEligibleForReward')), [
+      Alert.alert(t('alertRewardEligible'), message(t('youAreEligibleForReward')), [
         {text: t('ok')},
         {
           text: t('clickHereToGrabReward'),
@@ -650,7 +650,7 @@ const AvailableRewardsScreen = () => {
       return;
     }
 
-    Alert.alert(title, message(t('youAreEligibleForReward')), [
+    Alert.alert(t('alertRewardEligible'), message(t('youAreEligibleForReward')), [
       {text: t('ok')},
       {
         text: t('clickHereToGrabReward'),

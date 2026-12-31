@@ -45,12 +45,12 @@ const AdminMediaLink: React.FC<Props> = ({
     try {
       const can = await Linking.canOpenURL(resolved);
       if (!can) {
-        Alert.alert('Unable to open', 'This device cannot open the media link.');
+        Alert.alert('Could not open media', 'This device cannot open the media link.');
         return;
       }
       await Linking.openURL(resolved);
     } catch {
-      Alert.alert('Unable to open', 'Could not open the media link.');
+      Alert.alert('Could not open media', 'Could not open the media link.');
     }
   };
 

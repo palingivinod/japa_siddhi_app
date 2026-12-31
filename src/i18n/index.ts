@@ -39,6 +39,19 @@ export function translate(
   return value;
 }
 
+let activeLanguage = DEFAULT_LANG;
+
+export function setActiveLanguage(code?: string | null) {
+  activeLanguage = resolveLanguage(code);
+}
+
+export function translateNow(
+  key: TranslationKey | string,
+  vars?: Vars,
+): string {
+  return translate(getDictionary(activeLanguage), key, vars);
+}
+
 const escapeRe = (value: string) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

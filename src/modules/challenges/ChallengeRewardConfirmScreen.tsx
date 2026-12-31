@@ -20,7 +20,7 @@ const ChallengeRewardConfirmScreen = () => {
 
   const confirm = async () => {
     if (!challengeId || !rewardId) {
-      Alert.alert(t('rewards'), t('missingRewardDetails'));
+      Alert.alert(t('alertMissingRewardDetails'), t('missingRewardDetails'));
       return;
     }
     setSaving(true);
@@ -34,7 +34,7 @@ const ChallengeRewardConfirmScreen = () => {
         rewardName,
       });
     } catch (err) {
-      Alert.alert(t('rewards'), getApiError(err, t('couldNotConfirmReward')));
+      Alert.alert(t('alertCouldNotConfirmReward'), getApiError(err, t('couldNotConfirmReward')));
     } finally {
       setSaving(false);
     }

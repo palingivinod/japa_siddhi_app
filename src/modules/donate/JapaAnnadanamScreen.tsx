@@ -168,13 +168,13 @@ const JapaAnnadanamScreen = () => {
             onPress={() => {
               if (!datesReady) {
                 Alert.alert(
-                  t('validationTitle'),
+                  t('alertPreferDatesRequired'),
                   t('selectPreferDates') || t('selectPreferDate'),
                 );
                 return;
               }
               if (!comments.trim()) {
-                Alert.alert(t('validationTitle'), t('commentsRequired'));
+                Alert.alert(t('alertCommentsRequired'), t('commentsRequired'));
                 return;
               }
               const trimmedComments = comments.trim();

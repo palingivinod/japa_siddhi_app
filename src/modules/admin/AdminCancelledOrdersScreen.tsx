@@ -16,6 +16,7 @@ import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminOrder} from './adminData';
+import {formatAdminDate} from './adminDateDisplay';
 import {
   DynamicOrderFilterItem,
   fetchDynamicOrderFilterItems,
@@ -381,7 +382,7 @@ const AdminCancelledOrdersScreen = () => {
                         ? ` • Item #${order.itemSequence}`
                         : ''}
                     </Text>
-                    <Text selectable={true} style={styles.orderDate}>{order.date}</Text>
+                    <Text selectable={true} style={styles.orderDate}>{formatAdminDate(order.date, order.date)}</Text>
                   </View>
                   <View style={styles.cancelledBadge}>
                     <Text style={styles.cancelledBadgeText}>CANCELLED</Text>

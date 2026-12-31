@@ -16,6 +16,11 @@ import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import DatePickerModal from '../common/DatePickerModal';
 import {formatPaymentUtr} from './paymentDisplay';
+import {
+  formatAdminDate,
+  formatAdminDateTime,
+  formatAdminIstDateTime,
+} from './adminDateDisplay';
 
 type Period = 'today' | 'week' | 'month';
 
@@ -55,7 +60,7 @@ const handleCall = (mobile?: string) => {
   if (!mobile) return;
   const clean = mobile.replace(/[^\d+]/g, '');
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -66,24 +71,26 @@ const handleWhatsApp = (mobile?: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
 const formatDisplayDate = (raw?: string) => {
   if (!raw) return '';
+  const str = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?$/.test(str)) {
+    const shown = formatAdminDate(str);
+    const time = str.slice(11, 16);
+    return time ? `${shown} ${time}` : shown;
+  }
   try {
     const d = new Date(raw);
-    if (isNaN(d.getTime())) return String(raw).slice(0, 16);
-    return d.toLocaleString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    if (isNaN(d.getTime())) {
+      return formatAdminDateTime(String(raw).slice(0, 16), String(raw).slice(0, 16));
+    }
+    return formatAdminIstDateTime(d.getTime());
   } catch {
-    return String(raw).slice(0, 16);
+    return formatAdminDateTime(String(raw).slice(0, 16), String(raw).slice(0, 16));
   }
 };
 
@@ -214,11 +221,11 @@ const AdminPaymentDetailScreen = () => {
         <View style={styles.dateRow}>
           <TouchableOpacity style={styles.dateBtn} onPress={openFromPicker}>
             <Text style={styles.dateLabel}>From</Text>
-            <Text style={styles.dateValue}>{fromDate || 'Any'}</Text>
+            <Text style={styles.dateValue}>{fromDate ? formatAdminDate(fromDate) : 'Any'}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.dateBtn} onPress={openToPicker}>
             <Text style={styles.dateLabel}>To</Text>
-            <Text style={styles.dateValue}>{toDate || 'Any'}</Text>
+            <Text style={styles.dateValue}>{toDate ? formatAdminDate(toDate) : 'Any'}</Text>
           </TouchableOpacity>
           {fromDate || toDate ? (
             <TouchableOpacity

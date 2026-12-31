@@ -133,7 +133,7 @@ const CreateAccountScreen = () => {
       if (String(error?.message || '').includes('CANCELLED')) {
         return;
       }
-      Alert.alert(t('googleSignInTitle') || 'Google Sign-In', message);
+      Alert.alert(t('alertCouldNotSignIn'), message);
     } finally {
       setGoogleBusy(false);
     }
@@ -168,8 +168,8 @@ const CreateAccountScreen = () => {
       await resetToHomeAfterAuth(navigation);
     } catch (error: any) {
       Alert.alert(
-        t('updateFailedTitle') || 'Error',
-        error?.response?.data?.message || 'Could not save details',
+        t('alertCouldNotUpdateDetails'),
+        error?.response?.data?.message || t('alertCouldNotUpdateDetails'),
       );
     } finally {
       setGoogleSaving(false);
@@ -197,7 +197,7 @@ const CreateAccountScreen = () => {
       if (String(error?.message || message).includes('CANCELLED')) {
         return;
       }
-      Alert.alert('Sign in with Apple', message);
+      Alert.alert(t('alertCouldNotSignIn'), message);
     } finally {
       setAppleBusy(false);
     }
@@ -215,7 +215,7 @@ const CreateAccountScreen = () => {
     // Validate 4 mandatory fields:
     if (!isValidProfileMobile(code, mobile)) {
       Alert.alert(
-        t('required') || 'Required',
+        t('alertInvalidMobile'),
         code === '91'
           ? t('enterMobileDigits', {digits: MOBILE_DIGITS}) ||
               `Enter ${MOBILE_DIGITS}-digit mobile number`
@@ -226,7 +226,7 @@ const CreateAccountScreen = () => {
 
     if (!trimmedName || trimmedName.length < 2) {
       Alert.alert(
-        t('required') || 'Required',
+        t('alertNameRequired'),
         (t as any)('enterFullName') || 'Please enter your name',
       );
       return;
@@ -234,17 +234,14 @@ const CreateAccountScreen = () => {
 
     if (!parsedDob) {
       Alert.alert(
-        t('required') || 'Required',
+        t('alertDobRequired'),
         t('enterDateOfBirth') || 'Please enter Date of Birth (DD-MM-YYYY)',
       );
       return;
     }
 
     if (!title) {
-      Alert.alert(
-        t('required') || 'Required',
-        'Please select Mr or Mrs',
-      );
+      Alert.alert(t('alertGenderRequired'), 'Please select Mr or Mrs');
       return;
     }
 
@@ -300,7 +297,7 @@ const CreateAccountScreen = () => {
         error?.message ||
         t('unableSendOtpRetry');
       Alert.alert(
-        t('createAccountAlertTitle') || 'Account Notice',
+        t('alertCouldNotCompleteRegistration'),
         phoneMessage,
       );
     } finally {

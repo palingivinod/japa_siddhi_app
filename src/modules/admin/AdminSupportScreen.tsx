@@ -15,6 +15,7 @@ import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminMediaLink from './AdminMediaLink';
+import {formatAdminDateTime, formatAdminIstDateTime} from './adminDateDisplay';
 
 type TicketRow = {
   id: string;
@@ -34,7 +35,7 @@ const handleCall = (mobile?: string) => {
   if (!mobile) return;
   const clean = mobile.replace(/[^\d+]/g, '');
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -45,7 +46,7 @@ const handleWhatsApp = (mobile?: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
@@ -66,19 +67,9 @@ const formatRaisedAt = (raw?: string | null) => {
   if (!str) return '';
   const ms = Date.parse(str.includes(' ') && !str.includes('T') ? str.replace(' ', 'T') : str);
   if (!Number.isFinite(ms)) {
-    return str.slice(0, 16);
+    return formatAdminDateTime(str.slice(0, 16), str.slice(0, 16));
   }
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  }).formatToParts(new Date(ms));
-  const get = (type: string) => parts.find(p => p.type === type)?.value || '';
-  return `${get('day')} ${get('month')} ${get('year')}, ${get('hour')}:${get('minute')} ${get('dayPeriod')}`;
+  return formatAdminIstDateTime(ms, {hour12: true});
 };
 
 const AdminSupportScreen = () => {
@@ -137,7 +128,7 @@ const AdminSupportScreen = () => {
     } catch (err) {
       setTickets([]);
       Alert.alert(
-        'Support',
+        'Could not load tickets',
         getApiError(err, 'Could not load support tickets.'),
       );
     } finally {
@@ -170,7 +161,7 @@ const AdminSupportScreen = () => {
                 delete next[item.id];
                 return next;
               });
-              Alert.alert('Support', 'Ticket deleted successfully.');
+              Alert.alert('Ticket deleted', 'Ticket deleted successfully.');
             } catch (err) {
               Alert.alert(
                 'Delete failed',
@@ -188,7 +179,7 @@ const AdminSupportScreen = () => {
   const sendReply = async (item: TicketRow, status: 'IN_PROGRESS' | 'RESOLVED') => {
     const reply = String(drafts[item.id] || '').trim();
     if (!reply) {
-      Alert.alert('Reply', 'Write a reply for the devotee first.');
+      Alert.alert('Reply required', 'Write a reply for the devotee first.');
       return;
     }
     setSavingId(item.id);
@@ -198,14 +189,14 @@ const AdminSupportScreen = () => {
         status,
       });
       Alert.alert(
-        'Support',
+        'Reply sent',
         status === 'RESOLVED'
           ? 'Reply sent and ticket marked solved.'
           : 'Reply sent. Ticket stays in progress.',
       );
       await load();
     } catch (err) {
-      Alert.alert('Support', getApiError(err, 'Could not send reply.'));
+      Alert.alert('Could not send reply', getApiError(err, 'Could not send reply.'));
     } finally {
       setSavingId(null);
     }

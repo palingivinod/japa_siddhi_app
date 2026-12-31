@@ -12,6 +12,7 @@ import {useNavigation} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminDate, formatAdminIstDate} from './adminDateDisplay';
 
 type LookupOrder = {
   id: string;
@@ -61,17 +62,11 @@ type LookupUser = {
 const formatDate = (value?: string | null) => {
   if (!value) return '—';
   const raw = String(value);
-  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
-  try {
-    const d = new Date(raw);
-    if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleDateString('en-IN');
-    }
-  } catch {
-    // ignore
+  const calendar = formatAdminDate(raw);
+  if (/^\d{2}-\d{2}-\d{4}$/.test(calendar)) {
+    return calendar;
   }
-  return raw.slice(0, 16);
+  return formatAdminIstDate(raw, raw.slice(0, 16));
 };
 
 const statusColor = (status: string) => {
@@ -278,7 +273,10 @@ const AdminUserLookupScreen = () => {
                   value={user.appVersion || 'Not opened yet'}
                 />
                 <DetailRow label="Gender" value={user.gender} />
-                <DetailRow label="DOB" value={user.dateOfBirth} />
+                <DetailRow
+                  label="DOB"
+                  value={user.dateOfBirth ? formatAdminDate(user.dateOfBirth, user.dateOfBirth) : user.dateOfBirth}
+                />
                 <DetailRow label="Marital" value={user.maritalStatus} />
                 <DetailRow label="Spouse" value={user.spouseName} />
                 <DetailRow label="Gothram" value={user.gothram} />

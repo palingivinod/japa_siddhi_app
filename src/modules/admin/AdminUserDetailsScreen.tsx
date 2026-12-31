@@ -12,6 +12,7 @@ import Colors from '../../theme/colors';
 import PrimaryButton from '../common/PrimaryButton';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminDate} from './adminDateDisplay';
 
 type UserDetail = {
   id: string;
@@ -148,11 +149,24 @@ const AdminUserDetailsScreen = () => {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Personal</Text>
             <Row label="Gender" value={user.gender} />
-            <Row label="Date of birth" value={user.dateOfBirth} />
+            <Row
+              label="Date of birth"
+              value={user.dateOfBirth ? formatAdminDate(user.dateOfBirth, user.dateOfBirth) : user.dateOfBirth}
+            />
             <Row label="Marital status" value={user.maritalStatus} />
             <Row label="Spouse name" value={user.spouseName} />
-            <Row label="Spouse DOB" value={user.spouseDob} />
-            <Row label="Anniversary" value={user.anniversaryDate} />
+            <Row
+              label="Spouse DOB"
+              value={user.spouseDob ? formatAdminDate(user.spouseDob, user.spouseDob) : user.spouseDob}
+            />
+            <Row
+              label="Anniversary"
+              value={
+                user.anniversaryDate
+                  ? formatAdminDate(user.anniversaryDate, user.anniversaryDate)
+                  : user.anniversaryDate
+              }
+            />
             <Row label="Gothram" value={user.gothram} />
             <Row label="Nakshatram" value={user.nakshatram} />
           </View>

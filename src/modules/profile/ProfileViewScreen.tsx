@@ -48,7 +48,7 @@ const ProfileViewScreen = () => {
       const canOpen = await Linking.canOpenURL(BILVA_PATRA_SITE);
       if (!canOpen) {
         Alert.alert(
-          t('visitOurSite') || 'Visit our site',
+          t('alertCouldNotOpenWebsite'),
           'Unable to open the website on this device.',
         );
         return;
@@ -56,7 +56,7 @@ const ProfileViewScreen = () => {
       await openWebLink(BILVA_PATRA_SITE);
     } catch {
       Alert.alert(
-        t('visitOurSite') || 'Visit our site',
+        t('alertCouldNotOpenWebsite'),
         'Unable to open the website on this device.',
       );
     }
@@ -215,14 +215,14 @@ const ProfileViewScreen = () => {
     } catch (err: any) {
       const code = String(err?.message || '');
       if (code === 'permission') {
-        Alert.alert(t('changePhoto'), t('photoPermissionDenied'));
+        Alert.alert(t('alertPhotoPermission'), t('photoPermissionDenied'));
       } else if (code === 'camera_unavailable') {
-        Alert.alert(t('changePhoto'), t('cameraUnavailable'));
+        Alert.alert(t('alertCameraUnavailable'), t('cameraUnavailable'));
       } else if (code === 'native_module_missing') {
-        Alert.alert(t('changePhoto'), t('photoPickerNeedsRebuild'));
+        Alert.alert(t('alertCouldNotPickPhoto'), t('photoPickerNeedsRebuild'));
       } else {
         Alert.alert(
-          t('changePhoto'),
+          t('alertCouldNotUpdatePhoto'),
           getApiError(err, t('photoUpdateFailed')),
         );
       }

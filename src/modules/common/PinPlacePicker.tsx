@@ -90,7 +90,7 @@ const PinPlacePicker = ({
         stateName: String(found.stateName || ''),
       });
     } catch {
-      Alert.alert(t('pinCode'), t('pinNotFound'));
+      Alert.alert(t('alertPinNotFound'), t('pinNotFound'));
     } finally {
       setBusy(false);
     }

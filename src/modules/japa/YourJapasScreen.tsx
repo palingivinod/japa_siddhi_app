@@ -613,7 +613,7 @@ const YourJapasScreen = () => {
     const day = deadlineDraft.trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < istIsoDate()) {
       Alert.alert(
-        t('deadlineLabel') || 'Deadline',
+        t('alertInvalidDeadline'),
         'Enter a date today or later (YYYY-MM-DD).',
       );
       return;
@@ -628,7 +628,7 @@ const YourJapasScreen = () => {
       await loadActiveJapas();
     } catch (error) {
       Alert.alert(
-        t('deadlineLabel') || 'Deadline',
+        t('alertCouldNotChangeDeadline'),
         getApiError(error, 'Could not change the deadline.'),
       );
     } finally {
@@ -651,7 +651,7 @@ const YourJapasScreen = () => {
       }
       setJapas(current => current.filter(row => row.id !== item.id));
     } catch (error) {
-      Alert.alert(t('delete'), getApiError(error, t('deleteJapaFailed')));
+      Alert.alert(t('alertCouldNotDeleteJapa'), getApiError(error, t('deleteJapaFailed')));
     } finally {
       setDeletingId(null);
     }

@@ -62,7 +62,7 @@ const MyTicketsScreen = () => {
     } catch (error) {
       setTickets([]);
       Alert.alert(
-        t('myTickets'),
+        t('alertCouldNotLoadTickets'),
         getApiError(error, 'Could not load your tickets.'),
       );
     } finally {

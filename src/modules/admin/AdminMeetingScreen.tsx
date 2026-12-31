@@ -19,6 +19,7 @@ import FormField from '../common/FormField';
 import PrimaryButton from '../common/PrimaryButton';
 import DatePickerModal from '../common/DatePickerModal';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminLocalDate} from './adminDateDisplay';
 
 type MeetingData = {
   enabled: boolean;
@@ -130,7 +131,7 @@ const AdminMeetingScreen = () => {
       }
     } catch {
       Alert.alert(
-        'Unable to open link',
+        'Could not open link',
         'Please make sure the link is a valid URL (e.g. https://meet.google.com/...)',
       );
     }
@@ -161,11 +162,7 @@ const AdminMeetingScreen = () => {
     } else if (targetDateStr === tomorrowStr) {
       display = `Tomorrow at ${hour12}:${padMin} ${ampm}`;
     } else {
-      const datePart = target.toLocaleDateString('en-IN', {
-        day: 'numeric',
-        month: 'short',
-      });
-      display = `${datePart} at ${hour12}:${padMin} ${ampm}`;
+      display = `${formatAdminLocalDate(target)} at ${hour12}:${padMin} ${ampm}`;
     }
 
     setSelectedDate(date);
@@ -308,7 +305,7 @@ const AdminMeetingScreen = () => {
               );
             } catch (err) {
               Alert.alert(
-                'Error',
+                'Could not remove meeting',
                 getApiError(err, 'Unable to remove meeting configuration.'),
               );
             } finally {
@@ -461,13 +458,8 @@ const AdminMeetingScreen = () => {
                     <Text style={styles.datePickerBtnIcon}>📅</Text>
                     <Text style={styles.datePickerBtnText}>
                       {selectedDate.toDateString() === new Date().toDateString()
-                        ? `Today (${selectedDate.toLocaleDateString('en-IN', {day: 'numeric', month: 'short'})})`
-                        : selectedDate.toLocaleDateString('en-IN', {
-                            weekday: 'short',
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
+                        ? `Today (${formatAdminLocalDate(selectedDate)})`
+                        : formatAdminLocalDate(selectedDate)}
                     </Text>
                     <Text style={styles.datePickerChangeText}>Change ▾</Text>
                   </TouchableOpacity>

@@ -18,6 +18,7 @@ import apiService, {getApiError} from '../../services/apiService';
 import {pickProfilePhoto} from '../../services/profilePhoto';
 import {autoTranslateFields} from '../../services/translationService';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminLocalDate} from './adminDateDisplay';
 import AdminLanguageTabs, {
   ADMIN_LANGUAGES,
   AdminSupportedLang,
@@ -121,11 +122,7 @@ const formatDisplayDate = (date: Date | null) => {
   if (!date) {
     return 'Select date';
   }
-  return date.toLocaleDateString(undefined, {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatAdminLocalDate(date);
 };
 
 const AdminChallengeCreateScreen = () => {
@@ -275,7 +272,7 @@ const AdminChallengeCreateScreen = () => {
           : [];
         const match = rows.find((row: any) => String(row.id) === editId);
         if (!match) {
-          Alert.alert('Not found', 'Challenge could not be loaded.');
+          Alert.alert('Challenge not found', 'Challenge could not be loaded.');
           return;
         }
 
@@ -426,7 +423,7 @@ const AdminChallengeCreateScreen = () => {
   const copyFromEnglish = () => {
     const en = translations.en;
     if (!en.title.trim()) {
-      Alert.alert('Notice', 'Enter English challenge title first.');
+      Alert.alert('English title required', 'Enter English challenge title first.');
       return;
     }
     setTranslations(prev => ({
@@ -470,7 +467,7 @@ const AdminChallengeCreateScreen = () => {
       });
     } catch (err) {
       Alert.alert(
-        'Image',
+        'Could not pick image',
         getApiError(err, 'Could not pick reward image.'),
       );
     }
@@ -480,11 +477,11 @@ const AdminChallengeCreateScreen = () => {
     const name = customName.trim();
     const description = customDescription.trim();
     if (name.length < 2) {
-      Alert.alert('Required', 'Enter a custom reward name.');
+      Alert.alert('Reward name required', 'Enter a custom reward name.');
       return;
     }
     if (!description) {
-      Alert.alert('Required', 'Enter a description for the custom reward.');
+      Alert.alert('Description required', 'Enter a description for the custom reward.');
       return;
     }
     setSavingCustom(true);
@@ -544,11 +541,11 @@ const AdminChallengeCreateScreen = () => {
     const primaryTitle =
       translations.en.title.trim() || translations[activeLang].title.trim();
     if (!primaryTitle) {
-      Alert.alert('Required', 'Enter at least an English or primary Challenge Name.');
+      Alert.alert('Challenge name required', 'Enter at least an English or primary Challenge Name.');
       return;
     }
     if (!startDate || !endDate) {
-      Alert.alert('Required', 'Select start and end dates.');
+      Alert.alert('Dates required', 'Select start and end dates.');
       return;
     }
     if (toYmd(endDate) < toYmd(startDate)) {

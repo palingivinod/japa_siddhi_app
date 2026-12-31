@@ -39,7 +39,7 @@ type BannerDetail = {
  */
 const BannerDetailScreen = () => {
   const route = useRoute<any>();
-  const {language} = useLanguage();
+  const {language, t} = useLanguage();
   const bannerId = route.params?.bannerId;
   const [banner, setBanner] = useState<BannerDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -103,7 +103,7 @@ const BannerDetailScreen = () => {
     setPlaying('');
     if (!ok) {
       Alert.alert(
-        kind === 'video' ? 'Video' : 'Audio',
+        kind === 'video' ? t('alertCouldNotPlayVideo') : t('alertCouldNotPlayAudio'),
         `Could not play this ${kind}. Check your connection.`,
       );
     }
@@ -113,7 +113,7 @@ const BannerDetailScreen = () => {
     try {
       await openWebLink(url);
     } catch {
-      Alert.alert('Link', 'Could not open this link.');
+      Alert.alert(t('alertCouldNotOpenLink'), 'Could not open this link.');
     }
   };
 

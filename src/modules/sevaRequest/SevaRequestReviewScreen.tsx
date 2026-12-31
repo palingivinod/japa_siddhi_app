@@ -127,7 +127,7 @@ const SevaRequestReviewScreen = () => {
       return true;
     } catch {
       Alert.alert(
-        t(request.titleKey),
+        t('alertCouldNotLoadOrders'),
         t('couldNotLoadOrders') ||
           'Could not verify your existing orders. Please try again.',
         [{text: t('ok') || 'OK'}],
@@ -138,7 +138,7 @@ const SevaRequestReviewScreen = () => {
 
   const submitOrder = async () => {
     if (!hasAddress) {
-      Alert.alert(t(request.titleKey), t('addAddressBeforeApplication'));
+      Alert.alert(t('alertAddressRequired'), t('addAddressBeforeApplication'));
       return;
     }
     setDisclaimerAccepted(true);
@@ -192,7 +192,7 @@ const SevaRequestReviewScreen = () => {
         if (block?.blocked) {
           showAdminOrderBlockAlert(t, block);
         } else {
-          Alert.alert(t('adminOrderBlockTitle') || 'Unable to place order', msg, [
+          Alert.alert(t('alertCouldNotSubmitApplication'), msg, [
             {text: t('ok') || 'OK'},
           ]);
         }
@@ -240,7 +240,7 @@ const SevaRequestReviewScreen = () => {
         }
         blockCooldown(cooldownMessage);
       } else {
-        Alert.alert(t('applicationOverview'), msg);
+        Alert.alert(t('alertCouldNotSubmitApplication'), msg);
       }
     } finally {
       setSaving(false);

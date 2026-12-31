@@ -14,6 +14,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 
 import Colors from '../../theme/colors';
+import {useLanguage} from '../../i18n/LanguageContext';
 import apiService, { getApiError } from '../../services/apiService';
 import { resolveMediaUrl } from '../../services/profilePhoto';
 import { getStoredUser } from '../../services/session';
@@ -81,6 +82,7 @@ const getTempleStatusLabel = (item: TempleReclaimItem) => {
 };
 
 const TempleReclaimScreen = () => {
+  const {t} = useLanguage();
   const sheetBottomPad = useSheetBottomPad(18);
   const keyboardHeight = useKeyboardHeight();
   const [tab, setTab] = useState<'ONGOING' | 'COMPLETED'>('ONGOING');
@@ -195,7 +197,7 @@ const TempleReclaimScreen = () => {
       const list = res.data?.data?.donors;
       setDonors(Array.isArray(list) ? list : []);
     } catch (err) {
-      Alert.alert('Donors', getApiError(err, 'Could not load donors.'));
+      Alert.alert(t('alertCouldNotLoadDonors'), getApiError(err, 'Could not load donors.'));
     } finally {
       setDonorsLoading(false);
     }
@@ -207,7 +209,7 @@ const TempleReclaimScreen = () => {
     }
     const remaining = Math.max(0, Math.round(detailItem.remainingAmount));
     if (remaining <= 0) {
-      Alert.alert('Completed', 'This temple request is already fully funded.');
+      Alert.alert(t('alertTempleAlreadyFunded'), 'This temple request is already fully funded.');
       return;
     }
     const amount =
@@ -215,12 +217,12 @@ const TempleReclaimScreen = () => {
         ? remaining
         : Math.round(Number(customAmount.replace(/[^\d.]/g, '')));
     if (!Number.isFinite(amount) || amount < 1) {
-      Alert.alert('Enter amount', 'Please enter a valid donation amount.');
+      Alert.alert(t('alertInvalidAmount'), 'Please enter a valid donation amount.');
       return;
     }
     if (amount > remaining) {
       Alert.alert(
-        'Amount exceeds remaining',
+        t('alertAmountExceeds'),
         `Only ${formatRupees(
           remaining,
         )} is remaining for this temple. Please enter up to ${formatRupees(
@@ -278,7 +280,7 @@ const TempleReclaimScreen = () => {
         },
       });
     } catch (err) {
-      Alert.alert('Payment', getApiError(err, 'Could not complete payment.'));
+      Alert.alert(t('alertCouldNotCompletePayment'), getApiError(err, 'Could not complete payment.'));
     } finally {
       setPaying(false);
     }
@@ -290,7 +292,7 @@ const TempleReclaimScreen = () => {
       return;
     }
     openWebLink(url).catch(() => {
-      Alert.alert('Media', 'Unable to open media file.');
+      Alert.alert(t('alertCouldNotOpenMedia'), 'Unable to open media file.');
     });
   };
 

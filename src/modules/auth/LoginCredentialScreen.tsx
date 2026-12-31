@@ -94,14 +94,14 @@ const LoginCredentialScreen = () => {
     if (channel === 'email') {
       const value = email.trim().toLowerCase();
       if (!EMAIL_REGEX.test(value)) {
-        Alert.alert(t('required'), t('enterValidEmail'));
+        Alert.alert(t('alertInvalidEmail'), t('enterValidEmail'));
         return null;
       }
       return {isEmail: true as const, value};
     }
     const digits = mobile.replace(/\D/g, '').slice(0, mobileMaxLength);
     if (!isValidProfileMobile(callingCode, digits)) {
-      Alert.alert(t('required'), t('enterValidMobileNumber'));
+      Alert.alert(t('alertInvalidMobile'), t('enterValidMobileNumber'));
       return null;
     }
     return {
@@ -117,7 +117,7 @@ const LoginCredentialScreen = () => {
       return;
     }
     if (!password.trim()) {
-      Alert.alert(t('required'), t('enterYourPassword'));
+      Alert.alert(t('passwordRequiredTitle'), t('enterYourPassword'));
       return;
     }
 
@@ -270,7 +270,7 @@ const LoginCredentialScreen = () => {
       if (id.isEmail) {
         const addressMissing = /address not found/i.test(String(serverMessage));
         Alert.alert(
-          addressMissing ? 'Address not found' : t('otpFailed'),
+          addressMissing ? t('alertAddressNotFound') : t('otpFailed'),
           addressMissing
             ? String(serverMessage).replace(/^Address not found\.\s*/i, '')
             : serverMessage,

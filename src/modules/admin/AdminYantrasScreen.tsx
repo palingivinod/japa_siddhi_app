@@ -56,7 +56,7 @@ const AdminYantrasScreen = () => {
       );
     } catch (err) {
       setItems([]);
-      Alert.alert('Yantras', getApiError(err, 'Could not load yantra items.'));
+      Alert.alert('Could not load yantras', getApiError(err, 'Could not load yantra items.'));
     } finally {
       setLoading(false);
     }
@@ -81,7 +81,7 @@ const AdminYantrasScreen = () => {
         ),
       );
     } catch (err) {
-      Alert.alert('Stock', getApiError(err, 'Could not update stock.'));
+      Alert.alert('Could not update stock', getApiError(err, 'Could not update stock.'));
     } finally {
       setBusyId('');
     }
@@ -101,7 +101,7 @@ const AdminYantrasScreen = () => {
             );
             setItems(current => current.filter(row => row.id !== item.id));
           } catch (err) {
-            Alert.alert('Delete', getApiError(err, 'Could not delete.'));
+            Alert.alert('Delete failed', getApiError(err, 'Could not delete.'));
           } finally {
             setBusyId('');
           }

@@ -4,6 +4,7 @@ import apiService, {getApiError} from '../../services/apiService';
 import {navigateTo} from '../../navigation/navigationRef';
 import {paymentsPageUrl} from './paymentsPageUrl';
 import {openWebLink} from '../../utils/openWebLink';
+import {translateNow} from '../../i18n';
 
 export type AppPaymentInput = {
   amount?: number;
@@ -44,11 +45,11 @@ const websiteFallback = (input: AppPaymentInput) =>
       phone: input.phone,
     }),
   ).catch(() => {
-    Alert.alert('Payment', 'Could not open payments page.');
+    Alert.alert(translateNow('alertCouldNotOpenPayment'), 'Could not open payments page.');
   });
 
 const showFailure = (input: AppPaymentInput) => {
-  Alert.alert('Payment failed', 'Please try again.', [
+  Alert.alert(translateNow('alertPaymentFailed'), 'Please try again.', [
     {text: 'OK', style: 'cancel'},
     {
       text: 'Retry',
@@ -194,7 +195,7 @@ export async function startAppPayment(input: AppPaymentInput) {
     } catch (error) {
       const reason = getApiError(error, '');
       Alert.alert(
-        'Payment',
+        translateNow('alertPaymentNotConfirmed'),
         `Payment could not be confirmed${
           reason ? ` (${reason})` : ''
         }. If money was deducted, we will update it shortly.`,

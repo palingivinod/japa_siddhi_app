@@ -104,7 +104,7 @@ const JapaHubScreen = () => {
 
     if (!count || count <= currentTotal) {
       Alert.alert(
-        t('validationTitle') || 'Invalid Count',
+        t('alertInvalidJapaCount'),
         `Please enter a count greater than your current total of ${currentTotal.toLocaleString()} Japas.`,
       );
       return;
@@ -129,7 +129,7 @@ const JapaHubScreen = () => {
       );
     } catch (err: any) {
       Alert.alert(
-        'Error',
+        t('alertCouldNotSaveTarget'),
         err?.response?.data?.message || 'Could not save target count.',
       );
     } finally {

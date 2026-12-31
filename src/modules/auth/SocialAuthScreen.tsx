@@ -97,7 +97,7 @@ const SocialAuthScreen = () => {
       if (isCancelledSignIn(error, message)) {
         return;
       }
-      showAlertLater(t('googleSignInTitle'), message);
+      showAlertLater(t('alertCouldNotSignIn'), message);
     } finally {
       setBusy(false);
     }
@@ -137,7 +137,7 @@ const SocialAuthScreen = () => {
       if (isCancelledSignIn(error, message)) {
         return;
       }
-      showAlertLater(t('facebookSignInTitle'), message);
+      showAlertLater(t('alertCouldNotSignIn'), message);
     } finally {
       setBusy(false);
     }
@@ -173,8 +173,8 @@ const SocialAuthScreen = () => {
       await resetToHomeAfterAuth(navigation);
     } catch (error: any) {
       Alert.alert(
-        (t as any)('updateFailedTitle') || 'Error',
-        error?.response?.data?.message || 'Could not save details',
+        t('alertCouldNotUpdateDetails'),
+        error?.response?.data?.message || t('alertCouldNotUpdateDetails'),
       );
     } finally {
       setGoogleSaving(false);

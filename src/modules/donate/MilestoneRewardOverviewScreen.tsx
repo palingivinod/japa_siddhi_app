@@ -38,7 +38,7 @@ const MilestoneRewardOverviewScreen = () => {
 
   const submit = async () => {
     if ((!target && !isRelativeClaim) || !rewardId) {
-      Alert.alert(t('rewards'), t('missingRewardDetails'));
+      Alert.alert(t('alertMissingRewardDetails'), t('missingRewardDetails'));
       return;
     }
     const placeOrder = async () => {
@@ -104,7 +104,7 @@ const MilestoneRewardOverviewScreen = () => {
             t('shivaLingaAlreadyOrderedMessage', {item}) || msg,
           );
         } else {
-          Alert.alert(t('rewards'), msg);
+          Alert.alert(t('alertCouldNotSubmitApplication'), msg);
         }
       } finally {
         setSaving(false);

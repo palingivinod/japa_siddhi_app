@@ -136,14 +136,14 @@ const DonationFormScreen = () => {
 
   const pay = async () => {
     if (fullName.trim().length < 2) {
-      Alert.alert(t('validationTitle'), t('enterDevoteeName'));
+      Alert.alert(t('alertNameRequired'), t('enterDevoteeName'));
       return;
     }
     const cleanMobile = mobile.replace(/\D/g, '');
     const code = mobileCountry.callingCode.replace(/\D/g, '') || '91';
     if (!isValidProfileMobile(code, cleanMobile)) {
       Alert.alert(
-        t('validationTitle'),
+        t('alertInvalidMobile'),
         code === '91'
           ? t('enterValidMobileDigits', {digits: String(MOBILE_DIGITS)})
           : t('enterValidMobileNumber'),
@@ -152,17 +152,17 @@ const DonationFormScreen = () => {
     }
     if (!preferDates.length) {
       Alert.alert(
-        t('validationTitle'),
+        t('alertPreferDatesRequired'),
         t('selectPreferDates') || t('selectPreferDate'),
       );
       return;
     }
     if (persons <= 0) {
-      Alert.alert(t('validationTitle'), t('enterPersonsCount'));
+      Alert.alert(t('alertPersonsRequired'), t('enterPersonsCount'));
       return;
     }
     if (!comments.trim()) {
-      Alert.alert(t('validationTitle'), t('commentsRequired'));
+      Alert.alert(t('alertCommentsRequired'), t('commentsRequired'));
       return;
     }
 

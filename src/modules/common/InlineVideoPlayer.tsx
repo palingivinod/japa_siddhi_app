@@ -15,6 +15,7 @@ import {
 import {playIntroVideo} from '../../services/introVideos';
 import {resolveMediaUrl} from '../../services/profilePhoto';
 import Colors from '../../theme/colors';
+import {useLanguage} from '../../i18n/LanguageContext';
 
 type NativeProps = {
   source: string;
@@ -69,6 +70,7 @@ const FallbackTapPlayer: React.FC<{
   height: number;
   style?: StyleProp<ViewStyle>;
 }> = ({uri, height, style}) => {
+  const {t} = useLanguage();
   const [busy, setBusy] = React.useState(false);
 
   const onPlay = async () => {
@@ -79,7 +81,7 @@ const FallbackTapPlayer: React.FC<{
     const ok = await playIntroVideo(uri);
     setBusy(false);
     if (!ok) {
-      Alert.alert('Video', 'Could not play this video. Check your connection.');
+      Alert.alert(t('alertCouldNotPlayVideo'), 'Could not play this video. Check your connection.');
     }
   };
 

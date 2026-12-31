@@ -21,6 +21,7 @@ import AdminScreenLayout from './AdminScreenLayout';
 import DatePickerModal from '../common/DatePickerModal';
 import { useKeyboardHeight } from '../../components/KeyboardSheetBackdrop';
 import { matchesAdminSearch } from './adminSearch';
+import { formatAdminDate, formatAdminIstDate } from './adminDateDisplay';
 
 /**
  * Homam / Anna Santharpana "out of app" devotees.
@@ -52,11 +53,8 @@ type ActiveTempleRequest = {
   collectedAmount?: number;
 };
 
-/** DD.MM.YYYY from YYYY-MM-DD. */
-const formatPreferDate = (raw?: string) => {
-  const match = String(raw || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return match ? `${match[3]}.${match[2]}.${match[1]}` : '';
-};
+/** DD-MM-YYYY from YYYY-MM-DD. */
+const formatPreferDate = (raw?: string) => formatAdminDate(raw);
 
 const pickedDateStamp = (selected: Date) => {
   const yyyy = selected.getFullYear();
@@ -71,7 +69,7 @@ const handleCall = (phone: string) => {
     return;
   }
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -84,7 +82,7 @@ const handleWhatsApp = (phone: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
@@ -92,15 +90,7 @@ const formatAdded = (raw?: string) => {
   if (!raw) {
     return '';
   }
-  const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  return date.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatAdminIstDate(raw);
 };
 
 const AdminOutOfAppScreen = () => {
@@ -258,7 +248,7 @@ const AdminOutOfAppScreen = () => {
     }
     if (!optionalAll && (phoneDigits.length < 10 || phoneDigits.length > 15)) {
       Alert.alert(
-        'Phone number',
+        'Invalid phone number',
         'Enter a valid phone number (10 to 15 digits).',
       );
       return;
@@ -268,7 +258,7 @@ const AdminOutOfAppScreen = () => {
       phoneDigits.length > 0 &&
       (phoneDigits.length < 7 || phoneDigits.length > 15)
     ) {
-      Alert.alert('Phone number', 'Enter a valid phone number.');
+      Alert.alert('Invalid phone number', 'Enter a valid phone number.');
       return;
     }
 

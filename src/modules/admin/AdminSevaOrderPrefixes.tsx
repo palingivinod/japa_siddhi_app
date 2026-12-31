@@ -58,7 +58,7 @@ const AdminSevaOrderPrefixes = () => {
   const save = async (item: PrefixItem) => {
     const next = (drafts[item.key] || '').trim().toUpperCase();
     if (!(item.inheritsFrom && !next) && !/^[A-Z]{2,3}$/.test(next)) {
-      Alert.alert('Order ID', 'Enter 2 or 3 letters (A–Z).');
+      Alert.alert('Invalid order ID', 'Enter 2 or 3 letters (A–Z).');
       return;
     }
     setSavingKey(item.key);
@@ -73,7 +73,7 @@ const AdminSevaOrderPrefixes = () => {
       );
       setDrafts(current => ({...current, [item.key]: saved.prefix}));
     } catch (err) {
-      Alert.alert('Order ID', getApiError(err, 'Could not save order ID.'));
+      Alert.alert('Could not save order ID', getApiError(err, 'Could not save order ID.'));
     } finally {
       setSavingKey('');
     }

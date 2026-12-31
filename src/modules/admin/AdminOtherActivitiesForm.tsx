@@ -233,7 +233,7 @@ const AdminOtherActivitiesForm = ({
       const response = await apiService.get(apiBase);
       applyServerData(response.data?.data || {});
     } catch (err) {
-      Alert.alert('Error', getApiError(err, 'Could not load these posts.'));
+      Alert.alert('Could not load posts', getApiError(err, 'Could not load these posts.'));
     } finally {
       setLoading(false);
     }
@@ -286,7 +286,7 @@ const AdminOtherActivitiesForm = ({
       return;
     }
     if (message === 'not_audio') {
-      Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
+      Alert.alert('Audio file required', 'Please select an audio file (MP3, M4A, WAV).');
       return;
     }
     Alert.alert(
@@ -404,7 +404,7 @@ const AdminOtherActivitiesForm = ({
       !live.find(p => p.id === editingId)?.mediaUrl
     ) {
       Alert.alert(
-        'Required',
+        'Post details required',
         'Keep at least a title, description, or link on this post.',
       );
       return;
@@ -494,7 +494,7 @@ const AdminOtherActivitiesForm = ({
             );
             applyServerData(response.data?.data || {});
           } catch (err) {
-            Alert.alert('Failed', getApiError(err, 'Could not delete.'));
+            Alert.alert('Could not delete post', getApiError(err, 'Could not delete.'));
           } finally {
             setPosting(false);
           }

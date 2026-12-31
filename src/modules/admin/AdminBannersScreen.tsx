@@ -30,6 +30,7 @@ import { pickAudioFile, pickFeedbackVideo } from '../../services/mediaPick';
 import { pickCroppedPhoto } from '../../services/cropPhoto';
 import { resolveMediaUrl } from '../../services/profilePhoto';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminLocalDate} from './adminDateDisplay';
 import AdminTop10OpensPanel from './AdminTop10OpensPanel';
 import { AdminBanner, AdminBannerStatus } from './adminData';
 import AdminLanguageTabs, {
@@ -96,21 +97,6 @@ const nextStatus = (status: AdminBannerStatus): AdminBannerStatus => {
   return 'Active';
 };
 
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
 /** The numbers on the picker are saved as India Standard Time. */
 const toIstIso = (date: Date) => {
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -130,9 +116,7 @@ const formatIstLabel = (iso?: string) => {
   const hour = Number(match[4]);
   const hour12 = hour % 12 || 12;
   const ampm = hour >= 12 ? 'PM' : 'AM';
-  return `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${
-    match[1]
-  }, ${hour12}:${match[5]} ${ampm} IST`;
+  return `${match[3]}-${match[2]}-${match[1]}, ${hour12}:${match[5]} ${ampm} IST`;
 };
 
 const statusStyle = (status: AdminBannerStatus) => {
@@ -221,7 +205,7 @@ const AdminBannersScreen = () => {
       );
     } catch (err) {
       setBanners([]);
-      Alert.alert('Error', getApiError(err, 'Could not load banners.'));
+      Alert.alert('Could not load banners', getApiError(err, 'Could not load banners.'));
     } finally {
       setLoading(false);
     }
@@ -346,7 +330,7 @@ const AdminBannersScreen = () => {
   const copyFromEnglish = () => {
     const en = translations.en;
     if (!en.title.trim()) {
-      Alert.alert('Notice', 'Enter English banner title first.');
+      Alert.alert('English title required', 'Enter English banner title first.');
       return;
     }
     setTranslations(prev => ({
@@ -479,7 +463,7 @@ const AdminBannersScreen = () => {
     } catch (err: any) {
       if (String(err?.message || '') === 'not_audio') {
         Alert.alert(
-          'Audio only',
+          'Audio file required',
           'Please select an audio file (MP3, M4A, WAV).',
         );
         return;
@@ -621,7 +605,7 @@ const AdminBannersScreen = () => {
     const primaryTitle =
       translations.en.title.trim() || translations[activeLang].title.trim();
     if (!primaryTitle) {
-      Alert.alert('Required', 'Enter at least an English banner title.');
+      Alert.alert('Title required', 'Enter at least an English banner title.');
       return;
     }
     if (expireOn && scheduleOn && expireAt.getTime() <= scheduleAt.getTime()) {
@@ -1154,7 +1138,7 @@ const AdminBannersScreen = () => {
                         onPress={() => setFieldPicker('schedule-date')}
                       >
                         <Text style={styles.scheduleText}>
-                          {scheduleAt.toLocaleDateString('en-IN')}
+                          {formatAdminLocalDate(scheduleAt)}
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -1197,7 +1181,7 @@ const AdminBannersScreen = () => {
                         onPress={() => setFieldPicker('expire-date')}
                       >
                         <Text style={styles.scheduleText}>
-                          {expireAt.toLocaleDateString('en-IN')}
+                          {formatAdminLocalDate(expireAt)}
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity

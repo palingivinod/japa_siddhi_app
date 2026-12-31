@@ -222,7 +222,7 @@ const OrdersScreen = () => {
 
   const confirmDelete = (item: any) => {
     Alert.alert(
-      t('delete') || 'Delete',
+      t('alertDeleteOrderTitle'),
       'Are you sure you want to delete this order from your list?',
       [
         { text: t('cancel') || 'Cancel', style: 'cancel' },
@@ -246,7 +246,7 @@ const OrdersScreen = () => {
       });
     } catch (err) {
       Alert.alert(
-        t('deleteFailed') || 'Delete Failed',
+        t('alertCouldNotDeleteOrder'),
         getApiError(err, 'Could not delete order.'),
       );
     } finally {
@@ -285,7 +285,7 @@ const OrdersScreen = () => {
               setShowPlayStoreFeedback(true);
             } catch (err) {
               Alert.alert(
-                t('required') || 'Error',
+                t('alertCouldNotMarkReceived'),
                 getApiError(err, t('orderReceivedFailed')),
               );
             } finally {

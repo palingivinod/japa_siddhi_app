@@ -18,6 +18,7 @@ import {autoTranslateFields} from '../../services/translationService';
 import {pickAudioFiles, pickGalleryVideos} from '../../services/mediaPick';
 import {pickAndCropPhotos} from '../../services/cropPhoto';
 import {resolveMediaUrl} from '../../services/profilePhoto';
+import {formatAdminIstDateTime} from './adminDateDisplay';
 import {
   ActivityKey,
   parseTemplateMedia,
@@ -135,7 +136,7 @@ const sentLabel = (template: Template) => {
     return 'Not sent yet';
   }
   const mode = MODES.find(item => item.key === template.lastSentMode)?.label;
-  return `Last sent ${date.toLocaleString()}${mode ? ` (${mode})` : ''}`;
+  return `Last sent ${formatAdminIstDateTime(date.getTime())}${mode ? ` (${mode})` : ''}`;
 };
 
 const uploadMedia = async (
@@ -410,7 +411,7 @@ const AdminNotificationTemplatesScreen = () => {
       if (message === 'permission') {
         Alert.alert('Permission needed', 'Please allow gallery access to attach this file.');
       } else if (message === 'not_audio') {
-        Alert.alert('Audio only', 'Please select an audio file (MP3, M4A, WAV).');
+        Alert.alert('Audio file required', 'Please select an audio file (MP3, M4A, WAV).');
       } else {
         Alert.alert(
           'Upload failed',
@@ -430,15 +431,15 @@ const AdminNotificationTemplatesScreen = () => {
     const description = draft.description.trim();
     const linkUrl = draft.linkUrl.trim();
     if (!title) {
-      Alert.alert('Required', 'Enter a title.');
+      Alert.alert('Title required', 'Enter a title.');
       return;
     }
     if (!description) {
-      Alert.alert('Required', 'Enter a description.');
+      Alert.alert('Description required', 'Enter a description.');
       return;
     }
     if (/\s/.test(linkUrl)) {
-      Alert.alert('Link', 'Enter a valid link without spaces.');
+      Alert.alert('Invalid link', 'Enter a valid link without spaces.');
       return;
     }
     setSaving(true);

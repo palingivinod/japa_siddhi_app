@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
 
 import {useLanguage} from '../../i18n/LanguageContext';
+import {translateNow} from '../../i18n';
 import apiService, {getApiError} from '../../services/apiService';
 import {getReadCache, READ_TTL_MS, setReadCache} from '../../services/readCache';
 import Colors from '../../theme/colors';
@@ -209,7 +210,7 @@ const renderTextWithLinks = (text: string, baseStyle?: any) => {
                 style={styles.linkText}
                 onPress={() => {
                   openWebLink(openTarget).catch(() => {
-                    Alert.alert('Link Error', 'Unable to open link in browser.');
+                    Alert.alert(translateNow('alertCouldNotOpenLink'), 'Unable to open link in browser.');
                   });
                 }}>
                 {cleanUrl}
@@ -823,7 +824,7 @@ const NotificationsScreen = () => {
                             const ok = await playIntroVideo(noteAudio);
                             if (!ok) {
                               Alert.alert(
-                                'Audio',
+                                t('alertCouldNotPlayAudio'),
                                 'Could not play this audio. Check your connection.',
                               );
                             }
@@ -841,7 +842,7 @@ const NotificationsScreen = () => {
                             const ok = await playIntroVideo(uri);
                             if (!ok) {
                               Alert.alert(
-                                'Audio',
+                                t('alertCouldNotPlayAudio'),
                                 'Could not play this audio. Check your connection.',
                               );
                             }
@@ -867,7 +868,7 @@ const NotificationsScreen = () => {
                         style={[styles.linkText, styles.standaloneLink]}
                         onPress={() => {
                           openWebLink(cleanLink).catch(() => {
-                            Alert.alert('Link Error', 'Unable to open link in browser.');
+                            Alert.alert(translateNow('alertCouldNotOpenLink'), 'Unable to open link in browser.');
                           });
                         }}>
                         {linkDisplay}
@@ -879,7 +880,7 @@ const NotificationsScreen = () => {
                         activeOpacity={0.8}
           onPress={() => {
                           openWebLink(cleanLink).catch(() => {
-                            Alert.alert('Link Error', 'Unable to open link in browser.');
+                            Alert.alert(translateNow('alertCouldNotOpenLink'), 'Unable to open link in browser.');
                           });
                         }}>
                         <Text style={styles.openLinkBtnText}>

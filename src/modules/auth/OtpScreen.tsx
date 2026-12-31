@@ -138,7 +138,7 @@ const OtpScreen = ({route, navigation}: any) => {
 
         if (!password || String(password).length < 6) {
           Alert.alert(
-            t('createAccountAlertTitle'),
+            t('passwordRequiredTitle'),
             t('passwordMissingSignup'),
           );
           return;
@@ -202,7 +202,7 @@ const OtpScreen = ({route, navigation}: any) => {
 
       if (!password || String(password).length < 6) {
         Alert.alert(
-          t('createAccountAlertTitle'),
+          t('passwordRequiredTitle'),
           t('passwordMissingSignup'),
         );
         return;
@@ -322,7 +322,7 @@ const OtpScreen = ({route, navigation}: any) => {
         );
       } else {
         Alert.alert(
-          t('errorTitle'),
+          t('alertCouldNotResendOtp'),
           error?.response?.data?.message || t('unableResendOtp'),
         );
       }

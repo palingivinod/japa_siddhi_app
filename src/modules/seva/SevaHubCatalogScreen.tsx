@@ -109,7 +109,7 @@ const SevaHubCatalogScreen = () => {
     const title = localized.title || item.title || categoryName;
     if (!item.inStock) {
       Alert.alert(
-        title,
+        t('alertItemOutOfStock'),
         t('outOfStockMessage') ||
           'This item is currently out of stock. Please check again later.',
         [{text: t('ok') || 'OK'}],

@@ -21,7 +21,7 @@ const RamakotiBooksReviewScreen = () => {
 
   const submitOrder = async () => {
     if (!address) {
-      Alert.alert(t('ramakotiSeva'), t('addAddressInProfile'));
+      Alert.alert(t('alertAddressRequired'), t('addAddressInProfile'));
       return;
     }
     setDisclaimerAccepted(true);
@@ -81,7 +81,7 @@ const RamakotiBooksReviewScreen = () => {
           ],
         );
       } else {
-        Alert.alert(t('applicationOverview'), msg);
+        Alert.alert(t('alertCouldNotSubmitApplication'), msg);
       }
     } finally {
       setSaving(false);

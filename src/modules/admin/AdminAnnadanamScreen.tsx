@@ -37,7 +37,7 @@ const AdminAnnadanamScreen = () => {
     } catch (err) {
       setItems([]);
       Alert.alert(
-        'Error',
+        'Could not load Annadanam',
         getApiError(err, 'Could not load Annadanam features.'),
       );
     } finally {

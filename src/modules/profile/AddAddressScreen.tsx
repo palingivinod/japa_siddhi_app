@@ -150,12 +150,12 @@ const AddAddressScreen = () => {
       if (!found?.cityName || !found?.stateName) {
         setCity('');
         setStateName('');
-        Alert.alert(t('pinCode') || 'PIN Code', t('pinNotFound'));
+        Alert.alert(t('alertPinNotFound'), t('pinNotFound'));
       }
     } catch {
       setCity('');
       setStateName('');
-      Alert.alert(t('pinCode') || 'PIN Code', t('pinNotFound'));
+      Alert.alert(t('alertPinNotFound'), t('pinNotFound'));
     } finally {
       setDetectingPin(false);
     }
@@ -165,7 +165,7 @@ const AddAddressScreen = () => {
     const streetClean = flatStreet.trim();
     if (!streetClean) {
       Alert.alert(
-        t('address') || 'Address',
+        t('alertAddressRequired'),
         t('flatDoorStreetAreaNote') ||
           'Please enter flat no, door no, street and area name',
       );
@@ -177,17 +177,14 @@ const AddAddressScreen = () => {
     }
 
     if (!isAlternatePhoneOptionalValid(alternate)) {
-      Alert.alert(
-        t('addNewAddress') || 'Add New Address',
-        t('alternatePhoneInvalid'),
-      );
+      Alert.alert(t('alertInvalidAlternatePhone'), t('alternatePhoneInvalid'));
       return;
     }
 
     const pinClean = pinCode.replace(/\D/g, '');
     if (!pinClean || pinClean.length !== 6) {
       Alert.alert(
-        t('pinCode') || 'PIN Code',
+        t('alertInvalidPin'),
         t('pinCodeMandatory') || 'PIN code is mandatory (6 digits)',
       );
       return;
@@ -195,7 +192,7 @@ const AddAddressScreen = () => {
 
     if (!city.trim()) {
       Alert.alert(
-        t('city') || 'City',
+        t('alertPinNotFound'),
         t('pinNotFound') || 'Could not find that PIN code. Check it and try again.',
       );
       return;
@@ -203,7 +200,7 @@ const AddAddressScreen = () => {
 
     if (!stateName.trim()) {
       Alert.alert(
-        t('state') || 'State',
+        t('alertPinNotFound'),
         t('pinNotFound') || 'Could not find that PIN code. Check it and try again.',
       );
       return;
@@ -269,7 +266,7 @@ const AddAddressScreen = () => {
         }
       }
     } catch {
-      Alert.alert('Save Failed', 'Could not save address. Please try again.');
+      Alert.alert(t('alertCouldNotSaveAddress'), 'Could not save address. Please try again.');
     } finally {
       setSaving(false);
     }

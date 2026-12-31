@@ -16,6 +16,7 @@ import {
   PeriodBoxes,
   PeriodCounts,
 } from './EngagementUi';
+import {formatAdminDate} from './adminDateDisplay';
 
 type DayRow = {
   date: string;
@@ -84,7 +85,7 @@ const AdminTop10OpensPanel = () => {
           ) : null}
           {days.map(day => (
             <View key={day.date} style={styles.card}>
-              <Text style={styles.cardTitle}>Report of {day.date}</Text>
+              <Text style={styles.cardTitle}>Report of {formatAdminDate(day.date, day.date)}</Text>
               <View style={styles.cols}>
                 <View style={styles.col}>
                   <Text style={styles.colValue}>{n(day.members)}</Text>

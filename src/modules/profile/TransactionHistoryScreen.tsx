@@ -160,7 +160,7 @@ const TransactionHistoryScreen = () => {
   const copyTxnId = (txnId?: string) => {
     if (!txnId) return;
     Clipboard.setString(txnId);
-    Alert.alert(t('savedTitle') || 'Copied', t('copyTxnId'));
+    Alert.alert(t('alertCopied'), t('copyTxnId'));
   };
 
   const onDownloadReceipt = async (item: UserTransactionItem) => {

@@ -16,6 +16,7 @@ import apiService, {getApiError} from '../../services/apiService';
 import SelectField from '../common/SelectField';
 import DatePickerModal from '../common/DatePickerModal';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminDate, formatAdminLocalDate} from './adminDateDisplay';
 
 const PERIODS = [
   {label: 'January', value: '01'},
@@ -70,7 +71,7 @@ const handleCall = (mobile?: string) => {
     return;
   }
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -81,7 +82,7 @@ const handleWhatsApp = (
 ) => {
   const clean = digitsPhone(mobile);
   if (!clean) {
-    Alert.alert('WhatsApp Error', 'No phone number available.');
+    Alert.alert('Could not open WhatsApp', 'No phone number available.');
     return;
   }
   const intlNumber = clean.length === 10 ? `91${clean}` : clean;
@@ -90,7 +91,7 @@ const handleWhatsApp = (
     : `Namaste ${devoteeName || 'Devotee'} 🙏\n\nHappy Birthday! Wishing you a blessed and joyful day.\n\n— Japa Siddhi - Bilva Patra Trust`;
   const url = `https://wa.me/${intlNumber}?text=${encodeURIComponent(wishText)}`;
   Linking.openURL(url).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
@@ -111,12 +112,7 @@ const defaultLater = () => {
   return d;
 };
 
-const formatDateLabel = (date: Date) =>
-  date.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+const formatDateLabel = (date: Date) => formatAdminLocalDate(date);
 
 const formatTimeLabel = (date: Date) =>
   date.toLocaleTimeString('en-IN', {
@@ -234,7 +230,7 @@ const AdminDobDetailsScreen = () => {
     } catch (err) {
       setOpenType('');
       Alert.alert(
-        'DOB / other details',
+        'Could not load devotees',
         getApiError(err, 'Could not load devotees.'),
       );
     } finally {
@@ -276,7 +272,7 @@ const AdminDobDetailsScreen = () => {
     }
     if (schedule === 'Later' && scheduledAt.getTime() <= Date.now() + 60_000) {
       Alert.alert(
-        'Schedule',
+        'Invalid schedule',
         'Pick a date and time at least one minute from now.',
       );
       return;
@@ -360,7 +356,7 @@ const AdminDobDetailsScreen = () => {
       <View style={styles.dateRow}>
         <TouchableOpacity style={styles.dateBtn} onPress={openDayPicker}>
           <Text style={styles.dateValue}>
-            {specificDate || 'All days in month / year'}
+            {specificDate ? formatAdminDate(specificDate) : 'All days in month / year'}
           </Text>
         </TouchableOpacity>
         {specificDate ? (
@@ -424,7 +420,7 @@ const AdminDobDetailsScreen = () => {
                       const canNotify = Boolean(person.userId);
                       const checked = Boolean(selectedIds[person.id]);
                       const meta = [
-                        person.date,
+                        person.date ? formatAdminDate(person.date, person.date) : '',
                         person.forWhom,
                         person.personName,
                       ]

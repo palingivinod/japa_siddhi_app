@@ -20,7 +20,7 @@ const WelcomeGiftScreen = () => {
 
   const claim = async () => {
     if (address.trim().length < 6) {
-      Alert.alert(t('address'), t('confirmShippingAddress'));
+      Alert.alert(t('alertShippingAddressRequired'), t('confirmShippingAddress'));
       return;
     }
     if (!ensureEnglishAddress(t, address, city)) {
@@ -42,7 +42,7 @@ const WelcomeGiftScreen = () => {
       }
     } catch (error) {
       Alert.alert(
-        t('welcomeGift'),
+        t('alertCouldNotCreateGift'),
         getApiError(error, t('couldNotCreateWelcomeGift')),
       );
     } finally {

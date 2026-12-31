@@ -16,6 +16,7 @@ import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminOrder} from './adminData';
 import {isTemplePrathistaYantraOrder} from './adminOrderFilters';
+import {formatAdminDate} from './adminDateDisplay';
 
 const STATUS_FILTERS = [
   {id: 'ALL', label: 'All'},
@@ -47,7 +48,7 @@ const handleCall = (mobile?: string) => {
   if (!mobile) return;
   const clean = mobile.replace(/[^\d+]/g, '');
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -58,7 +59,7 @@ const handleWhatsApp = (mobile?: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
@@ -238,7 +239,7 @@ const AdminTemplePrathistaYantraScreen = () => {
               {phone ? (
                 <Text style={styles.metaText}>Mobile: {phone}</Text>
               ) : null}
-              <Text style={styles.dateText}>Date: {order.date}</Text>
+              <Text style={styles.dateText}>Date: {formatAdminDate(order.date, order.date)}</Text>
               {phone ? (
                 <View style={styles.actionRow}>
                   <TouchableOpacity

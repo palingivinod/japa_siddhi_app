@@ -14,6 +14,7 @@ import Colors from '../../theme/colors';
 import apiService from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import AdminMediaLink from './AdminMediaLink';
+import {formatAdminDateTime, formatAdminIstDateTime} from './adminDateDisplay';
 
 type FeedbackDetail = {
   name: string;
@@ -36,17 +37,9 @@ const formatFeedbackDate = (raw?: string | null) => {
     str.includes(' ') && !str.includes('T') ? str.replace(' ', 'T') : str,
   );
   if (!Number.isFinite(ms)) {
-    return str.slice(0, 16);
+    return formatAdminDateTime(str.slice(0, 16), str.slice(0, 16));
   }
-  return new Date(ms).toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
+  return formatAdminIstDateTime(ms, {hour12: true});
 };
 
 const handleCall = (mobile?: string) => {
@@ -55,7 +48,7 @@ const handleCall = (mobile?: string) => {
   }
   const clean = mobile.replace(/[^\d+]/g, '');
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -68,7 +61,7 @@ const handleWhatsApp = (mobile?: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 

@@ -15,6 +15,7 @@ import {
   parseSharedNotificationSlug,
 } from './sharedNotificationLink';
 import {getValidSession} from '../services/session';
+import {translateNow} from '../i18n';
 import {
   savePendingAppDeepLink,
   takePendingAppDeepLink,
@@ -624,7 +625,7 @@ export const handleAppDeepLink = async (url: string | null | undefined) => {
       return;
     }
     if (failed) {
-      Alert.alert('Payment failed', 'Please try again.', [
+      Alert.alert(translateNow('alertPaymentFailed'), 'Please try again.', [
         {text: 'OK', style: 'cancel'},
         {
           text: 'Retry',

@@ -13,6 +13,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
+import {formatAdminDate} from './adminDateDisplay';
 
 type CategoryRow = {code: string; name: string; categoryType?: string};
 type MantraRow = {
@@ -253,7 +254,7 @@ const AdminSamuhikaAnalyticsScreen = () => {
                       ? `Target ${item.target.toLocaleString()}`
                       : 'No target'}
                     {item.deadlineAt
-                      ? ` · Until ${String(item.deadlineAt).slice(0, 10)}`
+                      ? ` · Until ${formatAdminDate(String(item.deadlineAt).slice(0, 10))}`
                       : ''}
                   </Text>
                 </TouchableOpacity>

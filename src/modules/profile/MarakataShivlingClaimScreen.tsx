@@ -125,7 +125,7 @@ const MarakataShivlingClaimScreen = () => {
       }
     } catch (err) {
       Alert.alert(
-        t('rewards') || 'Rewards',
+        t('alertCouldNotLoadRewards'),
         getApiError(err, t('couldNotLoadRewards')),
       );
     } finally {
@@ -155,7 +155,7 @@ const MarakataShivlingClaimScreen = () => {
   const onGrab = () => {
     if (claimed) {
       Alert.alert(
-        t('rewards'),
+        t('alertRewardAlreadyClaimed'),
         t('marakataAlreadyClaimed') ||
           'You have already grabbed Marakata Shivling. It can be claimed only once.',
       );
@@ -163,7 +163,7 @@ const MarakataShivlingClaimScreen = () => {
     }
     if (!inStock) {
       Alert.alert(
-        t('outOfStockTitle') || 'Out of Stock',
+        t('alertRewardOutOfStock'),
         t('outOfStockRewardMsg') ||
           'This reward item is currently out of stock.',
       );
@@ -171,7 +171,7 @@ const MarakataShivlingClaimScreen = () => {
     }
     if (!eligibility.isEligible) {
       Alert.alert(
-        localized.title || rewardName,
+        t('alertRewardNotEligible'),
         t('youAreNotEligibleReward', {
           count: totalJapas.toLocaleString('en-IN'),
           required: (unlockTarget || MARAKATA_SHIVLING_JAPAS).toLocaleString(
@@ -187,11 +187,11 @@ const MarakataShivlingClaimScreen = () => {
 
   const continueToAddress = () => {
     if (!allSankalpAccepted) {
-      Alert.alert(t('baanalingamSeva') || 'Sankalp', t('banaSankalpRequired'));
+      Alert.alert(t('alertSankalpRequired'), t('banaSankalpRequired'));
       return;
     }
     if (!rewardId) {
-      Alert.alert(t('rewards'), t('missingRewardDetails'));
+      Alert.alert(t('alertMissingRewardDetails'), t('missingRewardDetails'));
       return;
     }
     navigation.navigate('MilestoneRewardAddress', {

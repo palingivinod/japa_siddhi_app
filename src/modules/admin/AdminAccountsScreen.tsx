@@ -41,7 +41,7 @@ const AdminAccountsScreen = () => {
       setAdmins(rows);
     } catch (error) {
       Alert.alert(
-        'Admins',
+        'Could not load admins',
         getApiError(error, 'Could not load admin accounts.'),
       );
     } finally {
@@ -62,22 +62,22 @@ const AdminAccountsScreen = () => {
     const mobile = digitsOnly(mobileNumber);
 
     if (!trimmedName) {
-      Alert.alert('Required', 'Enter the admin full name.');
+      Alert.alert('Name required', 'Enter the admin full name.');
       return;
     }
     if (!trimmedEmail.includes('@')) {
-      Alert.alert('Required', 'Enter a valid admin email.');
+      Alert.alert('Invalid email', 'Enter a valid admin email.');
       return;
     }
     if (!isMobile(mobile) || /^0+$/.test(mobile)) {
       Alert.alert(
-        'Required',
+        'Invalid mobile number',
         `Enter a valid ${MOBILE_DIGITS}-digit mobile number.`,
       );
       return;
     }
     if (password.trim().length < 6) {
-      Alert.alert('Required', 'Password must be at least 6 characters.');
+      Alert.alert('Password too short', 'Password must be at least 6 characters.');
       return;
     }
 

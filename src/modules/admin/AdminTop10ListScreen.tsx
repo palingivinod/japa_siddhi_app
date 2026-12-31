@@ -14,7 +14,8 @@ import {
 
 import Colors from '../../theme/colors';
 import apiService, {getApiError} from '../../services/apiService';
-import {formatIsoDateLabel, topChantersReportIso} from '../../utils/istDate';
+import {topChantersReportIso} from '../../utils/istDate';
+import {formatAdminDate} from './adminDateDisplay';
 import DatePickerModal from '../common/DatePickerModal';
 import AdminScreenLayout from './AdminScreenLayout';
 
@@ -92,7 +93,7 @@ const handleCall = (mobile?: string) => {
   }
   const clean = value.replace(/[^\d+]/g, '');
   Linking.openURL(`tel:${clean}`).catch(() => {
-    Alert.alert('Call Error', 'Unable to open phone dialer.');
+    Alert.alert('Could not open phone dialer', 'Unable to open phone dialer.');
   });
 };
 
@@ -103,7 +104,7 @@ const handleMessage = (mobile?: string) => {
   }
   const clean = value.replace(/[^\d+]/g, '');
   Linking.openURL(`sms:${clean}`).catch(() => {
-    Alert.alert('Message Error', 'Unable to open messages.');
+    Alert.alert('Could not open messages', 'Unable to open messages.');
   });
 };
 
@@ -117,7 +118,7 @@ const handleWhatsApp = (mobile?: string) => {
     clean = `91${clean}`;
   }
   Linking.openURL(`https://wa.me/${clean}`).catch(() => {
-    Alert.alert('WhatsApp Error', 'Unable to open WhatsApp.');
+    Alert.alert('Could not open WhatsApp', 'Unable to open WhatsApp.');
   });
 };
 
@@ -160,7 +161,7 @@ const AdminTop10ListScreen = () => {
 
   const onPublish = async () => {
     if (!report || report.members.length === 0) {
-      Alert.alert('Top 10', 'There is no list to publish for this date.');
+      Alert.alert('Could not load Top 10', 'There is no list to publish for this date.');
       return;
     }
     setSaving(true);
@@ -223,7 +224,7 @@ const AdminTop10ListScreen = () => {
         accessibilityRole="button"
         accessibilityLabel="Choose date">
         <Text style={styles.dateLabel}>Date</Text>
-        <Text style={styles.dateValue}>{formatIsoDateLabel(date)}</Text>
+        <Text style={styles.dateValue}>{formatAdminDate(date)}</Text>
         <Text style={styles.dateChange}>Change</Text>
       </TouchableOpacity>
 
@@ -252,7 +253,7 @@ const AdminTop10ListScreen = () => {
           {report.publishedDate && !isPublished ? (
             <Text style={styles.statusHint}>
               Currently published date:{' '}
-              {formatIsoDateLabel(report.publishedDate)}
+              {formatAdminDate(report.publishedDate)}
             </Text>
           ) : null}
         </View>
@@ -311,7 +312,7 @@ const AdminTop10ListScreen = () => {
 
       {!loading && report && report.members.length === 0 ? (
         <Text style={styles.empty}>
-          No chants were recorded for {formatIsoDateLabel(report.date)}.
+          No chants were recorded for {formatAdminDate(report.date)}.
         </Text>
       ) : null}
 

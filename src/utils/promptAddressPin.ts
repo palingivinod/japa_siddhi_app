@@ -24,7 +24,7 @@ export const ensureAddressHasPinOrEdit = (
   }
 
   Alert.alert(
-    options.t('pinCode') || 'PIN Code',
+    options.t('alertInvalidPin') || 'Invalid PIN code',
     options.t('pinCodeMandatory') ||
       'PIN code is mandatory (6 digits). Please enter PIN code.',
     [

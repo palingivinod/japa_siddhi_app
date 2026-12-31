@@ -14,6 +14,7 @@ import apiService, {getApiError} from '../../services/apiService';
 import AdminScreenLayout from './AdminScreenLayout';
 import {AdminHomamItem} from './adminData';
 import {formatPaymentUtr} from './paymentDisplay';
+import {formatAdminDateTime, formatAdminIstDateTime} from './adminDateDisplay';
 
 const formatEnrollmentDate = (raw?: string) => {
   if (!raw) {
@@ -22,17 +23,11 @@ const formatEnrollmentDate = (raw?: string) => {
   try {
     const d = new Date(raw);
     if (isNaN(d.getTime())) {
-      return String(raw).slice(0, 16);
+      return formatAdminDateTime(String(raw).slice(0, 16), String(raw).slice(0, 16));
     }
-    return d.toLocaleString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return formatAdminIstDateTime(d.getTime());
   } catch {
-    return String(raw).slice(0, 16);
+    return formatAdminDateTime(String(raw).slice(0, 16), String(raw).slice(0, 16));
   }
 };
 
@@ -68,7 +63,7 @@ const AdminNithyaHomamScreen = () => {
     } catch (err) {
       setItems([]);
       Alert.alert(
-        'Error',
+        'Could not load enrollments',
         getApiError(err, 'Could not load Homam enrollments.'),
       );
     } finally {

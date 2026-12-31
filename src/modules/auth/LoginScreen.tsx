@@ -137,9 +137,9 @@ const LoginScreen = () => {
       }
       if (result.status === 'expired') {
         setShowFingerprint(false);
-        Alert.alert(t('quickLoginTitle'), t('quickLoginExpired'));
+        Alert.alert(t('alertQuickLoginExpired'), t('quickLoginExpired'));
       } else if (result.status === 'retry') {
-        Alert.alert(t('quickLoginTitle'), t('quickLoginRetry'));
+        Alert.alert(t('alertQuickLoginFailed'), t('quickLoginRetry'));
       }
     } finally {
       setSubmitting(false);
@@ -211,7 +211,7 @@ const LoginScreen = () => {
       if (String(error?.message || '').includes('CANCELLED')) {
         return;
       }
-      Alert.alert((t as any)('googleSignInTitle') || 'Google Sign-In', message);
+      Alert.alert(t('alertCouldNotSignIn'), message);
     } finally {
       setGoogleBusy(false);
     }
@@ -247,8 +247,8 @@ const LoginScreen = () => {
       await resetToHomeAfterAuth(navigation);
     } catch (error: any) {
       Alert.alert(
-        (t as any)('updateFailedTitle') || 'Error',
-        error?.response?.data?.message || 'Could not save details',
+        t('alertCouldNotUpdateDetails'),
+        error?.response?.data?.message || t('alertCouldNotUpdateDetails'),
       );
     } finally {
       setGoogleSaving(false);
@@ -279,7 +279,7 @@ const LoginScreen = () => {
       if (String(error?.message || message).includes('CANCELLED')) {
         return;
       }
-      Alert.alert(t('signInWithApple'), message);
+      Alert.alert(t('alertCouldNotSignIn'), message);
     } finally {
       setAppleBusy(false);
     }
