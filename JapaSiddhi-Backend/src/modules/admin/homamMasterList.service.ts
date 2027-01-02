@@ -1,21 +1,78 @@
 import mysql from '../../database/mysql';
 
 /**
- * Unique devotees who have paid for Nithya Homam in the app.
- * One row per user_id — repeat payments only update last_paid / count.
+ * Unique Nitya Homam devotees.
+ * One row per app user, or per phone / out-of-app record when there is no account.
+ * Repeat payments only update last_paid / count.
  */
 
 let tableReady = false;
 
 const HOMAM_DONATION_WHERE = `
-  d.user_id IS NOT NULL
-  AND d.user_id > 0
-  AND UPPER(IFNULL(d.payment_status, 'SUCCESS')) = 'SUCCESS'
+  UPPER(IFNULL(d.payment_status, 'SUCCESS')) = 'SUCCESS'
   AND (
     UPPER(IFNULL(d.donation_type, '')) = 'NITHYA_HOMAM'
     OR LOWER(IFNULL(d.remarks, '')) LIKE '%homam%'
   )
 `;
+
+const last10 = (phone: unknown) => {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : '';
+};
+
+const phoneFromRemarks = (remarks: unknown) => {
+  const match = String(remarks || '').match(/Phone:\s*([+\d\s-]+)/i);
+  return match ? match[1] : '';
+};
+
+const cleanName = (value: unknown) =>
+  String(value || '')
+    .replace(/^\s*name\s*:\s*/i, '')
+    .trim();
+
+const fieldFromRemarks = (remarks: unknown, label: string) => {
+  const match = String(remarks || '').match(
+    new RegExp(`${label}\\s*[:\\-]\\s*([^|\\n]+)`, 'i'),
+  );
+  return match ? String(match[1] || '').trim() : '';
+};
+
+const nakshatramFromText = (value: unknown) => {
+  const text = String(value || '');
+  const labeled = text.match(/nakshatram\s*[:\-]\s*([^\n|]+)/i);
+  return labeled ? String(labeled[1] || '').trim() : '';
+};
+
+const addColumn = async (sql: string) => {
+  try {
+    await mysql.query(sql);
+  } catch {
+    // Column already exists.
+  }
+};
+
+const formatPhone = (countryCode: unknown, number: unknown, fallback = '') => {
+  const cc = String(countryCode || '').replace(/\D/g, '');
+  let num = String(number || '').replace(/\D/g, '');
+  if (!num) {
+    num = String(fallback || '').replace(/\D/g, '');
+  }
+  if (!num) {
+    return {mobile: '', mobileNumber: ''};
+  }
+  if (cc && num.startsWith('0')) {
+    num = num.replace(/^0+/, '');
+  }
+  if (cc && num.startsWith(cc) && num.length > cc.length + 6) {
+    return {mobile: `+${num}`, mobileNumber: num};
+  }
+  if (num.length > 10) {
+    return {mobile: `+${num}`, mobileNumber: num};
+  }
+  const dialCc = cc || '91';
+  return {mobile: `+${dialCc}${num}`, mobileNumber: `${dialCc}${num}`};
+};
 
 export const ensureHomamMasterListTable = async () => {
   if (tableReady) {
@@ -27,75 +84,378 @@ export const ensureHomamMasterListTable = async () => {
     await mysql.query(`
       CREATE TABLE IF NOT EXISTS homam_master_list (
         id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
+        user_id INT NULL,
+        phone VARCHAR(20) NULL,
+        display_phone VARCHAR(32) NULL,
+        full_name VARCHAR(160) NULL,
+        recorded_name VARCHAR(160) NULL,
+        gothram VARCHAR(160) NULL,
+        nakshatram VARCHAR(160) NULL,
+        out_of_app_name VARCHAR(160) NULL,
+        source_key VARCHAR(40) NULL,
         first_paid_at VARCHAR(40) NOT NULL,
         last_paid_at VARCHAR(40) NULL,
-        payment_count INT NOT NULL DEFAULT 1,
+        payment_count INT NOT NULL DEFAULT 0,
         last_amount DECIMAL(12, 2) NULL,
         created_at VARCHAR(40) NOT NULL,
         UNIQUE KEY uniq_homam_master_user (user_id)
       )
     `);
+    await addColumn(
+      'ALTER TABLE homam_master_list MODIFY user_id INT NULL',
+    );
+  } else if (engine === 'postgres') {
+    await mysql.query(`
+      CREATE TABLE IF NOT EXISTS homam_master_list (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER UNIQUE,
+        phone TEXT,
+        display_phone TEXT,
+        full_name TEXT,
+        recorded_name TEXT,
+        gothram TEXT,
+        nakshatram TEXT,
+        out_of_app_name TEXT,
+        source_key TEXT,
+        first_paid_at TEXT NOT NULL,
+        last_paid_at TEXT,
+        payment_count INTEGER NOT NULL DEFAULT 0,
+        last_amount REAL,
+        created_at TEXT NOT NULL
+      )
+    `);
+    await addColumn(
+      'ALTER TABLE homam_master_list ALTER COLUMN user_id DROP NOT NULL',
+    );
   } else {
     await mysql.query(`
       CREATE TABLE IF NOT EXISTS homam_master_list (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL UNIQUE,
+        user_id INTEGER UNIQUE,
+        phone TEXT,
+        display_phone TEXT,
+        full_name TEXT,
+        recorded_name TEXT,
+        gothram TEXT,
+        nakshatram TEXT,
+        out_of_app_name TEXT,
+        source_key TEXT,
         first_paid_at TEXT NOT NULL,
         last_paid_at TEXT,
-        payment_count INTEGER NOT NULL DEFAULT 1,
+        payment_count INTEGER NOT NULL DEFAULT 0,
         last_amount REAL,
         created_at TEXT NOT NULL
       )
     `);
   }
+  await addColumn('ALTER TABLE homam_master_list ADD COLUMN phone TEXT NULL');
+  await addColumn(
+    'ALTER TABLE homam_master_list ADD COLUMN display_phone TEXT NULL',
+  );
+  await addColumn(
+    'ALTER TABLE homam_master_list ADD COLUMN full_name TEXT NULL',
+  );
+  await addColumn(
+    'ALTER TABLE homam_master_list ADD COLUMN recorded_name TEXT NULL',
+  );
+  await addColumn('ALTER TABLE homam_master_list ADD COLUMN gothram TEXT NULL');
+  await addColumn(
+    'ALTER TABLE homam_master_list ADD COLUMN nakshatram TEXT NULL',
+  );
+  await addColumn(
+    'ALTER TABLE homam_master_list ADD COLUMN out_of_app_name TEXT NULL',
+  );
+  await addColumn(
+    'ALTER TABLE homam_master_list ADD COLUMN source_key TEXT NULL',
+  );
   tableReady = true;
+};
+
+const findUserIdByPhone = async (phone: string) => {
+  const phone10 = last10(phone);
+  if (!phone10) {
+    return 0;
+  }
+  const phoneExpr =
+    mysql.getEngineName() === 'mysql'
+      ? `RIGHT(REPLACE(REPLACE(IFNULL(mobile_number, ''), ' ', ''), '-', ''), 10)`
+      : `substr(replace(replace(IFNULL(mobile_number, ''), ' ', ''), '-', ''), -10)`;
+  const rows = await mysql.query<any[]>(
+    `
+    SELECT id
+    FROM users
+    WHERE deleted_at IS NULL
+      AND ${phoneExpr} = ?
+    ORDER BY id DESC
+    LIMIT 1
+    `,
+    [phone10],
+  );
+  return Number(rows?.[0]?.id || 0);
+};
+
+const findMasterByUser = async (userId: number) => {
+  const rows = await mysql.query<any[]>(
+    `SELECT id, user_id AS userId, phone, payment_count AS paymentCount
+     FROM homam_master_list WHERE user_id = ? LIMIT 1`,
+    [userId],
+  );
+  return rows?.[0] || null;
+};
+
+const findMasterByPhone = async (phone: string) => {
+  const phone10 = last10(phone);
+  if (!phone10) {
+    return null;
+  }
+  const rows = await mysql.query<any[]>(
+    `
+    SELECT m.id, m.user_id AS userId, m.phone, m.payment_count AS paymentCount
+    FROM homam_master_list m
+    LEFT JOIN users u ON u.id = m.user_id
+    WHERE substr(replace(replace(IFNULL(m.phone, ''), ' ', ''), '-', ''), -10) = ?
+       OR substr(replace(replace(IFNULL(m.display_phone, ''), ' ', ''), '-', ''), -10) = ?
+       OR substr(replace(replace(IFNULL(u.mobile_number, ''), ' ', ''), '-', ''), -10) = ?
+    ORDER BY CASE WHEN m.user_id IS NULL THEN 1 ELSE 0 END, m.id
+    LIMIT 1
+    `,
+    [phone10, phone10, phone10],
+  );
+  return rows?.[0] || null;
+};
+
+const findMasterBySource = async (sourceKey: string) => {
+  const key = String(sourceKey || '').trim();
+  if (!key) {
+    return null;
+  }
+  const rows = await mysql.query<any[]>(
+    `SELECT id, user_id AS userId, phone, payment_count AS paymentCount
+     FROM homam_master_list WHERE source_key = ? LIMIT 1`,
+    [key],
+  );
+  return rows?.[0] || null;
+};
+
+const userPhone = async (userId: number) => {
+  const rows = await mysql.query<any[]>(
+    `SELECT mobile_number AS mobileNumber, full_name AS fullName
+     FROM users WHERE id = ? LIMIT 1`,
+    [userId],
+  );
+  return {
+    phone: last10(rows?.[0]?.mobileNumber),
+    name: String(rows?.[0]?.fullName || '').trim(),
+  };
+};
+
+const fillMasterIdentity = async (
+  id: number,
+  input: {
+    name?: string;
+    recordedName?: string;
+    phone?: string;
+    displayPhone?: string;
+    gothram?: string;
+    nakshatram?: string;
+    sourceKey?: string;
+  },
+) => {
+  if (!(id > 0)) {
+    return;
+  }
+  await mysql.query(
+    `
+    UPDATE homam_master_list
+    SET
+      full_name = COALESCE(NULLIF(full_name, ''), ?),
+      recorded_name = COALESCE(NULLIF(recorded_name, ''), ?),
+      phone = COALESCE(NULLIF(phone, ''), ?),
+      display_phone = COALESCE(NULLIF(display_phone, ''), ?),
+      gothram = COALESCE(NULLIF(gothram, ''), ?),
+      nakshatram = COALESCE(NULLIF(nakshatram, ''), ?),
+      source_key = COALESCE(NULLIF(source_key, ''), ?)
+    WHERE id = ?
+    `,
+    [
+      cleanName(input.name) || null,
+      cleanName(input.recordedName || input.name) || null,
+      last10(input.phone) || null,
+      String(input.displayPhone || input.phone || '').trim() || null,
+      String(input.gothram || '').trim() || null,
+      String(input.nakshatram || '').trim() || null,
+      String(input.sourceKey || '').trim() || null,
+      id,
+    ],
+  );
+};
+
+/** If this phone was stored before the person had an account, attach the account. */
+const attachUserToPhoneRow = async (userId: number, phone: string) => {
+  const phone10 = last10(phone);
+  if (!phone10) {
+    return;
+  }
+  const existingUser = await findMasterByUser(userId);
+  const phoneRow = await findMasterByPhone(phone10);
+  if (!phoneRow || Number(phoneRow.userId) > 0) {
+    return;
+  }
+  if (existingUser) {
+    await mysql.query(`DELETE FROM homam_master_list WHERE id = ? AND user_id IS NULL`, [
+      Number(phoneRow.id),
+    ]);
+    return;
+  }
+  await mysql.query(
+    `UPDATE homam_master_list SET user_id = ?, phone = ? WHERE id = ? AND user_id IS NULL`,
+    [userId, phone10, Number(phoneRow.id)],
+  );
+};
+
+const insertMasterRow = async (input: {
+  userId: number | null;
+  phone: string;
+  displayPhone?: string;
+  name: string;
+  recordedName?: string;
+  gothram?: string;
+  nakshatram?: string;
+  sourceKey?: string;
+  paidAt: string;
+  amount: number | null;
+  paymentCount: number;
+}) => {
+  await mysql.query(
+    `
+    INSERT INTO homam_master_list
+      (user_id, phone, display_phone, full_name, recorded_name, gothram, nakshatram, source_key,
+       first_paid_at, last_paid_at, payment_count, last_amount, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    [
+      input.userId,
+      input.phone || null,
+      String(input.displayPhone || input.phone || '').trim() || null,
+      cleanName(input.name) || null,
+      cleanName(input.recordedName || input.name) || null,
+      String(input.gothram || '').trim() || null,
+      String(input.nakshatram || '').trim() || null,
+      String(input.sourceKey || '').trim() || null,
+      input.paidAt,
+      input.paidAt,
+      input.paymentCount,
+      input.amount,
+      new Date().toISOString(),
+    ],
+  );
 };
 
 /** Add devotee on first Homam payment; later payments only refresh last_paid. */
 export const upsertHomamMasterFromPayment = async (input: {
-  userId: number;
+  userId?: number | null;
+  phone?: string;
+  name?: string;
+  gothram?: string;
+  nakshatram?: string;
   paidAt: string;
   amount: number;
 }) => {
-  const userId = Number(input.userId);
-  if (!Number.isFinite(userId) || userId <= 0) {
-    return {added: false};
-  }
   await ensureHomamMasterListTable();
   const paidAt = String(input.paidAt || new Date().toISOString()).trim();
   const amount = Number(input.amount);
-  const existing = await mysql.query<any[]>(
-    `SELECT id, payment_count AS paymentCount FROM homam_master_list WHERE user_id = ? LIMIT 1`,
-    [userId],
-  );
-  if (existing?.length) {
+  let userId = Number(input.userId || 0);
+  const phone10 = last10(input.phone);
+  if ((!Number.isFinite(userId) || userId <= 0) && phone10) {
+    userId = await findUserIdByPhone(phone10);
+  }
+  const identity = {
+    name: cleanName(input.name),
+    recordedName: cleanName(input.name),
+    phone: phone10,
+    displayPhone: String(input.phone || '').trim(),
+    gothram: String(input.gothram || '').trim(),
+    nakshatram: String(input.nakshatram || '').trim(),
+  };
+  if (userId > 0) {
+    const profile = await userPhone(userId);
+    await attachUserToPhoneRow(userId, profile.phone || phone10);
+    const existing = await findMasterByUser(userId);
+    if (existing) {
+      await mysql.query(
+        `
+        UPDATE homam_master_list
+        SET last_paid_at = ?,
+            payment_count = CASE
+              WHEN IFNULL(payment_count, 0) < 1 THEN 1
+              ELSE payment_count + 1
+            END,
+            last_amount = ?,
+            phone = COALESCE(NULLIF(phone, ''), ?)
+        WHERE user_id = ?
+        `,
+        [
+          paidAt,
+          Number.isFinite(amount) ? amount : null,
+          profile.phone || phone10 || null,
+          userId,
+        ],
+      );
+      await fillMasterIdentity(Number(existing.id), identity);
+      return {added: false};
+    }
+    await insertMasterRow({
+      userId,
+      phone: profile.phone || phone10,
+      displayPhone: identity.displayPhone || profile.phone,
+      name: identity.name || profile.name,
+      recordedName: identity.recordedName,
+      gothram: identity.gothram,
+      nakshatram: identity.nakshatram,
+      paidAt,
+      amount: Number.isFinite(amount) ? amount : null,
+      paymentCount: 1,
+    });
+    return {added: true};
+  }
+
+  if (!phone10 && !identity.name) {
+    return {added: false};
+  }
+  const existingPhone = phone10 ? await findMasterByPhone(phone10) : null;
+  if (existingPhone) {
     await mysql.query(
       `
       UPDATE homam_master_list
       SET last_paid_at = ?,
-          payment_count = IFNULL(payment_count, 1) + 1,
+          payment_count = CASE
+            WHEN IFNULL(payment_count, 0) < 1 THEN 1
+            ELSE payment_count + 1
+          END,
           last_amount = ?
-      WHERE user_id = ?
+      WHERE id = ?
       `,
-      [paidAt, Number.isFinite(amount) ? amount : null, userId],
+      [
+        paidAt,
+        Number.isFinite(amount) ? amount : null,
+        Number(existingPhone.id),
+      ],
     );
+    await fillMasterIdentity(Number(existingPhone.id), identity);
     return {added: false};
   }
-  await mysql.query(
-    `
-    INSERT INTO homam_master_list
-      (user_id, first_paid_at, last_paid_at, payment_count, last_amount, created_at)
-    VALUES (?, ?, ?, 1, ?, ?)
-    `,
-    [
-      userId,
-      paidAt,
-      paidAt,
-      Number.isFinite(amount) ? amount : null,
-      new Date().toISOString(),
-    ],
-  );
+  await insertMasterRow({
+    userId: null,
+    phone: phone10,
+    displayPhone: identity.displayPhone,
+    name: identity.name,
+    recordedName: identity.recordedName,
+    gothram: identity.gothram,
+    nakshatram: identity.nakshatram,
+    paidAt,
+    amount: Number.isFinite(amount) ? amount : null,
+    paymentCount: 1,
+  });
   return {added: true};
 };
 
@@ -109,59 +469,135 @@ export const ensureHomamMasterUser = async (
     return {added: false};
   }
   await ensureHomamMasterListTable();
-  const existing = await mysql.query<any[]>(
-    `SELECT id FROM homam_master_list WHERE user_id = ? LIMIT 1`,
-    [uid],
-  );
-  if (existing?.length) {
+  const profile = await userPhone(uid);
+  await attachUserToPhoneRow(uid, profile.phone);
+  const existing = await findMasterByUser(uid);
+  if (existing) {
+    return {added: false};
+  }
+  const byPhone = profile.phone ? await findMasterByPhone(profile.phone) : null;
+  if (byPhone) {
+    if (!(Number(byPhone.userId) > 0)) {
+      await attachUserToPhoneRow(uid, profile.phone);
+    }
     return {added: false};
   }
   const now = String(addedAt || new Date().toISOString()).trim();
-  await mysql.query(
-    `
-    INSERT OR IGNORE INTO homam_master_list
-      (user_id, first_paid_at, last_paid_at, payment_count, last_amount, created_at)
-    VALUES (?, ?, ?, 1, NULL, ?)
-    `,
-    [uid, now, now, new Date().toISOString()],
-  );
+  await insertMasterRow({
+    userId: uid,
+    phone: profile.phone,
+    displayPhone: profile.phone,
+    name: profile.name,
+    paidAt: now,
+    amount: null,
+    paymentCount: 0,
+  });
   return {added: true};
 };
 
-/** Match an out-of-app Homam phone number (last 10 digits) to app users and sync to master list. */
+const ensureHomamMasterPhone = async (input: {
+  phone?: string;
+  name?: string;
+  gothram?: string;
+  nakshatram?: string;
+  addedAt?: string;
+  sourceKey?: string;
+}) => {
+  const phone10 = last10(input.phone);
+  const name = cleanName(input.name);
+  const sourceKey = String(input.sourceKey || '').trim();
+  if (!phone10 && !name && !sourceKey) {
+    return {added: false};
+  }
+  await ensureHomamMasterListTable();
+  const identity = {
+    name,
+    recordedName: name,
+    phone: phone10,
+    displayPhone: String(input.phone || '').trim(),
+    gothram: String(input.gothram || '').trim(),
+    nakshatram: String(input.nakshatram || '').trim(),
+    sourceKey,
+  };
+  const userId = phone10 ? await findUserIdByPhone(phone10) : 0;
+  if (userId > 0) {
+    await ensureHomamMasterUser(userId, input.addedAt);
+    const existingUser = await findMasterByUser(userId);
+    if (existingUser) {
+      await fillMasterIdentity(Number(existingUser.id), identity);
+      if (name) {
+        await mysql.query(
+          `UPDATE homam_master_list SET out_of_app_name = COALESCE(NULLIF(out_of_app_name, ''), ?) WHERE id = ?`,
+          [name, Number(existingUser.id)],
+        );
+      }
+    }
+    return {added: false};
+  }
+  const existing =
+    (phone10 ? await findMasterByPhone(phone10) : null) ||
+    (sourceKey ? await findMasterBySource(sourceKey) : null);
+  if (existing) {
+    await fillMasterIdentity(Number(existing.id), identity);
+    if (name) {
+      await mysql.query(
+        `UPDATE homam_master_list SET out_of_app_name = COALESCE(NULLIF(out_of_app_name, ''), ?) WHERE id = ?`,
+        [name, Number(existing.id)],
+      );
+    }
+    return {added: false};
+  }
+  const now = String(input.addedAt || new Date().toISOString()).trim();
+  await insertMasterRow({
+    userId: null,
+    phone: phone10,
+    displayPhone: identity.displayPhone,
+    name,
+    recordedName: name,
+    gothram: identity.gothram,
+    nakshatram: identity.nakshatram,
+    sourceKey,
+    paidAt: now,
+    amount: null,
+    paymentCount: 0,
+  });
+  if (name) {
+    const inserted =
+      (phone10 ? await findMasterByPhone(phone10) : null) ||
+      (sourceKey ? await findMasterBySource(sourceKey) : null);
+    if (inserted) {
+      await mysql.query(
+        `UPDATE homam_master_list SET out_of_app_name = ? WHERE id = ?`,
+        [name, Number(inserted.id)],
+      );
+    }
+  }
+  return {added: true};
+};
+
+/** Match an out-of-app Homam person to an app user, or keep the out-of-app identity. */
 export const syncOutOfAppHomamPhoneToMaster = async (
   phone: string,
   addedAt?: string,
+  name?: string,
+  extra?: {
+    id?: number;
+    gothram?: string;
+    nakshatram?: string;
+    message?: string;
+  },
 ) => {
-  const digits = String(phone || '').replace(/\D/g, '');
-  const last10 = digits.slice(-10);
-  if (last10.length < 10) {
-    return {synced: 0};
-  }
-  const users = await mysql.query<any[]>(
-    `
-    SELECT id, mobile_number AS mobileNumber
-    FROM users
-    WHERE deleted_at IS NULL
-      AND (mobile_number = ? OR mobile_number LIKE ?)
-    LIMIT 10
-    `,
-    [last10, `%${last10}`],
-  );
-  let synced = 0;
-  for (const user of users || []) {
-    const userLast10 = String(user.mobileNumber || '')
-      .replace(/\D/g, '')
-      .slice(-10);
-    if (userLast10 !== last10) {
-      continue;
-    }
-    const res = await ensureHomamMasterUser(Number(user.id), addedAt);
-    if (res.added) {
-      synced += 1;
-    }
-  }
-  return {synced};
+  const result = await ensureHomamMasterPhone({
+    phone,
+    name: String(name || '').trim(),
+    gothram: String(extra?.gothram || '').trim(),
+    nakshatram:
+      String(extra?.nakshatram || '').trim() ||
+      nakshatramFromText(extra?.message),
+    addedAt,
+    sourceKey: extra?.id ? `oa:${Number(extra.id)}` : '',
+  });
+  return {synced: result.added ? 1 : 0};
 };
 
 export const isUserInHomamMasterList = async (
@@ -172,6 +608,10 @@ export const isUserInHomamMasterList = async (
     return null;
   }
   await ensureHomamMasterListTable();
+  const profile = await userPhone(uid);
+  if (profile.phone) {
+    await attachUserToPhoneRow(uid, profile.phone);
+  }
   const rows = await mysql.query<any[]>(
     `
     SELECT id, IFNULL(first_paid_at, created_at) AS createdAt
@@ -192,9 +632,9 @@ export const isUserInHomamMasterList = async (
 };
 
 /**
- * Fill master list from all historical successful Homam donations,
- * manually added Nithya Homam devotees, and out-of-app Homam devotees with app accounts.
- * Existing rows are left alone (UNIQUE user_id — no duplicates).
+ * Fill master list from successful Homam donations, manually added devotees,
+ * and out-of-app Homam devotees. Existing people are left alone, then missing
+ * name, phone, gothram, and nakshatram are filled from those records.
  */
 export const backfillHomamMasterList = async () => {
   await ensureHomamMasterListTable();
@@ -204,67 +644,238 @@ export const backfillHomamMasterList = async () => {
   const beforeCount = Number(before?.[0]?.total || 0);
   const now = new Date().toISOString();
 
-  // Insert only missing users (INSERT OR IGNORE → ON CONFLICT DO NOTHING on Postgres).
-  await mysql.query(
+  const donations = await mysql.query<any[]>(
     `
-    INSERT OR IGNORE INTO homam_master_list
-      (user_id, first_paid_at, last_paid_at, payment_count, last_amount, created_at)
     SELECT
-      d.user_id,
-      MIN(IFNULL(d.donated_at, d.created_at)),
-      MAX(IFNULL(d.donated_at, d.created_at)),
-      COUNT(*),
-      NULL,
-      ?
+      d.id AS id,
+      d.user_id AS userId,
+      d.donor_name AS donorName,
+      d.donor_phone AS donorPhone,
+      d.remarks,
+      IFNULL(d.donated_at, d.created_at) AS paidAt,
+      d.amount
     FROM donations d
     WHERE ${HOMAM_DONATION_WHERE}
-    GROUP BY d.user_id
+    ORDER BY d.id
     `,
-    [now],
   );
 
-  // Sync manually added Nithya Homam devotees (admin seva_message_recipients).
+  type PersonBucket = {
+    userId: number;
+    phone: string;
+    displayPhone: string;
+    name: string;
+    gothram: string;
+    nakshatram: string;
+    sourceKey: string;
+    firstPaidAt: string;
+    lastPaidAt: string;
+    paymentCount: number;
+    lastAmount: number | null;
+  };
+  const people = new Map<string, PersonBucket>();
+  const paidUserIds = new Set<number>();
+  const paidPhones = new Set<string>();
+
+  for (const row of donations || []) {
+    let userId = Number(row.userId || 0);
+    const displayPhone =
+      String(row.donorPhone || '').trim() || phoneFromRemarks(row.remarks);
+    const phone = last10(displayPhone);
+    if (userId <= 0 && phone) {
+      userId = await findUserIdByPhone(phone);
+    }
+    const key =
+      userId > 0
+        ? `u:${userId}`
+        : phone
+          ? `p:${phone}`
+          : `d:${Number(row.id)}`;
+    const paidAt = String(row.paidAt || now);
+    const amount = Number(row.amount);
+    const name = cleanName(row.donorName) || cleanName(fieldFromRemarks(row.remarks, 'Name'));
+    const gothram = fieldFromRemarks(row.remarks, 'Gothram');
+    const nakshatram = fieldFromRemarks(row.remarks, 'Nakshatram');
+    if (userId > 0) {
+      paidUserIds.add(userId);
+    }
+    if (phone) {
+      paidPhones.add(phone);
+    }
+    const current = people.get(key);
+    if (!current) {
+      people.set(key, {
+        userId,
+        phone,
+        displayPhone,
+        name,
+        gothram,
+        nakshatram,
+        sourceKey: userId > 0 || phone ? '' : `don:${Number(row.id)}`,
+        firstPaidAt: paidAt,
+        lastPaidAt: paidAt,
+        paymentCount: 1,
+        lastAmount: Number.isFinite(amount) ? amount : null,
+      });
+    } else {
+      current.paymentCount += 1;
+      current.lastPaidAt = paidAt;
+      if (Number.isFinite(amount)) {
+        current.lastAmount = amount;
+      }
+      if (!current.name && name) {
+        current.name = name;
+      }
+      if (!current.gothram && gothram) {
+        current.gothram = gothram;
+      }
+      if (!current.nakshatram && nakshatram) {
+        current.nakshatram = nakshatram;
+      }
+    }
+  }
+
+  for (const person of people.values()) {
+    if (person.userId > 0) {
+      const added = await ensureHomamMasterUser(person.userId, person.firstPaidAt);
+      const existing = await findMasterByUser(person.userId);
+      if (existing) {
+        await fillMasterIdentity(Number(existing.id), person);
+      }
+      if (added.added && existing) {
+        await mysql.query(
+          `
+          UPDATE homam_master_list
+          SET first_paid_at = ?, last_paid_at = ?, payment_count = ?, last_amount = ?
+          WHERE user_id = ?
+          `,
+          [
+            person.firstPaidAt,
+            person.lastPaidAt,
+            person.paymentCount,
+            person.lastAmount,
+            person.userId,
+          ],
+        );
+      } else if (existing && Number(existing.paymentCount || 0) < 1) {
+        await mysql.query(
+          `
+          UPDATE homam_master_list
+          SET first_paid_at = ?, last_paid_at = ?, payment_count = ?, last_amount = ?
+          WHERE id = ?
+          `,
+          [
+            person.firstPaidAt,
+            person.lastPaidAt,
+            person.paymentCount,
+            person.lastAmount,
+            Number(existing.id),
+          ],
+        );
+      }
+      continue;
+    }
+    const existing =
+      (person.phone ? await findMasterByPhone(person.phone) : null) ||
+      (person.sourceKey ? await findMasterBySource(person.sourceKey) : null);
+    if (existing) {
+      await fillMasterIdentity(Number(existing.id), person);
+      if (Number(existing.paymentCount || 0) < 1) {
+        await mysql.query(
+          `
+          UPDATE homam_master_list
+          SET first_paid_at = ?, last_paid_at = ?, payment_count = ?, last_amount = ?
+          WHERE id = ?
+          `,
+          [
+            person.firstPaidAt,
+            person.lastPaidAt,
+            person.paymentCount,
+            person.lastAmount,
+            Number(existing.id),
+          ],
+        );
+      }
+      continue;
+    }
+    await insertMasterRow({
+      userId: null,
+      phone: person.phone,
+      displayPhone: person.displayPhone,
+      name: person.name,
+      recordedName: person.name,
+      gothram: person.gothram,
+      nakshatram: person.nakshatram,
+      sourceKey: person.sourceKey,
+      paidAt: person.firstPaidAt,
+      amount: person.lastAmount,
+      paymentCount: person.paymentCount,
+    });
+    if (person.lastPaidAt !== person.firstPaidAt) {
+      await mysql.query(
+        `UPDATE homam_master_list SET last_paid_at = ? WHERE user_id IS NULL AND phone = ?`,
+        [person.lastPaidAt, person.phone],
+      );
+    }
+  }
+
   try {
-    await mysql.query(
+    const manual = await mysql.query<any[]>(
       `
-      INSERT OR IGNORE INTO homam_master_list
-        (user_id, first_paid_at, last_paid_at, payment_count, last_amount, created_at)
-      SELECT
-        r.user_id,
-        MIN(IFNULL(r.created_at, ?)),
-        MAX(IFNULL(r.created_at, ?)),
-        1,
-        NULL,
-        ?
-      FROM seva_message_recipients r
-      WHERE UPPER(IFNULL(r.seva_type, '')) = 'NITHYA_HOMAM'
-        AND r.user_id IS NOT NULL
-        AND r.user_id > 0
-      GROUP BY r.user_id
+      SELECT user_id AS userId, MIN(IFNULL(created_at, ?)) AS addedAt
+      FROM seva_message_recipients
+      WHERE UPPER(IFNULL(seva_type, '')) = 'NITHYA_HOMAM'
+        AND user_id IS NOT NULL
+        AND user_id > 0
+      GROUP BY user_id
       `,
-      [now, now, now],
+      [now],
     );
+    for (const row of manual || []) {
+      await ensureHomamMasterUser(Number(row.userId), String(row.addedAt || now));
+    }
   } catch {
     // Table may not exist yet on a fresh database.
   }
 
-  // Sync out-of-app Homam devotees whose phone matches a registered app user.
   try {
     const outRows = await mysql.query<any[]>(
       `
-      SELECT phone, created_at AS createdAt
+      SELECT id, name, phone, gothram, message, created_at AS createdAt
       FROM out_of_app_devotees
       WHERE UPPER(IFNULL(seva_type, '')) = 'HOMAM'
       `,
     );
     for (const row of outRows || []) {
-      await syncOutOfAppHomamPhoneToMaster(
-        String(row.phone || ''),
-        String(row.createdAt || now),
-      );
+      await ensureHomamMasterPhone({
+        phone: String(row.phone || ''),
+        name: String(row.name || ''),
+        gothram: String(row.gothram || ''),
+        nakshatram: nakshatramFromText(row.message),
+        addedAt: String(row.createdAt || now),
+        sourceKey: `oa:${Number(row.id)}`,
+      });
     }
   } catch {
     // Table may not exist yet on a fresh database.
+  }
+
+  const masterRows = await mysql.query<any[]>(
+    `SELECT id, user_id AS userId, phone, display_phone AS displayPhone, payment_count AS paymentCount
+     FROM homam_master_list`,
+  );
+  for (const row of masterRows || []) {
+    const userId = Number(row.userId || 0);
+    const phone = last10(row.phone) || last10(row.displayPhone);
+    const paid =
+      (userId > 0 && paidUserIds.has(userId)) ||
+      (phone ? paidPhones.has(phone) : false);
+    if (!paid && Number(row.paymentCount || 0) > 0) {
+      await mysql.query(
+        `UPDATE homam_master_list SET payment_count = 0, last_amount = NULL WHERE id = ?`,
+        [Number(row.id)],
+      );
+    }
   }
 
   const after = await mysql.query<any[]>(
@@ -278,9 +889,11 @@ export const backfillHomamMasterList = async () => {
 };
 
 export type HomamMasterRow = {
+  id: number;
   userId: number;
   userCode: string;
   name: string;
+  recordedName: string;
   email: string;
   mobile: string;
   mobileNumber: string;
@@ -291,11 +904,11 @@ export type HomamMasterRow = {
   lastPaidAt: string;
   paymentCount: number;
   lastAmount: number | null;
+  hasAppAccount: boolean;
 };
 
 export const listHomamMaster = async (search = ''): Promise<HomamMasterRow[]> => {
   await ensureHomamMasterListTable();
-  // Keep list complete for historical payers (safe: skips already-present users).
   await backfillHomamMasterList();
 
   const q = String(search || '').trim().toLowerCase();
@@ -307,65 +920,98 @@ export const listHomamMaster = async (search = ''): Promise<HomamMasterRow[]> =>
     searchSql = `
       AND (
         lower(IFNULL(u.full_name, '')) LIKE ?
+        OR lower(IFNULL(m.full_name, '')) LIKE ?
+        OR lower(IFNULL(m.recorded_name, '')) LIKE ?
+        OR lower(IFNULL(m.out_of_app_name, '')) LIKE ?
         OR lower(IFNULL(u.email, '')) LIKE ?
         OR lower(IFNULL(u.user_code, '')) LIKE ?
-        OR IFNULL(u.mobile_number, '') LIKE ?
-        ${/^\d+$/.test(q) ? 'OR u.id = ?' : ''}
+        OR lower(IFNULL(u.gothram, IFNULL(m.gothram, ''))) LIKE ?
+        OR IFNULL(u.mobile_number, IFNULL(m.display_phone, IFNULL(m.phone, ''))) LIKE ?
+        ${/^\d+$/.test(q) ? 'OR u.id = ? OR m.id = ?' : ''}
       )
     `;
-    params.push(like, like, like, digits.length >= 4 ? `%${digits}%` : like);
+    params.push(
+      like,
+      like,
+      like,
+      like,
+      like,
+      like,
+      like,
+      digits.length >= 4 ? `%${digits}%` : like,
+    );
     if (/^\d+$/.test(q)) {
-      params.push(Number(q));
+      params.push(Number(q), Number(q));
     }
   }
 
   const rows = await mysql.query<any[]>(
     `
     SELECT
+      m.id AS id,
       m.user_id AS userId,
+      u.id AS linkedUserId,
       IFNULL(u.user_code, '') AS userCode,
-      IFNULL(u.full_name, 'Devotee') AS fullName,
+      IFNULL(NULLIF(u.full_name, ''), IFNULL(NULLIF(m.full_name, ''), IFNULL(NULLIF(m.out_of_app_name, ''), IFNULL(m.recorded_name, '')))) AS fullName,
+      IFNULL(m.out_of_app_name, '') AS recordedName,
       IFNULL(u.email, '') AS email,
-      IFNULL(u.mobile_country_code, '91') AS mobileCountryCode,
-      IFNULL(u.mobile_number, '') AS mobileNumber,
-      IFNULL(u.gothram, '') AS gothram,
-      IFNULL(u.nakshatram, '') AS nakshatram,
+      IFNULL(u.mobile_country_code, '') AS mobileCountryCode,
+      IFNULL(u.mobile_number, '') AS userMobile,
+      IFNULL(m.display_phone, IFNULL(m.phone, '')) AS storedPhone,
+      IFNULL(NULLIF(u.gothram, ''), IFNULL(m.gothram, '')) AS gothram,
+      IFNULL(NULLIF(u.nakshatram, ''), IFNULL(m.nakshatram, '')) AS nakshatram,
       IFNULL(ci.name, '') AS cityName,
       m.first_paid_at AS firstPaidAt,
       m.last_paid_at AS lastPaidAt,
-      IFNULL(m.payment_count, 1) AS paymentCount,
+      IFNULL(m.payment_count, 0) AS paymentCount,
       m.last_amount AS lastAmount
     FROM homam_master_list m
-    JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
+    LEFT JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
     LEFT JOIN cities ci ON ci.id = u.city_id
-    WHERE 1 = 1
-      ${searchSql}
+    ${searchSql ? `WHERE 1=1 ${searchSql}` : ''}
     ORDER BY m.last_paid_at DESC, m.id DESC
     `,
     params,
   );
 
   return (rows || []).map(row => {
-    const cc = String(row.mobileCountryCode || '91').replace(/\D/g, '') || '91';
-    const num = String(row.mobileNumber || '').replace(/\D/g, '');
-    const mobile = num ? (num.length === 10 ? `+${cc}${num}` : `+${num}`) : '';
+    const userId = Number(row.linkedUserId || 0);
+    const phone = formatPhone(
+      row.mobileCountryCode,
+      row.userMobile,
+      row.storedPhone,
+    );
+    const name =
+      cleanName(row.fullName) ||
+      cleanName(row.recordedName) ||
+      phone.mobile ||
+      'Name not recorded';
+    const recordedName = cleanName(row.recordedName);
     return {
-      userId: Number(row.userId),
+      id: Number(row.id),
+      userId,
       userCode: String(row.userCode || ''),
-      name: String(row.fullName || 'Devotee'),
+      name,
+      recordedName:
+        recordedName && recordedName.toLowerCase() !== name.toLowerCase()
+          ? recordedName
+          : '',
       email: String(row.email || ''),
-      mobile,
-      mobileNumber: String(row.mobileNumber || ''),
+      mobile: phone.mobile,
+      mobileNumber: phone.mobileNumber,
       cityName: String(row.cityName || ''),
       gothram: String(row.gothram || ''),
       nakshatram: String(row.nakshatram || ''),
       firstPaidAt: String(row.firstPaidAt || ''),
       lastPaidAt: String(row.lastPaidAt || ''),
-      paymentCount: Number(row.paymentCount) || 1,
+      paymentCount: Number.isFinite(Number(row.paymentCount))
+        ? Number(row.paymentCount)
+        : 0,
       lastAmount:
         row.lastAmount != null && Number.isFinite(Number(row.lastAmount))
           ? Number(row.lastAmount)
           : null,
+      hasAppAccount: userId > 0,
     };
   });
 };

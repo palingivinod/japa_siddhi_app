@@ -25,9 +25,11 @@ import AdminActivityPreview, {
 } from './AdminActivityPreview';
 
 type MasterDevotee = {
+  id: number;
   userId: number;
   userCode: string;
   name: string;
+  recordedName: string;
   email: string;
   mobile: string;
   mobileNumber: string;
@@ -119,9 +121,11 @@ const AdminHomamMasterListScreen = () => {
         : [];
       setItems(
         rows.map((row: any) => ({
-          userId: Number(row.userId),
+          id: Number(row.id || row.userId),
+          userId: Number(row.userId) || 0,
           userCode: String(row.userCode || ''),
-          name: String(row.name || 'Devotee'),
+          name: String(row.name || row.mobile || 'Name not recorded'),
+          recordedName: String(row.recordedName || ''),
           email: String(row.email || ''),
           mobile: String(row.mobile || ''),
           mobileNumber: String(row.mobileNumber || ''),
@@ -130,7 +134,9 @@ const AdminHomamMasterListScreen = () => {
           nakshatram: String(row.nakshatram || ''),
           firstPaidAt: String(row.firstPaidAt || ''),
           lastPaidAt: String(row.lastPaidAt || ''),
-          paymentCount: Number(row.paymentCount) || 1,
+          paymentCount: Number.isFinite(Number(row.paymentCount))
+            ? Number(row.paymentCount)
+            : 0,
           lastAmount:
             row.lastAmount != null && Number.isFinite(Number(row.lastAmount))
               ? Number(row.lastAmount)
@@ -160,13 +166,18 @@ const AdminHomamMasterListScreen = () => {
   const selectedUserIds = useMemo(
     () =>
       items
-        .filter(item => selectedIds[item.userId])
+        .filter(item => selectedIds[item.id] && item.userId > 0)
         .map(item => item.userId),
     [items, selectedIds],
   );
 
+  const selectedCount = useMemo(
+    () => items.filter(item => selectedIds[item.id]).length,
+    [items, selectedIds],
+  );
+
   const allSelected =
-    items.length > 0 && items.every(item => selectedIds[item.userId]);
+    items.length > 0 && items.every(item => selectedIds[item.id]);
 
   const toggleSelectAll = () => {
     if (!items.length) {
@@ -175,18 +186,25 @@ const AdminHomamMasterListScreen = () => {
     const next: Record<number, boolean> = {};
     const val = !allSelected;
     items.forEach(item => {
-      next[item.userId] = val;
+      next[item.id] = val;
     });
     setSelectedIds(next);
   };
 
-  const toggleOne = (userId: number) => {
-    setSelectedIds(prev => ({...prev, [userId]: !prev[userId]}));
+  const toggleOne = (id: number) => {
+    setSelectedIds(prev => ({...prev, [id]: !prev[id]}));
   };
 
   const sendBroadcast = async () => {
-    if (!selectedUserIds.length) {
+    if (!selectedCount) {
       Alert.alert('Select Devotees', 'Select at least one devotee.');
+      return;
+    }
+    if (!selectedUserIds.length) {
+      Alert.alert(
+        'No app account',
+        'Selected devotees have no app account, so an app message cannot be sent.',
+      );
       return;
     }
     const cleanMsg = broadcastMessage.trim();
@@ -243,8 +261,9 @@ const AdminHomamMasterListScreen = () => {
       }>
       <Text style={styles.title}>Homam Master List</Text>
       <Text style={styles.subtitle}>
-        Unique devotees who paid for Nithya Homam (no duplicates). New payers
-        are added once; later months stay on this list without a second card.
+        Unique Nithya Homam devotees from app payments and out of app. One
+        person stays one card. People without an app account are shown by name
+        and phone.
       </Text>
 
       <TextInput
@@ -286,18 +305,18 @@ const AdminHomamMasterListScreen = () => {
         </TouchableOpacity>
       ) : null}
       {!loading && !error && items.length === 0 ? (
-        <Text style={styles.empty}>No Homam payers found yet.</Text>
+        <Text style={styles.empty}>No Homam devotees found yet.</Text>
       ) : null}
 
       {items.map(item => {
-        const checked = Boolean(selectedIds[item.userId]);
+        const checked = Boolean(selectedIds[item.id]);
         const phone = String(item.mobileNumber || '').trim();
         return (
-          <View key={item.userId} style={styles.card}>
+          <View key={item.id} style={styles.card}>
             <View style={styles.cardHeaderRow}>
               <TouchableOpacity
                 style={styles.cardCheckHit}
-                onPress={() => toggleOne(item.userId)}
+                onPress={() => toggleOne(item.id)}
                 activeOpacity={0.7}>
                 <View style={[styles.checkbox, checked && styles.checkboxOn]}>
                   {checked ? <Text style={styles.checkMark}>✓</Text> : null}
@@ -307,17 +326,31 @@ const AdminHomamMasterListScreen = () => {
                 <Text selectable style={styles.devoteeName}>
                   {item.name}
                 </Text>
+                {item.recordedName ? (
+                  <Text selectable style={styles.metaText}>
+                    Out of app name: {item.recordedName}
+                  </Text>
+                ) : null}
                 <Text selectable style={styles.metaText}>
-                  User ID: {item.userId}
-                  {item.userCode ? ` · ${item.userCode}` : ''}
+                  {item.userId > 0
+                    ? `User ID: ${item.userId}${item.userCode ? ` · ${item.userCode}` : ''}`
+                    : 'No app account'}
                 </Text>
-                <Text selectable style={styles.metaText}>
-                  First paid: {formatDisplayDate(item.firstPaidAt)}
-                </Text>
-                <Text selectable style={styles.metaText}>
-                  Last paid: {formatDisplayDate(item.lastPaidAt)} ·{' '}
-                  {item.paymentCount} payment(s)
-                </Text>
+                {item.paymentCount > 0 ? (
+                  <>
+                    <Text selectable style={styles.metaText}>
+                      First paid: {formatDisplayDate(item.firstPaidAt)}
+                    </Text>
+                    <Text selectable style={styles.metaText}>
+                      Last paid: {formatDisplayDate(item.lastPaidAt)} ·{' '}
+                      {item.paymentCount} payment(s)
+                    </Text>
+                  </>
+                ) : (
+                  <Text selectable style={styles.metaText}>
+                    Added: {formatDisplayDate(item.firstPaidAt)} · No app payment
+                  </Text>
+                )}
               </View>
               {item.lastAmount != null ? (
                 <View style={styles.amountBadge}>
@@ -473,11 +506,11 @@ const AdminHomamMasterListScreen = () => {
               styles.sendBtn,
               (broadcasting ||
                 uploading !== '' ||
-                !selectedUserIds.length) &&
+                !selectedCount) &&
                 styles.sendBtnDisabled,
             ]}
             disabled={
-              broadcasting || uploading !== '' || !selectedUserIds.length
+              broadcasting || uploading !== '' || !selectedCount
             }
             onPress={() => void sendBroadcast()}
             activeOpacity={0.85}>

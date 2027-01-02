@@ -465,13 +465,16 @@ export const recordRazorpayPayment = async (payment: RazorpayPayment) => {
   }
 
   // Homam Master List: first payment adds the devotee; later months only refresh last_paid.
-  if (userId && specificType === 'NITHYA_HOMAM') {
+  // A payment with no user id is still added, by phone, and never as a second card.
+  if (specificType === 'NITHYA_HOMAM') {
     try {
       const {upsertHomamMasterFromPayment} = await import(
         '../admin/homamMasterList.service'
       );
       await upsertHomamMasterFromPayment({
         userId,
+        phone,
+        name,
         paidAt: istStamp(payment.created_at),
         amount,
       });

@@ -300,7 +300,11 @@ router.post('/', async (req: Request, res: Response) => {
         const { syncOutOfAppHomamPhoneToMaster } = await import(
           './homamMasterList.service'
         );
-        await syncOutOfAppHomamPhoneToMaster(fields.phone, now);
+        await syncOutOfAppHomamPhoneToMaster(fields.phone, now, fields.name, {
+          id,
+          gothram: fields.gothram,
+          message: fields.message,
+        });
       } catch {
         // Non-blocking: out-of-app record is already saved.
       }
@@ -412,7 +416,11 @@ router.put('/:id', async (req: Request, res: Response) => {
         const { syncOutOfAppHomamPhoneToMaster } = await import(
           './homamMasterList.service'
         );
-        await syncOutOfAppHomamPhoneToMaster(fields.phone, now);
+        await syncOutOfAppHomamPhoneToMaster(fields.phone, now, fields.name, {
+          id,
+          gothram: fields.gothram,
+          message: fields.message,
+        });
       } catch {
         // Non-blocking: out-of-app record is already updated.
       }
