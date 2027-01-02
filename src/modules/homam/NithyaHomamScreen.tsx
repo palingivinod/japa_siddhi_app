@@ -1,7 +1,9 @@
 import React, {useCallback, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  Image,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -25,6 +27,8 @@ const HOMAM_VIDEO_URI =
   Platform.OS === 'android'
     ? 'android.resource://com.japasiddhi/raw/homam_video'
     : '';
+
+const HOMAM_IMAGE = require('../../assets/images/homam_icon.jpg');
 
 const BENEFITS: {emoji: string; key: TranslationKey}[] = [
   {emoji: '📜', key: 'benefitDailySankalpam'},
@@ -139,79 +143,95 @@ const NithyaHomamScreen = () => {
   );
 
   return (
-    <ScreenLayout title={t('nithyaHomam')} showBack tab="SevaHub">
-      <MenuCard
-        emoji="🔥"
-        title={t('dailySacredHomam')}
-        subtitle={t('enrollNithyaHomam')}
-      />
+    <ScreenLayout title={t('nithyaHomam')} showBack tab="SevaHub" scroll={false}>
+      <View style={styles.page}>
+        {!loading ? (
+          <View style={styles.enrollPin}>
+            <PrimaryButton
+              title="ENROLL NOW"
+              onPress={() => navigation.navigate('HomamEnroll')}
+            />
+          </View>
+        ) : null}
 
-      {updatesTotal > 0 ? (
-        <>
-          <TouchableOpacity
-            style={[
-              styles.updatesStrip,
-              updatesUnread > 0 && styles.updatesStripNew,
-            ]}
-            activeOpacity={0.85}
-            onPress={() =>
-              navigation.navigate('HomamUpdates', {source: 'services'})
-            }>
-            <Text style={styles.updatesStripText}>
-              🔔{' '}
-              {updatesUnread > 0
-                ? t('homamUpdatesStripNew', {count: updatesUnread})
-                : t('homamUpdatesStrip')}
-            </Text>
-            <Text style={styles.updatesStripArrow}>›</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() =>
-              navigation.navigate('HomamUpdates', {source: 'services'})
-            }>
-            <Text style={styles.updatesHint}>
-              {t('homamUpdatesHint') ||
-                'Please click to see Homam videos and pictures.'}
-            </Text>
-          </TouchableOpacity>
-        </>
-      ) : null}
-
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={Colors.templeGold} />
-        </View>
-      ) : null}
-
-      {!loading ? (
-        <>
-          <Text style={styles.section}>{t('benefitsLabel')}</Text>
-          {BENEFITS.map(item => (
-            <View key={item.key} style={styles.row}>
-              <Text style={styles.benefitEmoji}>{item.emoji}</Text>
-              <Text style={styles.item}>{t(item.key)}</Text>
-            </View>
-          ))}
-
-          <Text style={styles.howTitle}>
-            {t('howWeDoHomam') || 'How we do homam'}
-          </Text>
-          {HOMAM_VIDEO_URI ? (
-            <InlineVideoPlayer uri={HOMAM_VIDEO_URI} height={220} />
-          ) : (
-            <Text style={styles.videoUnavailable}>
-              {t('introVideoPlayError') || 'Could not play this video.'}
-            </Text>
-          )}
-
-          <View style={styles.gap} />
-          <PrimaryButton
-            title="ENROLL NOW"
-            onPress={() => navigation.navigate('HomamEnroll')}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled">
+          <MenuCard
+            emoji="🔥"
+            title={t('dailySacredHomam')}
+            subtitle={t('enrollNithyaHomam')}
           />
-        </>
-      ) : null}
+
+          {updatesTotal > 0 ? (
+            <>
+              <TouchableOpacity
+                style={[
+                  styles.updatesStrip,
+                  updatesUnread > 0 && styles.updatesStripNew,
+                ]}
+                activeOpacity={0.85}
+                onPress={() =>
+                  navigation.navigate('HomamUpdates', {source: 'services'})
+                }>
+                <Text style={styles.updatesStripText}>
+                  🔔{' '}
+                  {updatesUnread > 0
+                    ? t('homamUpdatesStripNew', {count: updatesUnread})
+                    : t('homamUpdatesStrip')}
+                </Text>
+                <Text style={styles.updatesStripArrow}>›</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() =>
+                  navigation.navigate('HomamUpdates', {source: 'services'})
+                }>
+                <Text style={styles.updatesHint}>
+                  {t('homamUpdatesHint') ||
+                    'Please click to see Homam videos and pictures.'}
+                </Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
+
+          {loading ? (
+            <View style={styles.center}>
+              <ActivityIndicator color={Colors.templeGold} />
+            </View>
+          ) : null}
+
+          {!loading ? (
+            <>
+              <Text style={styles.section}>{t('benefitsLabel')}</Text>
+              {BENEFITS.map(item => (
+                <View key={item.key} style={styles.row}>
+                  <Text style={styles.benefitEmoji}>{item.emoji}</Text>
+                  <Text style={styles.item}>{t(item.key)}</Text>
+                </View>
+              ))}
+
+              <Text style={styles.howTitle}>
+                {t('howWeDoHomam') || 'How we do homam'}
+              </Text>
+              <Image
+                source={HOMAM_IMAGE}
+                style={styles.homamImage}
+                resizeMode="cover"
+              />
+              {HOMAM_VIDEO_URI ? (
+                <InlineVideoPlayer uri={HOMAM_VIDEO_URI} height={220} />
+              ) : (
+                <Text style={styles.videoUnavailable}>
+                  {t('introVideoPlayError') || 'Could not play this video.'}
+                </Text>
+              )}
+            </>
+          ) : null}
+        </ScrollView>
+      </View>
     </ScreenLayout>
   );
 };
@@ -219,6 +239,21 @@ const NithyaHomamScreen = () => {
 export default NithyaHomamScreen;
 
 const styles = StyleSheet.create({
+  page: {flex: 1},
+  enrollPin: {
+    paddingTop: 4,
+    paddingBottom: 12,
+    backgroundColor: Colors.background,
+  },
+  scroll: {flex: 1},
+  content: {paddingBottom: 24},
+  homamImage: {
+    width: '100%',
+    height: 190,
+    borderRadius: 16,
+    marginBottom: 12,
+    backgroundColor: '#1A120C',
+  },
   center: {paddingVertical: 16, alignItems: 'center'},
   section: {
     color: Colors.leafGreen,
@@ -247,7 +282,6 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     flex: 1,
   },
-  gap: {height: 20},
   howTitle: {
     color: Colors.templeGold,
     fontWeight: '800',
