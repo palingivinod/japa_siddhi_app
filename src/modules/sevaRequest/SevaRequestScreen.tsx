@@ -59,9 +59,13 @@ const BIRAVA_PHOTOS = [
   require('../../assets/images/birava_pendant_back.jpg'),
 ];
 const SHIVAKOTI_PHOTOS = [require('../../assets/images/shivakoti_icon.png')];
-/** Bundled in android/app/src/main/res/raw/pooja_bhasmam.mp4 */
-const POOJA_BHASMAM_ANDROID_URI =
-  'android.resource://com.japasiddhi/raw/pooja_bhasmam';
+/** Android: res/raw/pooja_bhasmam.mp4. iOS: ios/JapaSiddhi/pooja_bhasmam.mp4 */
+const POOJA_BHASMAM_VIDEO_URI =
+  Platform.OS === 'android'
+    ? 'android.resource://com.japasiddhi/raw/pooja_bhasmam'
+    : Platform.OS === 'ios'
+      ? 'bundle://pooja_bhasmam.mp4'
+      : '';
 
 const photosForRequest = (kind: string) => {
   if (kind === 'BIRAVA_PENDANT') return BIRAVA_PHOTOS;
@@ -548,9 +552,9 @@ const SevaRequestScreen = () => {
           </View>
         </View>
       ) : null}
-      {request.showVideo && Platform.OS === 'android' ? (
+      {request.showVideo && POOJA_BHASMAM_VIDEO_URI ? (
         <InlineVideoPlayer
-          uri={POOJA_BHASMAM_ANDROID_URI}
+          uri={POOJA_BHASMAM_VIDEO_URI}
           height={220}
           style={styles.videoThumbWrap}
         />

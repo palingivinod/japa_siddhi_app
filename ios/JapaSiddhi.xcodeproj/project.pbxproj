@@ -14,6 +14,12 @@
 		A81F0C1E2F6A4B0D9C2E7D11 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = A81F0C1D2F6A4B0D9C2E7D11 /* GoogleService-Info.plist */; };
 		CB68795B3919CA0B78C1FC23 /* Pods_JapaSiddhi.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C5FD8A522D9C0B1A3C033CDB /* Pods_JapaSiddhi.framework */; };
 		EC576CD3F3CFD2E74261BDC1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
+		A1B2C3D41A2B3C4D5E6F7002 /* homam_video.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41A2B3C4D5E6F7001 /* homam_video.mp4 */; };
+		A1B2C3D41A2B3C4D5E6F7004 /* IntroVideo.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41A2B3C4D5E6F7003 /* IntroVideo.m */; };
+		A1B2C3D41A2B3C4D5E6F7006 /* pooja_bhasmam.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41A2B3C4D5E6F7005 /* pooja_bhasmam.mp4 */; };
+		A1B2C3D41A2B3C4D5E6F7008 /* beep_sound.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41A2B3C4D5E6F7007 /* beep_sound.mp3 */; };
+		A1B2C3D41A2B3C4D5E6F700A /* RemoteAudio.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41A2B3C4D5E6F7009 /* RemoteAudio.m */; };
+		A1B2C3D41A2B3C4D5E6F700C /* ChantBeep.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41A2B3C4D5E6F700B /* ChantBeep.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +30,12 @@
 		7218C77D97DC9EDB31DDBF90 /* Pods-JapaSiddhi.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-JapaSiddhi.debug.xcconfig"; path = "Target Support Files/Pods-JapaSiddhi/Pods-JapaSiddhi.debug.xcconfig"; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = JapaSiddhi/AppDelegate.swift; sourceTree = "<group>"; };
 		B52E7A102F7C3D1E00A1C0F1 /* InAppSafari.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = InAppSafari.m; path = JapaSiddhi/InAppSafari.m; sourceTree = "<group>"; };
+		A1B2C3D41A2B3C4D5E6F7001 /* homam_video.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; name = homam_video.mp4; path = JapaSiddhi/homam_video.mp4; sourceTree = "<group>"; };
+		A1B2C3D41A2B3C4D5E6F7003 /* IntroVideo.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = IntroVideo.m; path = JapaSiddhi/IntroVideo.m; sourceTree = "<group>"; };
+		A1B2C3D41A2B3C4D5E6F7005 /* pooja_bhasmam.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; name = pooja_bhasmam.mp4; path = JapaSiddhi/pooja_bhasmam.mp4; sourceTree = "<group>"; };
+		A1B2C3D41A2B3C4D5E6F7007 /* beep_sound.mp3 */ = {isa = PBXFileReference; lastKnownFileType = file; name = beep_sound.mp3; path = JapaSiddhi/beep_sound.mp3; sourceTree = "<group>"; };
+		A1B2C3D41A2B3C4D5E6F7009 /* RemoteAudio.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RemoteAudio.m; path = JapaSiddhi/RemoteAudio.m; sourceTree = "<group>"; };
+		A1B2C3D41A2B3C4D5E6F700B /* ChantBeep.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ChantBeep.m; path = JapaSiddhi/ChantBeep.m; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = JapaSiddhi/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		A81F0C1C2F6A4B0D9C2E7D11 /* JapaSiddhi.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = JapaSiddhi.entitlements; path = JapaSiddhi/JapaSiddhi.entitlements; sourceTree = "<group>"; };
 		A81F0C1D2F6A4B0D9C2E7D11 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "JapaSiddhi/GoogleService-Info.plist"; sourceTree = "<group>"; };
@@ -50,6 +62,12 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
 				B52E7A102F7C3D1E00A1C0F1 /* InAppSafari.m */,
+				A1B2C3D41A2B3C4D5E6F7003 /* IntroVideo.m */,
+				A1B2C3D41A2B3C4D5E6F7009 /* RemoteAudio.m */,
+				A1B2C3D41A2B3C4D5E6F700B /* ChantBeep.m */,
+				A1B2C3D41A2B3C4D5E6F7001 /* homam_video.mp4 */,
+				A1B2C3D41A2B3C4D5E6F7005 /* pooja_bhasmam.mp4 */,
+				A1B2C3D41A2B3C4D5E6F7007 /* beep_sound.mp3 */,
 				A81F0C1D2F6A4B0D9C2E7D11 /* GoogleService-Info.plist */,
 				A81F0C1C2F6A4B0D9C2E7D11 /* JapaSiddhi.entitlements */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
@@ -173,6 +191,9 @@
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				A81F0C1E2F6A4B0D9C2E7D11 /* GoogleService-Info.plist in Resources */,
 				EC576CD3F3CFD2E74261BDC1 /* PrivacyInfo.xcprivacy in Resources */,
+				A1B2C3D41A2B3C4D5E6F7002 /* homam_video.mp4 in Resources */,
+				A1B2C3D41A2B3C4D5E6F7006 /* pooja_bhasmam.mp4 in Resources */,
+				A1B2C3D41A2B3C4D5E6F7008 /* beep_sound.mp3 in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -287,6 +308,9 @@
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				B52E7A112F7C3D1E00A1C0F1 /* InAppSafari.m in Sources */,
+				A1B2C3D41A2B3C4D5E6F7004 /* IntroVideo.m in Sources */,
+				A1B2C3D41A2B3C4D5E6F700A /* RemoteAudio.m in Sources */,
+				A1B2C3D41A2B3C4D5E6F700C /* ChantBeep.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

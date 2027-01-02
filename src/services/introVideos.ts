@@ -42,7 +42,7 @@ type IntroVideoNative = {
 };
 
 const getNative = (): IntroVideoNative | undefined => {
-  if (Platform.OS !== 'android') {
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
     return undefined;
   }
   return NativeModules.IntroVideo as IntroVideoNative | undefined;

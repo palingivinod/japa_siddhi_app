@@ -16,7 +16,7 @@ export type RemoteAudioProgress = {
 };
 
 const getNative = (): RemoteAudioNative | undefined => {
-  if (Platform.OS !== 'android') {
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
     return undefined;
   }
   return NativeModules.RemoteAudio as RemoteAudioNative | undefined;
@@ -64,7 +64,10 @@ export const stopRemoteAudio = async () => {
 export const subscribeRemoteAudioProgress = (
   listener: (event: RemoteAudioProgress) => void,
 ) => {
-  if (Platform.OS !== 'android' || !NativeModules.RemoteAudio) {
+  if (
+    (Platform.OS !== 'android' && Platform.OS !== 'ios') ||
+    !NativeModules.RemoteAudio
+  ) {
     return () => undefined;
   }
   const emitter = new NativeEventEmitter(NativeModules.RemoteAudio);

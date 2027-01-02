@@ -11,7 +11,7 @@ type ChantBeepNative = {
 
 /** Resolve on each call — NativeModules can be empty at first import. */
 const getNativeBeep = (): ChantBeepNative | undefined => {
-  if (Platform.OS !== 'android') {
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
     return undefined;
   }
   return NativeModules.ChantBeep as ChantBeepNative | undefined;

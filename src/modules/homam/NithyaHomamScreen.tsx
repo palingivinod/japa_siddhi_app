@@ -22,11 +22,11 @@ import PrimaryButton from '../common/PrimaryButton';
 import ScreenLayout from '../common/ScreenLayout';
 import {fetchHomamUpdates} from './homamUpdates';
 
-/** Bundled at android/app/src/main/res/raw/homam_video.mp4 */
+/** Android: res/raw/homam_video.mp4. iOS: ios/JapaSiddhi/homam_video.mp4 */
 const HOMAM_VIDEO_URI =
   Platform.OS === 'android'
     ? 'android.resource://com.japasiddhi/raw/homam_video'
-    : '';
+    : 'bundle://homam_video.mp4';
 
 const HOMAM_IMAGE = require('../../assets/images/homam_icon.jpg');
 

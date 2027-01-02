@@ -41,8 +41,8 @@ type Props = {
 const InlineVideoPlayer: React.FC<Props> = ({uri, height = 220, style}) => {
   const resolved = useMemo(() => {
     const raw = String(uri || '').trim();
-    // Bundled Android raw videos must stay as android.resource://…
-    if (raw.startsWith('android.resource://')) {
+    // Bundled videos must stay as android.resource:// or bundle://
+    if (raw.startsWith('android.resource://') || raw.startsWith('bundle://')) {
       return raw;
     }
     return resolveMediaUrl(raw) || raw;
