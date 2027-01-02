@@ -21,6 +21,56 @@ const last10 = (phone: unknown) => {
   return digits.length >= 10 ? digits.slice(-10) : '';
 };
 
+const last10Sql = (expr: string) => {
+  const digits = `replace(replace(replace(replace(IFNULL(${expr}, ''), ' ', ''), '-', ''), '+', ''), '.', '')`;
+  return mysql.getEngineName() === 'sqlite'
+    ? `substr(${digits}, -10)`
+    : `right(${digits}, 10)`;
+};
+
+const formatPhoneWithCountry = (countryCode: unknown, raw: unknown) => {
+  const cc = String(countryCode || '').replace(/\D/g, '');
+  const text = String(raw || '').trim();
+  const num = text.replace(/\D/g, '');
+  if (!num) {
+    return '';
+  }
+  if (text.startsWith('+')) {
+    if (cc && num.startsWith(cc) && num.length > cc.length) {
+      return `+${cc} ${num.slice(cc.length)}`;
+    }
+    return `+${num}`;
+  }
+  if (cc && num.startsWith(cc) && num.length > cc.length + 6) {
+    return `+${cc} ${num.slice(cc.length)}`;
+  }
+  if (cc) {
+    return `+${cc} ${num}`;
+  }
+  if (num.length === 10) {
+    return `+91 ${num}`;
+  }
+  return num.startsWith('0') ? num : `+${num}`;
+};
+
+const dialPhone = (countryCode: unknown, raw: unknown) => {
+  const cc = String(countryCode || '').replace(/\D/g, '');
+  let num = String(raw || '').replace(/\D/g, '');
+  if (!num) {
+    return '';
+  }
+  if (cc && num.startsWith('0')) {
+    num = num.replace(/^0+/, '');
+  }
+  if (cc && num.startsWith(cc) && num.length > cc.length) {
+    return num;
+  }
+  if (num.length > 10) {
+    return num;
+  }
+  return `${cc || '91'}${num}`;
+};
+
 const phoneFromRemarks = (remarks: unknown) => {
   const match = String(remarks || '').match(/Phone:\s*([+\d\s-]+)/i);
   return match ? match[1] : '';
@@ -176,16 +226,12 @@ const findUserIdByPhone = async (phone: string) => {
   if (!phone10) {
     return 0;
   }
-  const phoneExpr =
-    mysql.getEngineName() === 'mysql'
-      ? `RIGHT(REPLACE(REPLACE(IFNULL(mobile_number, ''), ' ', ''), '-', ''), 10)`
-      : `substr(replace(replace(IFNULL(mobile_number, ''), ' ', ''), '-', ''), -10)`;
   const rows = await mysql.query<any[]>(
     `
     SELECT id
     FROM users
     WHERE deleted_at IS NULL
-      AND ${phoneExpr} = ?
+      AND ${last10Sql('mobile_number')} = ?
     ORDER BY id DESC
     LIMIT 1
     `,
@@ -213,13 +259,35 @@ const findMasterByPhone = async (phone: string) => {
     SELECT m.id, m.user_id AS userId, m.phone, m.payment_count AS paymentCount
     FROM homam_master_list m
     LEFT JOIN users u ON u.id = m.user_id
-    WHERE substr(replace(replace(IFNULL(m.phone, ''), ' ', ''), '-', ''), -10) = ?
-       OR substr(replace(replace(IFNULL(m.display_phone, ''), ' ', ''), '-', ''), -10) = ?
-       OR substr(replace(replace(IFNULL(u.mobile_number, ''), ' ', ''), '-', ''), -10) = ?
+    WHERE ${last10Sql('m.phone')} = ?
+       OR ${last10Sql('m.display_phone')} = ?
+       OR ${last10Sql('u.mobile_number')} = ?
     ORDER BY CASE WHEN m.user_id IS NULL THEN 1 ELSE 0 END, m.id
     LIMIT 1
     `,
     [phone10, phone10, phone10],
+  );
+  return rows?.[0] || null;
+};
+
+const findPhoneOnlyByPhone = async (phone: string) => {
+  const phone10 = last10(phone);
+  if (!phone10) {
+    return null;
+  }
+  const rows = await mysql.query<any[]>(
+    `
+    SELECT id, user_id AS userId, phone, payment_count AS paymentCount
+    FROM homam_master_list
+    WHERE user_id IS NULL
+      AND (
+        ${last10Sql('phone')} = ?
+        OR ${last10Sql('display_phone')} = ?
+      )
+    ORDER BY id
+    LIMIT 1
+    `,
+    [phone10, phone10],
   );
   return rows?.[0] || null;
 };
@@ -297,11 +365,48 @@ const attachUserToPhoneRow = async (userId: number, phone: string) => {
     return;
   }
   const existingUser = await findMasterByUser(userId);
-  const phoneRow = await findMasterByPhone(phone10);
-  if (!phoneRow || Number(phoneRow.userId) > 0) {
+  const phoneRow = await findPhoneOnlyByPhone(phone10);
+  if (!phoneRow) {
     return;
   }
   if (existingUser) {
+    const phoneDetails = await mysql.query<any[]>(
+      `
+      SELECT full_name AS fullName, recorded_name AS recordedName,
+             out_of_app_name AS outOfAppName, phone, display_phone AS displayPhone,
+             gothram, nakshatram, source_key AS sourceKey
+      FROM homam_master_list
+      WHERE id = ?
+      LIMIT 1
+      `,
+      [Number(phoneRow.id)],
+    );
+    const detail = phoneDetails?.[0];
+    if (detail) {
+      await fillMasterIdentity(Number(existingUser.id), {
+        name: String(detail.fullName || ''),
+        recordedName: String(detail.recordedName || ''),
+        phone: String(detail.phone || ''),
+        displayPhone: String(detail.displayPhone || detail.phone || ''),
+        gothram: String(detail.gothram || ''),
+        nakshatram: String(detail.nakshatram || ''),
+        sourceKey: String(detail.sourceKey || ''),
+      });
+      const outName = String(detail.outOfAppName || '').trim();
+      if (outName) {
+        await mysql.query(
+          `UPDATE homam_master_list SET out_of_app_name = COALESCE(NULLIF(out_of_app_name, ''), ?) WHERE id = ?`,
+          [outName, Number(existingUser.id)],
+        );
+      }
+      const otherPhone = String(detail.displayPhone || detail.phone || '').trim();
+      if (otherPhone) {
+        await mysql.query(
+          `UPDATE homam_master_list SET display_phone = COALESCE(NULLIF(display_phone, ''), ?) WHERE id = ?`,
+          [otherPhone, Number(existingUser.id)],
+        );
+      }
+    }
     await mysql.query(`DELETE FROM homam_master_list WHERE id = ? AND user_id IS NULL`, [
       Number(phoneRow.id),
     ]);
@@ -860,6 +965,21 @@ export const backfillHomamMasterList = async () => {
     // Table may not exist yet on a fresh database.
   }
 
+  const phoneOnlyRows = await mysql.query<any[]>(
+    `SELECT id, phone, display_phone AS displayPhone
+     FROM homam_master_list
+     WHERE user_id IS NULL`,
+  );
+  for (const row of phoneOnlyRows || []) {
+    const phone = String(row.displayPhone || row.phone || '');
+    const userId = await findUserIdByPhone(phone);
+    if (userId > 0) {
+      const profile = await userPhone(userId);
+      await ensureHomamMasterUser(userId);
+      await attachUserToPhoneRow(userId, profile.phone || phone);
+    }
+  }
+
   const masterRows = await mysql.query<any[]>(
     `SELECT id, user_id AS userId, phone, display_phone AS displayPhone, payment_count AS paymentCount
      FROM homam_master_list`,
@@ -897,6 +1017,7 @@ export type HomamMasterRow = {
   email: string;
   mobile: string;
   mobileNumber: string;
+  phones: string[];
   cityName: string;
   gothram: string;
   nakshatram: string;
@@ -926,7 +1047,9 @@ export const listHomamMaster = async (search = ''): Promise<HomamMasterRow[]> =>
         OR lower(IFNULL(u.email, '')) LIKE ?
         OR lower(IFNULL(u.user_code, '')) LIKE ?
         OR lower(IFNULL(u.gothram, IFNULL(m.gothram, ''))) LIKE ?
-        OR IFNULL(u.mobile_number, IFNULL(m.display_phone, IFNULL(m.phone, ''))) LIKE ?
+        OR IFNULL(u.mobile_number, '') LIKE ?
+        OR IFNULL(m.phone, '') LIKE ?
+        OR IFNULL(m.display_phone, '') LIKE ?
         ${/^\d+$/.test(q) ? 'OR u.id = ? OR m.id = ?' : ''}
       )
     `;
@@ -938,6 +1061,8 @@ export const listHomamMaster = async (search = ''): Promise<HomamMasterRow[]> =>
       like,
       like,
       like,
+      digits.length >= 4 ? `%${digits}%` : like,
+      digits.length >= 4 ? `%${digits}%` : like,
       digits.length >= 4 ? `%${digits}%` : like,
     );
     if (/^\d+$/.test(q)) {
@@ -957,7 +1082,8 @@ export const listHomamMaster = async (search = ''): Promise<HomamMasterRow[]> =>
       IFNULL(u.email, '') AS email,
       IFNULL(u.mobile_country_code, '') AS mobileCountryCode,
       IFNULL(u.mobile_number, '') AS userMobile,
-      IFNULL(m.display_phone, IFNULL(m.phone, '')) AS storedPhone,
+      IFNULL(m.phone, '') AS storedPhone,
+      IFNULL(m.display_phone, '') AS displayPhone,
       IFNULL(NULLIF(u.gothram, ''), IFNULL(m.gothram, '')) AS gothram,
       IFNULL(NULLIF(u.nakshatram, ''), IFNULL(m.nakshatram, '')) AS nakshatram,
       IFNULL(ci.name, '') AS cityName,
@@ -979,8 +1105,14 @@ export const listHomamMaster = async (search = ''): Promise<HomamMasterRow[]> =>
     const phone = formatPhone(
       row.mobileCountryCode,
       row.userMobile,
-      row.storedPhone,
+      row.displayPhone || row.storedPhone,
     );
+    const phones = [
+      formatPhoneWithCountry(row.mobileCountryCode, row.userMobile),
+      formatPhoneWithCountry(row.mobileCountryCode, row.displayPhone),
+      formatPhoneWithCountry(row.mobileCountryCode, row.storedPhone),
+    ].filter((value, index, all) => value && all.indexOf(value) === index);
+    const dialSource = row.userMobile || row.displayPhone || row.storedPhone;
     const name =
       cleanName(row.fullName) ||
       cleanName(row.recordedName) ||
@@ -997,8 +1129,9 @@ export const listHomamMaster = async (search = ''): Promise<HomamMasterRow[]> =>
           ? recordedName
           : '',
       email: String(row.email || ''),
-      mobile: phone.mobile,
-      mobileNumber: phone.mobileNumber,
+      mobile: phones[0] || phone.mobile,
+      mobileNumber: dialPhone(row.mobileCountryCode, dialSource) || phone.mobileNumber,
+      phones,
       cityName: String(row.cityName || ''),
       gothram: String(row.gothram || ''),
       nakshatram: String(row.nakshatram || ''),

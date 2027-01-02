@@ -33,6 +33,7 @@ type MasterDevotee = {
   email: string;
   mobile: string;
   mobileNumber: string;
+  phones: string[];
   cityName: string;
   gothram: string;
   nakshatram: string;
@@ -129,6 +130,9 @@ const AdminHomamMasterListScreen = () => {
           email: String(row.email || ''),
           mobile: String(row.mobile || ''),
           mobileNumber: String(row.mobileNumber || ''),
+          phones: Array.isArray(row.phones)
+            ? row.phones.map((phone: unknown) => String(phone || '').trim()).filter(Boolean)
+            : [],
           cityName: String(row.cityName || ''),
           gothram: String(row.gothram || ''),
           nakshatram: String(row.nakshatram || ''),
@@ -311,6 +315,7 @@ const AdminHomamMasterListScreen = () => {
       {items.map(item => {
         const checked = Boolean(selectedIds[item.id]);
         const phone = String(item.mobileNumber || '').trim();
+        const phones = item.phones.length ? item.phones : item.mobile ? [item.mobile] : [];
         return (
           <View key={item.id} style={styles.card}>
             <View style={styles.cardHeaderRow}>
@@ -394,9 +399,11 @@ const AdminHomamMasterListScreen = () => {
 
             <View style={styles.contactRow}>
               <View style={styles.phoneCol}>
-                <Text style={styles.phoneLabel}>Phone:</Text>
+                <Text style={styles.phoneLabel}>
+                  {phones.length > 1 ? 'Phones:' : 'Phone:'}
+                </Text>
                 <Text selectable style={styles.phoneNumber}>
-                  {item.mobile || '—'}
+                  {phones.length ? phones.join('\n') : '—'}
                 </Text>
               </View>
               {phone ? (
