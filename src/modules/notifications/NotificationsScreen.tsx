@@ -863,7 +863,7 @@ const NotificationsScreen = () => {
                     {bodyLine ? (
                       renderParagraphsWithLinks(bodyLine, styles.subtitle)
                     ) : null}
-                    {cleanLink && !linkAlreadyInBody ? (
+                    {cleanLink && !linkLabel && !linkAlreadyInBody ? (
                       <Text
                         style={[styles.linkText, styles.standaloneLink]}
                         onPress={() => {
