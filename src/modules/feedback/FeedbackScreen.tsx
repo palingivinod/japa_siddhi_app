@@ -90,6 +90,7 @@ const FeedbackScreen = () => {
         placeholder={t('tellUsMore')}
         value={message}
         onChangeText={setMessage}
+        maxLength={2000}
         multiline
         style={styles.area}
       />

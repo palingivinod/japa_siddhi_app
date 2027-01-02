@@ -309,6 +309,7 @@ const AddAddressScreen = () => {
             <TextInput
               style={[styles.input, styles.multilineInput]}
               value={flatStreet}
+              maxLength={200}
               onChangeText={setFlatStreet}
               placeholder="e.g. Flat 205, Varma Apartments, 4th Main Road"
               placeholderTextColor={Colors.placeholder}
@@ -329,6 +330,7 @@ const AddAddressScreen = () => {
             <TextInput
               style={styles.input}
               value={area}
+              maxLength={200}
               onChangeText={setArea}
               placeholder="e.g. Near Cosmopolitan Club, Gandhi Nagar"
               placeholderTextColor={Colors.placeholder}
@@ -371,6 +373,7 @@ const AddAddressScreen = () => {
             <TextInput
               style={[styles.input, styles.readonlyInput]}
               value={city}
+              maxLength={100}
               editable={false}
               placeholder={t('pinCodeAutoDetect') || 'Auto-fetching from PIN...'}
               placeholderTextColor={Colors.placeholder}
@@ -380,6 +383,7 @@ const AddAddressScreen = () => {
             <TextInput
               style={[styles.input, styles.readonlyInput]}
               value={stateName}
+              maxLength={100}
               editable={false}
               placeholder={t('pinCodeAutoDetect') || 'Auto-fetching from PIN...'}
               placeholderTextColor={Colors.placeholder}

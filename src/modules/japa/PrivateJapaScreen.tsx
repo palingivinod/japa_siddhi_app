@@ -495,6 +495,7 @@ const PrivateJapaScreen = () => {
       <TextInput
         style={styles.input}
         value={goal}
+        maxLength={9}
               onChangeText={val => {
                 setGoal(val);
                 setMessage('');
@@ -670,6 +671,7 @@ const PrivateJapaScreen = () => {
             <TextInput
               style={styles.input}
               value={dailyGoalText}
+              maxLength={9}
               onChangeText={val => {
                 setDailyGoalText(val.replace(/[^\d]/g, ''));
                 setMessage('');

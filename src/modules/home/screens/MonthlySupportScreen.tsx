@@ -387,6 +387,7 @@ const MonthlySupportScreen = () => {
               placeholder={t('amountExamplePlaceholder')}
               placeholderTextColor={Colors.placeholder}
               value={customAmountText}
+              maxLength={7}
               onChangeText={text => {
                 setCustomAmountText(text.replace(/\D/g, ''));
                 setShowPayStep(true);
@@ -410,6 +411,7 @@ const MonthlySupportScreen = () => {
               }
               placeholderTextColor={Colors.placeholder}
               value={comments}
+              maxLength={1000}
               onChangeText={setComments}
             />
             <TouchableOpacity

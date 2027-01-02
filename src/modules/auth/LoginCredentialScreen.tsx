@@ -37,8 +37,7 @@ import {
   isValidProfileMobile,
   nationalMobileMaxLength,
 } from '../../utils/profilePhone';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import {isEmail} from '../../utils/validators';
 
 const defaultIndia: CountryItem =
   countries.find(c => c.code === 'IN') || {
@@ -93,7 +92,7 @@ const LoginCredentialScreen = () => {
   const identifierForLogin = () => {
     if (channel === 'email') {
       const value = email.trim().toLowerCase();
-      if (!EMAIL_REGEX.test(value)) {
+      if (!isEmail(value)) {
         Alert.alert(t('alertInvalidEmail'), t('enterValidEmail'));
         return null;
       }
@@ -328,6 +327,7 @@ const LoginCredentialScreen = () => {
             <TextInput
               style={styles.emailInput}
               value={email}
+              maxLength={254}
               onChangeText={setEmail}
               placeholder={t('enterEmailAddress')}
               placeholderTextColor={Colors.placeholder}
@@ -377,6 +377,7 @@ const LoginCredentialScreen = () => {
             <PasswordField
               style={styles.emailInput}
               value={password}
+              maxLength={128}
               onChangeText={setPassword}
               placeholder={t('enterPassword')}
               placeholderTextColor={Colors.placeholder}

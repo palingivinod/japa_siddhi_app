@@ -1,7 +1,13 @@
 export const isEmail = (
   email: string,
 ): boolean => {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const value = String(email || '').trim();
+  if (!value || value.length > 254) {
+    return false;
+  }
+  return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$/.test(
+    value,
+  );
 };
 
 /** Mobile numbers are mandatory and must be exactly this many digits. */

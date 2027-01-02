@@ -53,7 +53,8 @@ const isValidDdMmYyyy = (value: string) => {
     !Number.isNaN(parsed.getTime()) &&
     parsed.getFullYear() === year &&
     parsed.getMonth() === month - 1 &&
-    parsed.getDate() === day
+    parsed.getDate() === day &&
+    parsed <= new Date()
   );
 };
 

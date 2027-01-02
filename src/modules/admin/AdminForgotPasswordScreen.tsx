@@ -19,6 +19,7 @@ import {
   resetAdminPassword,
   sendAdminForgotOtp,
 } from './adminCredentials';
+import {isEmail} from '../../utils/validators';
 
 type Step = 'email' | 'otp';
 
@@ -38,7 +39,7 @@ const AdminForgotPasswordScreen = () => {
 
   const sendOtp = async () => {
     const trimmed = email.trim().toLowerCase();
-    if (!trimmed.includes('@')) {
+    if (!isEmail(trimmed)) {
       Alert.alert('Email required', 'Enter the admin email address.');
       return;
     }

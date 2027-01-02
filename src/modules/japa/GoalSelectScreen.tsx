@@ -385,6 +385,7 @@ const GoalSelectScreen = () => {
                   !goalText ? styles.countInputPlaceholder : null,
                 ]}
                 value={goalText}
+                maxLength={9}
                 onChangeText={text => {
                   setGoalText(text.replace(/[^\d]/g, ''));
                   setIsTodayCustom(false);
@@ -517,6 +518,7 @@ const GoalSelectScreen = () => {
                   !dailyGoalText ? styles.countInputPlaceholder : null,
                 ]}
                 value={dailyGoalText}
+                maxLength={9}
                 onChangeText={text =>
                   setDailyGoalText(text.replace(/[^\d]/g, ''))
                 }

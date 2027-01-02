@@ -18,6 +18,7 @@ import PasswordField from '../common/PasswordField';
 import {saveAdminSession} from './adminSession';
 import {resetAdminAuthGate} from './AdminAuthGate';
 import {getApiError, verifyAdminCredentials} from './adminCredentials';
+import {isEmail} from '../../utils/validators';
 
 const AdminLoginScreen = () => {
   const navigation = useNavigation<any>();
@@ -32,13 +33,13 @@ const AdminLoginScreen = () => {
       Alert.alert('Login details required', 'Enter admin email or mobile number and password.');
       return;
     }
-    if (value.includes('@') && !value.includes('.')) {
+    if (value.includes('@') && !isEmail(value)) {
       Alert.alert('Invalid email', 'Enter a valid admin email.');
       return;
     }
     if (!value.includes('@')) {
       const digits = value.replace(/\D/g, '');
-      if (digits.length < 8) {
+      if (digits.length < 8 || digits.length > 15) {
         Alert.alert('Invalid mobile number', 'Enter a valid mobile number.');
         return;
       }
@@ -74,6 +75,7 @@ const AdminLoginScreen = () => {
           style={styles.input}
           value={identifier}
           onChangeText={setIdentifier}
+          maxLength={254}
           placeholder="email@example.com or 9876543210"
           placeholderTextColor={Colors.placeholder}
           keyboardType="email-address"
@@ -86,6 +88,7 @@ const AdminLoginScreen = () => {
           style={styles.input}
           value={password}
           onChangeText={setPassword}
+          maxLength={128}
           placeholder="Enter here"
           placeholderTextColor={Colors.placeholder}
         />

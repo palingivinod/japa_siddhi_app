@@ -128,6 +128,7 @@ const RaiseTicketScreen = () => {
         placeholder={t('issueSubjectPlaceholder')}
         value={subject}
         onChangeText={setSubject}
+        maxLength={150}
       />
 
       <View style={styles.fieldContainer}>
@@ -151,6 +152,7 @@ const RaiseTicketScreen = () => {
         placeholder={t('describeYourIssue')}
         value={message}
         onChangeText={setMessage}
+        maxLength={2000}
         multiline
         style={styles.area}
       />

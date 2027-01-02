@@ -14,7 +14,7 @@ import Colors from '../../theme/colors';
 import AdminScreenLayout from './AdminScreenLayout';
 import PrimaryButton from '../common/PrimaryButton';
 import PasswordField from '../common/PasswordField';
-import {MOBILE_DIGITS, digitsOnly, isMobile} from '../../utils/validators';
+import {MOBILE_DIGITS, digitsOnly, isEmail, isMobile} from '../../utils/validators';
 import {
   AdminAccount,
   addAdminAccount,
@@ -65,7 +65,7 @@ const AdminAccountsScreen = () => {
       Alert.alert('Name required', 'Enter the admin full name.');
       return;
     }
-    if (!trimmedEmail.includes('@')) {
+    if (!isEmail(trimmedEmail)) {
       Alert.alert('Invalid email', 'Enter a valid admin email.');
       return;
     }

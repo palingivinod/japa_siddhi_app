@@ -23,6 +23,7 @@ import {
   nationalMobileMaxLength,
   resolveCallingCountry,
 } from '../../utils/profilePhone';
+import {isEmail} from '../../utils/validators';
 
 type Step = 'identifier' | 'otp';
 type ResetChannel = 'email' | 'phone';
@@ -85,6 +86,10 @@ const ForgotPasswordScreen = () => {
     const isPhone = !value.includes('@');
     const selectedCode =
       selectedCountry.callingCode.replace(/\D/g, '') || mobileCountryCode || '91';
+    if (!isPhone && !isEmail(value)) {
+      Alert.alert(t('alertInvalidEmail'), t('enterValidEmail'));
+      return;
+    }
     if (isPhone) {
       const mobile = value
         .replace(/\D/g, '')
@@ -263,6 +268,7 @@ const ForgotPasswordScreen = () => {
       <TextInput
         style={[styles.input, step === 'otp' && styles.disabled]}
         value={identifier}
+        maxLength={254}
         onChangeText={setIdentifier}
         editable={step === 'identifier'}
         placeholder={t('emailOrMobilePlaceholder')}
@@ -308,6 +314,7 @@ const ForgotPasswordScreen = () => {
           <PasswordField
             style={styles.input}
             value={newPassword}
+            maxLength={128}
             onChangeText={setNewPassword}
             placeholder={t('newPassword')}
             placeholderTextColor={Colors.placeholder}
@@ -317,6 +324,7 @@ const ForgotPasswordScreen = () => {
           <PasswordField
             style={styles.input}
             value={confirmPassword}
+            maxLength={128}
             onChangeText={setConfirmPassword}
             placeholder={t('confirmPassword')}
             placeholderTextColor={Colors.placeholder}

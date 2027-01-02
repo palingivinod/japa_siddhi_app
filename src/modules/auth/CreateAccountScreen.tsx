@@ -62,6 +62,9 @@ const parseDob = (raw: string): string | null => {
   if (!dmy && !iso) {
     return null;
   }
+  if (year < 1900) {
+    return null;
+  }
   const date = new Date(year, month - 1, day);
   if (
     date.getFullYear() !== year ||
@@ -418,6 +421,7 @@ const CreateAccountScreen = () => {
       <TextInput
         style={styles.input}
         value={fullName}
+        maxLength={120}
         onChangeText={setFullName}
         placeholder={t('enterFullName') || 'Enter your name'}
         placeholderTextColor={Colors.placeholder}
